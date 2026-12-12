@@ -913,7 +913,7 @@ export function ModelHubPage(props: {
           <p>Paste a ComfyUI API-format workflow JSON export to inspect its nodes and outputs. UI-editor graph exports are not accepted by this importer.</p>
           <label class="wicked-media-wide-field">Workflow JSON<textarea rows="8" maxlength="5000000" placeholder='{"1":{"class_type":"...","inputs":{}}}' value={comfyUiWorkflowSource()} onInput={(event) => setComfyUiWorkflowSource(event.currentTarget.value)} /></label>
           <div class="wicked-media-options">
-            <ctx.ui.Button variant="primary" busy={comfyUiWorkflowBusy()} disabled={comfyUiWorkflowBusy() || !comfyUiWorkflowSource().trim()} onClick={() => void inspectComfyUiWorkflow()}>Inspect workflow</ctx.ui.Button>
+            <ctx.ui.Button variant="submit" busy={comfyUiWorkflowBusy()} disabled={comfyUiWorkflowBusy() || !comfyUiWorkflowSource().trim()} onClick={() => void inspectComfyUiWorkflow()}>Inspect workflow</ctx.ui.Button>
             <ctx.ui.Button variant="neutral" disabled={comfyUiWorkflowBusy() || (!comfyUiWorkflowSource() && !comfyUiWorkflowReport())} onClick={() => { setComfyUiWorkflowSource(""); setComfyUiWorkflowReport(undefined); setComfyUiWorkflowMessage(""); }}>Clear</ctx.ui.Button>
           </div>
           <Show when={comfyUiWorkflowMessage()}><p>{comfyUiWorkflowMessage()}</p></Show>
@@ -924,7 +924,7 @@ export function ModelHubPage(props: {
             <Show when={report().outputs.length > 0}><div class="wicked-media-options"><For each={report().outputs}>{(output) => <div class="wicked-media-track"><strong>{output.displayName}</strong><span>{output.mediaKind.toUpperCase()} · node {output.nodeId}</span></div>}</For></div></Show>
             <Show when={report().warnings.length > 0}><p>{report().warnings.join(" ")}</p></Show>
             <p>Submission readiness: {report().canSubmit ? "All node types found in local catalog" : "Not ready · missing node types"}. Inspection does not execute or submit the workflow.</p>
-            <Show when={report().canSubmit}><ctx.ui.Button variant="primary" busy={comfyUiWorkflowSubmitBusy()} disabled={comfyUiWorkflowSubmitBusy() || comfyUiWorkflowBusy()} onClick={() => void submitComfyUiWorkflow()}>Review and approve · submit to ComfyUI</ctx.ui.Button></Show>
+            <Show when={report().canSubmit}><ctx.ui.Button variant="submit" busy={comfyUiWorkflowSubmitBusy()} disabled={comfyUiWorkflowSubmitBusy() || comfyUiWorkflowBusy()} onClick={() => void submitComfyUiWorkflow()}>Review and approve · submit to ComfyUI</ctx.ui.Button></Show>
             <Show when={comfyUiWorkflowPromptId()}><p>ComfyUI prompt ID: {comfyUiWorkflowPromptId()}</p></Show>
           </div>}</Show>
         </div>
