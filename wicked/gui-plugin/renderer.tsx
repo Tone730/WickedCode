@@ -2,6 +2,7 @@ import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-j
 import type { Plugin } from "@opencode/plugin/gui";
 import type { definition } from "./definition";
 import { GAME_MCP_CATALOG } from "../runtime/game-mcp-catalog";
+import { DEVELOPER_TOOL_CATALOG } from "../runtime/tool-catalog";
 import { readProviderModels, type ModelOption } from "./inventory";
 import { AgentRouterRpc } from "./rpc-contract";
 import { OperatorIpc } from "./operator-ipc";
@@ -617,6 +618,22 @@ export function ModelHubPage(props: {
               <ol><For each={integration.setup}>{(step) => <li>{step}</li>}</For></ol>
               <strong>Security</strong>
               <ul><For each={integration.security}>{(note) => <li>{note}</li>}</For></ul>
+            </details>
+          )}</For>
+        </div>
+      </ctx.ui.SettingsSection>
+      <ctx.ui.SettingsSection title="Developer tools and integrations" footer="Catalog entries are recommendations, not proof of installation. Use the install guidance to add tools to the selected environment. Network diagnostics and OSINT tools must be used only in passive mode or against systems you own or are authorized to assess.">
+        <div class="wicked-hub-tool-catalog">
+          <For each={DEVELOPER_TOOL_CATALOG}>{(tool) => (
+            <details class="wicked-hub-tool-card">
+              <summary>
+                <strong>{tool.name}</strong>
+                <span>{tool.category} · {tool.kind}</span>
+              </summary>
+              <p>{tool.purpose}</p>
+              <p><strong>Command:</strong> {tool.command ?? "Library / application / workflow"}</p>
+              <p><strong>Usage:</strong> {tool.safeUse}</p>
+              <p><strong>Setup:</strong> {tool.installHint}</p>
             </details>
           )}</For>
         </div>
