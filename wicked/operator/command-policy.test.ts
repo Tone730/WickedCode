@@ -1,0 +1,35 @@
+import { describe, expect, test } from "bun:test";
+import { evaluateCommand } from "./command-policy";
+
+const base = { cwd: "C:/work/game", workspaceRoot: "C:/work/game", purpose: "inspect source" };
+
+describe("operator command policy", () => {
+  test("allows read-only inspection in workspace without approval", () => {
+    expect(evaluateCommand({ ...base, executable: "git", args: ["status"] })).toMatchObject({ allowed: true, risk: "read", approval: "none" });
+  });
+
+  test("requires approval for build and file mutations", () => {
+    expect(evaluateCommand({ ...base, executable: "bun", args: ["test"] })).toMatchObject({ allowed: true, risk: "build", approval: "per-command" });
+    expect(evaluateCommand({ ...base, executable: "mkdir", args: ["new-folder"] })).toMatchObject({ allowed: true, risk: "write", approval: "per-command" });
+  });
+
+  test("blocks shell wrappers, privileged tools, and unknown executables", () => {
+    for (const executable of ["powershell.exe", "bash", "sudo", "diskpart", "unknown-tool"]) {
+      expect(evaluateCommand({ ...base, executable, args: ["--help"] })).toMatchObject({ allowed: false, approval: "blocked" });
+    }
+  });
+
+  test("blocks traversal, credentials on argv, and destructive commands", () => {
+    expect(evaluateCommand({ ...base, executable: "git", args: ["status", "../outside"] })).toMatchObject({ allowed: false, approval: "blocked" });
+    expect(evaluateCommand({ ...base, executable: "git", args: ["reset", "--hard"] })).toMatchObject({ allowed: false, approval: "blocked" });
+    expect(evaluateCommand({ ...base, executable: "npm", args: ["--token", "secret"] })).toMatchObject({ allowed: false, approval: "blocked" });
+  });
+
+  test("requires approval for remote publishing and deployment", () => {
+    expect(evaluateCommand({ ...base, executable: "git", args: ["push", "origin", "main"] })).toMatchObject({ allowed: true, risk: "network", approval: "per-command" });
+  });
+
+  test("blocks working outside the chosen project", () => {
+    expect(evaluateCommand({ ...base, cwd: "C:/Users/Public" , executable: "git", args: ["status"] })).toMatchObject({ allowed: false, approval: "blocked" });
+  });
+});
