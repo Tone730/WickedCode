@@ -178,6 +178,22 @@ export const AgentRouterRpc = {
       input: OllamaPull,
       output: OllamaPullResult,
     },
+    getRobloxStudioMcp: {
+      input: { type: "object", additionalProperties: false, properties: {} },
+      output: { type: "object", additionalProperties: false, properties: { enabled: { type: "boolean" } }, required: ["enabled"] },
+    },
+    setRobloxStudioMcp: {
+      input: RobloxMcpToggle,
+      output: RobloxMcpResult,
+    },
+    getUnrealMcp: {
+      input: { type: "object", additionalProperties: false, properties: {} },
+      output: { type: "object", additionalProperties: false, properties: { enabled: { type: "boolean" }, port: { type: "integer" } }, required: ["enabled", "port"] },
+    },
+    setUnrealMcp: {
+      input: UnrealMcpToggle,
+      output: UnrealMcpResult,
+    },
   },
   events: {
     ollamaProgress: { schema: OllamaProgress },
