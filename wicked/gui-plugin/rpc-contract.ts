@@ -312,6 +312,10 @@ export const AgentRouterRpc = {
         required: ["saved"],
       },
     },
+    verifyLlamaCppToolCalling: {
+      input: { type: "object", additionalProperties: false, properties: {} },
+      output: { type: "object", additionalProperties: false, properties: { supported: { type: "boolean" }, reason: { type: "string" } }, required: ["supported", "reason"] },
+    },
     connectLlamaCppProvider: {
       input: LlamaCppProviderInput,
       output: LlamaCppProviderResult,
