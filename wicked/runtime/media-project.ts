@@ -109,6 +109,8 @@ export type MediaTimelineClip = {
   fadeInSeconds?: number;
   fadeOutSeconds?: number;
   transitionInSeconds?: number;
+  opacityKeyframes?: readonly MediaAutomationKeyframe[];
+  gainKeyframes?: readonly MediaAutomationKeyframe[];
 };
 export type MediaTimelineTrack = {
   id: string;
@@ -119,6 +121,79 @@ export type MediaTimeline = {
   durationSeconds: number;
   tracks: MediaTimelineTrack[];
 };
+
+export type MediaAutomationKeyframe = { timeSeconds: number; value: number };
+export type MediaAutomationProperty = "opacity" | "gain";
+
+/** Validates clip-relative automation points. Keyframes must be ordered, unique, and bounded. */
+export function validateMediaAutomationKeyframes(
+  keyframes: readonly MediaAutomationKeyframe[],
+  clipDurationSeconds: number,
+  property: MediaAutomationProperty,
+): MediaAutomationKeyframe[] {
+  if (!Number.isFinite(clipDurationSeconds) || clipDurationSeconds <= 0 || keyframes.length > 100) {
+    throw new Error("Automation requires a positive clip duration and at most 100 keyframes.");
+  }
+  let previous = -1;
+  return keyframes.map((point) => {
+    const maxValue = property === "opacity" ? 1 : 2;
+    if (!Number.isFinite(point.timeSeconds) || point.timeSeconds < 0 ||
+        point.timeSeconds > clipDurationSeconds || point.timeSeconds <= previous ||
+        !Number.isFinite(point.value) || point.value < 0 || point.value > maxValue) {
+      throw new Error("Automation keyframes must be strictly ordered within the clip and use valid " + property + " values.");
+    }
+    previous = point.timeSeconds;
+    return { timeSeconds: point.timeSeconds, value: point.value };
+  });
+}
+
+/** Evaluates linearly interpolated clip-relative automation; values hold beyond the first/last keyframe. */
+export function evaluateMediaAutomation(
+  keyframes: readonly MediaAutomationKeyframe[],
+  timeSeconds: number,
+  fallbackValue: number,
+): number {
+  if (!Number.isFinite(timeSeconds) || timeSeconds < 0 || !Number.isFinite(fallbackValue)) {
+    throw new Error("Automation evaluation time and fallback must be finite and non-negative.");
+  }
+  if (keyframes.length === 0) return fallbackValue;
+  if (timeSeconds <= keyframes[0].timeSeconds) return keyframes[0].value;
+  for (let index = 1; index < keyframes.length; index += 1) {
+    const right = keyframes[index];
+    const left = keyframes[index - 1];
+    if (timeSeconds <= right.timeSeconds) {
+      const progress = (timeSeconds - left.timeSeconds) / (right.timeSeconds - left.timeSeconds);
+      return left.value + (right.value - left.value) * progress;
+    }
+  }
+  return keyframes[keyframes.length - 1].value;
+}
+
+/** Returns a detached timeline with one clip's opacity or gain automation replaced. */
+export function setMediaTimelineClipAutomation(
+  durationSeconds: number,
+  tracks: readonly MediaTimelineTrack[],
+  trackId: string,
+  clipId: string,
+  property: MediaAutomationProperty,
+  keyframes: readonly MediaAutomationKeyframe[],
+): MediaTimelineTrack[] {
+  const timeline = createMediaTimeline(durationSeconds, tracks);
+  const track = timeline.tracks.find((item) => item.id === trackId);
+  if (!track) throw new Error("Timeline track was not found.");
+  const clip = track.clips.find((item) => item.id === clipId);
+  if (!clip) throw new Error("Timeline clip was not found.");
+  if ((property === "opacity" && track.kind !== "video") ||
+      (property === "gain" && track.kind !== "audio")) {
+    throw new Error("Opacity automation requires video; gain automation requires audio.");
+  }
+  const validated = validateMediaAutomationKeyframes(keyframes, clip.durationSeconds, property);
+  const updated = track.clips.map((item) => item.id !== clipId ? item : {
+    ...item,
+    ...(property === "opacity" ? { opacityKeyframes: validated } : { gainKeyframes: validated }),
+  });
+  return timeline.tracks.map((item) => item.id === trackId ? { ...item, clips: updated } : item);
+}
 
 /** Validates and normalizes an editable multitrack timeline; it does not render or modify source media. */
 export function createMediaTimeline(durationSeconds: number, tracks: readonly MediaTimelineTrack[]): MediaTimeline {
@@ -154,6 +229,10 @@ export function createMediaTimeline(durationSeconds: number, tracks: readonly Me
         throw new Error("Timeline clip timing or gain is outside the supported range.");
       }
       if (track.kind === "caption" && (clip.gain !== undefined || clip.fadeInSeconds !== undefined || clip.fadeOutSeconds !== undefined || clip.transitionInSeconds !== undefined)) throw new Error("Caption clips cannot have audio gain, fades, or transitions.");
+      if (clip.opacityKeyframes !== undefined && track.kind !== "video") throw new Error("Opacity automation is only supported on video clips.");
+      if (clip.gainKeyframes !== undefined && track.kind !== "audio") throw new Error("Gain automation is only supported on audio clips.");
+      if (clip.opacityKeyframes !== undefined) validateMediaAutomationKeyframes(clip.opacityKeyframes, clip.durationSeconds, "opacity");
+      if (clip.gainKeyframes !== undefined) validateMediaAutomationKeyframes(clip.gainKeyframes, clip.durationSeconds, "gain");
       if (track.kind !== "video" && clip.transitionInSeconds !== undefined) throw new Error("Only video clips can have visual transitions.");
       return { ...clip, source };
     }).sort((a, b) => a.startSeconds - b.startSeconds || a.id.localeCompare(b.id));
