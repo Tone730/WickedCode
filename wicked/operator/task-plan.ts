@@ -9,6 +9,7 @@ export interface TaskStep {
   requiresApproval: boolean;
   dependsOn: string[];
   result?: string;
+  approved?: boolean;
 }
 
 export interface TaskPlan {
