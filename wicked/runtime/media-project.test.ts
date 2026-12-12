@@ -139,6 +139,43 @@ describe("AI media project planner", () => {
 });
 
 
+describe("timeline keyframe automation", () => {
+  test("validates ordered clip-relative opacity and gain keyframes", () => {
+    expect(validateMediaAutomationKeyframes([{ timeSeconds: 0, value: 0 }, { timeSeconds: 2, value: 1 }], 4, "opacity")).toEqual([
+      { timeSeconds: 0, value: 0 }, { timeSeconds: 2, value: 1 },
+    ]);
+    expect(() => validateMediaAutomationKeyframes([{ timeSeconds: 2, value: 1 }, { timeSeconds: 1, value: 0 }], 4, "gain")).toThrow("strictly ordered");
+    expect(() => validateMediaAutomationKeyframes([{ timeSeconds: 1, value: 2.1 }], 4, "gain")).toThrow("valid gain");
+    expect(() => validateMediaAutomationKeyframes([{ timeSeconds: 4.1, value: 1 }], 4, "opacity")).toThrow("within the clip");
+  });
+
+  test("evaluates linear interpolation and holds endpoint values", () => {
+    const points = [{ timeSeconds: 1, value: 0 }, { timeSeconds: 3, value: 1 }];
+    expect(evaluateMediaAutomation(points, 0, 0.5)).toBe(0);
+    expect(evaluateMediaAutomation(points, 2, 0.5)).toBe(0.5);
+    expect(evaluateMediaAutomation(points, 5, 0.5)).toBe(1);
+    expect(evaluateMediaAutomation([], 2, 0.75)).toBe(0.75);
+  });
+
+  test("updates automation on the matching media type without mutating input", () => {
+    const original = [{ id: "video", kind: "video" as const, clips: [{ id: "shot", source: "shot.mp4", startSeconds: 0, sourceOffsetSeconds: 0, durationSeconds: 5 }] }];
+    const updated = setMediaTimelineClipAutomation(10, original, "video", "shot", "opacity", [
+      { timeSeconds: 0, value: 0 }, { timeSeconds: 5, value: 1 },
+    ]);
+    expect(updated[0].clips[0].opacityKeyframes).toHaveLength(2);
+    expect(original[0].clips[0]).not.toHaveProperty("opacityKeyframes");
+    expect(() => setMediaTimelineClipAutomation(10, original, "video", "shot", "gain", [])).toThrow("requires video");
+    expect(() => setMediaTimelineClipAutomation(10, original, "video", "missing", "opacity", [])).toThrow("not found");
+  });
+
+  test("timeline validation rejects automation on incompatible tracks", () => {
+    expect(() => createMediaTimeline(10, [{ id: "audio", kind: "audio", clips: [{
+      id: "a", source: "a.wav", startSeconds: 0, sourceOffsetSeconds: 0, durationSeconds: 5,
+      opacityKeyframes: [{ timeSeconds: 0, value: 1 }],
+    }] }])).toThrow("only supported on video");
+  });
+});
+
 describe("editable media timeline", () => {
   test("normalizes clips into timeline order and retains separate tracks", () => {
     const timeline = createMediaTimeline(45, [
