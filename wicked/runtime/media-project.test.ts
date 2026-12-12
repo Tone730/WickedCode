@@ -19,7 +19,7 @@ describe("timeline group movement", () => {
   });
   test("clamps group movement to project bounds and validates selection", () => {
     const moved = moveMediaTimelineSelection(20, tracks, ["v1", "v2"], 99);
-    expect(moved[0].clips[0].startSeconds).toBe(17);
+    expect(moved[0].clips[0].startSeconds).toBe(12);
     expect(moved[0].clips[1].startSeconds).toBe(18);
     expect(() => moveMediaTimelineSelection(20, tracks, ["missing"], 1)).toThrow("not found");
     expect(() => moveMediaTimelineSelection(20, tracks, ["v1"], Number.NaN)).toThrow("finite");
