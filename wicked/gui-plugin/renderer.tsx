@@ -1,6 +1,7 @@
 import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import type { Plugin } from "@opencode/plugin/gui";
 import type { definition } from "./definition";
+import { GAME_MCP_CATALOG } from "../runtime/game-mcp-catalog";
 import { readProviderModels, type ModelOption } from "./inventory";
 import { AgentRouterRpc } from "./rpc-contract";
 
@@ -362,6 +363,24 @@ export function ModelHubPage(props: {
           <ctx.ui.Button variant="neutral" busy={mcpBusy() === "unreal"} disabled={!!mcpBusy()} onClick={() => void toggleUnrealMcp()}>{unrealMcpEnabled() ? "Disable" : "Enable"}</ctx.ui.Button>
         </div>
         <Show when={mcpMessage()}><p class="wicked-hub-runtime-status">{mcpMessage()}</p></Show>
+      </ctx.ui.SettingsSection>
+      <ctx.ui.SettingsSection title="Game editor MCP catalog" footer="Automatic setup is currently available for Roblox Studio and Unreal/UEFN. Unity CLI and community FiveM integrations remain manual; review their setup and security notes before connecting.">
+        <div class="wicked-hub-game-mcp-catalog">
+          <For each={GAME_MCP_CATALOG}>{(integration) => (
+            <details class="wicked-hub-game-mcp-card">
+              <summary>
+                <strong>{integration.name}</strong>
+                <span>{integration.publisher === "official" ? "Official" : "Community"} · {integration.transport} · {integration.autoConfigure ? "Quick setup" : "Manual setup"}</span>
+              </summary>
+              <p>Platforms: {integration.platforms.join(", ")}</p>
+              <p>Capabilities: {integration.capabilities.join(" · ")}</p>
+              <strong>Setup</strong>
+              <ol><For each={integration.setup}>{(step) => <li>{step}</li>}</For></ol>
+              <strong>Security</strong>
+              <ul><For each={integration.security}>{(note) => <li>{note}</li>}</For></ul>
+            </details>
+          )}</For>
+        </div>
       </ctx.ui.SettingsSection>
       <ctx.ui.SettingsSection title="Agent model assignments" footer="Assignments are persisted by the server plugin. OpenCode's current model-resolve hook only switches within the active provider, so cross-provider assignments are saved but will not route yet. Capability support is not inferred, and tool permissions remain unchanged.">
         <For each={ROLES}>
