@@ -31,7 +31,7 @@ import { GAME_MODEL_CANDIDATES } from "../../runtime/model-profiles";
 import { detectDeveloperTools } from "../../runtime/tool-detection";
 import { createDeveloperToolSetupPlan } from "../../runtime/tool-setup-plan";
 import { createClipBatchPlan, createGifPlan, createShortFormPlan } from "../../runtime/media-pipeline";
-import { createMediaProjectPlan, createMediaTimeline } from "../../runtime/media-project";
+import { createMediaProjectPlan, createMediaTimeline, createMediaTimelineRenderPlan } from "../../runtime/media-project";
 
 const STORAGE_KEY = "agent-model-assignments";
 const ROBLOX_MCP_STORAGE_KEY = "roblox-studio-mcp-enabled";
@@ -680,6 +680,34 @@ export default definePlugin({
             return { content: "Wicked media timeline: " + (error instanceof Error ? error.message : "Could not validate the timeline.") };
           }
         },
+
+      editor.add({
+        name: "wicked_media_timeline_export_plan",
+        description: "Compile a validated multitrack video/audio timeline into a local FFmpeg argv plan. Returns commands for review and separate approval; it does not execute, overwrite, upload, or publish.",
+        input: Schema.Struct({
+          durationSeconds: Schema.Number,
+          outputPath: Schema.String,
+          tracks: Schema.Array(Schema.Struct({
+            id: Schema.String,
+            kind: Schema.Literals(["video", "audio", "caption"]),
+            clips: Schema.Array(Schema.Struct({
+              id: Schema.String,
+              source: Schema.String,
+              startSeconds: Schema.Number,
+              sourceOffsetSeconds: Schema.Number,
+              durationSeconds: Schema.Number,
+              gain: Schema.optional(Schema.Number),
+            })),
+          })),
+        }),
+        execute: async (input) => {
+          try {
+            return { content: JSON.stringify({ status: "approval-required", note: "Review source files, output path, framing, and audio mix before executing this FFmpeg command through Wicked Operator. Caption tracks are not rendered yet.", ...createMediaTimelineRenderPlan(input.durationSeconds, input.tracks, input.outputPath) }) };
+          } catch (error) {
+            return { content: "Wicked media export planner: " + (error instanceof Error ? error.message : "Could not compile the render plan.") };
+          }
+        },
+      });
       });
     });
 
