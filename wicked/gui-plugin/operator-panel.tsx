@@ -86,7 +86,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   };
 
   return (
-    <ctx.ui.SettingsSection title="Wicked Operator" footer="Read-only inspection can run directly. Builds, edits, installs, and network operations show a native approval prompt. Commands run without a shell and are limited to the selected workspace.">
+    <props.ctx.ui.SettingsSection title="Wicked Operator" footer="Read-only inspection can run directly. Builds, edits, installs, and network operations show a native approval prompt. Commands run without a shell and are limited to the selected workspace.">
       <div class="wicked-operator-workspace">
         <div><strong>Workspace</strong><p>{workspace() || "No project selected"}</p></div>
         <ctx.ui.Button variant="neutral" onClick={() => void chooseWorkspace()}>Choose workspace</ctx.ui.Button>
@@ -111,6 +111,6 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
       <Show when={error()}><p class="wicked-operator-error">{error()}</p></Show>
       <Show when={output()}><pre class="wicked-operator-output">{output()}</pre></Show>
       <p class="wicked-operator-note">Unknown file formats can be attached as opaque originals. Archives are not extracted or executed automatically. Full document, image, audio, and video understanding depends on the configured parser/model tools.</p>
-    </ctx.ui.SettingsSection>
+    </props.ctx.ui.SettingsSection>
   );
 };
