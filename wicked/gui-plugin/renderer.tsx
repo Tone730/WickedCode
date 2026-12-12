@@ -50,6 +50,7 @@ type GameModelCandidate = {
 };
 type ToolStatus = { id: string; name: string; category: string; status: "available" | "missing" | "manual"; detectedCommand?: string; note: string };
 type OperatorPolicyMode = "guarded" | "flexible";
+type OperatorAutonomyLevel = "paranoid" | "cautious" | "balanced" | "autonomous";
 type ToolSetupPlan = { toolId: string; toolName: string; platform: "win32" | "darwin" | "linux" | "unknown"; status: "supported" | "manual"; summary: string; commands: Array<{ executable: string; args: string[]; purpose: string; phase: "inspect" | "install" }>; approvalRequired: boolean };
 type McpResult = { enabled: boolean; message?: string };
 type UnrealMcpResult = { enabled: boolean; port: number; message?: string };
@@ -86,6 +87,8 @@ export function ModelHubPage(props: {
   const getRouter = () => ctx.client.rpc(AgentRouterRpc) as unknown as {
     getOperatorPolicyMode(input: Record<string, never>): Promise<{ mode: OperatorPolicyMode }>;
     setOperatorPolicyMode(input: { mode: OperatorPolicyMode }): Promise<{ saved: boolean; mode: OperatorPolicyMode }>;
+    getOperatorAutonomy(input: Record<string, never>): Promise<{ level: OperatorAutonomyLevel }>;
+    setOperatorAutonomy(input: { level: OperatorAutonomyLevel }): Promise<{ saved: boolean; level: OperatorAutonomyLevel }>;
     getAssignments(input: Record<string, never>): Promise<{ assignments: Record<string, Assignment> }>;
     detectDeveloperTools(input: Record<string, never>): Promise<{ tools: ToolStatus[] }>;
     getDeveloperToolSetupPlan(input: { toolId: string }): Promise<ToolSetupPlan>;
@@ -439,6 +442,9 @@ export function ModelHubPage(props: {
   const [operatorPolicyMode, setOperatorPolicyMode] = createSignal<OperatorPolicyMode>("guarded");
   const [operatorPolicyBusy, setOperatorPolicyBusy] = createSignal(false);
   const [operatorPolicyMessage, setOperatorPolicyMessage] = createSignal("");
+  const [operatorAutonomy, setOperatorAutonomy] = createSignal<OperatorAutonomyLevel>("balanced");
+  const [operatorAutonomyBusy, setOperatorAutonomyBusy] = createSignal(false);
+  const [operatorAutonomyMessage, setOperatorAutonomyMessage] = createSignal("");
   const [localLoading, setLocalLoading] = createSignal(false);
   const [pulling, setPulling] = createSignal(false);
   const [pullModel, setPullModel] = createSignal("qwen2.5-coder:7b");
@@ -472,6 +478,7 @@ export function ModelHubPage(props: {
     void refreshInstalledModels();
     void refreshLlamaServerState();
     void syncOperatorPolicyMode();
+    void syncOperatorAutonomy();
     void syncAssignments();
     void syncEditorMcp();
     void refreshComfyUi();
@@ -499,6 +506,31 @@ export function ModelHubPage(props: {
       setOperatorPolicyMessage(cause instanceof Error ? cause.message : "Could not save operator policy.");
     } finally {
       setOperatorPolicyBusy(false);
+    }
+  };
+
+  const syncOperatorAutonomy = async () => {
+    try {
+      const result = await getRouter().getOperatorAutonomy({});
+      setOperatorAutonomy(result.level);
+    } catch (cause) {
+      setOperatorAutonomyMessage(cause instanceof Error ? cause.message : "Could not load autonomy settings.");
+    }
+  };
+
+  const saveOperatorAutonomy = async (level: OperatorAutonomyLevel) => {
+    setOperatorAutonomyBusy(true);
+    setOperatorAutonomyMessage("");
+    try {
+      const result = await getRouter().setOperatorAutonomy({ level });
+      if (result.saved) {
+        setOperatorAutonomy(result.level);
+        setOperatorAutonomyMessage("Saved. New agent tool calls will use this autonomy profile.");
+      }
+    } catch (cause) {
+      setOperatorAutonomyMessage(cause instanceof Error ? cause.message : "Could not save autonomy settings.");
+    } finally {
+      setOperatorAutonomyBusy(false);
     }
   };
 
@@ -1067,6 +1099,26 @@ export function ModelHubPage(props: {
             : "Guarded mode is enabled. Only reviewed executables can run through Wicked Operator. Choose Developer mode to avoid allowlist-only refusals for custom compilers, SDKs, build tools, and project-specific CLIs."}</p>
           <p>Prompt privacy: this command setting evaluates structured tool calls only. It does not monitor, score, or retain your natural-language requests. Chat history and provider data handling are governed by the app and model provider settings.</p>
           <Show when={operatorPolicyMessage()}><span role="status">{operatorPolicyMessage()}</span></Show>
+        </div>
+      </ctx.ui.SettingsSection>
+      <ctx.ui.SettingsSection title="Agent autonomy and custom behavior" footer="These settings reduce unnecessary prompts for reviewed developer checks and customize response style. They never disable hard security blocks or override OpenCode/provider policy.">
+        <div class="wicked-hub-policy">
+          <label for="wicked-operator-autonomy">Autonomy profile</label>
+          <select id="wicked-operator-autonomy" value={operatorAutonomy()} disabled={operatorAutonomyBusy()} onChange={(event) => void saveOperatorAutonomy(event.currentTarget.value as OperatorAutonomyLevel)}>
+            <option value="paranoid">Paranoid — require approval for all build checks</option>
+            <option value="cautious">Cautious — auto-approve TypeScript and ESLint checks</option>
+            <option value="balanced">Balanced — also auto-approve reviewed formatters and static analysis</option>
+            <option value="autonomous">Autonomous — also auto-approve Vitest and Pytest</option>
+          </select>
+          <p>{operatorAutonomy() === "autonomous"
+            ? "Autonomous profile is enabled. Only the reviewed build/check tools listed above can run without a per-command prompt. Package installs, writes, network operations, arbitrary scripts, and destructive actions still require approval or remain blocked."
+            : operatorAutonomy() === "balanced"
+              ? "Balanced profile auto-approves selected compilers, formatters, and static-analysis checks. Test runners, package managers, file mutations, and network tools still require approval."
+              : operatorAutonomy() === "cautious"
+                ? "Cautious profile auto-approves only TypeScript and ESLint checks. Other build tools and all mutations or network operations require approval."
+                : "Paranoid profile keeps per-command approval for all build, write, and network operations."}</p>
+          <p>Custom agent behavior profiles are available as a runtime foundation for initiative, verbosity, response style, and user instructions. They do not grant extra tool permissions or override higher-priority instructions.</p>
+          <Show when={operatorAutonomyMessage()}><span role="status">{operatorAutonomyMessage()}</span></Show>
         </div>
       </ctx.ui.SettingsSection>
       <ctx.ui.SettingsSection title="Model inventory" footer={error() || "Only models reported by the OpenCode server running this plugin are listed. Capability details are not inferred."}>
