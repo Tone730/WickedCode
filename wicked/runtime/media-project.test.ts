@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createMediaProjectPlan } from "./media-project";
+import { createMediaProjectPlan, createMediaTimeline } from "./media-project";
 
 describe("AI media project planner", () => {
   test("creates an editable ElevenLabs-to-FFmpeg production workflow", () => {
@@ -52,5 +52,28 @@ describe("AI media project planner", () => {
     expect(() => createMediaProjectPlan({ title: "Output collision", platform: "tiktok", outputDirectory: "exports/final", durationSeconds: 20, sourceVideo: "exports\\final" })).toThrow("output directory");
     expect(() => createMediaProjectPlan({ title: "Too long", platform: "tiktok", outputDirectory: "out", durationSeconds: 181 })).toThrow("between 1 and 180");
     expect(() => createMediaProjectPlan({ title: "Too many", platform: "tiktok", outputDirectory: "out", durationSeconds: 20, soundEffectPaths: Array.from({ length: 13 }, (_, i) => "sfx/" + i + ".wav") })).toThrow("at most 12");
+  });
+});
+
+
+describe("editable media timeline", () => {
+  test("normalizes clips into timeline order and retains separate tracks", () => {
+    const timeline = createMediaTimeline(45, [
+      { id: "music", kind: "audio", clips: [{ id: "bed", source: "music.wav", startSeconds: 0, sourceOffsetSeconds: 0, durationSeconds: 45, gain: 0.25 }] },
+      { id: "video", kind: "video", clips: [
+        { id: "outro", source: "outro.mp4", startSeconds: 35, sourceOffsetSeconds: 0, durationSeconds: 10 },
+        { id: "intro", source: "intro.mp4", startSeconds: 0, sourceOffsetSeconds: 2, durationSeconds: 8 },
+      ] },
+    ]);
+    expect(timeline.tracks[1].clips.map((clip) => clip.id)).toEqual(["intro", "outro"]);
+    expect(timeline.tracks[0].clips[0].gain).toBe(0.25);
+    expect(timeline.tracks).toHaveLength(2);
+  });
+
+  test("rejects invalid timing, duplicate IDs, invalid gain, and excessive tracks", () => {
+    expect(() => createMediaTimeline(20, [{ id: "v", kind: "video", clips: [{ id: "late", source: "v.mp4", startSeconds: 15, sourceOffsetSeconds: 0, durationSeconds: 10 }] }])).toThrow("timing or gain");
+    expect(() => createMediaTimeline(20, [{ id: "a", kind: "audio", clips: [{ id: "same", source: "a.wav", startSeconds: 0, sourceOffsetSeconds: 0, durationSeconds: 5 }] }, { id: "b", kind: "audio", clips: [{ id: "same", source: "b.wav", startSeconds: 5, sourceOffsetSeconds: 0, durationSeconds: 5 }] }])).toThrow("Clip IDs must be unique");
+    expect(() => createMediaTimeline(20, [{ id: "a", kind: "audio", clips: [{ id: "bad-gain", source: "a.wav", startSeconds: 0, sourceOffsetSeconds: 0, durationSeconds: 5, gain: 3 }] }])).toThrow("timing or gain");
+    expect(() => createMediaTimeline(20, Array.from({ length: 17 }, (_, i) => ({ id: "t" + i, kind: "video" as const, clips: [] })))).toThrow("between 1 and 16");
   });
 });
