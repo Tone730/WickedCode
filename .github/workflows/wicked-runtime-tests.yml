@@ -125,14 +125,17 @@ jobs:
               ].map(async ([name, load]) => [name, await load()]),
             ),
           )
-          const gui = await evaluatePluginBundle(await readFile(fileURLToPath(entries.gui), "utf8"), {
-            process: "window",
-            require: (name) => {
-              const module = modules.get(name)
-              if (module) return module
-              throw new Error("Unsupported GUI bundle module: " + name)
-            },
-          })
+          const code = await readFile(fileURLToPath(entries.gui), "utf8")
+          const requireModule = (name) => {
+            const module = modules.get(name)
+            if (module) return module
+            throw new Error("Unsupported GUI bundle module: " + name)
+          }
+          const rawModule = { exports: {} }
+          new Function("require", "module", "exports", code)(requireModule, rawModule, rawModule.exports)
+          const rawPlugin = rawModule.exports.default ?? rawModule.exports
+          console.log("Wicked GUI raw bundle export:", Object.keys(rawPlugin), "setup:", typeof rawPlugin.setup, "main:", typeof rawPlugin.main)
+          const gui = await evaluatePluginBundle(code, { process: "window", require: requireModule })
           if (typeof gui.setup !== "function") throw new Error("Wicked GUI plugin setup is missing")
           console.log("OpenCode resolved Wicked server and GUI entrypoints and evaluated the GUI bundle through its host module resolver")
           EOF
