@@ -3,39 +3,10 @@ import { Command, SettingsPage, type Plugin } from "@opencode/plugin/gui";
 import type definition from "./index";
 import "./model-hub.css";
 
-type ModelOption = { provider: string; modelId: string };
+import { readProviderModels, type ModelOption } from "./inventory";
+
 type Role = "orchestrator" | "planner" | "coder" | "reviewer" | "debugger" | "researcher" | "tester" | "documentation";
 type Assignment = { primary: ModelOption; fallback?: ModelOption };
-type Assignments = Partial<Record<Role, Assignment>>;
-
-const ROLES: readonly { id: Role; title: string; description: string }[] = [
-  { id: "orchestrator", title: "Orchestrator", description: "Coordinates work and delegates tasks." },
-  { id: "planner", title: "Planner", description: "Breaks requests into implementation steps." },
-  { id: "coder", title: "Coder", description: "Writes and modifies project code." },
-  { id: "reviewer", title: "Reviewer", description: "Reviews changes and identifies risks." },
-  { id: "debugger", title: "Debugger", description: "Investigates failures and regressions." },
-  { id: "researcher", title: "Researcher", description: "Researches APIs, libraries, and technical options." },
-  { id: "tester", title: "Tester", description: "Creates and runs tests." },
-  { id: "documentation", title: "Documentation", description: "Writes and maintains project documentation." },
-];
-
-function readModels(value: unknown): ModelOption[] {
-  const root = value && typeof value === "object" ? value as Record<string, unknown> : {};
-  const source = Array.isArray(root.all) ? root.all : Array.isArray(root.providers) ? root.providers : [];
-  const result: ModelOption[] = [];
-  for (const item of source) {
-    if (!item || typeof item !== "object") continue;
-    const provider = item as Record<string, unknown>;
-    const providerID = typeof provider.id === "string" ? provider.id : typeof provider.providerID === "string" ? provider.providerID : undefined;
-    const models = provider.models && typeof provider.models === "object" ? provider.models as Record<string, unknown> : {};
-    if (!providerID) continue;
-    for (const [modelId, metadata] of Object.entries(models)) {
-      if (metadata && typeof metadata === "object" && (metadata as Record<string, unknown>).status === "disabled") continue;
-      result.push({ provider: providerID, modelId });
-    }
-  }
-  return result.sort((a, b) => a.provider.localeCompare(b.provider) || a.modelId.localeCompare(b.modelId));
-}
 
 function ModelHubPage(props: {
   ctx: Parameters<Plugin.Setup<typeof definition>>[0];
@@ -71,7 +42,7 @@ function ModelHubPage(props: {
       const payload = response && typeof response === "object" && "data" in response
         ? (response as { data: unknown }).data
         : response;
-      setModels(readModels(payload));
+      setModels(readProviderModels(payload));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not load provider inventory.");
     } finally {
