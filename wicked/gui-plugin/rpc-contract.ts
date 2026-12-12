@@ -108,6 +108,23 @@ const OllamaPullResult = {
   required: ["model"],
 } as const;
 
+const GameModelCandidate = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    domain: { type: "string", enum: ["roblox-luau", "fivem"] },
+    repository: { type: "string" },
+    baseModel: { type: "string" },
+    license: { type: "string" },
+    licenseStatus: { type: "string", enum: ["declared", "conflicting", "other"] },
+    quantizations: { type: "array", items: { type: "object", additionalProperties: false, properties: { name: { type: "string" }, approximateSizeGB: { type: "number" } }, required: ["name"] } },
+    hardwareFit12GBVRAM: { type: "string", enum: ["reasonable-candidate", "oversized", "unverified"] },
+    notes: { type: "array", items: { type: "string" } },
+    modelCardUrl: { type: "string" },
+  },
+  required: ["domain", "repository", "baseModel", "license", "licenseStatus", "quantizations", "hardwareFit12GBVRAM", "notes", "modelCardUrl"],
+} as const;
+
 const ModelSearch = {
   type: "object",
   additionalProperties: false,
@@ -212,7 +229,7 @@ export const AgentRouterRpc = {
       input: OllamaPull,
       output: OllamaPullResult,
     },
-    searchHuggingFaceModels: {
+    getGameModelCandidates: {\n      input: { type: "object", additionalProperties: false, properties: {} },\n      output: { type: "object", additionalProperties: false, properties: { candidates: { type: "array", items: GameModelCandidate } }, required: ["candidates"] },\n    },\n    searchHuggingFaceModels: {
       input: ModelSearch,
       output: ModelSearchResult,
     },
