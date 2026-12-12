@@ -77,3 +77,29 @@ describe("editable media timeline", () => {
     expect(() => createMediaTimeline(20, Array.from({ length: 17 }, (_, i) => ({ id: "t" + i, kind: "video" as const, clips: [] })))).toThrow("between 1 and 16");
   });
 });
+
+
+describe("multitrack FFmpeg export planner", () => {
+  test("builds an argv-only vertical render with staggered video and mixed audio", async () => {
+    const { createMediaTimelineRenderPlan } = await import("./media-project");
+    const plan = createMediaTimelineRenderPlan(20, [
+      { id: "video-main", kind: "video", clips: [{ id: "intro", source: "clips/intro.mp4", startSeconds: 0, sourceOffsetSeconds: 1, durationSeconds: 8 }] },
+      { id: "video-overlay", kind: "video", clips: [{ id: "overlay", source: "clips/overlay.mp4", startSeconds: 4, sourceOffsetSeconds: 0, durationSeconds: 5 }] },
+      { id: "audio", kind: "audio", clips: [{ id: "voice", source: "audio/voice.wav", startSeconds: 2, sourceOffsetSeconds: 0, durationSeconds: 10, gain: 0.8 }] },
+    ], "exports/final.mp4");
+    expect(plan.executable).toBe("ffmpeg");
+    expect(plan.args).toContain("clips/intro.mp4");
+    expect(plan.args).toContain("audio/voice.wav");
+    expect(plan.args.join(" ")).toContain("1080:1920");
+    expect(plan.args.join(" ")).toContain("adelay=2000|2000");
+    expect(plan.args.at(-1)).toBe("exports/final.mp4");
+    expect(plan.args).toContain("-n");
+  });
+
+  test("rejects missing video, caption clips, and source overwrite", async () => {
+    const { createMediaTimelineRenderPlan } = await import("./media-project");
+    expect(() => createMediaTimelineRenderPlan(10, [{ id: "audio", kind: "audio", clips: [{ id: "a", source: "a.wav", startSeconds: 0, sourceOffsetSeconds: 0, durationSeconds: 5 }] }], "out.mp4")).toThrow("at least one video");
+    expect(() => createMediaTimelineRenderPlan(10, [{ id: "video", kind: "video", clips: [{ id: "v", source: "v.mp4", startSeconds: 0, sourceOffsetSeconds: 0, durationSeconds: 5 }] }, { id: "captions", kind: "caption", clips: [{ id: "c", source: "captions.srt", startSeconds: 0, sourceOffsetSeconds: 0, durationSeconds: 5 }] }], "out.mp4")).toThrow("Caption-track rendering");
+    expect(() => createMediaTimelineRenderPlan(10, [{ id: "video", kind: "video", clips: [{ id: "v", source: "v.mp4", startSeconds: 0, sourceOffsetSeconds: 0, durationSeconds: 5 }] }], "v.mp4")).toThrow("must differ");
+  });
+});
