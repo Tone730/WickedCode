@@ -354,5 +354,9 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
     },
   });
 
-  return () => {\n    llamaServerProcess?.kill();\n    llamaServerProcess = undefined;\n    provider.dispose();\n  };
+  return () => {
+    llamaServerProcess?.kill();
+    llamaServerProcess = undefined;
+    provider.dispose();
+  };
 };
