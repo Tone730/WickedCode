@@ -49,6 +49,7 @@ type ToolSetupPlan = { toolId: string; toolName: string; platform: "win32" | "da
 type McpResult = { enabled: boolean; message?: string };
 type UnrealMcpResult = { enabled: boolean; port: number; message?: string };
 type ElevenLabsMcpResult = { enabled: boolean; serverUrl?: string; message?: string };
+type ComfyUiDashboard = { available: boolean; message: string; running: number; pending: number; jobs: Array<{ promptId: string; state: "running" | "pending" | "completed" | "failed" | "unknown"; outputs: Array<{ filename: string; mediaKind: "image" | "video" | "animated" | "audio" | "unknown"; viewPath: string }> }> };
 
 export const ROLES: readonly { id: Role; agentId: string; title: string; description: string }[] = [
   { id: "orchestrator", agentId: "general", title: "Orchestrator", description: "Coordinates work and delegates tasks." },
@@ -91,6 +92,7 @@ export function ModelHubPage(props: {
     setRobloxStudioMcp(input: { enabled: boolean }): Promise<McpResult>;
     getUnrealMcp(input: Record<string, never>): Promise<UnrealMcpResult>;
     getElevenLabsMcp(input: Record<string, never>): Promise<ElevenLabsMcpResult>;
+    getComfyUiStatus(input: Record<string, never>): Promise<ComfyUiDashboard>;
     setElevenLabsMcp(input: { enabled: boolean }): Promise<ElevenLabsMcpResult>;
     setUnrealMcp(input: { enabled: boolean; port: number }): Promise<UnrealMcpResult>;
     pullOllama(input: { model: string }, options?: { signal?: AbortSignal }): Promise<{ model: string; digest?: string; totalBytes?: number }>;
@@ -134,6 +136,8 @@ export function ModelHubPage(props: {
   const [robloxMcpEnabled, setRobloxMcpEnabled] = createSignal(false);
   const [unrealMcpEnabled, setUnrealMcpEnabled] = createSignal(false);
   const [elevenLabsMcpEnabled, setElevenLabsMcpEnabled] = createSignal(false);
+  const [comfyUiDashboard, setComfyUiDashboard] = createSignal<ComfyUiDashboard>();
+  const [comfyUiBusy, setComfyUiBusy] = createSignal(false);
   const [mediaTitle, setMediaTitle] = createSignal("New short-form project");
   const [mediaPlatform, setMediaPlatform] = createSignal<"youtube-shorts" | "tiktok">("youtube-shorts");
   const [mediaDuration, setMediaDuration] = createSignal("45");
@@ -254,6 +258,7 @@ export function ModelHubPage(props: {
     void syncOperatorPolicyMode();
     void syncAssignments();
     void syncEditorMcp();
+    void refreshComfyUi();
   });
 
   const syncOperatorPolicyMode = async () => {
@@ -287,6 +292,18 @@ export function ModelHubPage(props: {
       saved.set(document.assignments as typeof saved.value);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not load saved agent assignments.");
+    }
+  };
+
+  const refreshComfyUi = async () => {
+    if (comfyUiBusy()) return;
+    setComfyUiBusy(true);
+    try {
+      setComfyUiDashboard(await getRouter().getComfyUiStatus({}));
+    } catch (cause) {
+      setComfyUiDashboard({ available: false, message: cause instanceof Error ? cause.message : "Could not read local ComfyUI status.", running: 0, pending: 0, jobs: [] });
+    } finally {
+      setComfyUiBusy(false);
     }
   };
 
@@ -791,6 +808,22 @@ export function ModelHubPage(props: {
         </div>
         <Show when={mcpMessage()}><p class="wicked-hub-runtime-status">{mcpMessage()}</p></Show>
         <p class="wicked-hub-runtime-status">Official endpoint: https://api.elevenlabs.io/v1/mcp · Access is scoped to your ElevenLabs workspace and can be revoked there.</p>
+      </ctx.ui.SettingsSection>
+      <ctx.ui.SettingsSection title="ComfyUI · local image and video generation" footer="Read-only connection to the local ComfyUI service at 127.0.0.1:8188. Workflow submission remains a separate approval-gated action.">
+        <div class="wicked-hub-mcp-row">
+          <div>
+            <strong>{comfyUiDashboard()?.available ? "ComfyUI connected" : "ComfyUI not connected"}</strong>
+            <p>{comfyUiDashboard()?.message ?? "Checking local ComfyUI…"}</p>
+            <p>{comfyUiDashboard()?.running ?? 0} running · {comfyUiDashboard()?.pending ?? 0} queued</p>
+          </div>
+          <ctx.ui.Button variant="neutral" busy={comfyUiBusy()} disabled={comfyUiBusy()} onClick={() => void refreshComfyUi()}>Refresh status</ctx.ui.Button>
+        </div>
+        <Show when={(comfyUiDashboard()?.jobs.length ?? 0) > 0}>
+          <div class="wicked-media-options"><For each={comfyUiDashboard()?.jobs ?? []}>{(job) => <div class="wicked-media-track">
+            <div class="wicked-media-output-heading"><strong>{job.state.toUpperCase()}</strong><span>{job.promptId}</span></div>
+            <Show when={job.outputs.length > 0}><p class="wicked-hub-runtime-status">{job.outputs.map((asset) => asset.mediaKind.toUpperCase() + " · " + asset.filename).join(" · ")}</p></Show>
+          </div>}</For></div>
+        </Show>
       </ctx.ui.SettingsSection>
       <ctx.ui.SettingsSection title="Media Studio · short-form production" footer="This workspace builds a reviewable project plan only. It does not call ElevenLabs, render files, upload, or publish. Generated assets and FFmpeg renders remain separate approval-gated actions.">
         <div class="wicked-media-studio">
