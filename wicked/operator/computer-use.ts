@@ -8,12 +8,21 @@ export type DesktopAction =
   | { kind: "scroll"; x: number; y: number; deltaX: number; deltaY: number }
   | { kind: "open-url"; url: string }
   | { kind: "launch-app"; appId: string }
+  | { kind: "submit"; target: string }
+  | { kind: "delete"; target: string }
+  | { kind: "purchase"; target: string }
+  | { kind: "publish"; target: string }
+  | { kind: "send-message"; target: string }
+  | { kind: "account-change"; target: string }
   | { kind: "emergency-stop" };
+
+type PerformAction = Exclude<DesktopAction, { kind: "screenshot" | "accessibility-tree" | "emergency-stop" }>;
 
 export interface ComputerUseHost {
   captureScreen(): Promise<unknown>;
   accessibilityTree(): Promise<unknown>;
-  classify(action: Exclude<DesktopAction, { kind: "screenshot" | "accessibility-tree" | "emergency-stop" }>): Promise<{ requiresConfirmation: boolean; reason?: string }>;\n  perform(action: Exclude<DesktopAction, { kind: "screenshot" | "accessibility-tree" | "emergency-stop" }>): Promise<unknown>;
+  classify(action: PerformAction): Promise<{ requiresConfirmation: boolean; reason?: string }>;
+  perform(action: PerformAction): Promise<unknown>;
   stop(): Promise<void>;
 }
 
@@ -76,9 +85,12 @@ export function createComputerUseController(host: ComputerUseHost, permissions: 
       if (["click", "type-text", "press-keys", "scroll"].includes(action.kind) && !inputControl) {
         return { status: "denied", reason: "Input-control permission is missing." };
       }
-      if (EXTERNAL_ACTIONS.has(action.kind)) {
-        if (!externalActions) return { status: "denied", reason: "External application permission is missing." };
-        if (!await permissions.confirmExternalAction(action)) return { status: "denied", reason: "User declined the external action." };
+      const classification = await host.classify(action);
+      if (EXTERNAL_ACTIONS.has(action.kind) || classification.requiresConfirmation) {
+        if (!externalActions) return { status: "denied", reason: "External-action permission is missing for this sensitive control." };
+        if (!await permissions.confirmExternalAction(action)) {
+          return { status: "denied", reason: classification.reason ?? "User declined the sensitive desktop action." };
+        }
       }
       if (action.kind === "open-url") {
         try {
