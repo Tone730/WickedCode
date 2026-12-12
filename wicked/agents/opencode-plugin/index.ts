@@ -31,7 +31,7 @@ import { GAME_MODEL_CANDIDATES } from "../../runtime/model-profiles";
 import { detectDeveloperTools } from "../../runtime/tool-detection";
 import { createDeveloperToolSetupPlan } from "../../runtime/tool-setup-plan";
 import { createClipBatchPlan, createGifPlan, createShortFormPlan } from "../../runtime/media-pipeline";
-import { createMediaProjectPlan, createMediaTimeline, createMediaTimelineRenderPlan, createMediaQualityCheckPlan } from "../../runtime/media-project";
+import { createMediaProjectPlan, createMediaTimeline, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, parseMediaQualityReport } from "../../runtime/media-project";
 
 const STORAGE_KEY = "agent-model-assignments";
 const ROBLOX_MCP_STORAGE_KEY = "roblox-studio-mcp-enabled";
@@ -690,6 +690,18 @@ export default definePlugin({
             return { content: JSON.stringify({ status: "approval-required", ...createMediaQualityCheckPlan(input.inputPath) }) };
           } catch (error) {
             return { content: "Wicked media quality check: " + (error instanceof Error ? error.message : "Could not compile the inspection plan.") };
+          }
+        },
+      });
+      editor.add({
+        name: "wicked_media_quality_report",
+        description: "Parse pasted FFprobe JSON into a structured media quality report. Does not execute processes or access files.",
+        input: Schema.Struct({ ffprobeJson: Schema.String }),
+        execute: async (input) => {
+          try {
+            return { content: JSON.stringify({ status: "report-ready", ...parseMediaQualityReport(input.ffprobeJson) }) };
+          } catch (error) {
+            return { content: "Wicked media quality report: " + (error instanceof Error ? error.message : "Could not parse FFprobe output.") };
           }
         },
       });
