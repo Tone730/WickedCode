@@ -152,6 +152,21 @@ export async function resolveHuggingFaceArtifact(
   } else if (response.status !== 200 && response.status !== 206) {
     throw new Error("Hugging Face artifact resolution failed with HTTP " + response.status + ".");
   }
+  const responseRevision = response.headers.get("x-repo-commit");
+  if (responseRevision && responseRevision.toLowerCase() !== candidate.revision) {
+    throw new Error("Hugging Face download redirect revision did not match the pinned model revision.");
+  }
+  const linkedEtag = response.headers.get("x-linked-etag");
+  if (linkedEtag) {
+    const normalizedEtag = linkedEtag.trim().replace(/^"|"$/g, "").replace(/^sha256:/i, "");
+    if (normalizedEtag.toLowerCase() !== candidate.sha256) {
+      throw new Error("Hugging Face download redirect SHA-256 did not match repository metadata.");
+    }
+  }
+  const linkedSize = response.headers.get("x-linked-size");
+  if (linkedSize && (!/^\\d+$/.test(linkedSize) || Number(linkedSize) !== candidate.sizeBytes)) {
+    throw new Error("Hugging Face download redirect size did not match repository metadata.");
+  }
   await response.body?.cancel().catch(() => undefined);
 
   const parsed = new URL(downloadUrl);
