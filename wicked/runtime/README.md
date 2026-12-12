@@ -4,6 +4,7 @@ This directory contains Wicked Code-owned runtime planning and model-management 
 
 ## Current modules
 
+- `agent-behavior.ts`: validated user-editable response profiles for initiative, verbosity, style, and custom instructions. Preferences are explicitly lower-priority user configuration and cannot grant tools or override host/system policy.
 - `agent-observation-store.ts`: host-storage-injected, namespaced per-session observation persistence with version validation, serialized writes, bounded sessions, duplicate-ID protection, and explicit delete/clear operations. Storage encryption and lifecycle remain host responsibilities.
 - `agent-observation-prompts.ts`: provider-neutral Observer/Reflector prompt builders and bounded output parsing. Conversation excerpts are explicitly marked as untrusted data; prompts preserve user assertions, decisions, blockers, and test outcomes. The host still owns model calls, cancellation, and persistence.
 - `agent-observations.ts`: Ollie-inspired observational-memory primitives for long-running sessions: validated observation records, priority-aware context budgeting, user-assertion preservation, background-buffer threshold planning, and safe historical-context formatting. Model execution and persistence remain host-injected; the helpers never call a model or silently discard user goals.
