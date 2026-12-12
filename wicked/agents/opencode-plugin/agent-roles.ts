@@ -38,7 +38,6 @@ export function resolveWickedWorkMode(value: unknown): WickedWorkModeProfile | u
   return WICKED_WORK_MODES[value as WickedWorkMode];
 }
 
-import type { AgentRole } from "../model-assignment";
 
 export const DEFAULT_AGENT_ROLES = {
   build: "coder",
