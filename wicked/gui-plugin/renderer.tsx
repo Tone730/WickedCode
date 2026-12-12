@@ -5,7 +5,7 @@ import { GAME_MCP_CATALOG } from "../runtime/game-mcp-catalog";
 import { DEVELOPER_TOOL_CATALOG } from "../runtime/tool-catalog";
 import { readProviderModels, type ModelOption } from "./inventory";
 import { AgentRouterRpc } from "./rpc-contract";
-import { createMediaProjectPlan, createMediaTimeline, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, type MediaTimelineTrack, type MediaTrackKind } from "../runtime/media-project";
+import { createMediaProjectPlan, createMediaTimeline, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, snapMediaTimelineClipStart, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, type MediaTimelineTrack, type MediaTrackKind } from "../runtime/media-project";
 import { createAudioWaveformPlan } from "../runtime/media-pipeline";
 import { OperatorIpc } from "./operator-ipc";
 import { listComfyUiWorkflowEditableInputs, listComfyUiWorkflowModelInputs, updateComfyUiWorkflowInput, updateComfyUiWorkflowModelInput } from "../runtime/comfyui-workflow";
@@ -229,6 +229,7 @@ export function ModelHubPage(props: {
     { id: "captions-1", kind: "caption", clips: [] },
   ]);
   const [mediaTimelineZoom, setMediaTimelineZoom] = createSignal(1);
+  const [mediaSnapEnabled, setMediaSnapEnabled] = createSignal(true);
   const [mediaTimelineMessage, setMediaTimelineMessage] = createSignal("");
   const [mediaPlayhead, setMediaPlayhead] = createSignal(0);
   const [mediaPreviewPlaying, setMediaPreviewPlaying] = createSignal(false);
@@ -362,8 +363,13 @@ export function ModelHubPage(props: {
   };
   const updateMediaClip = (trackId: string, clipId: string, field: "source" | "startSeconds" | "sourceOffsetSeconds" | "durationSeconds" | "gain" | "fadeInSeconds" | "fadeOutSeconds" | "transitionInSeconds", value: string) => {
     setMediaTracks((tracks) => tracks.map((track) => track.id !== trackId ? track : {
-      ...track, clips: track.clips.map((clip) => clip.id !== clipId ? clip : {
-        ...clip, [field]: field === "source" ? value : value.trim() === "" ? Number.NaN : Number(value),
+      ...track, clips: track.clips.map((clip) => {
+        if (clip.id !== clipId) return clip;
+        let nextValue: string | number = field === "source" ? value : value.trim() === "" ? Number.NaN : Number(value);
+        if (field === "startSeconds" && mediaSnapEnabled() && typeof nextValue === "number" && Number.isFinite(nextValue)) {
+          nextValue = snapMediaTimelineClipStart(Number(mediaDuration()), tracks, trackId, clipId, nextValue, { playheadSeconds: mediaPlayhead() });
+        }
+        return { ...clip, [field]: nextValue };
       }),
     }));
   };
@@ -1359,6 +1365,7 @@ export function ModelHubPage(props: {
                 <button type="button" onClick={() => addMediaTrack("audio")}>+ Audio track</button>
                 <button type="button" onClick={() => addMediaTrack("caption")}>+ Caption track</button>
               </div>
+              <label class="wicked-media-snap"><input type="checkbox" checked={mediaSnapEnabled()} onChange={(event) => setMediaSnapEnabled(event.currentTarget.checked)} /> Snap clip starts to 0.1s grid, nearby clip edges, and playhead</label>
               <label class="wicked-media-zoom">Timeline zoom · {mediaTimelineZoom().toFixed(2)}×<input aria-label="Timeline zoom" type="range" min="1" max="4" step="0.25" value={mediaTimelineZoom()} onInput={(event) => setMediaTimelineZoom(Number(event.currentTarget.value))} /></label>
               <div class="wicked-media-visual-scroll"><div class="wicked-media-visual" aria-label="Timeline clip overview" style={{ width: (mediaTimelineZoom() * 100) + "%", "min-width": "100%" }}>
                 <div class="wicked-media-visual-ruler"><span>0s</span><span>{Math.round(Number(mediaDuration()) / 4)}s</span><span>{Math.round(Number(mediaDuration()) / 2)}s</span><span>{Math.round(Number(mediaDuration()) * 3 / 4)}s</span><span>{mediaDuration()}s</span></div>
