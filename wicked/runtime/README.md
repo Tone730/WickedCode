@@ -27,7 +27,9 @@ This directory contains Wicked Code-owned runtime planning and model-management 
 - `../agents/model-hub-view.ts`: creates a UI-ready projection with searchable/provider-filtered candidates, role cards, readiness counts, and explicit unknown/disabled capability labels.
 - `../agents/model-hub-actions.ts`: prepares validated primary/fallback selection changes from the latest enabled inventory and preserves role generation settings.
 - `../gui-plugin/`: OpenCode GUI SDK plugin that contributes a SettingsPage, queries the authenticated server provider inventory, and calls the server plugin through `rpc-contract.ts`; its durable GUI store is only a display cache.
-- `../agents/opencode-plugin/`: OpenCode server plugin for live session routing; `assignment-rpc.ts` validates and persists Model Hub state in OpenCode plugin storage, and the route hooks read that state. The plugin still requires explicit `agentRoles` options.
+- `../agents/opencode-plugin/`: OpenCode server plugin for live session routing; `assignment-rpc.ts` validates and persists Model Hub state in OpenCode plugin storage, and the route hooks read that state. `agent-roles.ts` maps the pinned OpenCode built-ins plus the four shipped Wicked profiles by exact ID; custom mappings can override defaults.
+- `../plugin/agents/`: reviewer, debugger, tester, and documentation profiles, installed into the OpenCode global or project agent discovery directory.
+- `../../scripts/install-windows.ps1` and `uninstall-windows.ps1`: install/remove the server + GUI plugin and Wicked profiles in the user's OpenCode config directory without rewriting existing settings.
 
 ## Download safety contract
 
@@ -45,9 +47,9 @@ The 12 GB VRAM / 16 GB RAM target receives conservative starter limits. These ar
 
 ## Next integration steps
 
-1. Install the built Wicked plugin package into the Wicked Code desktop distribution and include the explicit agent-role configuration.
+1. Run the Windows installer against a real OpenCode config directory and confirm the desktop sidecar discovers the plugin and four custom agents.
 2. Run a desktop integration test: open Model Hub, assign a primary/fallback, restart the app, and verify the saved assignment remains.
-3. Run a live session test confirming a mapped agent selects the configured model when it is available and tool-capable.
+3. Run a live session test confirming each mapped agent selects the configured model when it is available and tool-capable.
 4. Design a provider-switching adapter for roles whose assigned model belongs to a different provider; the pinned `experimental.model.resolve` hook currently limits switching to the active provider.
 5. Add provider catalog resolvers that supply trusted artifact descriptors and verified license/revision metadata.
 6. Add LM Studio integration only against a documented, version-verified API; keep manual import as a fallback.
