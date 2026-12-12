@@ -63,7 +63,7 @@ async function fetchTrustedArtifact(
  *
  * Security properties:
  * - URL must pass the trusted exact-host descriptor validation.
- * - redirects are rejected so the request cannot escape the host allowlist.
+ * - redirects are followed manually, capped, and checked against the global trusted-host registry at every hop.
  * - the filename is derived from a hash, never from an external model ID.
  * - bytes are streamed to a unique .part file and verified before publication.
  * - hard-link publication is atomic and fails rather than overwriting an install.
