@@ -25,7 +25,7 @@ Users can switch modes at any time. The UI now distinguishes prompt handling fro
 
 The reviewed command catalog includes common web and frontend workflows (Playwright, Vite, Vitest, TypeScript, ESLint, Prettier, Biome, Lighthouse, Storybook), Rust and Python workflows (Cargo, rustc, rustup, uv, Ruff, mypy, Pyright, pytest, Poetry, PDM), media tools (FFmpeg, ffprobe, ImageMagick, Inkscape, Blender), and terminal art tools (FIGlet, TOIlet, Chafa, viu). DNS, passive OSINT, and ISP diagnostics include dig, drill, host, nslookup, WHOIS, MTR, traceroute, iperf3, Speedtest, Subfinder, and passive Amass.
 
-Builds, test runners, installs, media processing, and network diagnostics require OpenCode's native per-command approval. Amass active/brute-force flags are blocked; active scans are not included in the reviewed command set. Tool availability is not assumed: commands still need to be installed in the user's environment.
+Builds, test runners, installs, media processing, and network diagnostics require OpenCode's native per-command approval. In Developer mode, project script/module execution through Node or Python and package-manager execution/scaffolding/linking/publishing commands can also be attempted with native approval; inline interpreter code, stdin execution, and package-manager login/configuration commands remain unavailable through this tool. Amass active/brute-force flags are blocked; active scans are not included in the reviewed command set. Tool availability is not assumed: commands still need to be installed in the user's environment.
 
 ## Host integration still required
 
