@@ -53,3 +53,10 @@ jobs:
           mkdir -p packages/gui-plugins/src/wicked-model-hub
           cp ../../wicked/gui-plugin/* packages/gui-plugins/src/wicked-model-hub/
           bun run --cwd packages/gui-plugins typecheck
+
+      - name: Build installable Wicked Code plugin bundles
+        shell: bash
+        run: |
+          bun run ../../wicked/plugin/build.ts
+          test -s ../../wicked/plugin/dist/server.js
+          test -s ../../wicked/plugin/dist/gui-experimental.js
