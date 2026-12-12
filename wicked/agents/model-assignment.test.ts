@@ -33,6 +33,12 @@ describe("agent model assignments", () => {
     expect(resolveAgentModel("coder", assignments, () => false)).toBeUndefined()
   })
 
+  test("accepts provider IDs exposed by OpenCode beyond the built-in aliases", () => {
+    expect(validateAgentAssignments({
+      coder: { primary: { provider: "google-vertex", modelId: "gemini-code" } },
+    })).toEqual([])
+  })
+
   test("validates generation settings and model references", () => {
     expect(validateAgentAssignments(assignments)).toEqual([])
     expect(validateAgentAssignments({
