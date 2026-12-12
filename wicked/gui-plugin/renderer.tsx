@@ -378,6 +378,7 @@ export function ModelHubPage(props: {
   };
   const removeMediaClip = (trackId: string, clipId: string) => {
     setMediaTracks((tracks) => tracks.map((track) => track.id !== trackId ? track : { ...track, clips: track.clips.filter((clip) => clip.id !== clipId) }));
+    setMediaSelectedClipIds((ids) => ids.filter((id) => id !== clipId));
   };
   const toggleMediaClipSelection = (clipId: string, selected: boolean) => setMediaSelectedClipIds((ids) => selected ? [...new Set([...ids, clipId])] : ids.filter((id) => id !== clipId));
   const moveSelectedMediaClips = (deltaSeconds: number) => {
@@ -392,7 +393,11 @@ export function ModelHubPage(props: {
     setMediaSelectedClipIds([]);
     setMediaTimelineMessage("Selected clips removed from the timeline.");
   };
-  const removeMediaTrack = (trackId: string) => setMediaTracks((tracks) => tracks.length <= 1 ? tracks : tracks.filter((track) => track.id !== trackId));
+  const removeMediaTrack = (trackId: string) => {
+    const removedIds = new Set(mediaTracks().find((track) => track.id === trackId)?.clips.map((clip) => clip.id) ?? []);
+    setMediaTracks((tracks) => tracks.length <= 1 ? tracks : tracks.filter((track) => track.id !== trackId));
+    setMediaSelectedClipIds((ids) => ids.filter((id) => !removedIds.has(id)));
+  };
   const [unrealMcpPort, setUnrealMcpPort] = createSignal("8000");
   const [mcpBusy, setMcpBusy] = createSignal("");
   const [mcpMessage, setMcpMessage] = createSignal("");
