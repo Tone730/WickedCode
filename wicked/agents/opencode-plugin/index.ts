@@ -19,6 +19,7 @@ function definePlugin<T extends OpenCodePlugin.Plugin>(plugin: T): T {
   return plugin;
 }
 import { evaluateCommand, type CommandRequest } from "../../operator/command-policy";
+import { searchHuggingFaceModels as searchHuggingFaceModelCatalog } from "../../runtime/model-discovery";
 
 const STORAGE_KEY = "agent-model-assignments";
 const ROBLOX_MCP_STORAGE_KEY = "roblox-studio-mcp-enabled";
@@ -147,6 +148,10 @@ export default definePlugin({
             })),
           })),
         };
+      },
+      searchHuggingFaceModels: async (input: unknown, context) => {
+        const value = input as { query: string; limit?: number };
+        return { candidates: await searchHuggingFaceModelCatalog(value.query, { limit: value.limit, signal: context.signal }) };
       },
       getRobloxStudioMcp: async () => ({ enabled: await ctx.storage.get(ROBLOX_MCP_STORAGE_KEY) === true }),
       setRobloxStudioMcp: async (input: unknown) => configureRobloxStudioMcp((input as { enabled: boolean }).enabled),
