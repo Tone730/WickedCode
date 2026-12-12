@@ -49,14 +49,19 @@ export function detectDeveloperTools(options: ToolDetectionOptions = {}): ToolDe
   }
 
   return DEVELOPER_TOOL_CATALOG.map((tool) => {
-    const command = tool.command?.trim().split(/\s+/)[0];
+    const commandParts = tool.command?.trim().split(/\s+/).filter(Boolean) ?? [];
+    const command = commandParts[0];
     if (!command) {
       return {
         id: tool.id, name: tool.name, category: tool.category, status: "manual",
         note: "Library or GUI application; verify through its project installer or application manager.",
       };
     }
-    const detected = resolveCommand(command);
+    if (commandParts.length > 1) {
+      return { id: tool.id, name: tool.name, category: tool.category, status: "manual", note: `The command requires subcommand verification (${tool.command}); only executable presence is checked automatically.` };
+    }
+    const platformCommands = tool.id === "traceroute" && platform === "win32" ? ["tracert"] : [command];
+    const detected = platformCommands.map(resolveCommand).find(Boolean);
     return detected
       ? { id: tool.id, name: tool.name, category: tool.category, status: "available", detectedCommand: detected, note: "Executable found on PATH; version and runtime compatibility have not yet been verified." }
       : { id: tool.id, name: tool.name, category: tool.category, status: "missing", note: "Executable was not found on PATH. It may still be installed outside PATH." };
