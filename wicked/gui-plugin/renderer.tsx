@@ -821,7 +821,7 @@ export function ModelHubPage(props: {
         <Show when={(comfyUiDashboard()?.jobs.length ?? 0) > 0}>
           <div class="wicked-media-options"><For each={comfyUiDashboard()?.jobs ?? []}>{(job) => <div class="wicked-media-track">
             <div class="wicked-media-output-heading"><strong>{job.state.toUpperCase()}</strong><span>{job.promptId}</span></div>
-            <Show when={job.outputs.length > 0}><p class="wicked-hub-runtime-status">{job.outputs.map((asset) => asset.mediaKind.toUpperCase() + " · " + asset.filename).join(" · ")}</p></Show>
+            <Show when={job.outputs.length > 0}><div class="wicked-media-options"><For each={job.outputs}>{(asset) => <a href={"http://127.0.0.1:8188" + asset.viewPath} target="_blank" rel="noopener noreferrer">{asset.mediaKind.toUpperCase()} · {asset.filename}</a>}</For></div></Show>
           </div>}</For></div>
         </Show>
       </ctx.ui.SettingsSection>
