@@ -150,3 +150,12 @@ The agent runtime includes a storage- and filesystem-agnostic resolver for works
 ## Parallel agent scheduling
 
 Multi-agent dispatch plans can be converted into deterministic execution waves with `scheduleMultiAgentTasks`. The scheduler validates task IDs, role/stage values, dependency references, duplicate dependencies, cycles, and a bounded concurrency limit (1–8). Independent specialists can share a wave; review and validation tasks wait until their declared dependencies complete. This is a scheduling primitive, not an agent launcher: the host must still preflight model availability/capabilities and enforce native tool permissions before running each task.
+
+
+## Agent loop detection
+
+`AgentLoopGuard` tracks bounded fingerprints of tool name and arguments without retaining full tool outputs. It warns when an identical call repeats, stops persistent repetition, stops repeated identical error codes, and enforces a per-turn total call budget. Fingerprinting sorts object keys so equivalent argument objects match regardless of insertion order. Limits and history are bounded; callers can reset the guard between turns. The guard is a runtime primitive and must be wired into the live agent/tool execution loop by the host before it can interrupt real sessions.
+
+## Custom specialist agents
+
+`validateCustomAgentProfile` validates user-defined specialist profiles with a stable name, description, primary/subagent mode, optional model preference, temperature, bounded iteration budget, prompt, and per-tool permission rules. Permission resolution defaults to `ask`, disabled profiles resolve to `deny`, and resource-specific rules can narrow access. These profiles are declarative configuration only: they do not grant tools or override the host's native permission engine. User-authored prompts must be treated as lower-priority project/user instructions.
