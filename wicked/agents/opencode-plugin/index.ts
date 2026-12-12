@@ -37,6 +37,7 @@ import { parseComfyUiHistory, parseComfyUiQueue } from "../../runtime/comfyui-jo
 import { parseComfyUiModelCatalog } from "../../runtime/comfyui-models";
 import { discoverProjectInstructions } from "../../runtime/project-instructions";
 import { AgentLoopGuard } from "../agent-loop-guard";
+import { createCustomAgentRegistry } from "../../runtime/custom-agent-registry";
 import { inspectComfyUiWorkflow, parseComfyUiWorkflow } from "../../runtime/comfyui-workflow";
 
 
@@ -56,6 +57,7 @@ const LLAMACPP_PROVIDER_CONFIG_KEY = "llamacpp-provider-config";
 const LLAMACPP_PROVIDER_ID = "wicked-llamacpp";
 const OPERATOR_POLICY_MODE_KEY = "operator-policy-mode";
 const OPERATOR_AUTONOMY_KEY = "operator-autonomy-level";
+const CUSTOM_AGENT_STORAGE_KEY = "custom-agent-profiles";
 type OperatorPolicyMode = "guarded" | "flexible";
 type OperatorAutonomyLevel = "paranoid" | "cautious" | "balanced" | "autonomous";
 type RouterOptions = Pick<OpenCodeAgentRoutingConfig, "agentRoles">;
@@ -97,6 +99,12 @@ export default definePlugin({
       load: () => ctx.storage.get(STORAGE_KEY),
       save: async (value) => ctx.storage.set(STORAGE_KEY, JSON.parse(JSON.stringify(value))),
     });
+    const customAgentRegistry = createCustomAgentRegistry(
+      (await ctx.storage.get(CUSTOM_AGENT_STORAGE_KEY) as unknown[] | undefined) ?? [],
+    );
+    const persistCustomAgents = async () => {
+      await ctx.storage.set(CUSTOM_AGENT_STORAGE_KEY, customAgentRegistry.list({ includeDisabled: true }));
+    };
     let robloxMcpRegistration: { dispose(): Promise<void> } | undefined;
     const configureRobloxStudioMcp = async (enabled: boolean) => {
       if (!enabled) {
@@ -255,6 +263,43 @@ export default definePlugin({
         return { saved: true, level };
       },
       getAssignments: async () => ({ assignments: assignmentState.read() }),
+      listCustomAgents: async (input: unknown) => {
+        const value = input as { mode?: unknown; includeDisabled?: unknown };
+        if (value?.mode !== undefined && !["primary", "subagent", "all"].includes(String(value.mode))) {
+          throw new Error("Custom agent mode is invalid.");
+        }
+        if (value?.includeDisabled !== undefined && typeof value.includeDisabled !== "boolean") {
+          throw new Error("includeDisabled must be boolean.");
+        }
+        return { agents: customAgentRegistry.list({
+          ...(value.mode ? { mode: value.mode as "primary" | "subagent" | "all" } : {}),
+          includeDisabled: value.includeDisabled === true,
+        }) };
+      },
+      saveCustomAgent: async (input: unknown) => {
+        const value = input as { profile?: unknown };
+        const profile = customAgentRegistry.save(value?.profile);
+        await persistCustomAgents();
+        return { saved: true, profile };
+      },
+      removeCustomAgent: async (input: unknown) => {
+        const value = input as { name?: unknown };
+        if (typeof value?.name !== "string" || !/^[a-z0-9][a-z0-9_-]{0,47}$/.test(value.name)) {
+          throw new Error("Custom agent name is invalid.");
+        }
+        const removed = customAgentRegistry.remove(value.name);
+        if (removed) await persistCustomAgents();
+        return { removed };
+      },
+      setCustomAgentDisabled: async (input: unknown) => {
+        const value = input as { name?: unknown; disabled?: unknown };
+        if (typeof value?.name !== "string" || typeof value.disabled !== "boolean") {
+          throw new Error("Custom agent name and disabled state are required.");
+        }
+        const profile = customAgentRegistry.setDisabled(value.name, value.disabled);
+        await persistCustomAgents();
+        return { saved: true, profile };
+      },
       detectDeveloperTools: async () => ({ tools: detectDeveloperTools() }),
       getDeveloperToolSetupPlan: async (input: unknown) => {
         const value = input as { toolId?: unknown };
