@@ -278,7 +278,7 @@ export function ModelHubPage(props: {
     try {
       const files = await operator.listInstalledModels({ signal: ctx.signal });
       setInstalledModels([...files]);
-      if (!selectedGguf() && files.length) setSelectedGguf(files[0].id);
+      if (!files.some((file) => file.id === selectedGguf())) setSelectedGguf(files[0]?.id ?? "");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not list installed GGUF models.");
     }
