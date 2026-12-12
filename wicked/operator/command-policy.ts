@@ -95,8 +95,8 @@ function approved(
   if (override === "none" && risk === "build" && EXPLICIT_AUTO_APPROVAL_TOOLS.has(executable)) {
     return { allowed: true, risk, approval: "none", reason: reason + " Explicit per-tool auto-approval is enabled." };
   }
-  if (request.autonomy === "autonomous" && risk === "build" && AUTONOMOUS_BUILD_TOOLS.has(executable)) {
-    return { allowed: true, risk, approval: "none", reason: reason + " Autonomous profile auto-approves this reviewed build/check tool." };
+  if (request.autonomy && risk === "build" && TOOL_AUTO_APPROVAL[request.autonomy].has(executable)) {
+    return { allowed: true, risk, approval: "none", reason: reason + " The " + request.autonomy + " profile auto-approves this reviewed build/check tool." };
   }
   return { allowed: true, risk, approval: "per-command", reason };
 }
