@@ -4,6 +4,19 @@ import { evaluateCommand } from "./command-policy";
 const base = { cwd: "C:/work/game", workspaceRoot: "C:/work/game", purpose: "inspect source" };
 
 describe("operator command policy", () => {
+  test("routes native OS package managers through explicit build approval", () => {
+    for (const executable of ["winget", "choco", "scoop", "apt", "apt-get", "dnf", "yum", "pacman", "brew"]) {
+      const decision = evaluateCommand({ ...base, executable, args: ["install", "ffmpeg"] });
+      expect(decision).toMatchObject({ allowed: true, risk: "build", approval: "per-command" });
+    }
+  });
+
+  test("allows package metadata inspection without granting install privileges", () => {
+    const decision = evaluateCommand({ ...base, executable: "apt-cache", args: ["policy", "ffmpeg"] });
+    expect(decision).toMatchObject({ allowed: true, risk: "read", approval: "none" });
+  });
+
+
   test("allows read-only inspection in workspace without approval", () => {
     expect(evaluateCommand({ ...base, executable: "git", args: ["status"] })).toMatchObject({ allowed: true, risk: "read", approval: "none" });
   });
