@@ -28,6 +28,7 @@ const Attachment = Schema.Struct({
 
 const InstalledModel = Schema.Struct({
   id: Schema.String,
+  displayName: Schema.String,
   path: Schema.String,
   sizeBytes: Schema.Number,
 });
