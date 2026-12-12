@@ -108,6 +108,40 @@ const OllamaPullResult = {
   required: ["model"],
 } as const;
 
+const HuggingFaceArtifact = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    filename: { type: "string" },
+    sizeBytes: { type: "number", minimum: 1 },
+    sha256: { type: "string" },
+    revision: { type: "string" },
+    gated: { type: "boolean" },
+    descriptor: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        source: { type: "string" },
+        modelId: { type: "string" },
+        url: { type: "string" },
+        expectedBytes: { type: "number" },
+        sha256: { type: "string" },
+        license: { type: "string" },
+        allowedHosts: { type: "array", items: { type: "string" } },
+      },
+      required: ["source", "modelId", "url", "expectedBytes", "sha256", "allowedHosts"],
+    },
+  },
+  required: ["filename", "sizeBytes", "sha256", "revision", "gated", "descriptor"],
+} as const;
+
+const HuggingFaceArtifactList = {
+  type: "object",
+  additionalProperties: false,
+  properties: { artifacts: { type: "array", items: HuggingFaceArtifact } },
+  required: ["artifacts"],
+} as const;
+
 const GameModelCandidate = {
   type: "object",
   additionalProperties: false,
@@ -297,6 +331,10 @@ export const AgentRouterRpc = {
     pullOllama: {
       input: OllamaPull,
       output: OllamaPullResult,
+    },
+    listHuggingFaceArtifacts: {
+      input: { type: "object", additionalProperties: false, properties: { repository: { type: "string", minLength: 3, maxLength: 193 } }, required: ["repository"] },
+      output: HuggingFaceArtifactList,
     },
     getGameModelCandidates: {
       input: { type: "object", additionalProperties: false, properties: {} },
