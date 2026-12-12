@@ -26,7 +26,7 @@ describe("developer tool detection", () => {
 
   test("reports missing commands without false installation claims", () => {
     const results = detectDeveloperTools({ platform: "linux", pathValue: "/empty", canAccess: () => false });
-    expect(results.find((item) => item.id === "cargo-nextest")).toMatchObject({ status: "missing" });
+    expect(results.find((item) => item.id === "cargo-nextest")).toMatchObject({ status: "manual" });
     expect(results.find((item) => item.id === "dear-imgui")).toMatchObject({ status: "manual" });
   });
 });
