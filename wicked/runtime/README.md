@@ -7,7 +7,7 @@ This directory contains Wicked Code-owned runtime planning and model-management 
 - `profile.ts`: deterministic planning from explicit hardware and backend probe results.
 - `probe.ts`: host/GPU and local Ollama/LM Studio discovery. Detected accelerator tooling is only a candidate until inference initialization succeeds.
 - `memory.ts`: estimates model weights, KV cache, runtime overhead, and CPU/GPU memory split from supplied metadata.
-- `model-catalog.ts` and `model-profiles.ts`: source-neutral model families and specialized discovery profiles for Roblox/Luau, FiveM, Unity/Unreal/UEFN, game security, and community-abliterated models. No unverified fine-tune or download URL is treated as trusted.
+- `model-catalog.ts`, `model-profiles.ts`, and `model-discovery.ts`: source-neutral model families, live Hugging Face search on a fixed official API host, concrete community-abliterated coder discovery leads, and specialized discovery profiles for Roblox/Luau, FiveM, Unity/Unreal/UEFN, game security, and community-abliterated models. No unverified fine-tune or download URL is treated as trusted; search results remain suggestions until their exact revision, license, quantization, and SHA-256 are verified.
 - `recommendations.ts`: combines hardware planning and artifact metadata; unknown artifact metadata stays unknown.
 - `discovery.ts`: read-only Ollama and LM Studio local model discovery through fixed loopback endpoints.
 - `game-mcp-catalog.ts`: verified official Roblox Studio, Unreal/UEFN, Unity editor MCP integration paths plus community FiveM options and their permission/security caveats.
