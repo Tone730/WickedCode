@@ -42,6 +42,28 @@ const Assignments = {
   },
 } as const;
 
+const LlamaCppProviderInput = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    port: { type: "integer", minimum: 1024, maximum: 65535 },
+    modelId: { type: "string", minLength: 1, maxLength: 256 },
+    contextLength: { type: "integer", minimum: 512, maximum: 32768 },
+  },
+  required: ["port", "modelId", "contextLength"],
+} as const;
+
+const LlamaCppProviderResult = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    providerId: { type: "string" },
+    modelId: { type: "string" },
+    toolsSupported: { type: "boolean" },
+  },
+  required: ["providerId", "modelId", "toolsSupported"],
+} as const;
+
 const RuntimeModel = {
   type: "object",
   additionalProperties: false,
@@ -289,6 +311,14 @@ export const AgentRouterRpc = {
         properties: { saved: { type: "boolean" } },
         required: ["saved"],
       },
+    },
+    connectLlamaCppProvider: {
+      input: LlamaCppProviderInput,
+      output: LlamaCppProviderResult,
+    },
+    disconnectLlamaCppProvider: {
+      input: { type: "object", additionalProperties: false, properties: {} },
+      output: { type: "object", additionalProperties: false, properties: { disconnected: { type: "boolean" } }, required: ["disconnected"] },
     },
     getLocalModels: {
       input: { type: "object", additionalProperties: false, properties: {} },
