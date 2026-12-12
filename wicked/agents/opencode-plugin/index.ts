@@ -1,7 +1,6 @@
 import type { Plugin as OpenCodePlugin } from "@opencode/plugin";
 import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
-import { join } from "node:path";
 import { Effect, Schema } from "effect";
 import { resolve } from "node:path";
 import { realpath } from "node:fs/promises";
