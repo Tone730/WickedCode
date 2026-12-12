@@ -25,7 +25,7 @@ const READ_COMMANDS = new Set([
   "pwd", "where", "which", "apt-cache", "figlet", "toilet", "chafa", "viu",
 ]);
 const NETWORK_COMMANDS = new Set([
-  "dig", "drill", "host", "nslookup", "whois", "doggo", "kdig", "dnsx", "curl", "wget", "ping", "ping.exe", "tcpdump", "tshark", "theharvester", "sherlock",
+  "dig", "drill", "host", "nslookup", "whois", "doggo", "kdig", "dnsx", "curl", "wget", "ping", "ping.exe", "tcpdump", "tshark", "theharvester", "sherlock", "yt-dlp",
   "traceroute", "tracert", "mtr", "iperf3", "speedtest", "subfinder", "amass",
 ]);
 const BUILD_COMMANDS = new Set([
@@ -33,7 +33,7 @@ const BUILD_COMMANDS = new Set([
   "go", "dotnet", "npm", "pnpm", "yarn", "cmake", "make", "ninja", "msbuild",
   "uv", "ruff", "mypy", "pyright", "black", "isort", "tox", "nox", "poetry", "pdm", "pip",
   "playwright", "vitest", "vite", "tsc", "eslint", "prettier", "biome", "oxlint",
-  "stylelint", "lighthouse", "storybook", "astro", "next", "wrangler", "cypress", "deno", "biome", "electron", "handbrakecli", "exiftool", "ascii-image-converter", "boxes",
+  "stylelint", "lighthouse", "storybook", "astro", "next", "wrangler", "cypress", "deno", "biome", "electron", "handbrakecli", "exiftool", "ascii-image-converter", "boxes", "auto-editor", "whisper",
   "ffmpeg", "ffprobe", "magick", "convert", "inkscape", "blender",
   "gimp", "krita", "kdenlive", "winget", "choco", "scoop", "apt", "apt-get", "dnf", "yum", "pacman", "brew",
 ]);
