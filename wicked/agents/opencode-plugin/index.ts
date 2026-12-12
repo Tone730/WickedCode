@@ -35,6 +35,7 @@ import { createMediaProjectPlan, createMediaTimeline, createMediaTimelineRenderP
 import { createComfyUiClient } from "../../runtime/comfyui";
 import { parseComfyUiHistory, parseComfyUiQueue } from "../../runtime/comfyui-jobs";
 import { parseComfyUiModelCatalog } from "../../runtime/comfyui-models";
+import { discoverProjectInstructions } from "../../runtime/project-instructions";
 import { inspectComfyUiWorkflow, parseComfyUiWorkflow } from "../../runtime/comfyui-workflow";
 
 const STORAGE_KEY = "agent-model-assignments";
@@ -822,7 +823,22 @@ export default definePlugin({
       if (result.routed && result.model) event.model = result.model as typeof event.model;
     });
 
-    await ctx.session.hook("context", (event) => {
+    await ctx.session.hook("context", async (event) => {
+      // OpenCode supplies the active directory and canonical project root for this plugin scope.
+      // Workspace instruction files are re-read for each request so edits take effect immediately.
+      const projectInstructions = await discoverProjectInstructions(
+        ctx.location.project.directory,
+        ctx.location.directory,
+      );
+      if (projectInstructions.text && !event.system.some((part) =>
+        part.type === "text" && part.metadata?.wickedProjectInstructions === true
+      )) {
+        event.system.push({
+          type: "text",
+          text: projectInstructions.text,
+          metadata: { wickedProjectInstructions: true, files: projectInstructions.files },
+        });
+      }
       const assignments = assignmentState.read();
       const routing: OpenCodeAgentRoutingConfig = { ...config, assignments };
       const options = openCodeGenerationOptions(event.agent, routing);
