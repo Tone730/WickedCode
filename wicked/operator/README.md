@@ -12,13 +12,14 @@ Wicked Operator is the supervised desktop/terminal control layer for Wicked Code
 
 The desktop host must implement `OperatorHost.run` using a process API that accepts an executable and argv separately (never shell interpolation), sets the selected workspace as cwd, strips secrets from the child environment, kills timed-out processes, caps stdout/stderr, and records an audit event. The UI must show the exact executable, arguments, working directory, purpose, and expected risk before approval.
 
-For desktop control, implement a separate adapter for supported accessibility/Computer Use APIs. It must request screen/keyboard/mouse permissions, expose a visible active-control indicator, keep an emergency stop, and require confirmation for purchases, account changes, publishing, external messages, deletion, or other irreversible actions. Never silently install drivers, inject into unrelated processes, or bypass OS permission prompts.
+`computer-use.ts` now defines the permission and action controller for a future OS accessibility adapter. It separates screen-read, accessibility-read, input-control, and external-action permissions; the adapter classifies sensitive controls; irreversible actions require confirmation; and emergency-stop disables input control. A real Windows/macOS accessibility implementation is still required before arbitrary desktop screenshots, mouse, or keyboard control is available. Never silently install drivers, inject into unrelated processes, or bypass OS permission prompts.
 
 ## Roadmap
 
 - [x] Policy and approval contracts.
-- [ ] Bind the operator to the desktop host's process API and project-scoped file tools.
+- [x] Bind the desktop panel to the Electron main-process file picker, workspace selector, and native command process API.
+- [x] Expose the model-callable `wicked_operator` tool through OpenCode's permission-aware bash tool and shared command-risk policy.
 - [ ] Add a task orchestrator with resumable steps, cancellation, checkpoints, and a review agent.
-- [ ] Add supported desktop accessibility / Computer Use integration with user-visible control.
+- [ ] Implement a Windows/macOS accessibility / Computer Use adapter with user-visible control and emergency stop.
 - [ ] Add audit history, output artifacts, and rollback-aware patch application.
 - [ ] Add Windows integration tests and installer packaging.
