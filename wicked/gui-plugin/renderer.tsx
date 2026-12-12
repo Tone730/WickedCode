@@ -72,6 +72,7 @@ export function ModelHubPage(props: {
     getLocalModels(input: { llamacppPort?: number }): Promise<{ runtimes: LocalRuntime[] }>;
     connectLlamaCppProvider(input: { port: number; modelId: string; contextLength: number }): Promise<{ providerId: string; modelId: string; toolsSupported: boolean }>;
     disconnectLlamaCppProvider(input: Record<string, never>): Promise<{ disconnected: boolean }>;
+    verifyLlamaCppToolCalling(input: Record<string, never>): Promise<{ supported: boolean; reason: string }>;
     searchHuggingFaceModels(input: { query: string; limit?: number }): Promise<{ candidates: ModelCandidate[] }>;
     listHuggingFaceArtifacts(input: { repository: string }): Promise<{ candidates: HuggingFaceArtifact[] }>;
     downloadHuggingFaceArtifact(input: { repository: string; filename: string; revision: string; sha256: string; sizeBytes: number }, options?: { signal?: AbortSignal }): Promise<{ jobId: string; modelId: string; filename: string; bytesReceived: number; sha256: string; path: string }>;
@@ -319,6 +320,18 @@ export function ModelHubPage(props: {
     } finally { setLlamaBusy(false); }
   };
 
+  const verifyLlamaCppTools = async () => {
+    setLlamaBusy(true);
+    setError("");
+    try {
+      const result = await getRouter().verifyLlamaCppToolCalling({});
+      setLlamaMessage(result.reason);
+      await refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Tool-call verification failed.");
+    } finally { setLlamaBusy(false); }
+  };
+
   const stopLlamaServer = async () => {
     setLlamaBusy(true);
     setError("");
@@ -559,6 +572,7 @@ export function ModelHubPage(props: {
             <ctx.ui.Button variant="neutral" busy={llamaBusy()} disabled={!selectedGguf() || llamaBusy() || llamaServerState().running} onClick={() => void startLlamaServer()}>Start local model</ctx.ui.Button>
             <ctx.ui.Button variant="ghost" busy={llamaBusy()} disabled={!llamaServerState().running || llamaBusy()} onClick={() => void stopLlamaServer()}>Stop server</ctx.ui.Button>
             <ctx.ui.Button variant="ghost" disabled={llamaBusy()} onClick={() => void refreshInstalledModels()}>Refresh files</ctx.ui.Button>
+            <ctx.ui.Button variant="neutral" busy={llamaBusy()} disabled={!llamaServerState().running || llamaBusy()} onClick={() => void verifyLlamaCppTools()}>Verify tool calling</ctx.ui.Button>
           </div>
           <Show when={llamaMessage()}><p class="wicked-hub-runtime-status">{llamaMessage()}</p></Show>
           <Show when={llamaServerState().running}>
