@@ -39,7 +39,7 @@ describe("ComfyUI API client", () => {
       captured = { url: String(input), init }; return Response.json({ prompt_id: "job-123" });
     }) as typeof fetch });
     const workflow = { "1": { class_type: "CheckpointLoaderSimple", inputs: {} } };
-    await expect(client.submitWorkflow({ approved: false, workflow })).rejects.toThrow(/approval/);
+    expect(() => client.submitWorkflow({ approved: false, workflow })).toThrow(/approval/);
     expect(captured).toBeUndefined();
     await expect(client.submitWorkflow({ approved: true, workflow, clientId: "wicked-code" })).resolves.toEqual({ prompt_id: "job-123" });
     expect(captured?.url).toBe("http://127.0.0.1:8188/prompt");
@@ -58,7 +58,7 @@ describe("ComfyUI API client", () => {
   test("rejects empty workflows and invalid timeout settings", async () => {
     expect(() => createComfyUiClient(undefined, { timeoutMs: 99 })).toThrow(/timeout/);
     const client = createComfyUiClient(undefined, { fetcher: (async () => Response.json({})) as typeof fetch });
-    await expect(client.submitWorkflow({ approved: true, workflow: {} })).rejects.toThrow(/non-empty/);
+    expect(() => client.submitWorkflow({ approved: true, workflow: {} })).toThrow(/non-empty/);
   });
   test("reports HTTP and JSON errors", async () => {
     const httpClient = createComfyUiClient(undefined, { fetcher: (async () => new Response("no", { status: 503 })) as typeof fetch });
