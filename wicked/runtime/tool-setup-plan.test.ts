@@ -1,0 +1,35 @@
+import { describe, expect, test } from "bun:test";
+import { createDeveloperToolSetupPlan } from "./tool-setup-plan";
+
+describe("developer tool setup plans", () => {
+  test("creates project-local dependency commands without shell strings", () => {
+    const plan = createDeveloperToolSetupPlan("playwright", "win32");
+    expect(plan).toMatchObject({ status: "supported", platform: "win32", approvalRequired: true });
+    expect(plan.commands[0]).toMatchObject({ executable: "npm", args: ["install", "--save-dev", "@playwright/test"], phase: "install" });
+    expect(plan.commands[0].args.join(" ")).not.toContain("&&");
+  });
+
+  test("offers inspection before supported system package installation", () => {
+    const plan = createDeveloperToolSetupPlan("ffmpeg", "darwin");
+    expect(plan.status).toBe("supported");
+    expect(plan.commands.map((command) => command.phase)).toEqual(["inspect", "install"]);
+    expect(plan.commands[0].executable).toBe("brew");
+  });
+
+  test("does not guess Windows package IDs", () => {
+    const plan = createDeveloperToolSetupPlan("ffmpeg", "win32");
+    expect(plan.status).toBe("manual");
+    expect(plan.commands).toHaveLength(1);
+    expect(plan.commands[0]).toMatchObject({ executable: "winget", args: ["search", "ffmpeg"], phase: "inspect" });
+  });
+
+  test("falls back to manual guidance for unreviewed tools", () => {
+    const plan = createDeveloperToolSetupPlan("dear-imgui", "linux");
+    expect(plan.status).toBe("manual");
+    expect(plan.commands).toHaveLength(0);
+  });
+
+  test("rejects unknown tool IDs", () => {
+    expect(() => createDeveloperToolSetupPlan("unknown-tool", "linux")).toThrow("Unknown developer tool");
+  });
+});
