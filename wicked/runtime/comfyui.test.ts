@@ -46,6 +46,16 @@ describe("ComfyUI API client", () => {
     expect(captured?.init?.method).toBe("POST");
     expect(JSON.parse(String(captured?.init?.body))).toEqual({ prompt: workflow, client_id: "wicked-code" });
   });
+  test("bounds recent history requests", async () => {
+    const urls: string[] = [];
+    const client = createComfyUiClient(undefined, { fetcher: (async (input: RequestInfo | URL) => {
+      urls.push(String(input)); return Response.json({});
+    }) as typeof fetch });
+    await client.getRecentHistory(12);
+    expect(urls[0]).toBe("http://127.0.0.1:8188/history?max_items=12");
+    expect(() => client.getRecentHistory(0)).toThrow(/history limit/);
+    expect(() => client.getRecentHistory(101)).toThrow(/history limit/);
+  });
   test("encodes history IDs and rejects malformed IDs", async () => {
     const urls: string[] = [];
     const client = createComfyUiClient(undefined, { fetcher: (async (input: RequestInfo | URL) => {
