@@ -89,6 +89,7 @@ export default definePlugin({
       if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error("Unreal MCP port must be an integer between 1024 and 65535.");
       await unrealMcpRegistration?.dispose();
       unrealMcpRegistration = undefined;
+      await ctx.storage.set(UNREAL_MCP_STORAGE_KEY, { enabled: false, port });
       if (enabled) {
         unrealMcpRegistration = await ctx.mcp.transform((editor) => {
           editor.set("Wicked_Unreal_UEFN", {
@@ -118,6 +119,7 @@ export default definePlugin({
       try {
         await configureRobloxStudioMcp(true);
       } catch (error) {
+        await ctx.storage.set(ROBLOX_MCP_STORAGE_KEY, false);
         console.warn("[wicked.agent-router] Could not restore Roblox Studio MCP connection:", error);
       }
     }
