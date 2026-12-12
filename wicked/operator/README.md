@@ -8,6 +8,15 @@ Wicked Operator is the supervised desktop/terminal control layer for Wicked Code
 - `operator.ts`: host adapter with bounded timeout/output, explicit approval callback for writes/builds/network actions, and structured execution results.
 - Tests verify the policy and host approval boundary.
 
+## User-selectable command policy
+
+Wicked Model Hub exposes two persistent Operator modes:
+
+- **Guarded** (default): only reviewed executables are accepted.
+- **Flexible**: unlisted, non-shell developer executables can be attempted, but every such command still requires OpenCode's native per-command approval. This is intended to reduce false refusals for custom compilers, SDK tools, build utilities, and project-specific CLIs.
+
+Flexible mode is not a global security-off switch. Shell wrappers, inline command execution, credential arguments, privileged system-control tools, and destructive operations remain hard-blocked. Workspace containment remains enabled unless a user explicitly requests the existing per-invocation unrestricted workspace scope; that scope still does not bypass command-risk checks or native approvals. OpenCode's own permission settings remain authoritative. The setting is stored in plugin storage and defaults back to guarded if unset.
+
 ## Expanded developer command support
 
 The reviewed command catalog includes common web and frontend workflows (Playwright, Vite, Vitest, TypeScript, ESLint, Prettier, Biome, Lighthouse, Storybook), Rust and Python workflows (Cargo, rustc, rustup, uv, Ruff, mypy, Pyright, pytest, Poetry, PDM), media tools (FFmpeg, ffprobe, ImageMagick, Inkscape, Blender), and terminal art tools (FIGlet, TOIlet, Chafa, viu). DNS, passive OSINT, and ISP diagnostics include dig, drill, host, nslookup, WHOIS, MTR, traceroute, iperf3, Speedtest, Subfinder, and passive Amass.
