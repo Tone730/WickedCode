@@ -61,13 +61,13 @@ The application must detect available hardware and recommend settings rather tha
 - `wicked/agents/opencode-plugin/assignment-rpc.ts` and tests — server-authoritative assignment persistence, validation, and defensive snapshots.
 - `wicked/gui-plugin/rpc-contract.ts` — typed GUI-to-server RPC boundary for live assignment reads/writes.
 - `wicked/agents/model-assignment.test.ts` — tests role-specific routing, fallback selection, broad OpenCode provider IDs, and validation.
-- `wicked/plugin/` — installable server + `gui-experimental` bundle package, reproducible Bun build, and four custom agent profiles.
+- `wicked/plugin/` — installable server + `gui-experimental` bundle package, reproducible Bun build, and eight custom agent profiles.
 - `wicked/agents/opencode-plugin/agent-roles.ts` — exact default mapping for the pinned OpenCode built-ins plus the bundled Wicked profiles; custom mappings can extend or override it.
 - `scripts/install-windows.ps1` / `scripts/uninstall-windows.ps1` — install and remove the plugin and profiles in the user's OpenCode config directory without rewriting existing settings.
 - `.github/workflows/wicked-runtime-tests.yml` — runs the Wicked Code overlay test suite with Bun on relevant pushes and pull requests.
 - `wicked/runtime/README.md` — runtime and model-management integration contract.
 
-These files are a product overlay beside the pinned upstream submodule. The Model Hub GUI-to-server assignment bridge, server-side persistence, default agent-role mapping, local-plugin installer, local runtime discovery, and Ollama pull UI are implemented. CI builds the bundles and validates them through OpenCode's actual plugin entrypoint resolver. Remaining work is a real Windows desktop smoke test and end-to-end session routing verification; CI does not claim those have been run.
+These files are a product overlay beside the pinned upstream submodule. The Model Hub GUI-to-server assignment bridge, server-side persistence, default agent-role mapping, eight game and engineering specialist agents, local-plugin installer, local runtime discovery, Ollama pull UI, universal opaque file attachments, and the first native Wicked Operator command/file workflow are implemented. CI builds the bundles and validates them through OpenCode's actual plugin entrypoint resolver. Remaining work is a real Windows desktop smoke test, computer-use accessibility integration, deeper document/media parsing, and end-to-end session routing verification; CI does not claim those have been run.
 
 ## Repository layout (target)
 
