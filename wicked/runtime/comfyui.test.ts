@@ -53,7 +53,7 @@ describe("ComfyUI API client", () => {
     }) as typeof fetch });
     await client.getHistory("job/one");
     expect(urls[0]).toBe("http://127.0.0.1:8188/history/job%2Fone");
-    await expect(client.getHistory(" ")).rejects.toThrow(/prompt ID/);
+    expect(() => client.getHistory(" ")).toThrow(/prompt ID/);
   });
   test("rejects empty workflows and invalid timeout settings", async () => {
     expect(() => createComfyUiClient(undefined, { timeoutMs: 99 })).toThrow(/timeout/);
