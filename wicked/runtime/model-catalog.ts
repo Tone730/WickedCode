@@ -9,7 +9,8 @@ export type ModelFamily =
   | "mistral"
   | "devstral"
   | "deepseek-coder"
-  | "dolphin";
+  | "dolphin"
+  | "abliterated-coder";
 
 export interface LocalModelPreset {
   id: string;
@@ -130,7 +131,17 @@ export const LOCAL_MODEL_CATALOG: readonly LocalModelPreset[] = [
     sources: ["ollama", "lm-studio", "llama.cpp"],
     description: "Community instruction fine-tunes with variant-dependent behavior; not a dedicated game coding model.",
     notes: ["Check publisher, base model, exact license, and prompt/tool-call behavior.", "Community fine-tunes are not automatically safer, more accurate, or less restrictive."],
-  }];
+  },
+  {
+    id: "community-abliterated-coder-family",
+    name: "Community abliterated coding variants",
+    family: "abliterated-coder",
+    tasks: ["coding", "instruct"],
+    quantizations: ["Q4_K_M", "Q5_K_M", "Q6_K", "Q8_0"],
+    sources: ["lm-studio", "llama.cpp", "ollama"],
+    description: "Community-modified code checkpoints with reduced refusal behavior; not a separate coding architecture.",
+    notes: ["A 7B Q4_K_M Qwen2.5-Coder community GGUF is listed around 4.68 GB; exact file and SHA-256 must be verified.", "A 32B Q4 community GGUF is listed around 19.9 GB and is not a practical fit for 12 GB VRAM.", "Reduced refusals do not imply better coding, correct tool use, or safe execution. Keep operator permissions active."],
+  }  }];
 
 export function findLocalModels(task?: ModelTask): LocalModelPreset[] {
   return LOCAL_MODEL_CATALOG.filter((model) => !task || model.tasks.includes(task));
