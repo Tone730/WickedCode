@@ -11,6 +11,7 @@ const server = await Bun.build({
   naming: "server.js",
   target: "bun",
   format: "esm",
+  external: ["effect"],
 });
 if (!server.success) {
   for (const log of server.logs) console.error(log);
