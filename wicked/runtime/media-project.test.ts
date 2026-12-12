@@ -19,7 +19,7 @@ describe("AI media project planner", () => {
       includeMusic: true,
       includeCaptions: true,
     });
-    expect(plan).toMatchObject({ aspectRatio: "9:16", resolution: "1080x1920", publishRequiresSeparateConfirmation: true });
+    expect(plan).toMatchObject({ aspectRatio: "9:16", resolution: "1080x1920", frameRate: 30, videoCodec: "h264", audioCodec: "aac", container: "mp4", publishRequiresSeparateConfirmation: true });
     expect(plan.stages.map((stage) => stage.id)).toEqual([
       "review-script-and-assets", "generate-voiceover", "create-captions", "generate-music",
       "create-sound-effects", "create-visual-assets", "assemble-and-render-review", "quality-check-and-final-approval",
@@ -48,6 +48,8 @@ describe("AI media project planner", () => {
 
   test("rejects duplicate paths, invalid duration, and excessive assets", () => {
     expect(() => createMediaProjectPlan({ title: "Collision", platform: "tiktok", outputDirectory: "out", durationSeconds: 20, sourceVideo: "same.mp4", voiceoverPath: "same.mp4" })).toThrow("must be unique");
+    expect(() => createMediaProjectPlan({ title: "Case collision", platform: "tiktok", outputDirectory: "out", durationSeconds: 20, sourceVideo: "Assets\\Clip.MP4", voiceoverPath: "assets/clip.mp4" })).toThrow("case-insensitive");
+    expect(() => createMediaProjectPlan({ title: "Output collision", platform: "tiktok", outputDirectory: "exports/final", durationSeconds: 20, sourceVideo: "exports\\final" })).toThrow("output directory");
     expect(() => createMediaProjectPlan({ title: "Too long", platform: "tiktok", outputDirectory: "out", durationSeconds: 181 })).toThrow("between 1 and 180");
     expect(() => createMediaProjectPlan({ title: "Too many", platform: "tiktok", outputDirectory: "out", durationSeconds: 20, soundEffectPaths: Array.from({ length: 13 }, (_, i) => "sfx/" + i + ".wav") })).toThrow("at most 12");
   });
