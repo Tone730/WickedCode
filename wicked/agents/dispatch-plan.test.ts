@@ -113,3 +113,38 @@ describe("complexity-driven multi-agent dispatch", () => {
     expect(new Set(plan.tasks.map((task) => task.id)).size).toBe(plan.tasks.length);
   });
 });
+
+
+import { scheduleMultiAgentTasks } from "./dispatch-plan";
+
+describe("multi-agent execution scheduler", () => {
+  const tasks = [
+    { id: "plan", role: "planner" as const, stage: "planning" as const, dependsOn: [] },
+    { id: "code", role: "coder" as const, stage: "specialist" as const, dependsOn: ["plan"] },
+    { id: "docs", role: "documentation" as const, stage: "specialist" as const, dependsOn: ["plan"] },
+    { id: "review", role: "reviewer" as const, stage: "review" as const, dependsOn: ["code", "docs"] },
+  ];
+
+  test("schedules independent specialists together and gates review", () => {
+    expect(scheduleMultiAgentTasks(tasks, 2)).toEqual([
+      { index: 0, taskIds: ["plan"] },
+      { index: 1, taskIds: ["code", "docs"] },
+      { index: 2, taskIds: ["review"] },
+    ]);
+  });
+
+  test("respects the concurrency cap and preserves input order", () => {
+    const plan = scheduleMultiAgentTasks(tasks, 1);
+    expect(plan.map((wave) => wave.taskIds)).toEqual([["plan"], ["code"], ["docs"], ["review"]]);
+  });
+
+  test("rejects missing dependencies, cycles, duplicate IDs and unsafe limits", () => {
+    expect(() => scheduleMultiAgentTasks([{ ...tasks[0], dependsOn: ["missing"] }])).toThrow("unknown task");
+    expect(() => scheduleMultiAgentTasks([
+      { ...tasks[1], dependsOn: ["docs"] },
+      { ...tasks[2], dependsOn: ["code"] },
+    ])).toThrow("cycle");
+    expect(() => scheduleMultiAgentTasks([tasks[0], tasks[0]])).toThrow("unique");
+    expect(() => scheduleMultiAgentTasks(tasks, 99)).toThrow("between 1 and 8");
+  });
+});
