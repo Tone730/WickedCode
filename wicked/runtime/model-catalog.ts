@@ -101,7 +101,6 @@ export const LOCAL_MODEL_CATALOG: readonly LocalModelPreset[] = [
     description: "General-purpose and code-capable model family with a range of deployment sizes.",
     notes: ["Capabilities and tool support differ by checkpoint and serving backend."],
   },
-,
   {
     id: "devstral-small-family",
     name: "Devstral Small family",
