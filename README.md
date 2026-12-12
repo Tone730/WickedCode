@@ -2,7 +2,7 @@
 
 Wicked Code is a local-first AI development workspace built on the OpenCode ecosystem. It aims to combine a familiar coding-agent workflow with a polished cyberpunk glass interface, a flexible model hub, and reliable Windows-native local inference.
 
- > Status: upstream foundation pinned as a Git submodule at `upstream/opencode`. The source tree is not yet built or validated locally.
+ > Status: OpenCode is pinned as a Git submodule. CI verifies the Wicked overlay, builds the plugin bundles, stages them through OpenCode's supported local-plugin discovery layout, and resolves both plugin entrypoints. A Windows graphical desktop smoke test is still pending.
 
 ## Project principles
 
@@ -61,11 +61,13 @@ The application must detect available hardware and recommend settings rather tha
 - `wicked/agents/opencode-plugin/assignment-rpc.ts` and tests — server-authoritative assignment persistence, validation, and defensive snapshots.
 - `wicked/gui-plugin/rpc-contract.ts` — typed GUI-to-server RPC boundary for live assignment reads/writes.
 - `wicked/agents/model-assignment.test.ts` — tests role-specific routing, fallback selection, broad OpenCode provider IDs, and validation.
-- `wicked/plugin/` — installable server + `gui-experimental` bundle package and reproducible Bun build.
+- `wicked/plugin/` — installable server + `gui-experimental` bundle package, reproducible Bun build, and four custom agent profiles.
+- `wicked/agents/opencode-plugin/agent-roles.ts` — exact default mapping for the pinned OpenCode built-ins plus the bundled Wicked profiles; custom mappings can extend or override it.
+- `scripts/install-windows.ps1` / `scripts/uninstall-windows.ps1` — install and remove the plugin and profiles in the user's OpenCode config directory without rewriting existing settings.
 - `.github/workflows/wicked-runtime-tests.yml` — runs the Wicked Code overlay test suite with Bun on relevant pushes and pull requests.
 - `wicked/runtime/README.md` — runtime and model-management integration contract.
 
-These files are a product overlay beside the pinned upstream submodule. The Model Hub GUI-to-server assignment bridge and router persistence are implemented and covered by tests; the plugin bundles build in CI. Remaining work is to install the package into the desktop distribution, configure an explicit real agent-ID mapping, and validate end-to-end UI-to-session routing in a running desktop build.
+These files are a product overlay beside the pinned upstream submodule. The Model Hub GUI-to-server assignment bridge, server-side persistence, default agent-role mapping, and local-plugin installer are implemented. CI builds the bundles and validates them through OpenCode's actual plugin entrypoint resolver. Remaining work is a real Windows desktop smoke test and end-to-end session routing verification; CI does not claim those have been run.
 
 ## Repository layout (target)
 
