@@ -122,7 +122,7 @@ export interface CustomAgentRuntimeModel {
  * changes are deliberately rejected because model.resolve cannot switch providers. */
 export function resolveCustomAgentModel(
   profileValue: unknown,
-  kind: "primary" | "subagent" | "compaction" | "generate",
+  kind: string,
   current: { providerID: string; id: string },
   models: readonly CustomAgentRuntimeModel[],
 ): { providerID: string; id: string } | undefined {
