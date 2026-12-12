@@ -7,6 +7,7 @@ import { readProviderModels, type ModelOption } from "./inventory";
 import { AgentRouterRpc } from "./rpc-contract";
 import { createMediaProjectPlan, createMediaTimeline, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, type MediaTimelineTrack, type MediaTrackKind } from "../runtime/media-project";
 import { OperatorIpc } from "./operator-ipc";
+import { listComfyUiWorkflowEditableInputs, updateComfyUiWorkflowInput } from "../runtime/comfyui-workflow";
 
 type Role = "orchestrator" | "planner" | "coder" | "reviewer" | "debugger" | "researcher" | "tester" | "documentation" | "game-developer" | "roblox-luau" | "fivem" | "game-security";
 type Assignment = { primary: ModelOption & { baseUrl?: string }; fallback?: ModelOption & { baseUrl?: string }; temperature?: number; maxOutputTokens?: number };
@@ -152,6 +153,10 @@ export function ModelHubPage(props: {
   const [comfyUiWorkflowMessage, setComfyUiWorkflowMessage] = createSignal("");
   const [comfyUiWorkflowSubmitBusy, setComfyUiWorkflowSubmitBusy] = createSignal(false);
   const [comfyUiWorkflowPromptId, setComfyUiWorkflowPromptId] = createSignal("");
+  const comfyUiEditableFields = createMemo(() => {
+    try { return listComfyUiWorkflowEditableInputs(JSON.parse(comfyUiWorkflowSource())); }
+    catch { return []; }
+  });
   const [mediaTitle, setMediaTitle] = createSignal("New short-form project");
   const [mediaPlatform, setMediaPlatform] = createSignal<"youtube-shorts" | "tiktok">("youtube-shorts");
   const [mediaDuration, setMediaDuration] = createSignal("45");
