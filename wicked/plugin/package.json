@@ -7,14 +7,17 @@
     ".": "./dist/server.js",
     "./gui-experimental": "./dist/gui-experimental.js"
   },
-  "files": ["dist", "package.json"],
+  "files": [
+    "dist",
+    "package.json"
+  ],
   "scripts": {
     "build": "bun build.ts"
   },
   "peerDependencies": {
-    "@opencode/plugin": "*",
-    "effect": "*",
-    "solid-js": "*",
-    "electron": "*"
+    "solid-js": "*"
+  },
+  "dependencies": {
+    "effect": "4.1.0"
   }
 }
