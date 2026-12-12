@@ -26,6 +26,7 @@ export function buildOpenCodePluginOptions(
   agentRoles: Record<string, AgentRole>,
 ): OpenCodePluginOptionsResult {
   const errors = validateAgentAssignments(assignments);
+  if (errors.length) return { ok: false, errors };
   if (!agentRoles || typeof agentRoles !== "object" || Array.isArray(agentRoles)) {
     errors.push("OpenCode agent role mapping must be an object.");
     return { ok: false, errors };
@@ -36,8 +37,11 @@ export function buildOpenCodePluginOptions(
       errors.push("OpenCode agent IDs must contain 1–128 non-whitespace characters.");
       continue;
     }
-    if (!roles.includes(role)) errors.push(`OpenCode agent "${agentID}" maps to an unknown Wicked role.`);
-    if (role in assignments === false) errors.push(`OpenCode agent "${agentID}" maps to an unassigned Wicked role.`);
+    if (typeof role !== "string" || !roles.includes(role)) {
+      errors.push(`OpenCode agent "${agentID}" maps to an unknown Wicked role.`);
+      continue;
+    }
+    if (!Object.hasOwn(assignments, role)) errors.push(`OpenCode agent "${agentID}" maps to an unassigned Wicked role.`);
   }
 
   if (errors.length) return { ok: false, errors };
