@@ -58,13 +58,13 @@ describe("Model Hub desktop view projection", () => {
       maxOutputTokens: 4096,
     });
     expect(view.counts.ready).toBe(1);
-    expect(view.counts.unassigned).toBe(7);
+    expect(view.counts.unassigned).toBe(11);
   });
 
   test("search and provider filters narrow candidates without changing role state", () => {
     const view = buildModelHubScreenState({ inventory, overview, query: "coder", provider: "openai" });
     expect(view.candidates.map((candidate) => candidate.label)).toEqual(["cloud-coder"]);
-    expect(view.roles).toHaveLength(8);
+    expect(view.roles).toHaveLength(12);
     expect(view.counts.ready).toBe(1);
   });
 
