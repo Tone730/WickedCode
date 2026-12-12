@@ -1257,6 +1257,17 @@ export function ModelHubPage(props: {
                 <button type="button" onClick={() => addMediaTrack("audio")}>+ Audio track</button>
                 <button type="button" onClick={() => addMediaTrack("caption")}>+ Caption track</button>
               </div>
+              <div class="wicked-media-visual" aria-label="Timeline clip overview">
+                <div class="wicked-media-visual-ruler"><span>0s</span><span>{Math.round(Number(mediaDuration()) / 4)}s</span><span>{Math.round(Number(mediaDuration()) / 2)}s</span><span>{Math.round(Number(mediaDuration()) * 3 / 4)}s</span><span>{mediaDuration()}s</span></div>
+                <For each={mediaTimelinePreview().timeline?.tracks ?? []}>{(track) => <div class="wicked-media-visual-row">
+                  <span class="wicked-media-visual-label">{track.kind.toUpperCase()} · {track.id}</span>
+                  <div class="wicked-media-visual-lane">
+                    <For each={track.clips}>{(clip) => <div class={"wicked-media-visual-clip wicked-media-visual-" + track.kind} title={clip.source + " · " + clip.startSeconds + "s → " + (clip.startSeconds + clip.durationSeconds) + "s"} style={{ left: (clip.startSeconds / Number(mediaDuration()) * 100) + "%", width: (clip.durationSeconds / Number(mediaDuration()) * 100) + "%" }}>
+                      <span>{clip.id}</span>
+                    </div>}</For>
+                  </div>
+                </div>}</For>
+              </div>
               <For each={mediaTracks()}>{(track) => <div class="wicked-media-track">
                 <div class="wicked-media-output-heading"><strong>{track.kind.toUpperCase()} · {track.id}</strong><span>{track.clips.length} clips</span></div>
                 <div class="wicked-media-options">
