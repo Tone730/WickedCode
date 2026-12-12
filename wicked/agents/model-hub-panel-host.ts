@@ -44,8 +44,8 @@ export function createModelHubPanelHost(input: {
       hub = createOpenCodeModelHub({
         appDataDirectory: input.appDataDirectory,
         initialModels: models,
-        inventoryOptions: input.inventoryOptions,
-        requirements: input.requirements,
+        ...(input.inventoryOptions ? { inventoryOptions: input.inventoryOptions } : {}),
+        ...(input.requirements ? { requirements: input.requirements } : {}),
       });
       return read();
     },
