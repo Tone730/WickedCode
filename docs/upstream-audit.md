@@ -51,3 +51,17 @@ These remain Wicked Code integration tasks, not existing capabilities to claim.
 ## Important distinction
 
 The separate `Wicked-Abyss-Code-Project` repository is not the selected Wicked Code foundation. Its files were inspected for comparison in earlier work, but they are not being copied into this repository. Wicked Code's selected foundation remains OpenCode, as originally requested.
+
+## Additional local-provider and Windows findings
+
+Further inspection of the same pinned upstream tree confirms:
+- Built-in local-provider plugins exist for **Ollama** and **LM Studio** under `packages/core/src/plugin/provider/`.
+- Ollama discovers models through its local tags/show APIs and reads tool, vision, and context metadata.
+- LM Studio discovers models through its local model API and exposes architecture, tool-use, vision, and effective context metadata.
+- Both providers are integrated through OpenAI-compatible inference rather than a separate parallel agent stack.
+- The desktop README documents target identifiers for `windows-x64` and `windows-arm64`, alongside macOS and Linux targets.
+- The desktop package keeps the CLI outside `app.asar` and has an explicit packaging step.
+
+**Updated implementation decision:** first reuse Ollama and LM Studio discovery/adapters and OpenCode's OpenAI-compatible provider path. Add a llama.cpp provider/runtime integration only if a capability gap remains after testing. Windows ARM64 packaging is already an upstream target, but Wicked Code still needs a reproducible build test for its pinned revision.
+
+The source audit is still not a successful build or runtime validation. AMD Vulkan and NVIDIA CUDA inference remain separate hardware/backend validation tasks.
