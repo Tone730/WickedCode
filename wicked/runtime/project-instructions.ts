@@ -86,3 +86,62 @@ export function resolveProjectInstructions(
     characterCount,
   };
 }
+
+
+import { readFile, realpath, stat } from "node:fs/promises";
+import { relative, resolve, sep } from "node:path";
+
+function isInsideDirectory(root: string, candidate: string): boolean {
+  const path = relative(root, candidate);
+  return path === "" || (!path.startsWith(".." + sep) && path !== ".." && !resolve(path).startsWith(sep));
+}
+
+/**
+ * Discover AGENTS.md and WICKED.md from the workspace root down to the
+ * requested working directory. Symlinks that resolve outside the workspace
+ * are ignored, and only the two supported filenames are read.
+ */
+export async function discoverProjectInstructions(
+  workspaceRoot: string,
+  workingDirectory: string = workspaceRoot,
+): Promise<ResolvedProjectInstructions> {
+  const root = await realpath(resolve(workspaceRoot));
+  const cwd = await realpath(resolve(workingDirectory));
+  if (!isInsideDirectory(root, cwd)) {
+    throw new Error("Project instruction discovery must remain inside the workspace.");
+  }
+
+  const relativeDirectory = relative(root, cwd);
+  const directories = [root, ...relativeDirectory.split(sep).filter(Boolean).map((_, index, parts) =>
+    resolve(root, ...parts.slice(0, index + 1)))];
+  const sources: ProjectInstructionSource[] = [];
+
+  for (const directory of directories) {
+    for (const filename of ["AGENTS.md", "WICKED.md"] as const) {
+      const absolutePath = resolve(directory, filename);
+      let canonicalPath: string;
+      try {
+        canonicalPath = await realpath(absolutePath);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === "ENOENT" || (error as NodeJS.ErrnoException).code === "ENOTDIR") continue;
+        throw error;
+      }
+      if (!isInsideDirectory(root, canonicalPath)) continue;
+      const metadata = await stat(canonicalPath);
+      if (!metadata.isFile()) continue;
+      if (metadata.size > MAX_FILE_CHARS) {
+        throw new Error(`Project instruction file is invalid or exceeds ${MAX_FILE_CHARS} characters: ${relative(root, absolutePath).split(sep).join("/")}`);
+      }
+      const content = await readFile(canonicalPath, "utf8");
+      sources.push({
+        relativePath: relative(root, absolutePath).split(sep).join("/"),
+        content,
+      });
+      if (sources.length > MAX_FILES) {
+        throw new Error(`Project instructions may include at most ${MAX_FILES} files.`);
+      }
+    }
+  }
+
+  return resolveProjectInstructions(sources);
+}
