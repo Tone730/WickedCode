@@ -29,7 +29,9 @@ function ModelHubPage(props: {
   const [loading, setLoading] = createSignal(false);
   const [error, setError] = createSignal("");
   const [filter, setFilter] = createSignal("");
-  const [selectedServer, setSelectedServer] = createSignal("");\n\n  onMount(() => void refresh());
+  const [selectedServer, setSelectedServer] = createSignal("");
+
+  onMount(() => void refresh());
 
   const servers = createMemo(() => ctx.servers.list().map((id) => ctx.servers.get(id)).filter((item) => item));
   const server = createMemo(() => {
