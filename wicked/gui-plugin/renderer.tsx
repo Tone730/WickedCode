@@ -51,6 +51,7 @@ type UnrealMcpResult = { enabled: boolean; port: number; message?: string };
 type ElevenLabsMcpResult = { enabled: boolean; serverUrl?: string; message?: string };
 type ComfyUiDashboard = { available: boolean; message: string; running: number; pending: number; jobs: Array<{ promptId: string; state: "running" | "pending" | "completed" | "failed" | "unknown"; outputs: Array<{ filename: string; mediaKind: "image" | "video" | "animated" | "audio" | "unknown"; viewPath: string }> }> };
 type ComfyUiCatalog = { available: boolean; message: string; nodeTypeCount: number; truncated: boolean; warnings: string[]; selectors: Array<{ nodeType: string; nodeName: string; inputName: string; kind: "checkpoint" | "lora" | "vae" | "controlnet" | "upscaler" | "embedding" | "clip" | "unet" | "other"; choices: string[] }> };
+type ComfyUiWorkflowReport = { available: boolean; message: string; nodeCount: number; classTypes: string[]; missingNodeTypes: string[]; outputs: Array<{ nodeId: string; classType: string; displayName: string; mediaKind: "image" | "video" | "animated" | "unknown" }>; mediaKinds: Array<"image" | "video" | "animated">; canSubmit: boolean; warnings: string[] };
 
 export const ROLES: readonly { id: Role; agentId: string; title: string; description: string }[] = [
   { id: "orchestrator", agentId: "general", title: "Orchestrator", description: "Coordinates work and delegates tasks." },
@@ -95,6 +96,7 @@ export function ModelHubPage(props: {
     getElevenLabsMcp(input: Record<string, never>): Promise<ElevenLabsMcpResult>;
     getComfyUiStatus(input: Record<string, never>): Promise<ComfyUiDashboard>;
     getComfyUiCatalog(input: Record<string, never>): Promise<ComfyUiCatalog>;
+    inspectComfyUiWorkflow(input: { source: string }): Promise<ComfyUiWorkflowReport>;
     setElevenLabsMcp(input: { enabled: boolean }): Promise<ElevenLabsMcpResult>;
     setUnrealMcp(input: { enabled: boolean; port: number }): Promise<UnrealMcpResult>;
     pullOllama(input: { model: string }, options?: { signal?: AbortSignal }): Promise<{ model: string; digest?: string; totalBytes?: number }>;
@@ -143,6 +145,10 @@ export function ModelHubPage(props: {
   const [comfyUiCatalog, setComfyUiCatalog] = createSignal<ComfyUiCatalog>();
   const [comfyUiCatalogBusy, setComfyUiCatalogBusy] = createSignal(false);
   const [comfyUiCatalogKind, setComfyUiCatalogKind] = createSignal("all");
+  const [comfyUiWorkflowSource, setComfyUiWorkflowSource] = createSignal("");
+  const [comfyUiWorkflowReport, setComfyUiWorkflowReport] = createSignal<ComfyUiWorkflowReport>();
+  const [comfyUiWorkflowBusy, setComfyUiWorkflowBusy] = createSignal(false);
+  const [comfyUiWorkflowMessage, setComfyUiWorkflowMessage] = createSignal("");
   const [mediaTitle, setMediaTitle] = createSignal("New short-form project");
   const [mediaPlatform, setMediaPlatform] = createSignal<"youtube-shorts" | "tiktok">("youtube-shorts");
   const [mediaDuration, setMediaDuration] = createSignal("45");
@@ -328,6 +334,22 @@ export function ModelHubPage(props: {
     const selectors = comfyUiCatalog()?.selectors ?? [];
     return selectors.filter((selector) => comfyUiCatalogKind() === "all" || selector.kind === comfyUiCatalogKind());
   });
+
+  const inspectComfyUiWorkflow = async () => {
+    if (comfyUiWorkflowBusy()) return;
+    setComfyUiWorkflowBusy(true);
+    setComfyUiWorkflowMessage("");
+    setComfyUiWorkflowReport(undefined);
+    try {
+      const report = await getRouter().inspectComfyUiWorkflow({ source: comfyUiWorkflowSource() });
+      setComfyUiWorkflowReport(report);
+      setComfyUiWorkflowMessage(report.canSubmit ? "Workflow inspection complete. All node types are available." : "Workflow inspection complete. Resolve missing node types before submission.");
+    } catch (cause) {
+      setComfyUiWorkflowMessage(cause instanceof Error ? cause.message : "Could not inspect this workflow.");
+    } finally {
+      setComfyUiWorkflowBusy(false);
+    }
+  };
 
   const syncEditorMcp = async () => {
     try {
@@ -865,6 +887,24 @@ export function ModelHubPage(props: {
             </div>}</For></div>
             <Show when={comfyUiCatalog()?.warnings.length}><p>{comfyUiCatalog()?.warnings.join(" ")}</p></Show>
           </Show>
+        </div>
+        <div class="wicked-media-track">
+          <div class="wicked-media-output-heading"><strong>Workflow import and inspection</strong><span>API JSON · 5 MB max</span></div>
+          <p>Paste a ComfyUI API-format workflow JSON export to inspect its nodes and outputs. UI-editor graph exports are not accepted by this importer.</p>
+          <label class="wicked-media-wide-field">Workflow JSON<textarea rows="8" maxlength="5000000" placeholder='{"1":{"class_type":"...","inputs":{}}}' value={comfyUiWorkflowSource()} onInput={(event) => setComfyUiWorkflowSource(event.currentTarget.value)} /></label>
+          <div class="wicked-media-options">
+            <ctx.ui.Button variant="primary" busy={comfyUiWorkflowBusy()} disabled={comfyUiWorkflowBusy() || !comfyUiWorkflowSource().trim()} onClick={() => void inspectComfyUiWorkflow()}>Inspect workflow</ctx.ui.Button>
+            <ctx.ui.Button variant="neutral" disabled={comfyUiWorkflowBusy() || (!comfyUiWorkflowSource() && !comfyUiWorkflowReport())} onClick={() => { setComfyUiWorkflowSource(""); setComfyUiWorkflowReport(undefined); setComfyUiWorkflowMessage(""); }}>Clear</ctx.ui.Button>
+          </div>
+          <Show when={comfyUiWorkflowMessage()}><p>{comfyUiWorkflowMessage()}</p></Show>
+          <Show when={comfyUiWorkflowReport()}>{(report) => <div class="wicked-media-options">
+            <div class="wicked-media-output-heading"><strong>{report().nodeCount} workflow nodes</strong><span>{report().outputs.length} output nodes</span></div>
+            <p>Node types: {report().classTypes.join(", ")}</p>
+            <Show when={report().missingNodeTypes.length > 0}><p>Missing node types: {report().missingNodeTypes.join(", ")}</p></Show>
+            <Show when={report().outputs.length > 0}><div class="wicked-media-options"><For each={report().outputs}>{(output) => <div class="wicked-media-track"><strong>{output.displayName}</strong><span>{output.mediaKind.toUpperCase()} · node {output.nodeId}</span></div>}</For></div></Show>
+            <Show when={report().warnings.length > 0}><p>{report().warnings.join(" ")}</p></Show>
+            <p>Submission readiness: {report().canSubmit ? "All node types found in local catalog" : "Not ready · missing node types"}. Inspection does not execute or submit the workflow.</p>
+          </div>}</Show>
         </div>
       </ctx.ui.SettingsSection>
       <ctx.ui.SettingsSection title="Media Studio · short-form production" footer="This workspace builds a reviewable project plan only. It does not call ElevenLabs, render files, upload, or publish. Generated assets and FFmpeg renders remain separate approval-gated actions.">
