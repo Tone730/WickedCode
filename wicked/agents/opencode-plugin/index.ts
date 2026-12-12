@@ -1,26 +1,30 @@
 import { Plugin } from "@opencode/plugin";
+import { AgentRouterRpc } from "../../gui-plugin/rpc-contract";
 import {
   openCodeGenerationOptions,
   resolveOpenCodeAgentRoute,
   type OpenCodeAgentRoutingConfig,
   type OpenCodeModelRecord,
 } from "../opencode-routing";
-import { validateAgentAssignments, type AgentRole } from "../model-assignment";
+import {
+  validateAgentAssignments,
+  type AgentModelAssignments,
+  type AgentRole,
+} from "../model-assignment";
 
+const STORAGE_KEY = "agent-model-assignments";
 const roles: readonly AgentRole[] = [
   "orchestrator", "planner", "coder", "reviewer",
   "debugger", "researcher", "tester", "documentation",
 ];
 
-function readConfig(value: unknown): OpenCodeAgentRoutingConfig | undefined {
+type RouterOptions = Pick<OpenCodeAgentRoutingConfig, "agentRoles">;
+
+function readConfig(value: unknown): RouterOptions | undefined {
   if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
   const input = value as Record<string, unknown>;
-  const assignments = input.assignments;
   const agentRoles = input.agentRoles;
-  if (!assignments || typeof assignments !== "object" || Array.isArray(assignments)) return undefined;
   if (!agentRoles || typeof agentRoles !== "object" || Array.isArray(agentRoles)) return undefined;
-  const typedAssignments = assignments as OpenCodeAgentRoutingConfig["assignments"];
-  if (validateAgentAssignments(typedAssignments).length) return undefined;
   const mapping: Record<string, AgentRole> = {};
   for (const [agentID, role] of Object.entries(agentRoles)) {
     if (!agentID.trim() || agentID.length > 128 || typeof role !== "string" || !roles.includes(role as AgentRole)) {
@@ -28,7 +32,13 @@ function readConfig(value: unknown): OpenCodeAgentRoutingConfig | undefined {
     }
     mapping[agentID] = role as AgentRole;
   }
-  return { assignments: typedAssignments, agentRoles: mapping };
+  return { agentRoles: mapping };
+}
+
+function readAssignments(value: unknown): AgentModelAssignments {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const errors = validateAgentAssignments(value as AgentModelAssignments);
+  return errors.length ? {} : structuredClone(value as AgentModelAssignments);
 }
 
 export default Plugin.define({
@@ -36,26 +46,39 @@ export default Plugin.define({
   async setup(ctx) {
     const config = readConfig(ctx.options);
     if (!config) {
-      console.warn("[wicked.agent-router] Invalid or missing plugin options; routing is disabled.");
+      console.warn("[wicked.agent-router] Invalid or missing agentRoles; routing is disabled.");
       return;
     }
 
+    let assignments = readAssignments(await ctx.storage.get(STORAGE_KEY));
+    await ctx.rpc.register(AgentRouterRpc, {
+      getAssignments: async () => ({ assignments }),
+      setAssignments: async (input) => {
+        const next = readAssignments(input.assignments);
+        const errors = validateAgentAssignments(input.assignments as AgentModelAssignments);
+        if (errors.length) throw new Error("Invalid Model Hub assignments: " + errors.join(" "));
+        assignments = next;
+        await ctx.storage.set(STORAGE_KEY, JSON.parse(JSON.stringify(assignments)));
+        return { saved: true };
+      },
+    });
+
     await ctx.session.hook("experimental.model.resolve", async (event) => {
-      // Only route the main agent loop. Auxiliary title/compaction/generate requests
-      // retain OpenCode's own model selection.
-      if (event.kind !== "primary") return;
+      if (event.kind !== "primary" || Object.keys(assignments).length === 0) return;
       const models = await ctx.model.list();
+      const routing: OpenCodeAgentRoutingConfig = { ...config, assignments };
       const result = resolveOpenCodeAgentRoute({
         agent: event.agent,
         current: event.model,
-        config,
+        config: routing,
         models: models as unknown as readonly OpenCodeModelRecord[],
       });
       if (result.routed && result.model) event.model = result.model;
     });
 
     await ctx.session.hook("context", (event) => {
-      const options = openCodeGenerationOptions(event.agent, config);
+      const routing: OpenCodeAgentRoutingConfig = { ...config, assignments };
+      const options = openCodeGenerationOptions(event.agent, routing);
       if (options.temperature !== undefined) event.options.temperature = options.temperature;
       if (options.maxTokens !== undefined) event.options.maxTokens = options.maxTokens;
     });
