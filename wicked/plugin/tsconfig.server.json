@@ -4,37 +4,25 @@
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "paths": {
-      "@opencode/plugin": ["../../upstream/opencode/packages/plugin/src/promise/index.ts"],
-      "@opencode/schema/*": ["../../upstream/opencode/packages/schema/src/*.ts"]
+      "@opencode/plugin": ["./../../upstream/opencode/packages/plugin/src/promise/index.ts"],
+      "@opencode/schema/*": ["./../../upstream/opencode/packages/schema/src/*.ts"]
     },
-    "strict": false,
-    "strictNullChecks": false,
-    "noImplicitAny": false,
-    "noUncheckedIndexedAccess": false,
-    "exactOptionalPropertyTypes": false,
+    "typeRoots": [
+      "./../../upstream/opencode/node_modules/@types",
+      "./../../upstream/opencode/packages/plugin/node_modules/@types"
+    ],
+    "types": ["node"],
+    "strict": true,
     "skipLibCheck": true,
     "noEmit": true,
     "verbatimModuleSyntax": true,
     "allowImportingTsExtensions": true,
     "resolveJsonModule": true,
-    "types": ["bun", "node"],
-    "typeRoots": [
-      "../../upstream/opencode/node_modules/@types",
-      "../../upstream/opencode/packages/plugin/node_modules/@types",
-      "../../upstream/opencode/packages/app/node_modules/@types"
-    ],
     "lib": ["ES2022", "DOM"]
   },
   "include": [
     "server.ts",
-    "../agents/model-assignment.ts",
-    "../agents/opencode-routing.ts",
-    "../agents/opencode-plugin/**/*.ts",
-    "../gui-plugin/rpc-contract.ts",
-    "../runtime/discovery.ts",
-    "../runtime/ollama-pull.ts",
-    "../runtime/model-discovery.ts",
-    "../runtime/model-profiles.ts",
-    "../operator/command-policy.ts"
+    "../agents/opencode-plugin/index.ts",
+    "../gui-plugin/rpc-contract.ts"
   ]
 }
