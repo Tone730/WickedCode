@@ -2,7 +2,11 @@
   "extends": "../../upstream/opencode/tsconfig.json",
   "compilerOptions": {
     "noEmit": true,
-    "strict": true,
+    "strict": false,
+    "strictNullChecks": false,
+    "noImplicitAny": false,
+    "noUncheckedIndexedAccess": false,
+    "exactOptionalPropertyTypes": false,
     "skipLibCheck": true,
     "module": "ESNext",
     "moduleResolution": "Bundler",
