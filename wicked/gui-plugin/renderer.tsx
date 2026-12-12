@@ -5,7 +5,7 @@ import { GAME_MCP_CATALOG } from "../runtime/game-mcp-catalog";
 import { DEVELOPER_TOOL_CATALOG } from "../runtime/tool-catalog";
 import { readProviderModels, type ModelOption } from "./inventory";
 import { AgentRouterRpc } from "./rpc-contract";
-import { createMediaProjectPlan, createMediaTimeline, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, rippleDeleteMediaTimelineClip, slipMediaTimelineClip, snapMediaTimelineClipStart, moveMediaTimelineSelection, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, type MediaTimelineTrack, type MediaTrackKind } from "../runtime/media-project";
+import { createMediaProjectPlan, createMediaTimeline, setMediaTimelineClipAutomation, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, rippleDeleteMediaTimelineClip, slipMediaTimelineClip, snapMediaTimelineClipStart, moveMediaTimelineSelection, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, type MediaTimelineTrack, type MediaTrackKind } from "../runtime/media-project";
 import { createAudioWaveformPlan } from "../runtime/media-pipeline";
 import { OperatorIpc } from "./operator-ipc";
 import { listComfyUiWorkflowEditableInputs, listComfyUiWorkflowModelInputs, updateComfyUiWorkflowInput, updateComfyUiWorkflowModelInput } from "../runtime/comfyui-workflow";
@@ -376,6 +376,17 @@ export function ModelHubPage(props: {
       setMediaTracks(slipMediaTimelineClip(Number(mediaDuration()), mediaTracks(), trackId, clipId, deltaSeconds));
       setMediaTimelineMessage("Source window adjusted; timeline position and clip duration were preserved.");
     } catch (cause) { setMediaTimelineMessage(cause instanceof Error ? cause.message : "Unable to slip this clip."); }
+  };
+  const updateMediaAutomation = (trackId: string, clipId: string, property: "opacity" | "gain", raw: string) => {
+    try {
+      const keyframes = raw.trim() === "" ? [] : raw.split(",").map((entry) => {
+        const [time, value, ...extra] = entry.split(":").map((part) => Number(part.trim()));
+        if (extra.length || !Number.isFinite(time) || !Number.isFinite(value)) throw new Error("Use comma-separated time:value pairs, for example 0:1, 2:0.5.");
+        return { timeSeconds: time, value };
+      });
+      setMediaTracks(setMediaTimelineClipAutomation(Number(mediaDuration()), mediaTracks(), trackId, clipId, property, keyframes));
+      setMediaTimelineMessage(property === "opacity" ? "Video opacity keyframes updated." : "Audio gain keyframes updated.");
+    } catch (cause) { setMediaTimelineMessage(cause instanceof Error ? cause.message : "Unable to update automation."); }
   };
   const updateMediaClip = (trackId: string, clipId: string, field: "source" | "startSeconds" | "sourceOffsetSeconds" | "durationSeconds" | "gain" | "fadeInSeconds" | "fadeOutSeconds" | "transitionInSeconds", value: string) => {
     setMediaTracks((tracks) => tracks.map((track) => track.id !== trackId ? track : {
@@ -1457,6 +1468,7 @@ export function ModelHubPage(props: {
                   <label>Duration (s)<input type="number" min="0.1" step="0.1" value={clip.durationSeconds} onInput={(event) => updateMediaClip(track.id, clip.id, "durationSeconds", event.currentTarget.value)} /></label>
                   <Show when={track.kind === "audio"}>
                     <label>Gain (0–2)<input type="number" min="0" max="2" step="0.1" value={clip.gain ?? 1} onInput={(event) => updateMediaClip(track.id, clip.id, "gain", event.currentTarget.value)} /></label>
+                    <label>Gain automation · time:value pairs (0–2)<input value={(clip.gainKeyframes ?? []).map((point) => point.timeSeconds + ":" + point.value).join(", ")} placeholder="0:1, 2:0.5, 4:1" onChange={(event) => updateMediaAutomation(track.id, clip.id, "gain", event.currentTarget.value)} /></label>
                     <Show when={mediaWaveformImage() && mediaWaveformSelectedClip()?.id === clip.id}>
                       <div class="wicked-media-clip-waveform">
                         <div class="wicked-media-output-heading"><strong>Waveform reference · {clip.durationSeconds}s clip</strong><span>Source offset {clip.sourceOffsetSeconds}s</span></div>
@@ -1464,7 +1476,7 @@ export function ModelHubPage(props: {
                       </div>
                     </Show>
                   </Show>
-                  <Show when={track.kind === "video"}><label>Transition in (s)<input type="number" min="0" step="0.1" value={clip.transitionInSeconds ?? 0} onInput={(event) => updateMediaClip(track.id, clip.id, "transitionInSeconds", event.currentTarget.value)} /></label></Show>
+                  <Show when={track.kind === "video"}><label>Transition in (s)<input type="number" min="0" step="0.1" value={clip.transitionInSeconds ?? 0} onInput={(event) => updateMediaClip(track.id, clip.id, "transitionInSeconds", event.currentTarget.value)} /></label><label>Opacity automation · time:value pairs (0–1)<input value={(clip.opacityKeyframes ?? []).map((point) => point.timeSeconds + ":" + point.value).join(", ")} placeholder="0:0, 1:1, 4:0.5" onChange={(event) => updateMediaAutomation(track.id, clip.id, "opacity", event.currentTarget.value)} /></label></Show>
                   <Show when={track.kind !== "caption"}><label>Fade in (s)<input type="number" min="0" step="0.1" value={clip.fadeInSeconds ?? 0} onInput={(event) => updateMediaClip(track.id, clip.id, "fadeInSeconds", event.currentTarget.value)} /></label><label>Fade out (s)<input type="number" min="0" step="0.1" value={clip.fadeOutSeconds ?? 0} onInput={(event) => updateMediaClip(track.id, clip.id, "fadeOutSeconds", event.currentTarget.value)} /></label></Show>
                   <label>Split at timeline time (s)<input type="number" min={clip.startSeconds + 0.01} max={clip.startSeconds + clip.durationSeconds - 0.01} step="0.1" placeholder={String(clip.startSeconds + clip.durationSeconds / 2)} value={mediaSplitPosition()[clip.id] ?? ""} onInput={(event) => setMediaSplitPosition((positions) => ({ ...positions, [clip.id]: event.currentTarget.value }))} /></label>
                   <button type="button" onClick={() => splitMediaClip(track.id, clip.id)} disabled={track.kind === "caption" || clip.durationSeconds < 0.2}>Split clip</button>
