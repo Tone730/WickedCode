@@ -33,6 +33,7 @@ const STORAGE_KEY = "agent-model-assignments";
 const ROBLOX_MCP_STORAGE_KEY = "roblox-studio-mcp-enabled";
 const UNREAL_MCP_STORAGE_KEY = "unreal-mcp-settings";
 const LLAMACPP_PORT_STORAGE_KEY = "llamacpp-provider-port";
+const LLAMACPP_PROVIDER_CONFIG_KEY = "llamacpp-provider-config";
 const LLAMACPP_PROVIDER_ID = "wicked-llamacpp";
 type RouterOptions = Pick<OpenCodeAgentRoutingConfig, "agentRoles">;
 
@@ -205,8 +206,57 @@ export default definePlugin({
           });
         });
         await ctx.storage.set(LLAMACPP_PORT_STORAGE_KEY, value.port);
+        await ctx.storage.set(LLAMACPP_PROVIDER_CONFIG_KEY, { port: value.port, modelId: value.modelId, contextLength: value.contextLength });
         await ctx.provider.reload();
         return { providerId: LLAMACPP_PROVIDER_ID, modelId: value.modelId, toolsSupported: false };
+      },
+      verifyLlamaCppToolCalling: async (_input: unknown, context) => {
+        const saved = await ctx.storage.get(LLAMACPP_PROVIDER_CONFIG_KEY);
+        if (!saved || typeof saved !== "object") return { supported: false, reason: "Connect a running llama.cpp model before testing tool calls." };
+        const config = saved as { port?: unknown; modelId?: unknown };
+        if (typeof config.port !== "number" || typeof config.modelId !== "string") return { supported: false, reason: "Saved local provider settings are invalid." };
+        try {
+          const response = await fetch("http://127.0.0.1:" + config.port + "/v1/chat/completions", {
+            method: "POST",
+            signal: context.signal,
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              model: config.modelId,
+              messages: [{ role: "user", content: "Call wicked_probe exactly once with ok set to true." }],
+              tools: [{
+                type: "function",
+                function: {
+                  name: "wicked_probe",
+                  description: "A harmless capability check. Do not perform external actions.",
+                  parameters: { type: "object", properties: { ok: { type: "boolean" } }, required: ["ok"], additionalProperties: false },
+                },
+              }],
+              tool_choice: { type: "function", function: { name: "wicked_probe" } },
+              temperature: 0,
+              max_tokens: 128,
+            }),
+          });
+          if (!response.ok) return { supported: false, reason: "llama.cpp tool-call probe returned HTTP " + response.status + "." };
+          const result = await response.json() as { choices?: Array<{ message?: { tool_calls?: Array<{ function?: { name?: string; arguments?: string } }> } }> };
+          const call = result.choices?.[0]?.message?.tool_calls?.find((item) => item.function?.name === "wicked_probe");
+          if (!call?.function?.arguments) return { supported: false, reason: "Model did not return the required structured tool call; tool support remains disabled." };
+          let args: unknown;
+          try { args = JSON.parse(call.function.arguments); } catch { return { supported: false, reason: "Model returned malformed tool-call arguments; tool support remains disabled." }; }
+          if (!args || typeof args !== "object" || (args as { ok?: unknown }).ok !== true) {
+            return { supported: false, reason: "Model returned invalid probe arguments; tool support remains disabled." };
+          }
+          const providerId = Provider.ID.make(LLAMACPP_PROVIDER_ID);
+          const modelId = Model.ID.make(config.modelId);
+          await ctx.provider.transform((editor) => {
+            const existing = editor.get(providerId);
+            if (!existing || existing.provider.name !== "Wicked llama.cpp" || !existing.models.has(modelId)) return;
+            editor.models.update(providerId, modelId, (model) => { model.capabilities.tools = true; });
+          });
+          await ctx.provider.reload();
+          return { supported: true, reason: "Structured tool calling passed the local probe. This model can now be considered for tool-using agents." };
+        } catch (error) {
+          return { supported: false, reason: error instanceof Error ? error.message : "Local tool-call verification failed." };
+        }
       },
       disconnectLlamaCppProvider: async () => {
         const providerId = Provider.ID.make(LLAMACPP_PROVIDER_ID);
@@ -215,6 +265,7 @@ export default definePlugin({
           if (existing?.provider.name === "Wicked llama.cpp") editor.remove(providerId);
         });
         await ctx.storage.remove(LLAMACPP_PORT_STORAGE_KEY);
+        await ctx.storage.remove(LLAMACPP_PROVIDER_CONFIG_KEY);
         await ctx.provider.reload();
         return { disconnected: true };
       },
