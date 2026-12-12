@@ -57,14 +57,16 @@ The application must detect available hardware and recommend settings rather tha
 - `wicked/runtime/install-store.test.ts` — tests record updates, listing, missing records, and corrupt data.
 - `wicked/agents/model-assignment.ts` — per-agent primary/fallback model configuration for planner, coder, reviewer, debugger, researcher, tester, and other roles.
 - `wicked/agents/model-hub-panel.tsx` and `.css` — standalone SolidJS Model Hub panel source and host adapter (not yet mounted in the upstream app).
-- `wicked/gui-plugin/` — OpenCode GUI SDK plugin that contributes a real **Wicked Model Hub** Settings page, reads provider inventory, discovers local Ollama/LM Studio models, and offers user-initiated Ollama pulls with streamed progress. Assignment changes use a typed RPC contract; server plugin storage is authoritative.
+- `wicked/gui-plugin/` — OpenCode GUI SDK plugin that contributes **Wicked Model Hub** and **Wicked Operator** Settings pages, reads provider inventory, discovers local Ollama/LM Studio models, and offers user-initiated Ollama pulls with streamed progress. Assignment changes and Operator IPC use typed contracts; server plugin storage is authoritative.
+- `wicked/gui-plugin/operator-main.ts`, `operator-panel.tsx`, and `operator-ipc.ts` — desktop-side workspace selection, safe file attachment, workspace listing, and approval-gated command execution for Wicked Operator.
+- `wicked/operator/command-policy.ts` — allowlisted argv-only command policy with workspace path confinement, no shell wrappers, credential argument blocking, and per-command approvals for writes/builds/network operations.
 - `wicked/agents/opencode-plugin/assignment-rpc.ts` and tests — server-authoritative assignment persistence, validation, and defensive snapshots.
 - `wicked/gui-plugin/rpc-contract.ts` — typed GUI-to-server RPC boundary for live assignment reads/writes.
 - `wicked/agents/model-assignment.test.ts` — tests role-specific routing, fallback selection, broad OpenCode provider IDs, and validation.
 - `wicked/plugin/` — installable server + `gui-experimental` bundle package, reproducible Bun build, and eight custom agent profiles.
 - `wicked/agents/opencode-plugin/agent-roles.ts` — exact default mapping for the pinned OpenCode built-ins plus the bundled Wicked profiles; custom mappings can extend or override it.
 - `scripts/install-windows.ps1` / `scripts/uninstall-windows.ps1` — install and remove the plugin and profiles in the user's OpenCode config directory without rewriting existing settings.
-- `.github/workflows/wicked-runtime-tests.yml` — runs the Wicked Code overlay test suite with Bun on relevant pushes and pull requests.
+- `.github/workflows/wicked-runtime-tests.yml` — runs Wicked unit tests, GUI SDK typecheck, plugin build/staging/host evaluation, and a Windows PowerShell syntax job on relevant pushes and pull requests.
 - `wicked/runtime/README.md` — runtime and model-management integration contract.
 
 These files are a product overlay beside the pinned upstream submodule. The Model Hub GUI-to-server assignment bridge, server-side persistence, default agent-role mapping, eight game and engineering specialist agents, local-plugin installer, local runtime discovery, Ollama pull UI, universal opaque file attachments, and the first native Wicked Operator command/file workflow are implemented. CI builds the bundles and validates them through OpenCode's actual plugin entrypoint resolver. Remaining work is a real Windows desktop smoke test, computer-use accessibility integration, deeper document/media parsing, and end-to-end session routing verification; CI does not claim those have been run.
