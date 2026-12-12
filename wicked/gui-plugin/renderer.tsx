@@ -190,8 +190,8 @@ export function ModelHubPage(props: {
       if (track.id !== trackId) return track;
       const index = track.clips.length + 1;
       const source = track.kind === "video" ? mediaSource() : track.kind === "audio" ? mediaVoicePath() : mediaCaptionsPath();
-      const startSeconds = track.clips.reduce((end, clip) => Math.max(end, clip.startSeconds + clip.durationSeconds), 0);
-      const durationSeconds = Math.max(1, Math.min(5, Number(mediaDuration()) - startSeconds));
+      const startSeconds = track.kind === "caption" ? 0 : track.clips.reduce((end, clip) => Math.max(end, clip.startSeconds + clip.durationSeconds), 0);
+      const durationSeconds = track.kind === "caption" ? Number(mediaDuration()) : Math.max(1, Math.min(5, Number(mediaDuration()) - startSeconds));
       if (startSeconds + durationSeconds > Number(mediaDuration())) return track;
       return { ...track, clips: [...track.clips, { id: track.id + "-clip-" + index, source, startSeconds, sourceOffsetSeconds: 0, durationSeconds, ...(track.kind === "audio" ? { gain: 1 } : {}) }] };
     }));
