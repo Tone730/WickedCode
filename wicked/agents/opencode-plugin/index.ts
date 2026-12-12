@@ -99,7 +99,7 @@ export default definePlugin({
       load: () => ctx.storage.get(STORAGE_KEY),
       save: async (value) => ctx.storage.set(STORAGE_KEY, JSON.parse(JSON.stringify(value))),
     });
-    let customAgentRegistry;
+    let customAgentRegistry: ReturnType<typeof createCustomAgentRegistry>;
     try {
       const savedCustomAgents = await ctx.storage.get(CUSTOM_AGENT_STORAGE_KEY);
       customAgentRegistry = createCustomAgentRegistry(
@@ -111,7 +111,7 @@ export default definePlugin({
       customAgentRegistry = createCustomAgentRegistry();
     }
     const persistCustomAgents = async () => {
-      await ctx.storage.set(CUSTOM_AGENT_STORAGE_KEY, customAgentRegistry.list({ includeDisabled: true }));
+      await ctx.storage.set(CUSTOM_AGENT_STORAGE_KEY, JSON.parse(JSON.stringify(customAgentRegistry.list({ includeDisabled: true }))));
     };
     let robloxMcpRegistration: { dispose(): Promise<void> } | undefined;
     const configureRobloxStudioMcp = async (enabled: boolean) => {
