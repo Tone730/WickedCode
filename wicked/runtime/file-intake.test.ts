@@ -25,6 +25,7 @@ describe("universal file intake", () => {
 
   test("rejects path traversal and oversized files", () => {
     expect(classifyIncomingFile({ name: "../secrets.txt", sizeBytes: 12 }).accepted).toBe(false);
+    expect(classifyIncomingFile({ name: "safe.txt", relativePath: "nested/../../secrets.txt", sizeBytes: 12 }).accepted).toBe(false);
     expect(classifyIncomingFile({ name: "C:\\Windows\\system.ini", sizeBytes: 12 }).accepted).toBe(false);
     expect(classifyIncomingFile({ name: "large.bin", sizeBytes: 513 * 1024 * 1024 }).accepted).toBe(false);
   });
