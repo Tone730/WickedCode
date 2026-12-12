@@ -47,7 +47,7 @@ function ModelHubPage(props: {
     setAssignments(input: { assignments: Record<string, Assignment> }): Promise<{ saved: boolean }>;
     getLocalModels(input: Record<string, never>): Promise<{ runtimes: LocalRuntime[] }>;
     pullOllama(input: { model: string }): Promise<{ model: string; digest?: string; totalBytes?: number }>;
-    events: { on(name: "ollamaProgress", listener: (event: OllamaProgress) => void): () => void };
+    events: { on(name: "ollamaProgress", listener: (event: { data: OllamaProgress }) => void): () => void };
   };
   const [models, setModels] = createSignal<ModelOption[]>([]);
   const [localRuntimes, setLocalRuntimes] = createSignal<LocalRuntime[]>([]);
@@ -60,8 +60,9 @@ function ModelHubPage(props: {
   const [filter, setFilter] = createSignal("");
   onMount(() => {
     const unsubscribe = getRouter().events.on("ollamaProgress", (event) => {
-      const amount = event.progress === null ? "" : ` ${event.progress}%`;
-      setPullStatus(event.status + amount);
+      const progress = event.data;
+      const amount = progress.progress === null ? "" : ` ${progress.progress}%`;
+      setPullStatus(progress.status + amount);
     });
     onCleanup(unsubscribe);
     void refresh();
