@@ -182,7 +182,6 @@ export function createMediaTimelineRenderPlan(
     throw new Error("Caption export currently requires one full-length SRT track starting at zero, with no source offset.");
   }
   const videoClips = timeline.tracks.flatMap((track) => track.kind === "video" ? track.clips : []);
-  const audioClips = timeline.tracks.flatMap((track) => track.kind === "audio" ? track.clips : []);
   if (videoClips.length === 0) throw new Error("Add at least one video clip before rendering the timeline.");
   const args = ["-hide_banner", "-n", "-f", "lavfi", "-t", String(durationSeconds), "-i", "color=c=black:s=1080x1920:r=30"];
   const inputs: Array<{ kind: "video" | "audio" | "caption"; clip: MediaTimelineClip; index: number }> = [];
