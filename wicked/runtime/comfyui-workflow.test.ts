@@ -75,7 +75,8 @@ describe("ComfyUI API workflow import", () => {
     expect((changed["2"] as { inputs: { seed: number } }).inputs.seed).toBe(9876);
     expect(workflow["2"].inputs.seed).toBe(42);
     expect(() => updateComfyUiWorkflowInput(workflow, "2", "model", ["1", 0])).toThrow(/not editable/);
-    expect(() => updateComfyUiWorkflowInput(workflow, "2", "steps", 0)).toThrow(/type or range/);
+    const withSteps = { ...workflow, "2": { ...workflow["2"], inputs: { ...workflow["2"].inputs, steps: 20 } } };
+    expect(() => updateComfyUiWorkflowInput(withSteps, "2", "steps", 0)).toThrow(/type or range/);
     expect(() => updateComfyUiWorkflowInput(workflow, "2", "seed", 1.5)).toThrow(/type or range/);
     expect(() => updateComfyUiWorkflowInput(workflow, "2", "text", "prompt")).toThrow(/does not exist/);
   });
