@@ -75,4 +75,29 @@ describe("Wicked Bot model gateway", () => {
     expect(result.content).toBe("fallback response");
     expect(result.attemptedModels).toEqual(["qwen-local", "grok-cloud"]);
   });
+  test("streams provider deltas and returns the selected model", async () => {
+    const bot = new WickedBot([{
+      providerId: "ollama",
+      listModels: async () => [localModel],
+      generate: async () => ({ content: "unused" }),
+      stream: async (_input, onDelta) => {
+        onDelta("first ");
+        onDelta("second");
+        return { content: "first second", finishReason: "stop" };
+      },
+    }]);
+    const deltas: string[] = [];
+    const result = await bot.stream({ messages: [{ role: "user", content: "hello" }] }, (delta) => deltas.push(delta));
+    expect(deltas).toEqual(["first ", "second"]);
+    expect(result).toMatchObject({ content: "first second", selectedModel: localModel, attemptedModels: ["qwen-local"] });
+  });
+
+  test("uses ordinary generation as a streaming fallback for older adapters", async () => {
+    const bot = new WickedBot([adapter("ollama", [localModel], async () => ({ content: "complete answer" }))]);
+    const deltas: string[] = [];
+    const result = await bot.stream({ messages: [{ role: "user", content: "hello" }] }, (delta) => deltas.push(delta));
+    expect(deltas).toEqual(["complete answer"]);
+    expect(result.content).toBe("complete answer");
+  });
+
 });
