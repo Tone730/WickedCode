@@ -288,6 +288,20 @@ const UnrealMcpResult = {
   required: ["enabled", "port", "message"],
 } as const;
 
+const DeveloperToolDetectionResult = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    id: { type: "string" },
+    name: { type: "string" },
+    category: { type: "string" },
+    status: { type: "string", enum: ["available", "missing", "manual"] },
+    detectedCommand: { type: "string" },
+    note: { type: "string" },
+  },
+  required: ["id", "name", "category", "status", "note"],
+} as const;
+
 const Document = {
   type: "object",
   additionalProperties: false,
@@ -323,6 +337,10 @@ export const AgentRouterRpc = {
     disconnectLlamaCppProvider: {
       input: { type: "object", additionalProperties: false, properties: {} },
       output: { type: "object", additionalProperties: false, properties: { disconnected: { type: "boolean" } }, required: ["disconnected"] },
+    },
+    detectDeveloperTools: {
+      input: { type: "object", additionalProperties: false, properties: {} },
+      output: { type: "object", additionalProperties: false, properties: { tools: { type: "array", items: DeveloperToolDetectionResult } }, required: ["tools"] },
     },
     getLocalModels: {
       input: { type: "object", additionalProperties: false, properties: { llamacppPort: { type: "integer", minimum: 1024, maximum: 65535 } } },
