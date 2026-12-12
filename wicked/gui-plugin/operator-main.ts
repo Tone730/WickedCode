@@ -152,10 +152,16 @@ export const operatorMain: Plugin.MainSetup = (ctx) => {
       const realDirectory = await realpath(directory);
       if (!within(root, realDirectory)) throw new Error("Attachment directory escaped the workspace.");
       const attached = [];
+      let totalAttachmentBytes = 0;
+      const maxSingleAttachmentBytes = 250 * 1024 * 1024;
+      const maxTotalAttachmentBytes = 500 * 1024 * 1024;
       for (const selected of result.filePaths) {
         const source = await realpath(selected);
         const info = await stat(source);
         if (!info.isFile()) continue;
+        if (info.size > maxSingleAttachmentBytes) throw new Error("Each attachment must be 250 MiB or smaller.");
+        totalAttachmentBytes += info.size;
+        if (totalAttachmentBytes > maxTotalAttachmentBytes) throw new Error("Attachments in one batch must total 500 MiB or less.");
         const record = classifyIncomingFile({ name: basename(source), sizeBytes: info.size });
         if (!record.accepted) throw new Error(record.warnings.join(" "));
         const destinationName = randomUUID() + "-" + basename(source).replace(/[^a-zA-Z0-9._-]/g, "_").slice(-160);
