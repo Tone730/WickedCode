@@ -31,8 +31,14 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [unrealMcpEnabled, setUnrealMcpEnabled] = createSignal(false);
   const [unrealMcpPort, setUnrealMcpPort] = createSignal("8000");
   const [unrealMcpMessage, setUnrealMcpMessage] = createSignal("");
+  const [installedModels, setInstalledModels] = createSignal<Array<{ id: string; path: string; sizeBytes: number }>>([]);
+  const [selectedModel, setSelectedModel] = createSignal("");
+  const [llamaState, setLlamaState] = createSignal({ running: false, port: 8080, modelId: "", executable: "", log: "" });
+  const [llamaPort, setLlamaPort] = createSignal("8080");
+  const [llamaContext, setLlamaContext] = createSignal("8192");
+  const [llamaGpuLayers, setLlamaGpuLayers] = createSignal("0");
 
-  onMount(() => { void refreshRobloxMcp(); void refreshUnrealMcp(); });
+  onMount(() => { void refreshRobloxMcp(); void refreshUnrealMcp(); void refreshLlamaRuntime(); });
 
   const refreshRobloxMcp = async () => {
     try { setRobloxMcpEnabled((await router().getRobloxStudioMcp({})).enabled); }
@@ -70,6 +76,54 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not update Roblox Studio MCP connection.");
     } finally { setBusy(false); }
+  };
+
+  const refreshLlamaRuntime = async () => {
+    try {
+      const [models, state] = await Promise.all([
+        operator.listInstalledModels({ signal: ctx.signal }),
+        operator.getLlamaServerState({ signal: ctx.signal }),
+      ]);
+      setInstalledModels(models);
+      setSelectedModel((current) => current || models[0]?.id || "");
+      setLlamaState(state);
+      setLlamaPort(String(state.port));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not inspect local llama.cpp runtime.");
+    }
+  };
+
+  const startLlamaRuntime = async () => {
+    const port = Number(llamaPort());
+    const contextSize = Number(llamaContext());
+    const gpuLayers = Number(llamaGpuLayers());
+    if (!selectedModel()) { setError("Select an installed GGUF model first."); return; }
+    setBusy(true);
+    setError("");
+    try {
+      const state = await operator.startLlamaServer(
+        { modelId: selectedModel(), port, contextSize, gpuLayers },
+        { signal: ctx.signal },
+      );
+      setLlamaState(state);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not start llama.cpp server.");
+      await refreshLlamaRuntime();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const stopLlamaRuntime = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      setLlamaState(await operator.stopLlamaServer({ signal: ctx.signal }));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not stop llama.cpp server.");
+    } finally {
+      setBusy(false);
+    }
   };
 
   const chooseWorkspace = async () => {
@@ -147,6 +201,30 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
         <Button variant="neutral" onClick={() => void chooseWorkspace()}>Choose workspace</Button>
         <ctx.ui.Button variant="neutral" disabled={!workspace()} onClick={() => void refreshFiles()}>Refresh files</ctx.ui.Button>
         <ctx.ui.Button variant="neutral" busy={busy()} disabled={!workspace()} onClick={() => void attach()}>Attach files</ctx.ui.Button>
+      </div>
+      <div class="wicked-operator-llama">
+        <div class="wicked-operator-llama-heading">
+          <div><strong>Local GGUF inference · llama.cpp</strong><p>{llamaState().running ? "Server running on 127.0.0.1:" + llamaState().port : "Server stopped"}</p></div>
+          <Button variant="neutral" onClick={() => void refreshLlamaRuntime()}>Refresh models</Button>
+        </div>
+        <Show when={installedModels().length > 0} fallback={<p class="wicked-operator-note">No GGUF models found in the Wicked model directory yet. Download a verified GGUF from Model Hub first.</p>}>
+          <label><span>Installed model</span>
+            <select value={selectedModel()} onChange={(event) => setSelectedModel(event.currentTarget.value)} disabled={llamaState().running || busy()}>
+              <For each={installedModels()}>{(model) => <option value={model.id}>{model.id} · {(model.sizeBytes / 1024 / 1024 / 1024).toFixed(2)} GiB</option>}</For>
+            </select>
+          </label>
+        </Show>
+        <div class="wicked-operator-llama-options">
+          <label><span>Loopback port</span><input type="number" min="1024" max="65535" value={llamaPort()} onInput={(event) => setLlamaPort(event.currentTarget.value)} disabled={llamaState().running} /></label>
+          <label><span>Context tokens</span><input type="number" min="512" max="32768" step="512" value={llamaContext()} onInput={(event) => setLlamaContext(event.currentTarget.value)} disabled={llamaState().running} /></label>
+          <label><span>GPU layers (0 = CPU)</span><input type="number" min="0" max="999" value={llamaGpuLayers()} onInput={(event) => setLlamaGpuLayers(event.currentTarget.value)} disabled={llamaState().running} /></label>
+        </div>
+        <div class="wicked-operator-llama-actions">
+          <Button variant="neutral" busy={busy()} disabled={busy() || llamaState().running || installedModels().length === 0} onClick={() => void startLlamaRuntime()}>Start local model server</Button>
+          <Button variant="ghost" busy={busy()} disabled={busy() || !llamaState().running} onClick={() => void stopLlamaRuntime()}>Stop server</Button>
+        </div>
+        <Show when={llamaState().log}><pre class="wicked-operator-output">{llamaState().log}</pre></Show>
+        <p class="wicked-operator-note">Requires a compatible llama.cpp build with llama-server on PATH. Wicked Code binds it to 127.0.0.1 only; GPU acceleration depends on the installed binary and drivers.</p>
       </div>
       <div class="wicked-operator-roblox">
         <div><strong>Roblox Studio MCP</strong><p>Connect Wicked Code to your local Roblox Studio session for Luau editing, asset workflows, and private-place playtesting.</p></div>
