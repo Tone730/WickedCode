@@ -8,6 +8,17 @@ import { readProviderModels, type ModelOption } from "./inventory";
 type Role = "orchestrator" | "planner" | "coder" | "reviewer" | "debugger" | "researcher" | "tester" | "documentation";
 type Assignment = { primary: ModelOption; fallback?: ModelOption };
 
+const ROLES: readonly { id: Role; title: string; description: string }[] = [
+  { id: "orchestrator", title: "Orchestrator", description: "Coordinates work and delegates tasks." },
+  { id: "planner", title: "Planner", description: "Breaks requests into implementation steps." },
+  { id: "coder", title: "Coder", description: "Writes and modifies project code." },
+  { id: "reviewer", title: "Reviewer", description: "Reviews changes and identifies risks." },
+  { id: "debugger", title: "Debugger", description: "Investigates failures and regressions." },
+  { id: "researcher", title: "Researcher", description: "Researches APIs, libraries, and technical options." },
+  { id: "tester", title: "Tester", description: "Creates and runs tests." },
+  { id: "documentation", title: "Documentation", description: "Writes and maintains project documentation." },
+];
+
 function ModelHubPage(props: {
   ctx: Parameters<Plugin.Setup<typeof definition>>[0];
   target?: string;
