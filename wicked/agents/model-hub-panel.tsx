@@ -2,6 +2,7 @@ import { createMemo, createSignal, For, Show, type Component } from "solid-js";
 import type { AgentModelAssignment, AgentRole, ModelProvider, ModelReference } from "./model-assignment";
 import type { OpenCodeModelHubState } from "./opencode-model-hub";
 import { buildModelHubScreenState } from "./model-hub-view";
+import "./model-hub-panel.css";
 
 const PROVIDERS: readonly ModelProvider[] = [
   "ollama", "lmstudio", "llamacpp", "openai", "anthropic", "openrouter", "custom",
@@ -61,9 +62,25 @@ export const ModelHubPanel: Component<ModelHubPanelProps> = (props) => {
   };
 
   const updateSlot = async (role: AgentRole, slot: "primary" | "fallback", value: string) => {
+    const current = props.state.assignments.assignments[role];
+    if (!value) {
+      if (slot === "primary") {
+        await props.onClear(role);
+        return;
+      }
+      if (!current) return;
+      const withoutFallback: AgentModelAssignment = structuredClone(current);
+      delete withoutFallback.fallback;
+      setMessage("");
+      try {
+        await props.onAssign(role, withoutFallback);
+      } catch (error) {
+        setMessage(error instanceof Error ? error.message : "Could not save model assignment.");
+      }
+      return;
+    }
     const reference = parseKey(value);
     if (!reference) return;
-    const current = props.state.assignments.assignments[role];
     const assignment: AgentModelAssignment = current ? structuredClone(current) : { primary: reference };
     if (slot === "primary") assignment.primary = reference;
     else assignment.fallback = reference;
