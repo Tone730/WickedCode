@@ -216,7 +216,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
     },
     getLlamaServerState: async () => ({ ...llamaServerState }),
     startLlamaServer: async (input, caller) => {
-      if (llamaServerProcess && llamaServerProcess.exitCode === null && !llamaServerProcess.killed) {
+      if (llamaServerProcess && llamaServerProcess.exitCode === null) {
         throw new Error("A Wicked-managed llama.cpp server is already running. Stop it before starting another.");
       }
       const { modelId, port, contextSize, gpuLayers } = input;
@@ -264,6 +264,11 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       llamaServerState = { running: false, port, modelId, executable, log: "" };
       child.stdout.on("data", appendLlamaLog);
       child.stderr.on("data", appendLlamaLog);
+      child.on("error", (error) => {
+        llamaServerState = { ...llamaServerState, running: false, log: (llamaServerState.log + "\nllama-server error: " + error.message).slice(-48_000) };
+        if (llamaServerProcess === child) llamaServerProcess = undefined;
+        provider.changed();
+      });
       child.on("exit", (code, signal) => {
         llamaServerState = { ...llamaServerState, running: false, log: (llamaServerState.log + "\nllama-server exited: " + String(code ?? signal)).slice(-48_000) };
         if (llamaServerProcess === child) llamaServerProcess = undefined;
