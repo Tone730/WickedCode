@@ -455,9 +455,9 @@ export const AgentRouterRpc = {
           missingNodeTypes: { type: "array", items: { type: "string" } },
           outputs: { type: "array", items: { type: "object", additionalProperties: false, properties: {
             nodeId: { type: "string" }, classType: { type: "string" }, displayName: { type: "string" },
-            mediaKind: { type: "string", enum: ["image", "video", "animated", "unknown"] },
+            mediaKind: { type: "string", enum: ["image", "video", "animated", "audio", "unknown"] },
           }, required: ["nodeId", "classType", "displayName", "mediaKind"] } },
-          mediaKinds: { type: "array", items: { type: "string", enum: ["image", "video", "animated"] } },
+          mediaKinds: { type: "array", items: { type: "string", enum: ["image", "video", "animated", "audio"] } },
           canSubmit: { type: "boolean" }, warnings: { type: "array", items: { type: "string" } },
         },
         required: ["available", "message", "nodeCount", "classTypes", "missingNodeTypes", "outputs", "mediaKinds", "canSubmit", "warnings"],
