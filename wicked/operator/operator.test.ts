@@ -42,9 +42,9 @@ describe("Wicked Operator command execution", () => {
       executable: "bun", args: ["install", "--token", "sensitive-value"],
       cwd: "/repo", workspaceRoot: "/repo", purpose: "install dependency",
     });
-    expect(result.status).toBe("completed");
+    expect(result.status).toBe("denied");
     expect(state.audit[0]).toMatchObject({
-      status: "completed",
+      status: "denied",
       args: ["install", "--token", "[REDACTED]"],
     });
     expect(JSON.stringify(state.audit)).not.toContain("sensitive-value");
