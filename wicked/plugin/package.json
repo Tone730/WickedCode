@@ -1,0 +1,17 @@
+{
+  "name": "wicked-code",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./dist/server.js",
+    "./gui-experimental": "./dist/gui-experimental.js"
+  },
+  "files": ["dist", "package.json"],
+  "scripts": {
+    "build": "bun build.ts"
+  },
+  "peerDependencies": {
+    "@opencode/plugin": "*"
+  }
+}
