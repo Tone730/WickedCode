@@ -31,6 +31,8 @@ describe("default OpenCode agent role mapping", () => {
       "ascii-art": "coder",
       "web-tools": "tester",
       "media-pipeline": "coder",
+      "short-form-video": "coder",
+      "ai-media-generation": "coder",
     });
   });
 
