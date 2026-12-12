@@ -1251,7 +1251,7 @@ export function ModelHubPage(props: {
             </li>}</For></ol>
             <section class="wicked-media-timeline-editor" aria-label="Editable multitrack timeline">
               <div class="wicked-media-output-heading"><strong>Multitrack editor</strong><span>{mediaTimelinePreview().timeline?.tracks.reduce((count, track) => count + track.clips.length, 0) ?? "Review required"}</span></div>
-              <p class="wicked-media-notice">Arrange clip timing and source paths across independent video, audio, and caption tracks. This is an editable timeline plan; full-length SRT tracks can be muxed as selectable MP4 subtitles. Preview playback is not wired yet.</p>
+              <p class="wicked-media-notice">Arrange clip timing, source offsets, audio gain, and fade-in/fade-out envelopes across independent video, audio, and caption tracks. Fades are included in the generated FFmpeg filter graph. This is an editable timeline plan; full-length SRT tracks can be muxed as selectable MP4 subtitles. Preview playback is not wired yet.</p>
               <div class="wicked-media-options">
                 <button type="button" onClick={() => addMediaTrack("video")}>+ Video track</button>
                 <button type="button" onClick={() => addMediaTrack("audio")}>+ Audio track</button>
@@ -1270,6 +1270,7 @@ export function ModelHubPage(props: {
                   <label>Source offset (s)<input type="number" min="0" step="0.1" value={clip.sourceOffsetSeconds} onInput={(event) => updateMediaClip(track.id, clip.id, "sourceOffsetSeconds", event.currentTarget.value)} /></label>
                   <label>Duration (s)<input type="number" min="0.1" step="0.1" value={clip.durationSeconds} onInput={(event) => updateMediaClip(track.id, clip.id, "durationSeconds", event.currentTarget.value)} /></label>
                   <Show when={track.kind === "audio"}><label>Gain (0–2)<input type="number" min="0" max="2" step="0.1" value={clip.gain ?? 1} onInput={(event) => updateMediaClip(track.id, clip.id, "gain", event.currentTarget.value)} /></label></Show>
+                  <Show when={track.kind !== "caption"}><label>Fade in (s)<input type="number" min="0" step="0.1" value={clip.fadeInSeconds ?? 0} onInput={(event) => updateMediaClip(track.id, clip.id, "fadeInSeconds", event.currentTarget.value)} /></label><label>Fade out (s)<input type="number" min="0" step="0.1" value={clip.fadeOutSeconds ?? 0} onInput={(event) => updateMediaClip(track.id, clip.id, "fadeOutSeconds", event.currentTarget.value)} /></label></Show>
                   <button type="button" onClick={() => removeMediaClip(track.id, clip.id)}>Remove clip</button>
                 </div>}</For>
               </div>}</For>
