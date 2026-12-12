@@ -3,6 +3,7 @@ import type { Plugin } from "@opencode/plugin/gui";
 import type { definition } from "./definition";
 import { readProviderModels, type ModelOption } from "./inventory";
 import { AgentRouterRpc } from "./rpc-contract";
+import { OperatorPanel } from "./operator-panel";
 
 type Role = "orchestrator" | "planner" | "coder" | "reviewer" | "debugger" | "researcher" | "tester" | "documentation";
 type Assignment = { primary: ModelOption & { baseUrl?: string }; fallback?: ModelOption & { baseUrl?: string }; temperature?: number; maxOutputTokens?: number };
@@ -193,6 +194,7 @@ export function ModelHubPage(props: {
       description="Discover connected models and assign specialized models to Wicked Code agents."
       actions={<ctx.ui.Button variant="neutral" busy={loading()} onClick={() => void refresh()}>Refresh models</ctx.ui.Button>}
     >
+      <OperatorPanel ctx={ctx} />
       <ctx.ui.SettingsSection title="Model inventory" footer={error() || "Only models reported by the OpenCode server running this plugin are listed. Capability details are not inferred."}>
         <div class="wicked-hub-toolbar">
           <label>
