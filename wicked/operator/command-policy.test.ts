@@ -126,7 +126,7 @@ describe("operator command policy", () => {
   });
 
   test("routes short-form editing and transcription tools through approval", () => {
-    for (const executable of ["auto-editor", "whisper", "handbrakecli", "exiftool"]) {
+    for (const executable of ["auto-editor", "whisper", "handbrakecli", "exiftool", "gifsicle", "gifski", "realesrgan-ncnn-vulkan", "rembg"]) {
       expect(evaluateCommand({ ...base, executable, args: ["--version"] })).toMatchObject({ allowed: true, risk: "build", approval: "per-command" });
     }
     expect(evaluateCommand({ ...base, executable: "yt-dlp", args: ["--version"] }))
