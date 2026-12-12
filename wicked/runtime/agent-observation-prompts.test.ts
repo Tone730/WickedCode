@@ -37,6 +37,6 @@ describe("agent observation prompts", () => {
   test("rejects oversized prompt input and invalid token targets", () => {
     expect(() => buildAgentObserverPrompt("", "x".repeat(100_001))).toThrow("limit");
     expect(() => buildAgentReflectorPrompt("notes", 0)).toThrow("targetTokens");
-    expect(() => parseAgentObserverOutput("x".repeat(100_001))).toThrow("limit");
+    expect(() => parseAgentObserverOutput("x".repeat(100_001))).toThrow("at most");
   });
 });
