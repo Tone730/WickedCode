@@ -6,7 +6,10 @@ describe("game editor MCP catalog", () => {
     expect(GAME_MCP_CATALOG).toHaveLength(4);
     expect(getGameMcpIntegration("roblox-studio")?.publisher).toBe("official");
     expect(getGameMcpIntegration("unreal-uefn")?.publisher).toBe("official");
-    expect(getGameMcpIntegration("unity-editor")?.autoConfigure).toBe(false);
+    const unity = getGameMcpIntegration("unity-editor");
+    expect(unity?.autoConfigure).toBe(false);
+    expect(unity?.setup.join(" ")).toContain("unity pipeline install");
+    expect(unity?.security.join(" ")).toContain("deprecated");
     expect(getGameMcpIntegration("fivem-private-server")?.publisher).toBe("community");
   });
 
