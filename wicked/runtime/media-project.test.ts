@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createMediaProjectPlan, createMediaTimeline } from "./media-project";
+import { createMediaProjectPlan, createMediaTimeline, createMediaTimelineRenderPlan } from "./media-project";
 
 describe("AI media project planner", () => {
   test("creates an editable ElevenLabs-to-FFmpeg production workflow", () => {
@@ -81,7 +81,6 @@ describe("editable media timeline", () => {
 
 describe("multitrack FFmpeg export planner", () => {
   test("builds an argv-only vertical render with staggered video and mixed audio", async () => {
-    const { createMediaTimelineRenderPlan } = await import("./media-project");
     const plan = createMediaTimelineRenderPlan(20, [
       { id: "video-main", kind: "video", clips: [{ id: "intro", source: "clips/intro.mp4", startSeconds: 0, sourceOffsetSeconds: 1, durationSeconds: 8 }] },
       { id: "video-overlay", kind: "video", clips: [{ id: "overlay", source: "clips/overlay.mp4", startSeconds: 4, sourceOffsetSeconds: 0, durationSeconds: 5 }] },
