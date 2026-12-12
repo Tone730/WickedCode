@@ -144,6 +144,8 @@ jobs:
                 ["solid-js", () => import("solid-js")],
                 ["solid-js/web", () => import("solid-js/web")],
                 ["solid-js/store", () => import("solid-js/store")],
+                ["solid-js/jsx-runtime", () => import("solid-js/jsx-runtime")],
+                ["solid-js/jsx-dev-runtime", () => import("solid-js/jsx-dev-runtime")],
               ].map(async ([name, load]) => [name, await load()]),
             ),
           )
