@@ -150,11 +150,11 @@ export function ModelHubPage(props: {
   const [mediaIncludeMusic, setMediaIncludeMusic] = createSignal(true);
   const [mediaIncludeSfx, setMediaIncludeSfx] = createSignal(false);
   const [mediaIncludeVisuals, setMediaIncludeVisuals] = createSignal(false);
-  const mediaProjectPreview = createMemo(() => {
+  const mediaProjectPreview = createMemo<{ plan?: ReturnType<typeof createMediaProjectPlan>; error?: string }>(() => {
     try {
       return { plan: createMediaProjectPlan({
         title: mediaTitle(), platform: mediaPlatform(), outputDirectory: mediaOutput(), durationSeconds: Number(mediaDuration()),
-        script: mediaScript(), sourceVideo: mediaSource(),
+        script: mediaScript(), sourceVideo: mediaSource().trim() ? mediaSource() : undefined,
         voiceoverPath: mediaIncludeVoice() ? mediaVoicePath() : undefined,
         musicPath: mediaIncludeMusic() ? mediaMusicPath() : undefined,
         captionsPath: mediaIncludeCaptions() ? mediaCaptionsPath() : undefined,
