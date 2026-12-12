@@ -31,7 +31,7 @@ These 24 project/global agent files complement OpenCode's pinned built-ins:
 | `web-tools` | tester | Playwright, Storybook, Lighthouse, and API testing |
 | `media-pipeline` | coder | Blender, FFmpeg, and batch creative workflows |
 | `short-form-video` | coder | Reviewable YouTube Shorts/TikTok clip selection, reframing, captions, and export |
-| `ai-media-generation` | coder | Local image, animation, GIF, and video generation workflows |
+| `ai-media-generation` | coder | Local image, animation, GIF, and video generation workflows, plus connected ElevenLabs creative models |
 
 The profile IDs are declared explicitly in Markdown frontmatter. OpenCode discovers them from the global or project `agents/` directory. The 24 shipped profiles are staged under `agents/wicked-code/` to avoid overwriting similarly named user-owned files elsewhere. Their explicit `name` frontmatter preserves the stable IDs in the router map.
 
