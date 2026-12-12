@@ -71,13 +71,13 @@ export function evaluateCommand(request: CommandRequest): CommandDecision {
   }
   if (request.args.some((arg) => /(^|[\\/])\.\.([\\/]|$)/.test(arg))) {
     return { allowed: false, risk: "destructive", approval: "blocked", reason: "Parent-directory traversal in arguments is not permitted." };
+  }
   const pathArguments = request.args.flatMap((arg) => {
     const equals = arg.startsWith("--") ? arg.indexOf("=") : -1;
     return equals > 0 ? [arg, arg.slice(equals + 1)] : [arg];
   });
   if (pathArguments.some((arg) => absolutePath(arg) && !inside(request.workspaceRoot, arg))) {
     return { allowed: false, risk: "privileged", approval: "blocked", reason: "Absolute file paths must remain inside the selected workspace." };
-  }
   }
   const all = request.args.join(" ");
   if (request.args.some((arg) => /[;&|<>`\n\r]/.test(arg))) {
