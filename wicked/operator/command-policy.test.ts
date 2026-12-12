@@ -221,4 +221,19 @@ describe("operator command policy", () => {
     })).toMatchObject({ allowed: false, approval: "blocked" });
   });
 
+  test("autonomy levels progressively opt into the reviewed build-tool allowlist", () => {
+    expect(evaluateCommand({ ...base, executable: "tsc", args: ["--noEmit"], autonomy: "cautious" }))
+      .toMatchObject({ approval: "none" });
+    expect(evaluateCommand({ ...base, executable: "prettier", args: ["--check", "."], autonomy: "cautious" }))
+      .toMatchObject({ approval: "per-command" });
+    expect(evaluateCommand({ ...base, executable: "prettier", args: ["--check", "."], autonomy: "balanced" }))
+      .toMatchObject({ approval: "none" });
+    expect(evaluateCommand({ ...base, executable: "vitest", args: ["run"], autonomy: "balanced" }))
+      .toMatchObject({ approval: "per-command" });
+    expect(evaluateCommand({ ...base, executable: "vitest", args: ["run"], autonomy: "autonomous" }))
+      .toMatchObject({ approval: "none" });
+    expect(evaluateCommand({ ...base, executable: "tsc", args: ["--noEmit"], autonomy: "paranoid" }))
+      .toMatchObject({ approval: "per-command" });
+  });
+
 });
