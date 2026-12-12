@@ -36,7 +36,7 @@ This directory contains Wicked Code-owned runtime planning and model-management 
 
 ## Wicked Operator safety contract
 
-The native desktop bridge resolves the selected workspace and executable to real paths, refuses workspace escape, launches argv without a shell, filters inherited environment variables, caps output and duration, and uses a native approval dialog for builds, writes, installs, and network actions. Shell wrappers, inline code evaluation, unknown executables, credential-bearing arguments, and destructive history/deletion commands are blocked. A future agent-facing command tool must call this same bridge rather than creating a second execution path.
+The desktop panel resolves the selected workspace and executable to real paths, refuses workspace escape, launches argv without a shell, filters inherited environment variables, caps output and duration, and uses a native approval dialog for builds, writes, installs, and network actions. The model-callable `wicked_operator` tool shares the command-risk policy and delegates to OpenCode's native bash tool so its normal permission prompts still apply. Shell wrappers, inline code evaluation, unknown executables, credential-bearing arguments, and destructive history/deletion commands are blocked.
 
 ## Download safety contract
 
