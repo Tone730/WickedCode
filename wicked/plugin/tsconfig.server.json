@@ -33,8 +33,7 @@
     "lib": [
       "ES2024",
       "DOM"
-    ],
-    "baseUrl": "."
+    ]
   },
   "include": [
     "server.ts",
