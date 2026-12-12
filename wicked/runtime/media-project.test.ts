@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { parseMediaQualityReport, createMediaProjectPlan, createMediaTimeline, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, snapMediaTimelineClipStart, moveMediaTimelineSelection, rippleDeleteMediaTimelineClip, slipMediaTimelineClip, createMediaTimelineRenderPlan, createMediaQualityCheckPlan } from "./media-project";
+import { validateMediaAutomationKeyframes, evaluateMediaAutomation, setMediaTimelineClipAutomation, parseMediaQualityReport, createMediaProjectPlan, createMediaTimeline, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, snapMediaTimelineClipStart, moveMediaTimelineSelection, rippleDeleteMediaTimelineClip, slipMediaTimelineClip, createMediaTimelineRenderPlan, createMediaQualityCheckPlan } from "./media-project";
 
 describe("timeline source slip", () => {
   const tracks = [{ id: "video-1", kind: "video" as const, clips: [
