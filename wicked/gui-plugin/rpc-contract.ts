@@ -321,7 +321,7 @@ export const AgentRouterRpc = {
       output: { type: "object", additionalProperties: false, properties: { disconnected: { type: "boolean" } }, required: ["disconnected"] },
     },
     getLocalModels: {
-      input: { type: "object", additionalProperties: false, properties: {} },
+      input: { type: "object", additionalProperties: false, properties: { llamacppPort: { type: "integer", minimum: 1024, maximum: 65535 } } },
       output: LocalRuntimes,
     },
     pullOllama: {
