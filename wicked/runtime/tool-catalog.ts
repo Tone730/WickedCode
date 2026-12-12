@@ -3,7 +3,7 @@ export type ToolCategory =
   | "dns" | "osint" | "isp" | "image" | "video" | "ascii"
   | "rust" | "python" | "general";
 
-export type ToolKind = "cli" | "library" | "application" | "mcp";
+export type ToolKind = "cli" | "library" | "application" | "mcp" | "builtin";
 
 export interface DeveloperTool {
   id: string;
