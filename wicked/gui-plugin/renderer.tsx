@@ -228,6 +228,7 @@ export function ModelHubPage(props: {
     { id: "audio-1", kind: "audio", clips: [] },
     { id: "captions-1", kind: "caption", clips: [] },
   ]);
+  const [mediaTimelineZoom, setMediaTimelineZoom] = createSignal(1);
   const [mediaTimelineMessage, setMediaTimelineMessage] = createSignal("");
   const [mediaPlayhead, setMediaPlayhead] = createSignal(0);
   const [mediaPreviewPlaying, setMediaPreviewPlaying] = createSignal(false);
@@ -1358,7 +1359,8 @@ export function ModelHubPage(props: {
                 <button type="button" onClick={() => addMediaTrack("audio")}>+ Audio track</button>
                 <button type="button" onClick={() => addMediaTrack("caption")}>+ Caption track</button>
               </div>
-              <div class="wicked-media-visual" aria-label="Timeline clip overview">
+              <label class="wicked-media-zoom">Timeline zoom · {mediaTimelineZoom().toFixed(2)}×<input aria-label="Timeline zoom" type="range" min="1" max="4" step="0.25" value={mediaTimelineZoom()} onInput={(event) => setMediaTimelineZoom(Number(event.currentTarget.value))} /></label>
+              <div class="wicked-media-visual-scroll"><div class="wicked-media-visual" aria-label="Timeline clip overview" style={{ width: (mediaTimelineZoom() * 100) + "%", minWidth: "100%" }}>
                 <div class="wicked-media-visual-ruler"><span>0s</span><span>{Math.round(Number(mediaDuration()) / 4)}s</span><span>{Math.round(Number(mediaDuration()) / 2)}s</span><span>{Math.round(Number(mediaDuration()) * 3 / 4)}s</span><span>{mediaDuration()}s</span></div>
                 <For each={mediaTimelinePreview().timeline?.tracks ?? []}>{(track) => <div class="wicked-media-visual-row">
                   <span class="wicked-media-visual-label">{track.kind.toUpperCase()} · {track.id}</span>
@@ -1369,7 +1371,7 @@ export function ModelHubPage(props: {
                     </div>}</For>
                   </div>
                 </div>}</For>
-              </div>
+              </div></div>
               <div class="wicked-media-preview-panel">
                 <div class="wicked-media-output-heading"><strong>Timeline preview monitor</strong><span>{mediaPlayhead().toFixed(1)}s / {mediaDuration()}s</span></div>
                 <label>Playhead <input aria-label="Timeline preview position" type="range" min="0" max={mediaDuration()} step="0.1" value={Math.min(Number(mediaDuration()), mediaPlayhead())} onInput={(event) => seekMediaPreview(event.currentTarget.value)} /></label>
