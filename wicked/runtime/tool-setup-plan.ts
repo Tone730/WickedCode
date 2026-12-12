@@ -74,10 +74,12 @@ export function createDeveloperToolSetupPlan(toolId: string, platform = process.
   if (systemPackage && host !== "unknown") {
     const commands = systemPackageCommands(host, systemPackage.package);
     return {
-      toolId, toolName: tool.name, platform: host, status: host === "win32" ? "manual" : "supported",
+      toolId, toolName: tool.name, platform: host, status: host === "darwin" ? "supported" : "manual",
       summary: host === "win32"
         ? `Search only: confirm the exact Winget package ID and publisher for ${systemPackage.description}; installation is intentionally not guessed.`
-        : `Review the package metadata first. Package name guidance: ${systemPackage.package}. The install command must be explicitly approved.`,
+        : host === "linux"
+          ? `Linux package names and managers vary by distribution. Check the official repository for ${systemPackage.package} using apt, dnf, pacman, or your distribution package manager; no generic install command is assumed.`
+          : `Review the Homebrew formula metadata for ${systemPackage.package}. The install command must be explicitly approved.`,
       commands, approvalRequired: true,
     };
   }
