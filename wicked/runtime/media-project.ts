@@ -264,3 +264,91 @@ export function createMediaQualityCheckPlan(inputPath: string): MediaQualityChec
     input,
   };
 }
+
+
+export type MediaQualityStream = {
+  index: number;
+  codecType: string;
+  codecName: string;
+  width?: number;
+  height?: number;
+  frameRate?: string;
+  channels?: number;
+  sampleRate?: number;
+};
+
+export type MediaQualityReport = {
+  durationSeconds: number | null;
+  container: string | null;
+  streams: MediaQualityStream[];
+  videoStreams: number;
+  audioStreams: number;
+  subtitleStreams: number;
+};
+
+/** Parses FFprobe JSON output into a compact, validated report without executing a process. */
+export function parseMediaQualityReport(output: string): MediaQualityReport {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(output);
+  } catch {
+    throw new Error("FFprobe output must be valid JSON.");
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error("FFprobe output must be a JSON object.");
+  }
+  const root = parsed as Record<string, unknown>;
+  const format = root.format && typeof root.format === "object" && !Array.isArray(root.format)
+    ? root.format as Record<string, unknown>
+    : {};
+  const rawDuration = format.duration;
+  const durationSeconds = rawDuration === undefined ? null : Number(rawDuration);
+  if (durationSeconds !== null && (!Number.isFinite(durationSeconds) || durationSeconds < 0)) {
+    throw new Error("FFprobe format duration must be a non-negative number.");
+  }
+  const container = typeof format.format_name === "string" ? format.format_name : null;
+  if (root.streams !== undefined && !Array.isArray(root.streams)) {
+    throw new Error("FFprobe streams must be an array.");
+  }
+  const streams = ((root.streams ?? []) as unknown[]).map((value, position): MediaQualityStream => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) {
+      throw new Error("FFprobe stream " + position + " must be an object.");
+    }
+    const stream = value as Record<string, unknown>;
+    if (!Number.isInteger(stream.index) || (stream.index as number) < 0 ||
+        typeof stream.codec_type !== "string" || !stream.codec_type ||
+        typeof stream.codec_name !== "string" || !stream.codec_name) {
+      throw new Error("FFprobe stream " + position + " is missing its index, codec type, or codec name.");
+    }
+    const positiveOptional = (key: string): number | undefined => {
+      const candidate = stream[key];
+      if (candidate === undefined) return undefined;
+      const number = Number(candidate);
+      if (!Number.isFinite(number) || number <= 0) {
+        throw new Error("FFprobe stream " + position + " has an invalid " + key + ".");
+      }
+      return number;
+    };
+    if (stream.width !== undefined && stream.width !== 0) positiveOptional("width");
+    if (stream.height !== undefined && stream.height !== 0) positiveOptional("height");
+    const frameRate = typeof stream.r_frame_rate === "string" ? stream.r_frame_rate : undefined;
+    return {
+      index: stream.index as number,
+      codecType: stream.codec_type,
+      codecName: stream.codec_name,
+      ...(stream.width !== undefined && Number(stream.width) > 0 ? { width: positiveOptional("width") } : {}),
+      ...(stream.height !== undefined && Number(stream.height) > 0 ? { height: positiveOptional("height") } : {}),
+      ...(frameRate ? { frameRate } : {}),
+      ...(stream.channels !== undefined ? { channels: positiveOptional("channels") } : {}),
+      ...(stream.sample_rate !== undefined ? { sampleRate: positiveOptional("sample_rate") } : {}),
+    };
+  });
+  return {
+    durationSeconds,
+    container,
+    streams,
+    videoStreams: streams.filter((stream) => stream.codecType === "video").length,
+    audioStreams: streams.filter((stream) => stream.codecType === "audio").length,
+    subtitleStreams: streams.filter((stream) => stream.codecType === "subtitle").length,
+  };
+}
