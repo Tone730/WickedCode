@@ -31,7 +31,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [unrealMcpEnabled, setUnrealMcpEnabled] = createSignal(false);
   const [unrealMcpPort, setUnrealMcpPort] = createSignal("8000");
   const [unrealMcpMessage, setUnrealMcpMessage] = createSignal("");
-  const [installedModels, setInstalledModels] = createSignal<Array<{ id: string; path: string; sizeBytes: number }>>([]);
+  const [installedModels, setInstalledModels] = createSignal<Array<{ id: string; displayName: string; path: string; sizeBytes: number }>>([]);
   const [selectedModel, setSelectedModel] = createSignal("");
   const [llamaState, setLlamaState] = createSignal({ running: false, port: 8080, modelId: "", executable: "", log: "" });
   const [llamaPort, setLlamaPort] = createSignal("8080");
@@ -210,7 +210,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
         <Show when={installedModels().length > 0} fallback={<p class="wicked-operator-note">No GGUF models found in the Wicked model directory yet. Download a verified GGUF from Model Hub first.</p>}>
           <label><span>Installed model</span>
             <select value={selectedModel()} onChange={(event) => setSelectedModel(event.currentTarget.value)} disabled={llamaState().running || busy()}>
-              <For each={installedModels()}>{(model) => <option value={model.id}>{model.id} · {(model.sizeBytes / 1024 / 1024 / 1024).toFixed(2)} GiB</option>}</For>
+              <For each={installedModels()}>{(model) => <option value={model.id}>{model.displayName} · {(model.sizeBytes / 1024 / 1024 / 1024).toFixed(2)} GiB</option>}</For>
             </select>
           </label>
         </Show>
