@@ -1,5 +1,20 @@
 import { describe, expect, test } from "bun:test";
-import { parseMediaQualityReport, createMediaProjectPlan, createMediaTimeline, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, snapMediaTimelineClipStart, moveMediaTimelineSelection, rippleDeleteMediaTimelineClip, createMediaTimelineRenderPlan, createMediaQualityCheckPlan } from "./media-project";
+import { parseMediaQualityReport, createMediaProjectPlan, createMediaTimeline, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, snapMediaTimelineClipStart, moveMediaTimelineSelection, rippleDeleteMediaTimelineClip, slipMediaTimelineClip, createMediaTimelineRenderPlan, createMediaQualityCheckPlan } from "./media-project";
+
+describe("timeline source slip", () => {
+  const tracks = [{ id: "video-1", kind: "video" as const, clips: [
+    { id: "v1", source: "source.mp4", startSeconds: 4, sourceOffsetSeconds: 10, durationSeconds: 3 },
+  ] }];
+  test("changes source offset without moving or resizing the timeline clip", () => {
+    const next = slipMediaTimelineClip(20, tracks, "video-1", "v1", 2.5);
+    expect(next[0].clips[0]).toMatchObject({ startSeconds: 4, sourceOffsetSeconds: 12.5, durationSeconds: 3 });
+  });
+  test("rejects negative offsets, non-finite deltas, and unknown clips", () => {
+    expect(() => slipMediaTimelineClip(20, tracks, "video-1", "v1", -11)).toThrow("cannot be negative");
+    expect(() => slipMediaTimelineClip(20, tracks, "video-1", "v1", Number.NaN)).toThrow("finite");
+    expect(() => slipMediaTimelineClip(20, tracks, "video-1", "missing", 1)).toThrow("not found");
+  });
+});
 
 describe("timeline ripple delete", () => {
   const tracks = [
