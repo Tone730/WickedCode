@@ -48,7 +48,7 @@ const knownRoles: readonly AgentRole[] = [
 
 function roleForAgent(agent: string, mapping: Record<string, AgentRole>): AgentRole | undefined {
   const role = mapping[agent];
-  return knownRoles.includes(role) ? role : undefined;
+  return role && knownRoles.includes(role) ? role : undefined;
 }
 
 /**
