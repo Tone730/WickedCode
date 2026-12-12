@@ -18,7 +18,8 @@ export interface CommandDecision {
 
 const READ_COMMANDS = new Set(["git", "rg", "grep", "find", "ls", "dir", "cat", "type", "head", "tail", "wc", "file", "stat", "pwd", "where", "which"]);
 const BUILD_COMMANDS = new Set(["bun", "node", "python", "python3", "pytest", "cargo", "go", "dotnet", "npm", "pnpm", "yarn", "cmake", "make", "ninja", "msbuild"]);
-const SAFE_GIT_READ = new Set(["status", "diff", "log", "show", "branch", "rev-parse", "ls-files", "remote", "tag"]);
+const SAFE_GIT_READ = new Set(["status", "diff", "log", "show", "branch", "rev-parse", "ls-files", "remote", "tag", "stash"]);
+const BLOCKED_FILE_MUTATIONS = new Set(["cp", "copy", "mv", "move", "ren", "rename", "robocopy"]);
 const SAFE_INSPECT_ARGS = new Set(["--version", "-version", "--help", "-h"]);
 const WRITE_COMMANDS = new Set(["mkdir", "touch", "cp", "copy", "mv", "move", "ren", "rename", "bun", "node", "python", "python3", "pytest", "cargo", "go", "dotnet", "npm", "pnpm", "yarn", "cmake", "make", "ninja", "msbuild", "robocopy"]);
 const BUILD_ARGS = /(^|\s)(build|compile|test|check|lint|format|install|restore|publish|pack)(\s|$)/i;
@@ -89,7 +90,7 @@ export function evaluateCommand(request: CommandRequest): CommandDecision {
   if (/(^|\s)(--token|--password|--secret|--api-key)(=|\s)/i.test(all)) {
     return { allowed: false, risk: "privileged", approval: "blocked", reason: "Do not pass credentials on command lines; use a secret manager or provider connection." };
   }
-  if (BUILD_COMMANDS.has(executable)) {
+  if (BLOCKED_FILE_MUTATIONS.has(executable)) {\n    return { allowed: false, risk: "destructive", approval: "blocked", reason: "Direct copy/move/rename commands are disabled until destination-path containment can be verified." };\n  }\n  if (BUILD_COMMANDS.has(executable)) {
     const subcommand = request.args[0]?.toLowerCase() ?? "";
     if (["-e", "--eval", "-c", "--command", "exec", "x", "dlx"].includes(subcommand)) {
       return { allowed: false, risk: "privileged", approval: "blocked", reason: "Inline code evaluation and arbitrary package-executor commands are blocked by the built-in operator." };
