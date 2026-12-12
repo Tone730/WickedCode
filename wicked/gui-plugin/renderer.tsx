@@ -97,6 +97,7 @@ export function ModelHubPage(props: {
     getComfyUiStatus(input: Record<string, never>): Promise<ComfyUiDashboard>;
     getComfyUiCatalog(input: Record<string, never>): Promise<ComfyUiCatalog>;
     inspectComfyUiWorkflow(input: { source: string }): Promise<ComfyUiWorkflowReport>;
+    submitComfyUiWorkflow(input: { source: string; approved: true }): Promise<{ submitted: true; promptId: string }>;
     setElevenLabsMcp(input: { enabled: boolean }): Promise<ElevenLabsMcpResult>;
     setUnrealMcp(input: { enabled: boolean; port: number }): Promise<UnrealMcpResult>;
     pullOllama(input: { model: string }, options?: { signal?: AbortSignal }): Promise<{ model: string; digest?: string; totalBytes?: number }>;
@@ -149,6 +150,8 @@ export function ModelHubPage(props: {
   const [comfyUiWorkflowReport, setComfyUiWorkflowReport] = createSignal<ComfyUiWorkflowReport>();
   const [comfyUiWorkflowBusy, setComfyUiWorkflowBusy] = createSignal(false);
   const [comfyUiWorkflowMessage, setComfyUiWorkflowMessage] = createSignal("");
+  const [comfyUiWorkflowSubmitBusy, setComfyUiWorkflowSubmitBusy] = createSignal(false);
+  const [comfyUiWorkflowPromptId, setComfyUiWorkflowPromptId] = createSignal("");
   const [mediaTitle, setMediaTitle] = createSignal("New short-form project");
   const [mediaPlatform, setMediaPlatform] = createSignal<"youtube-shorts" | "tiktok">("youtube-shorts");
   const [mediaDuration, setMediaDuration] = createSignal("45");
@@ -348,6 +351,23 @@ export function ModelHubPage(props: {
       setComfyUiWorkflowMessage(cause instanceof Error ? cause.message : "Could not inspect this workflow.");
     } finally {
       setComfyUiWorkflowBusy(false);
+    }
+  };
+
+  const submitComfyUiWorkflow = async () => {
+    if (comfyUiWorkflowSubmitBusy() || !comfyUiWorkflowReport()?.canSubmit) return;
+    const approved = window.confirm("Submit this inspected workflow to your local ComfyUI instance now? This starts generation and may consume compute resources.");
+    if (!approved) return;
+    setComfyUiWorkflowSubmitBusy(true);
+    setComfyUiWorkflowMessage("");
+    try {
+      const result = await getRouter().submitComfyUiWorkflow({ source: comfyUiWorkflowSource(), approved: true });
+      setComfyUiWorkflowPromptId(result.promptId);
+      setComfyUiWorkflowMessage("Workflow submitted to local ComfyUI.");
+    } catch (cause) {
+      setComfyUiWorkflowMessage(cause instanceof Error ? cause.message : "Workflow submission failed.");
+    } finally {
+      setComfyUiWorkflowSubmitBusy(false);
     }
   };
 
@@ -904,6 +924,8 @@ export function ModelHubPage(props: {
             <Show when={report().outputs.length > 0}><div class="wicked-media-options"><For each={report().outputs}>{(output) => <div class="wicked-media-track"><strong>{output.displayName}</strong><span>{output.mediaKind.toUpperCase()} · node {output.nodeId}</span></div>}</For></div></Show>
             <Show when={report().warnings.length > 0}><p>{report().warnings.join(" ")}</p></Show>
             <p>Submission readiness: {report().canSubmit ? "All node types found in local catalog" : "Not ready · missing node types"}. Inspection does not execute or submit the workflow.</p>
+            <Show when={report().canSubmit}><ctx.ui.Button variant="primary" busy={comfyUiWorkflowSubmitBusy()} disabled={comfyUiWorkflowSubmitBusy() || comfyUiWorkflowBusy()} onClick={() => void submitComfyUiWorkflow()}>Review and approve · submit to ComfyUI</ctx.ui.Button></Show>
+            <Show when={comfyUiWorkflowPromptId()}><p>ComfyUI prompt ID: {comfyUiWorkflowPromptId()}</p></Show>
           </div>}</Show>
         </div>
       </ctx.ui.SettingsSection>
