@@ -141,6 +141,7 @@ describe("operator command policy", () => {
       expect(evaluateCommand({ ...base, executable, args: ["example.com"] })).toMatchObject({ allowed: true, risk: "network", approval: "per-command" });
     }
     expect(evaluateCommand({ ...base, executable: "figlet", args: ["Wicked"] })).toMatchObject({ allowed: true, risk: "read", approval: "none" });
+    expect(evaluateCommand({ ...base, executable: "THEHARVESTER", args: ["--help"] })).toMatchObject({ allowed: true, risk: "network", approval: "per-command" });
   });
 
   test("routes expanded web, DNS, OSINT, and packet-diagnostic tools through approval", () => {
