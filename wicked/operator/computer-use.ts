@@ -56,6 +56,11 @@ export function createComputerUseController(host: ComputerUseHost, permissions: 
     },
 
     async start(): Promise<ComputerUseResult> {
+      active = false;
+      screenRead = false;
+      accessibilityRead = false;
+      inputControl = false;
+      externalActions = false;
       screenRead = await permissions.request("screen-read", "Allow Wicked Code to capture the desktop when you request it.");
       if (!screenRead) return { status: "denied", reason: "Screen capture permission was not granted." };
       accessibilityRead = await permissions.request("accessibility-read", "Allow Wicked Code to inspect accessible window and control labels.");
@@ -69,6 +74,8 @@ export function createComputerUseController(host: ComputerUseHost, permissions: 
       if (action.kind === "emergency-stop") {
         await host.stop();
         active = false;
+        screenRead = false;
+        accessibilityRead = false;
         inputControl = false;
         externalActions = false;
         return { status: "stopped" };
