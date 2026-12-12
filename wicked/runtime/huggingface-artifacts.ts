@@ -164,7 +164,7 @@ export async function resolveHuggingFaceArtifact(
     }
   }
   const linkedSize = response.headers.get("x-linked-size");
-  if (linkedSize && (!/^\\d+$/.test(linkedSize) || Number(linkedSize) !== candidate.sizeBytes)) {
+  if (linkedSize && (!/^\d+$/.test(linkedSize) || Number(linkedSize) !== candidate.sizeBytes)) {
     throw new Error("Hugging Face download redirect size did not match repository metadata.");
   }
   await response.body?.cancel().catch(() => undefined);
