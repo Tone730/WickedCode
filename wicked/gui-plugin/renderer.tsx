@@ -1,8 +1,7 @@
 import { createMemo, createSignal, For, onMount, Show, type Component } from "solid-js";
-import { Command, SettingsPage, type Plugin } from "@opencode/plugin/gui";
+import { Command, SettingsPage, Style, type Plugin } from "@opencode/plugin/gui";
 import type definition from "./index";
-import "./model-hub.css";
-
+import { MODEL_HUB_CSS } from "./style";
 import { readProviderModels, type ModelOption } from "./inventory";
 
 type Role = "orchestrator" | "planner" | "coder" | "reviewer" | "debugger" | "researcher" | "tester" | "documentation";
@@ -166,6 +165,7 @@ function ModelHubPage(props: {
 }
 
 const setup: Plugin.Setup<typeof definition> = (ctx) => {
+  ctx.add(Style, MODEL_HUB_CSS);
   const Page: Component<{ target?: string }> = (props) => <ModelHubPage ctx={ctx} target={props.target} />;
   ctx.add(SettingsPage, {
     id: "wicked-model-hub",
