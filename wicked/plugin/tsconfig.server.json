@@ -1,0 +1,30 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "baseUrl": "../../upstream/opencode",
+    "paths": {
+      "@opencode/plugin": ["packages/plugin/src/promise/index.ts"],
+      "@opencode/schema/*": ["packages/schema/src/*.ts"]
+    },
+    "strict": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "verbatimModuleSyntax": true,
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "types": ["bun", "node"],
+    "lib": ["ES2022", "DOM"]
+  },
+  "include": [
+    "server.ts",
+    "../agents/model-assignment.ts",
+    "../agents/opencode-routing.ts",
+    "../agents/opencode-plugin/**/*.ts",
+    "../gui-plugin/rpc-contract.ts",
+    "../runtime/discovery.ts",
+    "../runtime/ollama-pull.ts",
+    "../operator/command-policy.ts"
+  ]
+}
