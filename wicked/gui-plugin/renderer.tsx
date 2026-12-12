@@ -24,6 +24,7 @@ type LocalRuntime = {
   models: LocalRuntimeModel[];
 };
 type OllamaProgress = { status: string; progress: number | null; total?: number; completed?: number };
+type ModelCandidate = { id: string; downloads: number; likes: number; pipelineTag?: string; license?: string; tags: string[]; lastModified?: string; modelCardUrl: string; gated: boolean };
 
 export const ROLES: readonly { id: Role; agentId: string; title: string; description: string }[] = [
   { id: "orchestrator", agentId: "general", title: "Orchestrator", description: "Coordinates work and delegates tasks." },
@@ -50,11 +51,15 @@ export function ModelHubPage(props: {
     getAssignments(input: Record<string, never>): Promise<{ assignments: Record<string, Assignment> }>;
     setAssignments(input: { assignments: Record<string, Assignment> }): Promise<{ saved: boolean }>;
     getLocalModels(input: Record<string, never>): Promise<{ runtimes: LocalRuntime[] }>;
+    searchHuggingFaceModels(input: { query: string; limit?: number }): Promise<{ candidates: ModelCandidate[] }>;
     pullOllama(input: { model: string }, options?: { signal?: AbortSignal }): Promise<{ model: string; digest?: string; totalBytes?: number }>;
     events: { on(name: "ollamaProgress", listener: (event: { data: OllamaProgress }) => void): () => void };
   };
   const [models, setModels] = createSignal<ModelOption[]>([]);
   const [localRuntimes, setLocalRuntimes] = createSignal<LocalRuntime[]>([]);
+  const [modelSearchQuery, setModelSearchQuery] = createSignal("abliterated coder");
+  const [modelCandidates, setModelCandidates] = createSignal<ModelCandidate[]>([]);
+  const [modelSearchBusy, setModelSearchBusy] = createSignal(false);
   const [loading, setLoading] = createSignal(false);
   const [localLoading, setLocalLoading] = createSignal(false);
   const [pulling, setPulling] = createSignal(false);
@@ -82,6 +87,19 @@ export function ModelHubPage(props: {
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not load saved agent assignments.");
     }
+  };
+
+  const searchModelCatalog = async () => {
+    const query = modelSearchQuery().trim();
+    if (!query || modelSearchBusy()) return;
+    setModelSearchBusy(true);
+    setError("");
+    try {
+      const result = await getRouter().searchHuggingFaceModels({ query, limit: 20 });
+      setModelCandidates(result.candidates);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Hugging Face model search failed.");
+    } finally { setModelSearchBusy(false); }
   };
 
   const refreshLocalRuntimes = async () => {
@@ -215,6 +233,28 @@ export function ModelHubPage(props: {
             </Show>
           </Show>
         </div>
+      </ctx.ui.SettingsSection>
+      <ctx.ui.SettingsSection title="Model discovery" footer="Searches the public Hugging Face model catalog. Results are untrusted community metadata: review publisher, model card, license, revision, quantization, file hash, and tool-call behavior before installing. No result is downloaded automatically.">
+        <div class="wicked-hub-local-actions">
+          <label>
+            <span>Search models (coding, Roblox, FiveM, abliterated)</span>
+            <input value={modelSearchQuery()} onInput={(event) => setModelSearchQuery(event.currentTarget.value)} placeholder="e.g. abliterated coder" />
+          </label>
+          <ctx.ui.Button variant="neutral" busy={modelSearchBusy()} disabled={!modelSearchQuery().trim()} onClick={() => void searchModelCatalog()}>Search Hugging Face</ctx.ui.Button>
+        </div>
+        <Show when={modelCandidates().length > 0}>
+          <div class="wicked-hub-model-results">
+            <For each={modelCandidates()}>
+              {(candidate) => (
+                <div class="wicked-hub-model-result">
+                  <strong>{candidate.id}</strong>
+                  <span>{candidate.license ?? "License not declared in API tags"} · {candidate.gated ? "Gated" : "Public"} · {candidate.downloads.toLocaleString()} downloads</span>
+                  <a href={candidate.modelCardUrl} target="_blank" rel="noreferrer">Open model card</a>
+                </div>
+              )}
+            </For>
+          </div>
+        </Show>
       </ctx.ui.SettingsSection>
       <ctx.ui.SettingsSection title="Local inference" footer="Discovery uses fixed loopback endpoints only. Ollama pulls are user-initiated; LM Studio discovery is read-only. A discovered model becomes assignable only after its provider is configured in OpenCode.">
         <div class="wicked-hub-local-actions">
