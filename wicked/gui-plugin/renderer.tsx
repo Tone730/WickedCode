@@ -941,12 +941,27 @@ export function ModelHubPage(props: {
           </div>
           <ctx.ui.Button variant="neutral" busy={comfyUiBusy()} disabled={comfyUiBusy()} onClick={() => void refreshComfyUi()}>Refresh status</ctx.ui.Button>
         </div>
-        <Show when={(comfyUiDashboard()?.jobs.length ?? 0) > 0}>
-          <div class="wicked-media-options"><For each={comfyUiDashboard()?.jobs ?? []}>{(job) => <div class="wicked-media-track">
-            <div class="wicked-media-output-heading"><strong>{job.state.toUpperCase()}</strong><span>{job.promptId}</span></div>
-            <Show when={job.outputs.length > 0}><div class="wicked-media-options"><For each={job.outputs}>{(asset) => <a href={"http://127.0.0.1:8188" + asset.viewPath} target="_blank" rel="noopener noreferrer">{asset.mediaKind.toUpperCase()} · {asset.filename}</a>}</For></div></Show>
-          </div>}</For></div>
-        </Show>
+        <div class="wicked-media-track">
+          <div class="wicked-media-output-heading"><strong>Recent generation history</strong><span>{comfyUiDashboard()?.jobs.length ?? 0} jobs</span></div>
+          <p>Recent ComfyUI queue and history entries. Preview links stay on the local ComfyUI service.</p>
+          <Show when={(comfyUiDashboard()?.jobs.length ?? 0) > 0} fallback={<p>No recent local generation jobs were returned. Refresh after running a workflow.</p>}>
+            <div class="wicked-media-options"><For each={comfyUiDashboard()?.jobs ?? []}>{(job) => <div class="wicked-media-track">
+              <div class="wicked-media-output-heading"><strong>{job.state.toUpperCase()}</strong><span>{job.promptId}</span></div>
+              <Show when={job.outputs.length > 0}><div class="wicked-media-options"><For each={job.outputs}>{(asset) => <div class="wicked-media-track">
+                <a href={"http://127.0.0.1:8188" + asset.viewPath} target="_blank" rel="noopener noreferrer">{asset.mediaKind.toUpperCase()} · {asset.filename}</a>
+                <Show when={asset.mediaKind === "image" || asset.mediaKind === "animated"}>
+                  <img class="wicked-media-preview" src={"http://127.0.0.1:8188" + asset.viewPath} alt={"ComfyUI output " + asset.filename} loading="lazy" />
+                </Show>
+                <Show when={asset.mediaKind === "video"}>
+                  <video class="wicked-media-preview" src={"http://127.0.0.1:8188" + asset.viewPath} controls preload="metadata" />
+                </Show>
+                <Show when={asset.mediaKind === "audio"}>
+                  <audio src={"http://127.0.0.1:8188" + asset.viewPath} controls preload="metadata" />
+                </Show>
+              </div>}</For></div></Show>
+            </div>}</For></div>
+          </Show>
+        </div>
         <div class="wicked-media-track">
           <div class="wicked-media-output-heading"><strong>Installed model catalog</strong><span>{comfyUiCatalog()?.selectors.length ?? 0} selectors</span></div>
           <p>{comfyUiCatalog()?.message ?? "Model choices have not been loaded yet. Refresh to inspect local checkpoints and adapters."}</p>
