@@ -11,10 +11,10 @@
         "./../../upstream/opencode/packages/schema/src/*.ts"
       ],
       "effect": [
-        "../../upstream/opencode/node_modules/effect"
+        "../../upstream/opencode/packages/plugin/node_modules/effect"
       ],
       "effect/*": [
-        "../../upstream/opencode/node_modules/effect/*"
+        "../../upstream/opencode/packages/plugin/node_modules/effect/*"
       ]
     },
     "typeRoots": [
