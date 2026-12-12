@@ -1,4 +1,5 @@
 import { Model, Provider } from "@opencode/plugin";
+import { Tool } from "@opencode/schema/tool";
 import type { Plugin as OpenCodePlugin } from "@opencode/plugin";
 import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
@@ -36,6 +37,7 @@ import { createComfyUiClient } from "../../runtime/comfyui";
 import { parseComfyUiHistory, parseComfyUiQueue } from "../../runtime/comfyui-jobs";
 import { parseComfyUiModelCatalog } from "../../runtime/comfyui-models";
 import { discoverProjectInstructions } from "../../runtime/project-instructions";
+import { AgentLoopGuard } from "../agent-loop-guard";
 import { inspectComfyUiWorkflow, parseComfyUiWorkflow } from "../../runtime/comfyui-workflow";
 
 const STORAGE_KEY = "agent-model-assignments";
@@ -823,6 +825,40 @@ export default definePlugin({
       if (result.routed && result.model) event.model = result.model as typeof event.model;
     });
 
+    // Guard actual tool execution per session. The before hook can reject a repeated call
+    // before it runs; the idle hook releases the bounded session state between turns.
+    const loopGuards = new Map<string, AgentLoopGuard>();
+    const toolLoopRegistration = await ctx.tool.hook("execute.before", (event) => {
+      let guard = loopGuards.get(event.sessionID);
+      if (!guard) {
+        if (loopGuards.size >= 500) {
+          const oldest = loopGuards.keys().next().value;
+          if (oldest) loopGuards.delete(oldest);
+        }
+        guard = new AgentLoopGuard({ maxCalls: 40, repeatThreshold: 4, historySize: 32 });
+        loopGuards.set(event.sessionID, guard);
+      }
+      const decision = guard.record({ toolName: event.tool, arguments: event.input });
+      if (decision.action === "warn") {
+        console.warn("[wicked.agent-router] Repeated tool call detected:", {
+          sessionID: event.sessionID,
+          tool: event.tool,
+          repeatedCount: decision.repeatedCount,
+        });
+      }
+      if (decision.action === "stop") {
+        throw new Tool.Error({
+          message: decision.reason === "call-budget"
+            ? "Wicked Code stopped this turn because it reached the 40-call tool budget. Review the task and start a new turn if more work is needed."
+            : "Wicked Code stopped this turn because the same tool call repeated without progress. Change the arguments or inspect the previous result before retrying.",
+          metadata: { reason: decision.reason, totalCalls: decision.totalCalls, repeatedCount: decision.repeatedCount },
+        });
+      }
+    });
+    const loopIdleRegistration = await ctx.session.hook("experimental.idle", (event) => {
+      loopGuards.delete(event.sessionID);
+    });
+
     await ctx.session.hook("context", async (event) => {
       // OpenCode supplies the active directory and canonical project root for this plugin scope.
       // Workspace instruction files are re-read for each request so edits take effect immediately.
@@ -854,6 +890,9 @@ export default definePlugin({
 
     return async () => {
       await operatorToolRegistration.dispose();
+      await toolLoopRegistration.dispose();
+      await loopIdleRegistration.dispose();
+      loopGuards.clear();
       await registration.dispose();
       await robloxMcpRegistration?.dispose();
     };
