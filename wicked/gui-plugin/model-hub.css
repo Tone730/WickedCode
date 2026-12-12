@@ -17,3 +17,6 @@
 .wicked-media-preview-item audio { width: min(100%, 560px); }
 
 .wicked-media-waveform-image { display:block; width:100%; max-width:960px; max-height:240px; object-fit:contain; border:1px solid var(--border,rgba(255,255,255,.14)); border-radius:8px; background:#080a10; }
+
+.wicked-media-clip-waveform { display:grid; gap:6px; min-width:0; padding:8px; border:1px solid var(--border,rgba(255,255,255,.14)); border-radius:8px; background:rgba(8,10,16,.55); }
+.wicked-media-clip-waveform img { display:block; width:100%; max-height:96px; object-fit:fill; border-radius:4px; }
