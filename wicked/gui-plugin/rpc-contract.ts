@@ -159,6 +159,72 @@ const ModelSearchResult = {
   required: ["candidates"],
 } as const;
 
+const HuggingFaceArtifactCandidate = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    repository: { type: "string" },
+    revision: { type: "string" },
+    filename: { type: "string" },
+    sizeBytes: { type: "integer", minimum: 1 },
+    sha256: { type: "string", pattern: "^[a-f0-9]{64}$" },
+    license: { type: "string" },
+  },
+  required: ["repository", "revision", "filename", "sizeBytes", "sha256"],
+} as const;
+
+const HuggingFaceArtifactList = {
+  type: "object",
+  additionalProperties: false,
+  properties: { repository: { type: "string", minLength: 3, maxLength: 192 } },
+  required: ["repository"],
+} as const;
+
+const HuggingFaceArtifactListResult = {
+  type: "object",
+  additionalProperties: false,
+  properties: { candidates: { type: "array", items: HuggingFaceArtifactCandidate } },
+  required: ["candidates"],
+} as const;
+
+const HuggingFaceArtifactDownload = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    repository: { type: "string", minLength: 3, maxLength: 192 },
+    filename: { type: "string", minLength: 1, maxLength: 512 },
+  },
+  required: ["repository", "filename"],
+} as const;
+
+const HuggingFaceArtifactDownloadResult = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    jobId: { type: "string" },
+    modelId: { type: "string" },
+    filename: { type: "string" },
+    bytesReceived: { type: "integer", minimum: 1 },
+    sha256: { type: "string", pattern: "^[a-f0-9]{64}$" },
+    path: { type: "string" },
+  },
+  required: ["jobId", "modelId", "filename", "bytesReceived", "sha256", "path"],
+} as const;
+
+const ModelDownloadProgress = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    jobId: { type: "string" },
+    modelId: { type: "string" },
+    status: { type: "string", enum: ["downloading", "verifying", "installed", "failed", "cancelled"] },
+    bytesReceived: { type: "integer", minimum: 0 },
+    expectedBytes: { type: "integer", minimum: 1 },
+    progress: { anyOf: [{ type: "number", minimum: 0, maximum: 100 }, { type: "null" }] },
+  },
+  required: ["jobId", "modelId", "status", "bytesReceived", "progress"],
+} as const;
+
 const RobloxMcpToggle = {
   type: "object",
   additionalProperties: false,
@@ -237,6 +303,14 @@ export const AgentRouterRpc = {
       input: ModelSearch,
       output: ModelSearchResult,
     },
+    listHuggingFaceArtifacts: {
+      input: HuggingFaceArtifactList,
+      output: HuggingFaceArtifactListResult,
+    },
+    downloadHuggingFaceArtifact: {
+      input: HuggingFaceArtifactDownload,
+      output: HuggingFaceArtifactDownloadResult,
+    },
     getRobloxStudioMcp: {
       input: { type: "object", additionalProperties: false, properties: {} },
       output: { type: "object", additionalProperties: false, properties: { enabled: { type: "boolean" } }, required: ["enabled"] },
@@ -256,5 +330,6 @@ export const AgentRouterRpc = {
   },
   events: {
     ollamaProgress: { schema: OllamaProgress },
+    modelDownloadProgress: { schema: ModelDownloadProgress },
   },
 } satisfies Rpc.PortableDefinition;
