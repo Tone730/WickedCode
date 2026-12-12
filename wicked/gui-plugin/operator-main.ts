@@ -39,7 +39,7 @@ async function resolveTool(executable: string, workspaceRoot: string): Promise<s
   const name = basename(executable);
   if (name !== executable || name.includes("/") || name.includes("\\")) throw new Error("Only a reviewed executable name is accepted.");
   const extensions = process.platform === "win32"
-    ? (process.env.PATHEXT ?? ".EXE;.CMD;.BAT").split(";")
+    ? (process.env.PATHEXT ?? ".EXE;.COM").split(";").filter((extension) => [".EXE", ".COM"].includes(extension.toUpperCase()))
     : [""];
   for (const folder of (process.env.PATH ?? "").split(delimiter).filter(Boolean)) {
     const candidateFolder = await realpath(folder).catch(() => undefined);
@@ -81,12 +81,12 @@ async function runProcess(executable: string, args: string[], cwd: string, signa
       signal.removeEventListener("abort", abort);
       reject(error);
     };
-    const abort = () => child.kill();
+    const abort = () => { child.kill(); finishError(new Error("Command cancelled by the user.")); };
     signal.addEventListener("abort", abort, { once: true });
     const timer = setTimeout(() => {
       child.kill();
-      finishError(new Error("Command timed out after 120 seconds."));
-    }, 120_000);
+      finishError(new Error("Command timed out after 15 minutes."));
+    }, 15 * 60_000);
     const collect = (target: "stdout" | "stderr", chunk: Buffer) => {
       outputBytes += chunk.byteLength;
       if (outputBytes > 2 * 1024 * 1024) {
