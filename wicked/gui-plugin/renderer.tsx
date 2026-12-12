@@ -1364,6 +1364,7 @@ export function ModelHubPage(props: {
                   <span class="wicked-media-visual-label">{track.kind.toUpperCase()} · {track.id}</span>
                   <div class="wicked-media-visual-lane">
                     <For each={track.clips}>{(clip) => <div class={"wicked-media-visual-clip wicked-media-visual-" + track.kind} title={clip.source + " · " + clip.startSeconds + "s → " + (clip.startSeconds + clip.durationSeconds) + "s"} style={{ left: (clip.startSeconds / Number(mediaDuration()) * 100) + "%", width: (clip.durationSeconds / Number(mediaDuration()) * 100) + "%" }}>
+                      <Show when={track.kind === "audio" && mediaWaveformImage() && mediaWaveformSelectedClip()?.id === clip.id}><img class="wicked-media-waveform-lane-image" src={mediaWaveformImage()} alt="" aria-hidden="true" /></Show>
                       <span>{clip.id}</span>
                     </div>}</For>
                   </div>
