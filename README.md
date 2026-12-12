@@ -68,6 +68,7 @@ The application must detect available hardware and recommend settings rather tha
 - `scripts/install-windows.ps1` / `scripts/uninstall-windows.ps1` — install and remove the plugin and profiles in the user's OpenCode config directory without rewriting existing settings.
 - `.github/workflows/wicked-runtime-tests.yml` — runs Wicked unit tests, GUI SDK typecheck, plugin build/staging/host evaluation, and a Windows PowerShell syntax job on relevant pushes and pull requests.
 - `wicked/runtime/README.md` — runtime and model-management integration contract.
+- `docs/windows-smoke-test.md` — reproducible manual validation matrix for Windows install, plugin discovery, model routing, AMD/NVIDIA/CPU inference, Operator permissions, and uninstall recovery.
 
 These files are a product overlay beside the pinned upstream submodule. The Model Hub GUI-to-server assignment bridge, server-side persistence, default agent-role mapping, eight game and engineering specialist agents, local-plugin installer, local runtime discovery, Hugging Face model search, Ollama pull UI, fixed-loopback llama.cpp model discovery, universal opaque file attachments, and the first native Wicked Operator command/file workflow are implemented. CI builds the bundles and validates them through OpenCode's actual plugin entrypoint resolver. Remaining work is a real Windows desktop smoke test, computer-use accessibility integration, deeper document/media parsing, and end-to-end session routing verification; CI does not claim those have been run.
 
