@@ -9,6 +9,9 @@
       ],
       "@opencode/schema/*": [
         "../../upstream/opencode/packages/schema/src/*.ts"
+      ],
+      "effect": [
+        "./node_modules/effect"
       ]
     },
     "typeRoots": [
