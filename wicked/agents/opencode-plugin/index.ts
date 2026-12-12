@@ -440,7 +440,7 @@ export default definePlugin({
           args: Schema.Array(Schema.String),
           cwd: Schema.optional(Schema.String),
           purpose: Schema.String,
-          workspaceScope: Schema.optional(Schema.Literal("workspace", "unrestricted")),
+          workspaceScope: Schema.optional(Schema.Literals(["workspace", "unrestricted"])),
         }),
         execute: async (input, call) => {
           const root = await realpath(ctx.location.directory);
