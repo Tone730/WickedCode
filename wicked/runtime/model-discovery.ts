@@ -61,3 +61,84 @@ export async function searchHuggingFaceModels(
   });
 }
 
+export type LocalModelRuntimeId = "ollama" | "llama.cpp";
+
+export interface LocalRuntimeModel {
+  id: string;
+  ownedBy?: string;
+}
+
+export interface LocalModelRuntimeStatus {
+  runtime: LocalModelRuntimeId;
+  baseUrl: string;
+  available: boolean;
+  models: LocalRuntimeModel[];
+  error?: string;
+}
+
+const LOCAL_RUNTIME_ENDPOINTS: ReadonlyArray<{ runtime: LocalModelRuntimeId; baseUrl: string; path: string }> = [
+  { runtime: "ollama", baseUrl: "http://127.0.0.1:11434", path: "/api/tags" },
+  { runtime: "llama.cpp", baseUrl: "http://127.0.0.1:8080", path: "/v1/models" },
+];
+
+/**
+ * Checks the conventional loopback endpoints for Ollama and llama.cpp.
+ * This is a read-only discovery request: it never downloads models or sends prompts.
+ * Hosts and ports are fixed here to prevent arbitrary endpoint/SSRF probing.
+ */
+export async function discoverLocalModelRuntimes(
+  options: { signal?: AbortSignal; timeoutMs?: number } = {},
+): Promise<LocalModelRuntimeStatus[]> {
+  const timeoutMs = Math.max(250, Math.min(Math.trunc(options.timeoutMs ?? 1500), 5000));
+  return Promise.all(LOCAL_RUNTIME_ENDPOINTS.map(async (endpoint): Promise<LocalModelRuntimeStatus> => {
+    const controller = new AbortController();
+    const abort = () => controller.abort(options.signal?.reason);
+    options.signal?.addEventListener("abort", abort, { once: true });
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      if (options.signal?.aborted) throw new Error("Discovery cancelled.");
+      const response = await fetch(endpoint.baseUrl + endpoint.path, {
+        method: "GET",
+        signal: controller.signal,
+        headers: { accept: "application/json" },
+      });
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      const payload: unknown = await response.json();
+      const models: LocalRuntimeModel[] = [];
+      if (endpoint.runtime === "ollama") {
+        if (!payload || typeof payload !== "object" || !Array.isArray((payload as { models?: unknown }).models)) {
+          throw new Error("Unexpected Ollama model-list response.");
+        }
+        for (const item of (payload as { models: unknown[] }).models) {
+          if (!item || typeof item !== "object") continue;
+          const model = item as { name?: unknown; model?: unknown };
+          const id = typeof model.name === "string" ? model.name : model.model;
+          if (typeof id === "string" && id.trim()) models.push({ id: id.trim() });
+        }
+      } else {
+        if (!payload || typeof payload !== "object" || !Array.isArray((payload as { data?: unknown }).data)) {
+          throw new Error("Unexpected llama.cpp model-list response.");
+        }
+        for (const item of (payload as { data: unknown[] }).data) {
+          if (!item || typeof item !== "object") continue;
+          const model = item as { id?: unknown; owned_by?: unknown };
+          if (typeof model.id === "string" && model.id.trim()) {
+            models.push({ id: model.id.trim(), ...(typeof model.owned_by === "string" ? { ownedBy: model.owned_by } : {}) });
+          }
+        }
+      }
+      return { runtime: endpoint.runtime, baseUrl: endpoint.baseUrl, available: true, models };
+    } catch (error) {
+      return {
+        runtime: endpoint.runtime,
+        baseUrl: endpoint.baseUrl,
+        available: false,
+        models: [],
+        error: error instanceof Error ? error.message : "Local runtime unavailable.",
+      };
+    } finally {
+      clearTimeout(timeout);
+      options.signal?.removeEventListener("abort", abort);
+    }
+  }));
+}
