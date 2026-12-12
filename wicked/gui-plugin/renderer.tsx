@@ -10,7 +10,7 @@ import { OperatorIpc } from "./operator-ipc";
 import { listComfyUiWorkflowEditableInputs, listComfyUiWorkflowModelInputs, updateComfyUiWorkflowInput, updateComfyUiWorkflowModelInput } from "../runtime/comfyui-workflow";
 
 type PromptCategory = "image" | "video" | "audio" | "voice" | "editing" | "general";
-type SavedPrompt = { id: string; name: string; category: PromptCategory; prompt: string; tags: string[]; favorite: boolean; updatedAt: number };
+type SavedPrompt = { id: string; name: string; category: PromptCategory; prompt: string; tags: readonly string[]; favorite: boolean; updatedAt: number };
 type Role = "orchestrator" | "planner" | "coder" | "reviewer" | "debugger" | "researcher" | "tester" | "documentation" | "game-developer" | "roblox-luau" | "fivem" | "game-security";
 type Assignment = { primary: ModelOption & { baseUrl?: string }; fallback?: ModelOption & { baseUrl?: string }; temperature?: number; maxOutputTokens?: number };
 type LocalRuntimeModel = {
@@ -801,6 +801,20 @@ export function ModelHubPage(props: {
     setMediaScript(prompt);
     setComfyUiWorkflowMessage("Prompt loaded into Media Studio's script field.");
   };
+  const applyPromptToComfyUiWorkflow = (prompt: string) => {
+    try {
+      const target = comfyUiEditableFields().find((field) => field.inputName === "text");
+      if (!target) throw new Error("Import a ComfyUI API workflow with an editable text input first.");
+      const current = JSON.parse(comfyUiWorkflowSource()) as Record<string, unknown>;
+      const updated = updateComfyUiWorkflowInput(current, target.nodeId, target.inputName, prompt.slice(0, 10000));
+      setComfyUiWorkflowSource(JSON.stringify(updated, null, 2));
+      setComfyUiWorkflowReport(undefined);
+      setComfyUiWorkflowPromptId("");
+      setComfyUiWorkflowMessage("Prompt applied to text input on node " + target.nodeId + ". Inspect the updated workflow before submitting.");
+    } catch (cause) {
+      setComfyUiWorkflowMessage(cause instanceof Error ? cause.message : "Could not apply this prompt to the workflow.");
+    }
+  };
 
   return (
     <div class={`wicked-theme-shell wicked-theme-${backgroundTheme()}`}>
@@ -1007,6 +1021,7 @@ export function ModelHubPage(props: {
               <Show when={item.tags.length}><p>{item.tags.map((tag) => `#${tag}`).join(" · ")}</p></Show>
               <div class="wicked-hub-tool-actions">
                 <ctx.ui.Button variant="neutral" onClick={() => usePromptInMediaStudio(item.prompt)}>Use in Media Studio</ctx.ui.Button>
+                <ctx.ui.Button variant="neutral" disabled={!comfyUiEditableFields().some((field) => field.inputName === "text")} onClick={() => applyPromptToComfyUiWorkflow(item.prompt)}>Apply to ComfyUI</ctx.ui.Button>
                 <ctx.ui.Button variant="ghost" onClick={() => togglePromptFavorite(item.id)}>{item.favorite ? "★ Favorited" : "☆ Favorite"}</ctx.ui.Button>
                 <ctx.ui.Button variant="ghost" onClick={() => editPromptTemplate(item)}>Edit</ctx.ui.Button>
                 <ctx.ui.Button variant="ghost" onClick={() => removePromptTemplate(item.id)}>Delete</ctx.ui.Button>
