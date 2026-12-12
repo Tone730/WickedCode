@@ -1395,7 +1395,15 @@ export function ModelHubPage(props: {
                   <label>Timeline start (s)<input type="number" min="0" step="0.1" value={clip.startSeconds} onInput={(event) => updateMediaClip(track.id, clip.id, "startSeconds", event.currentTarget.value)} /></label>
                   <label>Source offset (s)<input type="number" min="0" step="0.1" value={clip.sourceOffsetSeconds} onInput={(event) => updateMediaClip(track.id, clip.id, "sourceOffsetSeconds", event.currentTarget.value)} /></label>
                   <label>Duration (s)<input type="number" min="0.1" step="0.1" value={clip.durationSeconds} onInput={(event) => updateMediaClip(track.id, clip.id, "durationSeconds", event.currentTarget.value)} /></label>
-                  <Show when={track.kind === "audio"}><label>Gain (0–2)<input type="number" min="0" max="2" step="0.1" value={clip.gain ?? 1} onInput={(event) => updateMediaClip(track.id, clip.id, "gain", event.currentTarget.value)} /></label></Show>
+                  <Show when={track.kind === "audio"}>
+                    <label>Gain (0–2)<input type="number" min="0" max="2" step="0.1" value={clip.gain ?? 1} onInput={(event) => updateMediaClip(track.id, clip.id, "gain", event.currentTarget.value)} /></label>
+                    <Show when={mediaWaveformImage() && mediaTracks().find((item) => item.kind === "audio")?.clips[0]?.id === clip.id}>
+                      <div class="wicked-media-clip-waveform">
+                        <div class="wicked-media-output-heading"><strong>Waveform reference · {clip.durationSeconds}s clip</strong><span>Source offset {clip.sourceOffsetSeconds}s</span></div>
+                        <img src={mediaWaveformImage()} alt={"Waveform reference for " + clip.id} />
+                      </div>
+                    </Show>
+                  </Show>
                   <Show when={track.kind === "video"}><label>Transition in (s)<input type="number" min="0" step="0.1" value={clip.transitionInSeconds ?? 0} onInput={(event) => updateMediaClip(track.id, clip.id, "transitionInSeconds", event.currentTarget.value)} /></label></Show>
                   <Show when={track.kind !== "caption"}><label>Fade in (s)<input type="number" min="0" step="0.1" value={clip.fadeInSeconds ?? 0} onInput={(event) => updateMediaClip(track.id, clip.id, "fadeInSeconds", event.currentTarget.value)} /></label><label>Fade out (s)<input type="number" min="0" step="0.1" value={clip.fadeOutSeconds ?? 0} onInput={(event) => updateMediaClip(track.id, clip.id, "fadeOutSeconds", event.currentTarget.value)} /></label></Show>
                   <label>Split at timeline time (s)<input type="number" min={clip.startSeconds + 0.01} max={clip.startSeconds + clip.durationSeconds - 0.01} step="0.1" placeholder={String(clip.startSeconds + clip.durationSeconds / 2)} value={mediaSplitPosition()[clip.id] ?? ""} onInput={(event) => setMediaSplitPosition((positions) => ({ ...positions, [clip.id]: event.currentTarget.value }))} /></label>
