@@ -114,3 +114,6 @@ The timeline preview monitor resolves active clips at a selected playhead and po
 
 
 The preview monitor now keeps its play state while the playhead advances. As clips become active at later timeline positions, newly mounted browser media elements seek to their source-relative offsets and join playback. This improves clip-boundary continuity for supported remote media, but browser scheduling is not frame-accurate and simultaneous media can drift; use the FFmpeg render for final synchronization.
+
+
+Audio waveform support includes a bounded FFmpeg showwavespic extraction plan (PNG output, validated dimensions and RGB color) and a peak-normalization helper that reduces decoded peak data into a capped bar series. The editor exposes the extraction command for the first audio clip on the audio track. It remains a command preview; generating the image requires a separate approved FFmpeg execution. The normalized peak helper is ready for a future decoded-waveform renderer.
