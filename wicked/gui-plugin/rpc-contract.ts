@@ -212,7 +212,11 @@ export const AgentRouterRpc = {
       input: OllamaPull,
       output: OllamaPullResult,
     },
-    searchHuggingFaceModels: {\n      input: ModelSearch,\n      output: ModelSearchResult,\n    },\n    getRobloxStudioMcp: {
+    searchHuggingFaceModels: {
+      input: ModelSearch,
+      output: ModelSearchResult,
+    },
+    getRobloxStudioMcp: {
       input: { type: "object", additionalProperties: false, properties: {} },
       output: { type: "object", additionalProperties: false, properties: { enabled: { type: "boolean" } }, required: ["enabled"] },
     },
