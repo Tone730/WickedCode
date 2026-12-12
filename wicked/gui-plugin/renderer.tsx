@@ -43,6 +43,7 @@ type GameModelCandidate = {
   modelCardUrl: string;
 };
 type ToolStatus = { id: string; name: string; category: string; status: "available" | "missing" | "manual"; detectedCommand?: string; note: string };
+type ToolSetupPlan = { toolId: string; toolName: string; platform: "win32" | "darwin" | "linux" | "unknown"; status: "supported" | "manual"; summary: string; commands: Array<{ executable: string; args: string[]; purpose: string; phase: "inspect" | "install" }>; approvalRequired: boolean };
 type McpResult = { enabled: boolean; message?: string };
 type UnrealMcpResult = { enabled: boolean; port: number; message?: string };
 
@@ -71,6 +72,7 @@ export function ModelHubPage(props: {
   const getRouter = () => ctx.client.rpc(AgentRouterRpc) as unknown as {
     getAssignments(input: Record<string, never>): Promise<{ assignments: Record<string, Assignment> }>;
     detectDeveloperTools(input: Record<string, never>): Promise<{ tools: ToolStatus[] }>;
+    getDeveloperToolSetupPlan(input: { toolId: string }): Promise<ToolSetupPlan>;
     setAssignments(input: { assignments: Record<string, Assignment> }): Promise<{ saved: boolean }>;
     getLocalModels(input: { llamacppPort?: number }): Promise<{ runtimes: LocalRuntime[] }>;
     connectLlamaCppProvider(input: { port: number; modelId: string; contextLength: number }): Promise<{ providerId: string; modelId: string; toolsSupported: boolean }>;
@@ -94,6 +96,8 @@ export function ModelHubPage(props: {
   const [toolStatuses, setToolStatuses] = createSignal<ToolStatus[]>([]);
   const [toolScanBusy, setToolScanBusy] = createSignal(false);
   const [toolScanMessage, setToolScanMessage] = createSignal("");
+  const [toolSetupPlans, setToolSetupPlans] = createSignal<Record<string, ToolSetupPlan>>({});
+  const [toolPlanBusy, setToolPlanBusy] = createSignal("");
   const [toolQuery, setToolQuery] = createSignal("");
   const [toolCategory, setToolCategory] = createSignal("all");
   const visibleDeveloperTools = createMemo(() => DEVELOPER_TOOL_CATALOG.filter((tool) => {
@@ -293,6 +297,22 @@ export function ModelHubPage(props: {
   };
 
   const toolStatus = (id: string) => toolStatuses().find((item) => item.id === id);
+
+  const loadToolSetupPlan = async (toolId: string) => {
+    setToolPlanBusy(toolId);
+    try {
+      const plan = await getRouter().getDeveloperToolSetupPlan({ toolId });
+      setToolSetupPlans((current) => ({ ...current, [toolId]: plan }));
+    } catch (cause) {
+      setToolScanMessage(cause instanceof Error ? cause.message : "Could not create a setup plan.");
+    } finally {
+      setToolPlanBusy("");
+    }
+  };
+
+  const formatSetupCommand = (command: ToolSetupPlan["commands"][number]) =>
+    [command.executable, ...command.args.map((arg) => /\\s/.test(arg) ? JSON.stringify(arg) : arg)].join(" ");
+
 
   const refreshLocalRuntimes = async (llamacppPort?: number) => {
     setLocalLoading(true);
@@ -680,6 +700,20 @@ export function ModelHubPage(props: {
                 <p><strong>Detection:</strong> {status()?.note ?? "Run a scan to check PATH."}</p>
                 <p><strong>Usage:</strong> {tool.safeUse}</p>
                 <p><strong>Setup:</strong> {tool.installHint}</p>
+                <ctx.ui.Button variant="neutral" busy={toolPlanBusy() === tool.id} disabled={!!toolPlanBusy()} onClick={() => void loadToolSetupPlan(tool.id)}>View platform setup plan</ctx.ui.Button>
+                <Show when={toolSetupPlans()[tool.id]}>{(plan) => (
+                  <div class="wicked-hub-tool-plan">
+                    <strong>{plan().platform} · {plan().status === "supported" ? "Reviewable setup" : "Manual setup"}</strong>
+                    <p>{plan().summary}</p>
+                    <For each={plan().commands}>{(command) => (
+                      <div class="wicked-hub-tool-command">
+                        <span>{command.phase === "inspect" ? "Inspect first" : "Installation command"} · {command.purpose}</span>
+                        <code>{formatSetupCommand(command)}</code>
+                      </div>
+                    )}</For>
+                    <p>Commands are suggestions only. Wicked Code has not executed them. Review the target, then run any installation command through the approved Operator workflow.</p>
+                  </div>
+                )}</Show>
               </details>
             );
           }}</For>
