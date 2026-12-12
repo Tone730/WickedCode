@@ -4,6 +4,7 @@ import { definition } from "./definition";
 import { ModelHubPage, ROLES } from "./renderer";
 import { MODEL_HUB_CSS } from "./style";
 import { operatorMain } from "./operator-main";
+import { OperatorPanel } from "./operator-panel";
 
 const setup: Plugin.Setup<typeof definition> = (ctx) => {
   ctx.add(Style, MODEL_HUB_CSS);
@@ -27,6 +28,21 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
     title: "Open Wicked Model Hub",
     group: "Wicked Code",
     run: () => ctx.layout.settings("wicked-model-hub"),
+  }));
+  const OperatorPage: Component = () => <OperatorPanel ctx={ctx} />;
+  ctx.add(SettingsPage, {
+    id: "wicked-operator",
+    title: "Wicked Operator",
+    entries: [
+      { id: "wicked-operator", title: "Wicked Operator", keywords: "workspace files commands build test operator" },
+    ],
+    render: () => <OperatorPage />,
+  });
+  ctx.add(Command, () => ({
+    id: "open-operator",
+    title: "Open Wicked Operator",
+    group: "Wicked Code",
+    run: () => ctx.layout.settings("wicked-operator"),
   }));
 };
 
