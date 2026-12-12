@@ -2,7 +2,7 @@ import type { Plugin as OpenCodePlugin } from "@opencode/plugin";
 import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 import { Effect, Schema } from "effect";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { realpath } from "node:fs/promises";
 import { AgentRouterRpc } from "../../gui-plugin/rpc-contract";
 import { createAgentAssignmentController } from "./assignment-rpc";
@@ -366,7 +366,7 @@ export default definePlugin({
             const content = typeof result.content === "string"
               ? result.content
               : Array.isArray(result.content)
-                ? result.content.map((item) => item.type === "text" ? item.text : "[attached file output]").join("\\n")
+                ? result.content.map((item: { type?: string; text?: string }) => item.type === "text" ? item.text ?? "" : "[attached file output]").join("\\n")
                 : "";
             return {
               content: [
