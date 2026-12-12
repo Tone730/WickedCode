@@ -540,6 +540,33 @@ export function ModelHubPage(props: {
             )}
           </For>
         </Show>
+        <div class="wicked-hub-llamacpp">
+          <div>
+            <strong>Standalone llama.cpp · GGUF</strong>
+            <p>Run downloaded GGUF files locally without Ollama or LM Studio. Requires a trusted `llama-server` executable on PATH built for your CPU/GPU backend. The server binds to 127.0.0.1 only.</p>
+          </div>
+          <div class="wicked-hub-local-actions">
+            <label>
+              <span>Installed GGUF model</span>
+              <select value={selectedGguf()} onChange={(event) => setSelectedGguf(event.currentTarget.value)}>
+                <option value="">Select downloaded model</option>
+                <For each={installedModels()}>{(model) => <option value={model.id}>{model.id} · {formatBytes(model.sizeBytes)}</option>}</For>
+              </select>
+            </label>
+            <label><span>Loopback port</span><input type="number" min="1024" max="65535" value={llamaPort()} onInput={(event) => setLlamaPort(event.currentTarget.value)} /></label>
+            <label><span>Context tokens</span><input type="number" min="512" max="32768" value={llamaContext()} onInput={(event) => setLlamaContext(event.currentTarget.value)} /></label>
+            <label><span>GPU layers (0 = CPU)</span><input type="number" min="0" max="999" value={llamaGpuLayers()} onInput={(event) => setLlamaGpuLayers(event.currentTarget.value)} /></label>
+            <ctx.ui.Button variant="neutral" busy={llamaBusy()} disabled={!selectedGguf() || llamaBusy() || llamaServerState().running} onClick={() => void startLlamaServer()}>Start local model</ctx.ui.Button>
+            <ctx.ui.Button variant="ghost" busy={llamaBusy()} disabled={!llamaServerState().running || llamaBusy()} onClick={() => void stopLlamaServer()}>Stop server</ctx.ui.Button>
+            <ctx.ui.Button variant="ghost" disabled={llamaBusy()} onClick={() => void refreshInstalledModels()}>Refresh files</ctx.ui.Button>
+          </div>
+          <Show when={llamaMessage()}><p class="wicked-hub-runtime-status">{llamaMessage()}</p></Show>
+          <Show when={llamaServerState().running}>
+            <p class="wicked-hub-runtime-status">Running {llamaServerState().modelId} at 127.0.0.1:{llamaServerState().port} via {llamaServerState().executable}</p>
+          </Show>
+          <Show when={llamaServerState().log}><pre class="wicked-hub-runtime-log">{llamaServerState().log}</pre></Show>
+          <p class="wicked-hub-runtime-status">The provider is registered in OpenCode automatically after startup. Tool calling is intentionally disabled until a model-specific tool-call probe passes; use another tool-capable provider for autonomous agent actions in the meantime.</p>
+        </div>
       </ctx.ui.SettingsSection>
       <ctx.ui.SettingsSection title="Game editor integrations" footer="Roblox Studio MCP uses the editor's official local launcher and still requires enabling the MCP server inside Studio. Unreal MCP is an unauthenticated experimental loopback endpoint; never expose it on a network interface.">
         <div class="wicked-hub-mcp-row">
