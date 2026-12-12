@@ -17,6 +17,20 @@ describe("default OpenCode agent role mapping", () => {
       "roblox-luau": "roblox-luau",
       fivem: "fivem",
       "game-security": "game-security",
+      "web-development": "coder",
+      "frontend-ui": "coder",
+      "nui-imgui": "coder",
+      "gui-development": "coder",
+      "rust-development": "coder",
+      "python-development": "coder",
+      "dns-networking": "researcher",
+      "osint-research": "researcher",
+      "isp-diagnostics": "researcher",
+      "image-creation": "coder",
+      "video-production": "coder",
+      "ascii-art": "coder",
+      "web-tools": "tester",
+      "media-pipeline": "coder",
     });
   });
 
