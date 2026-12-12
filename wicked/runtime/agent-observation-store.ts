@@ -106,11 +106,17 @@ export class WickedAgentObservationStore {
     if (!Array.isArray(observations) || observations.length < 1 || observations.length > 500) {
       throw new RangeError("Append requires between 1 and 500 observations.");
     }
+    const validatedBatch = validateAgentObservationMemory({
+      version: 1,
+      sessionId,
+      observations,
+      updatedAt: this.now(),
+    }, this.options.limits).observations;
     return this.mutate((document) => {
       const memory = document.sessions.find((item) => item.sessionId === sessionId);
       if (!memory) throw new Error("Observation session not found.");
       const ids = new Set(memory.observations.map((item) => item.id));
-      const next = observations.map((item) => {
+      const next = validatedBatch.map((item) => {
         if (ids.has(item.id)) throw new Error("Observation ID already exists in this session.");
         ids.add(item.id);
         return item;
