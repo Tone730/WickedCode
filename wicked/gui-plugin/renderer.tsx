@@ -231,7 +231,7 @@ export function ModelHubPage(props: {
         { repository: artifact.repository, filename: artifact.filename, revision: artifact.revision, sha256: artifact.sha256, sizeBytes: artifact.sizeBytes },
         { signal: activeModelDownload.signal },
       );
-      setDownloadStatus(`Verified and installed ${result.filename} · ${formatBytes(result.bytesReceived)} · SHA-256 ${result.sha256.slice(0, 12)}… · ${result.path}`);
+      setDownloadStatus(`Verified and stored ${result.filename} · ${formatBytes(result.bytesReceived)} · SHA-256 ${result.sha256.slice(0, 12)}… · ${result.path}`);
     } catch (cause) {
       const cancelled = cause instanceof Error && (cause.name === "AbortError" || /abort|cancel/i.test(cause.message));
       setDownloadStatus(cancelled ? "Model download cancelled." : "Model download failed.");
@@ -392,7 +392,7 @@ export function ModelHubPage(props: {
           </For>
         </div>
       </ctx.ui.SettingsSection>
-      <ctx.ui.SettingsSection title="Model discovery" footer="Searches the public Hugging Face model catalog. Results are untrusted community metadata: review publisher, model card, license, revision, quantization, file hash, and tool-call behavior before installing. No result is downloaded automatically.">
+      <ctx.ui.SettingsSection title="Model discovery" footer="Searches public Hugging Face metadata. Only public GGUF files with a pinned revision, exact size, SHA-256, and trusted HTTPS redirect can be downloaded. Files are stored in the Wicked model directory; this does not yet launch a standalone llama.cpp runtime. Use Ollama or LM Studio for active inference.">
         <div class="wicked-hub-local-actions">
           <label>
             <span>Search models (coding, Roblox, FiveM, abliterated)</span>
