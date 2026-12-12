@@ -241,8 +241,9 @@ export default definePlugin({
         if (!["paranoid", "cautious", "balanced", "autonomous"].includes(String(value?.level))) {
           throw new Error("Operator autonomy must be paranoid, cautious, balanced, or autonomous.");
         }
-        await ctx.storage.set(OPERATOR_AUTONOMY_KEY, value.level);
-        return { saved: true, level: value.level as OperatorAutonomyLevel };
+        const level = value.level as OperatorAutonomyLevel;
+        await ctx.storage.set(OPERATOR_AUTONOMY_KEY, level);
+        return { saved: true, level };
       },
       getAssignments: async () => ({ assignments: assignmentState.read() }),
       detectDeveloperTools: async () => ({ tools: detectDeveloperTools() }),
