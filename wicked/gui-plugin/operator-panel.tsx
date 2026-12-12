@@ -84,7 +84,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
         operator.listInstalledModels({ signal: ctx.signal }),
         operator.getLlamaServerState({ signal: ctx.signal }),
       ]);
-      setInstalledModels(models);
+      setInstalledModels([...models]);
       setSelectedModel((current) => current || models[0]?.id || "");
       setLlamaState(state);
       setLlamaPort(String(state.port));
