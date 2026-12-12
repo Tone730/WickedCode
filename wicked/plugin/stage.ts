@@ -1,4 +1,4 @@
-import { cp, mkdir, stat } from "node:fs/promises";
+import { cp, mkdir, readdir, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -29,10 +29,14 @@ for (const file of ["server.js", "gui-experimental.js"]) {
   const info = await stat(path).catch(() => undefined);
   if (!info?.isFile() || info.size === 0) throw new Error(`Missing built Wicked plugin entry: ${path}`);
 }
-for (const file of ["reviewer.md", "debugger.md", "tester.md", "documentation.md", "game-developer.md", "roblox-luau.md", "fivem.md", "game-security.md"]) {
+const agentFiles = (await readdir(join(pluginRoot, "agents")))
+  .filter((file) => file.endsWith(".md") && file !== "README.md")
+  .sort();
+if (agentFiles.length < 8) throw new Error("Expected at least eight Wicked agent profiles.");
+for (const file of agentFiles) {
   const path = join(pluginRoot, "agents", file);
   const info = await stat(path).catch(() => undefined);
-  if (!info?.isFile() || info.size === 0) throw new Error(`Missing Wicked agent profile: ${path}`);
+  if (!info?.isFile() || info.size === 0) throw new Error(`Missing or empty Wicked agent profile: ${path}`);
 }
 
 await mkdir(pluginDestination, { recursive: true });
@@ -53,5 +57,5 @@ if (dependencyInstall.exitCode !== 0) {
 }
 
 console.log(`Staged Wicked Code plugin at ${pluginDestination}`);
-console.log(`Staged Wicked Code agent profiles at ${agentDestination}`);
+console.log(`Staged ${agentFiles.length} Wicked Code agent profiles at ${agentDestination}`);
 console.log("OpenCode discovers both from its configured global or project config directory.");
