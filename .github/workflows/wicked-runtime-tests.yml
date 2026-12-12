@@ -5,6 +5,7 @@ on:
     branches: [develop, main]
     paths:
       - "wicked/**"
+      - "scripts/**"
       - "upstream/opencode"
       - ".gitmodules"
       - "docs/upstream-integration.md"
@@ -22,6 +23,26 @@ permissions:
   contents: read
 
 jobs:
+  windows-installer-syntax:
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Parse Windows installer and uninstaller
+        shell: pwsh
+        run: |
+          $files = @("scripts/install-windows.ps1", "scripts/uninstall-windows.ps1")
+          foreach ($file in $files) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD $file), [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count -gt 0) {
+              $errors | Format-List | Out-String | Write-Error
+              throw "PowerShell syntax validation failed for $file"
+            }
+          }
+          Write-Host "Windows installer scripts parse successfully."
+
   runtime-tests:
     runs-on: ubuntu-latest
     steps:
