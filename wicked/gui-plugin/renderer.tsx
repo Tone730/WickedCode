@@ -5,7 +5,7 @@ import { GAME_MCP_CATALOG } from "../runtime/game-mcp-catalog";
 import { DEVELOPER_TOOL_CATALOG } from "../runtime/tool-catalog";
 import { readProviderModels, type ModelOption } from "./inventory";
 import { AgentRouterRpc } from "./rpc-contract";
-import { createMediaProjectPlan, createMediaTimeline, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, rippleDeleteMediaTimelineClip, snapMediaTimelineClipStart, moveMediaTimelineSelection, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, type MediaTimelineTrack, type MediaTrackKind } from "../runtime/media-project";
+import { createMediaProjectPlan, createMediaTimeline, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, rippleDeleteMediaTimelineClip, slipMediaTimelineClip, snapMediaTimelineClipStart, moveMediaTimelineSelection, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, type MediaTimelineTrack, type MediaTrackKind } from "../runtime/media-project";
 import { createAudioWaveformPlan } from "../runtime/media-pipeline";
 import { OperatorIpc } from "./operator-ipc";
 import { listComfyUiWorkflowEditableInputs, listComfyUiWorkflowModelInputs, updateComfyUiWorkflowInput, updateComfyUiWorkflowModelInput } from "../runtime/comfyui-workflow";
@@ -370,6 +370,12 @@ export function ModelHubPage(props: {
       setMediaSelectedClipIds((ids) => ids.filter((id) => id !== clipId));
       setMediaTimelineMessage("Clip removed and later clips shifted left across all tracks.");
     } catch (cause) { setMediaTimelineMessage(cause instanceof Error ? cause.message : "Unable to ripple-delete this clip."); }
+  };
+  const slipMediaClip = (trackId: string, clipId: string, deltaSeconds: number) => {
+    try {
+      setMediaTracks(slipMediaTimelineClip(Number(mediaDuration()), mediaTracks(), trackId, clipId, deltaSeconds));
+      setMediaTimelineMessage("Source window adjusted; timeline position and clip duration were preserved.");
+    } catch (cause) { setMediaTimelineMessage(cause instanceof Error ? cause.message : "Unable to slip this clip."); }
   };
   const updateMediaClip = (trackId: string, clipId: string, field: "source" | "startSeconds" | "sourceOffsetSeconds" | "durationSeconds" | "gain" | "fadeInSeconds" | "fadeOutSeconds" | "transitionInSeconds", value: string) => {
     setMediaTracks((tracks) => tracks.map((track) => track.id !== trackId ? track : {
@@ -1447,6 +1453,7 @@ export function ModelHubPage(props: {
                   <label>Timeline start (s)<input type="number" min="0" step="0.1" value={clip.startSeconds} onChange={(event) => updateMediaClip(track.id, clip.id, "startSeconds", event.currentTarget.value)} /></label>
                   <div class="wicked-media-options" aria-label={"Nudge " + clip.id + " on timeline"}><button type="button" onClick={() => updateMediaClip(track.id, clip.id, "startSeconds", String(clip.startSeconds - 1))}>−1s</button><button type="button" onClick={() => updateMediaClip(track.id, clip.id, "startSeconds", String(clip.startSeconds - 0.1))}>−0.1s</button><button type="button" onClick={() => updateMediaClip(track.id, clip.id, "startSeconds", String(clip.startSeconds + 0.1))}>+0.1s</button><button type="button" onClick={() => updateMediaClip(track.id, clip.id, "startSeconds", String(clip.startSeconds + 1))}>+1s</button><button type="button" onClick={() => updateMediaClip(track.id, clip.id, "startSeconds", String(mediaPlayhead()))}>Align start to playhead</button><button type="button" onClick={() => updateMediaClip(track.id, clip.id, "startSeconds", String(mediaPlayhead() - clip.durationSeconds))}>Align end to playhead</button></div>
                   <label>Source offset (s)<input type="number" min="0" step="0.1" value={clip.sourceOffsetSeconds} onInput={(event) => updateMediaClip(track.id, clip.id, "sourceOffsetSeconds", event.currentTarget.value)} /></label>
+                  <div class="wicked-media-options" aria-label={"Slip source window for " + clip.id}><button type="button" onClick={() => slipMediaClip(track.id, clip.id, -1)}>Slip source −1s</button><button type="button" onClick={() => slipMediaClip(track.id, clip.id, -0.1)}>−0.1s</button><button type="button" onClick={() => slipMediaClip(track.id, clip.id, 0.1)}>+0.1s</button><button type="button" onClick={() => slipMediaClip(track.id, clip.id, 1)}>+1s</button></div>
                   <label>Duration (s)<input type="number" min="0.1" step="0.1" value={clip.durationSeconds} onInput={(event) => updateMediaClip(track.id, clip.id, "durationSeconds", event.currentTarget.value)} /></label>
                   <Show when={track.kind === "audio"}>
                     <label>Gain (0–2)<input type="number" min="0" max="2" step="0.1" value={clip.gain ?? 1} onInput={(event) => updateMediaClip(track.id, clip.id, "gain", event.currentTarget.value)} /></label>
