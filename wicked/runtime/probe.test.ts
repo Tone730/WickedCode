@@ -33,6 +33,22 @@ describe("probeHardware", () => {
     expect(report.snapshot.availableBackends).toEqual(["cpu"])
   })
 
+  test("discovers llama.cpp only through its fixed loopback OpenAI-compatible endpoint", async () => {
+    const urls: string[] = [];
+    const report = await probeHardware({
+      platform: "linux",
+      totalMemoryBytes: 16 * 1024 ** 3,
+      runner: () => missing(),
+      fetcher: async (url) => {
+        urls.push(url);
+        return new Response("{}", { status: url === "http://127.0.0.1:8080/v1/models" ? 200 : 503 });
+      },
+    });
+    expect(urls).toContain("http://127.0.0.1:8080/v1/models");
+    expect(report.snapshot.localServers).toContain("llamacpp");
+    expect(report.snapshot.availableBackends).toEqual(["cpu"]);
+  });
+
   test("does not invent a GPU when probes fail", async () => {
     const report = await probeHardware({
       platform: "linux",
