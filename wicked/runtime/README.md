@@ -94,3 +94,8 @@ The Model Hub's **Scan installed tools** action calls `detectDeveloperTools()` i
 ## Generation history
 
 `wicked/runtime/generation-history.ts` provides bounded, storage-agnostic history records for image, video, GIF, and audio jobs. Records include prompt, state, timestamps, provider/model metadata, workflow references, errors, and artifact references. It supports filtering, search, sorting, detached reads, updates, deletion, and clearing. The `generationRecordFromComfyUiJob` adapter converts normalized ComfyUI jobs with recognized outputs into history records. Since ComfyUI history does not expose a dependable creation timestamp or original prompt in this adapter, callers provide the observation timestamp and may provide the prompt. The host application remains responsible for durable storage, authorization, and safely resolving artifact URIs; embedded data and executable URIs are rejected.
+
+
+## Local media production pipeline
+
+`wicked/runtime/media-pipeline.ts` builds reviewable FFmpeg argv plans without executing them or publishing content. It supports vertical YouTube Shorts/TikTok renders, subtitle burn-in, GIF palette/render passes, selected clip batches, and audio masters mixed from voiceover, optional ducked music, and timed sound effects. `createMediaProductionPlan()` composes the audio mix as the first step and the vertical video render as the second, mapping the mixed master as replacement audio while retaining the video crop and optional caption burn-in. The audio and video durations must match and intermediate paths must be distinct. A host executor should present the plan for review, run steps in order, capture progress/errors, and require separate user confirmation before any publishing action.
