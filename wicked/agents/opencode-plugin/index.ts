@@ -1,5 +1,4 @@
 import { Model, Provider } from "@opencode/plugin";
-import { Tool } from "@opencode/schema/tool";
 import type { Plugin as OpenCodePlugin } from "@opencode/plugin";
 import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
@@ -39,6 +38,13 @@ import { parseComfyUiModelCatalog } from "../../runtime/comfyui-models";
 import { discoverProjectInstructions } from "../../runtime/project-instructions";
 import { AgentLoopGuard } from "../agent-loop-guard";
 import { inspectComfyUiWorkflow, parseComfyUiWorkflow } from "../../runtime/comfyui-workflow";
+
+
+// Reproduce the upstream tagged tool failure shape without importing an unexported schema subpath.
+class WickedLoopToolError extends Schema.TaggedError<WickedLoopToolError>()("Tool.Error", {
+  message: Schema.String,
+  metadata: Schema.optional(Schema.Record(Schema.String, Schema.Unknown)),
+}) {}
 
 const STORAGE_KEY = "agent-model-assignments";
 const ROBLOX_MCP_STORAGE_KEY = "roblox-studio-mcp-enabled";
@@ -847,7 +853,7 @@ export default definePlugin({
         });
       }
       if (decision.action === "stop") {
-        throw new Tool.Error({
+        throw new WickedLoopToolError({
           message: decision.reason === "call-budget"
             ? "Wicked Code stopped this turn because it reached the 40-call tool budget. Review the task and start a new turn if more work is needed."
             : "Wicked Code stopped this turn because the same tool call repeated without progress. Change the arguments or inspect the previous result before retrying.",
