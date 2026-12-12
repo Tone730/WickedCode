@@ -13,11 +13,13 @@ Wicked Operator is the supervised desktop/terminal control layer for Wicked Code
 Wicked Model Hub exposes two persistent Operator modes:
 
 - **Guarded** (default): only reviewed executables are accepted.
-- **Developer mode** (stored as `flexible` for compatibility): unlisted, non-shell developer executables can be attempted rather than rejected by the allowlist. Every such command still requires OpenCode's native per-command approval. This reduces false refusals for custom compilers, SDK tools, build utilities, and project-specific CLIs.
+- **Developer mode** (stored as `flexible` for compatibility): unlisted, non-shell executables are not rejected solely because they are absent from Wicked Code's reviewed allowlist. Execution still goes through OpenCode's native permission flow. This reduces false refusals for custom compilers, SDK tools, build utilities, and project-specific CLIs.
 
-Developer mode is a user-controlled reduction in Operator friction, not a global safety-off switch. It governs command eligibility only; it does not alter model/provider content policies or guarantee that a model will comply with every request. Shell wrappers, inline command execution, credential arguments, privileged system-control tools, and destructive operations remain hard-blocked. Workspace containment remains enabled unless a user explicitly requests the existing per-invocation unrestricted workspace scope; that scope still does not bypass command-risk checks or native approvals. OpenCode's own permission settings remain authoritative. The setting is stored in plugin storage and defaults back to guarded if unset.
+**Prompt privacy and scope:** this command-policy setting evaluates structured tool calls (executable, arguments, working directory, and declared purpose). It does not inspect, classify, score, or retain the user's natural-language prompt. It is not a general prompt monitor or content filter. Chat history and provider-side data handling are governed separately by the app and the selected model provider.
 
-Users can switch back to Guarded at any time. The UI describes which restrictions remain active so that enabling Developer mode is an informed choice rather than a misleading promise to disable all protections.
+Developer mode is a user-controlled reduction in Operator friction, not a global override of the model provider or host application. It governs local tool eligibility only and does not change model/provider content policies. The host's native permission flow remains authoritative for execution. Shell wrappers, inline command execution, credential arguments, privileged system-control tools, and destructive operations remain blocked by the current Operator implementation. Workspace containment remains enabled unless a user explicitly requests the existing per-invocation unrestricted workspace scope. The setting is stored in plugin storage and defaults back to guarded if unset.
+
+Users can switch modes at any time. The UI now distinguishes prompt handling from local tool execution so users are not led to believe that changing this setting changes provider policies or disables the host's own permissions.
 
 ## Expanded developer command support
 
