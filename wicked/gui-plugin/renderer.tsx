@@ -43,6 +43,7 @@ type GameModelCandidate = {
   modelCardUrl: string;
 };
 type ToolStatus = { id: string; name: string; category: string; status: "available" | "missing" | "manual"; detectedCommand?: string; note: string };
+type OperatorPolicyMode = "guarded" | "flexible";
 type ToolSetupPlan = { toolId: string; toolName: string; platform: "win32" | "darwin" | "linux" | "unknown"; status: "supported" | "manual"; summary: string; commands: Array<{ executable: string; args: string[]; purpose: string; phase: "inspect" | "install" }>; approvalRequired: boolean };
 type McpResult = { enabled: boolean; message?: string };
 type UnrealMcpResult = { enabled: boolean; port: number; message?: string };
@@ -70,6 +71,8 @@ export function ModelHubPage(props: {
   const saved = ctx.stores.assignments;
   const operator = ctx.main(OperatorIpc);
   const getRouter = () => ctx.client.rpc(AgentRouterRpc) as unknown as {
+    getOperatorPolicyMode(input: Record<string, never>): Promise<{ mode: OperatorPolicyMode }>;
+    setOperatorPolicyMode(input: { mode: OperatorPolicyMode }): Promise<{ saved: boolean; mode: OperatorPolicyMode }>;
     getAssignments(input: Record<string, never>): Promise<{ assignments: Record<string, Assignment> }>;
     detectDeveloperTools(input: Record<string, never>): Promise<{ tools: ToolStatus[] }>;
     getDeveloperToolSetupPlan(input: { toolId: string }): Promise<ToolSetupPlan>;
@@ -130,6 +133,9 @@ export function ModelHubPage(props: {
   const [mcpBusy, setMcpBusy] = createSignal("");
   const [mcpMessage, setMcpMessage] = createSignal("");
   const [loading, setLoading] = createSignal(false);
+  const [operatorPolicyMode, setOperatorPolicyMode] = createSignal<OperatorPolicyMode>("guarded");
+  const [operatorPolicyBusy, setOperatorPolicyBusy] = createSignal(false);
+  const [operatorPolicyMessage, setOperatorPolicyMessage] = createSignal("");
   const [localLoading, setLocalLoading] = createSignal(false);
   const [pulling, setPulling] = createSignal(false);
   const [pullModel, setPullModel] = createSignal("qwen2.5-coder:7b");
@@ -162,9 +168,35 @@ export function ModelHubPage(props: {
     void refreshLocalRuntimes();
     void refreshInstalledModels();
     void refreshLlamaServerState();
+    void syncOperatorPolicyMode();
     void syncAssignments();
     void syncEditorMcp();
   });
+
+  const syncOperatorPolicyMode = async () => {
+    try {
+      const result = await getRouter().getOperatorPolicyMode({});
+      setOperatorPolicyMode(result.mode);
+    } catch (cause) {
+      setOperatorPolicyMessage(cause instanceof Error ? cause.message : "Could not load operator policy.");
+    }
+  };
+
+  const saveOperatorPolicyMode = async (mode: OperatorPolicyMode) => {
+    setOperatorPolicyBusy(true);
+    setOperatorPolicyMessage("");
+    try {
+      const result = await getRouter().setOperatorPolicyMode({ mode });
+      if (result.saved) {
+        setOperatorPolicyMode(result.mode);
+        setOperatorPolicyMessage("Saved. New Operator commands will use this policy.");
+      }
+    } catch (cause) {
+      setOperatorPolicyMessage(cause instanceof Error ? cause.message : "Could not save operator policy.");
+    } finally {
+      setOperatorPolicyBusy(false);
+    }
+  };
 
   const syncAssignments = async () => {
     try {
@@ -501,6 +533,19 @@ export function ModelHubPage(props: {
       description="Discover connected models and assign specialized models to Wicked Code agents."
       actions={<ctx.ui.Button variant="neutral" busy={loading()} onClick={() => void refresh()}>Refresh models</ctx.ui.Button>}
     >
+      <ctx.ui.SettingsSection title="Wicked Operator safety and approval mode" footer="Flexible mode reduces false refusals for unfamiliar development tools. It does not turn off OpenCode permissions or the non-disableable hard blocks. Every flexible-mode command still requires native host approval.">
+        <div class="wicked-hub-policy">
+          <label for="wicked-operator-policy">Command policy</label>
+          <select id="wicked-operator-policy" value={operatorPolicyMode()} disabled={operatorPolicyBusy()} onChange={(event) => void saveOperatorPolicyMode(event.currentTarget.value as OperatorPolicyMode)}>
+            <option value="guarded">Guarded — reviewed commands only</option>
+            <option value="flexible">Flexible — allow unlisted developer tools with approval</option>
+          </select>
+          <p>{operatorPolicyMode() === "flexible"
+            ? "Flexible is enabled. Unknown non-shell developer executables may be attempted, but each command still goes through OpenCode's native approval. Workspace boundaries, credential checks, and hard blocks remain active."
+            : "Guarded is enabled. Only commands in the reviewed allowlist can run. This is the more restrictive default."}</p>
+          <Show when={operatorPolicyMessage()}><span role="status">{operatorPolicyMessage()}</span></Show>
+        </div>
+      </ctx.ui.SettingsSection>
       <ctx.ui.SettingsSection title="Model inventory" footer={error() || "Only models reported by the OpenCode server running this plugin are listed. Capability details are not inferred."}>
         <div class="wicked-hub-toolbar">
           <label>
