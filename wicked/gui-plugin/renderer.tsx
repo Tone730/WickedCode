@@ -745,6 +745,45 @@ export function ModelHubPage(props: {
         <Show when={mcpMessage()}><p class="wicked-hub-runtime-status">{mcpMessage()}</p></Show>
         <p class="wicked-hub-runtime-status">Official endpoint: https://api.elevenlabs.io/v1/mcp · Access is scoped to your ElevenLabs workspace and can be revoked there.</p>
       </ctx.ui.SettingsSection>
+      <ctx.ui.SettingsSection title="Media Studio · short-form production" footer="This workspace builds a reviewable project plan only. It does not call ElevenLabs, render files, upload, or publish. Generated assets and FFmpeg renders remain separate approval-gated actions.">
+        <div class="wicked-media-studio">
+          <div class="wicked-media-studio-intro">
+            <div><strong>AI-assisted production workspace</strong><p>Plan narration, captions, music, effects, visuals, and vertical video assembly in one editable sequence.</p></div>
+            <span class={elevenLabsMcpEnabled() ? "wicked-media-status is-connected" : "wicked-media-status"}>{elevenLabsMcpEnabled() ? "ElevenLabs configured" : "ElevenLabs not connected"}</span>
+          </div>
+          <div class="wicked-media-form-grid">
+            <label>Project title<input value={mediaTitle()} onInput={(event) => setMediaTitle(event.currentTarget.value)} maxlength="120" /></label>
+            <label>Destination platform<select value={mediaPlatform()} onChange={(event) => setMediaPlatform(event.currentTarget.value as "youtube-shorts" | "tiktok")}><option value="youtube-shorts">YouTube Shorts</option><option value="tiktok">TikTok</option></select></label>
+            <label>Target duration (seconds)<input type="number" min="1" max="180" value={mediaDuration()} onInput={(event) => setMediaDuration(event.currentTarget.value)} /></label>
+            <label>Output directory<input value={mediaOutput()} onInput={(event) => setMediaOutput(event.currentTarget.value)} /></label>
+          </div>
+          <label class="wicked-media-wide-field">Narration script<textarea rows="4" maxlength="20000" placeholder="Write or paste the approved narration script…" value={mediaScript()} onInput={(event) => setMediaScript(event.currentTarget.value)} /></label>
+          <div class="wicked-media-wide-field"><label>Source video path<input value={mediaSource()} onInput={(event) => setMediaSource(event.currentTarget.value)} placeholder="assets/source.mp4" /></label></div>
+          <div class="wicked-media-options">
+            <label><input type="checkbox" checked={mediaIncludeVoice()} onChange={(event) => setMediaIncludeVoice(event.currentTarget.checked)} /> Generate voiceover</label>
+            <label><input type="checkbox" checked={mediaIncludeCaptions()} onChange={(event) => setMediaIncludeCaptions(event.currentTarget.checked)} /> Create captions</label>
+            <label><input type="checkbox" checked={mediaIncludeMusic()} onChange={(event) => setMediaIncludeMusic(event.currentTarget.checked)} /> Generate music</label>
+            <label><input type="checkbox" checked={mediaIncludeSfx()} onChange={(event) => setMediaIncludeSfx(event.currentTarget.checked)} /> Add sound effects</label>
+            <label><input type="checkbox" checked={mediaIncludeVisuals()} onChange={(event) => setMediaIncludeVisuals(event.currentTarget.checked)} /> Generate / animate visuals</label>
+          </div>
+          <div class="wicked-media-form-grid">
+            <Show when={mediaIncludeVoice()}><label>Voiceover output<input value={mediaVoicePath()} onInput={(event) => setMediaVoicePath(event.currentTarget.value)} /></label></Show>
+            <Show when={mediaIncludeCaptions()}><label>Captions output<input value={mediaCaptionsPath()} onInput={(event) => setMediaCaptionsPath(event.currentTarget.value)} /></label></Show>
+            <Show when={mediaIncludeMusic()}><label>Music output<input value={mediaMusicPath()} onInput={(event) => setMediaMusicPath(event.currentTarget.value)} /></label></Show>
+            <Show when={mediaIncludeSfx()}><label>Sound-effect output<input value={mediaSfxPath()} onInput={(event) => setMediaSfxPath(event.currentTarget.value)} /></label></Show>
+            <Show when={mediaIncludeVisuals()}><label>Generated visual output<input value={mediaVisualPath()} onInput={(event) => setMediaVisualPath(event.currentTarget.value)} /></label></Show>
+          </div>
+          <Show when={mediaProjectPreview().error}><p class="wicked-media-validation" role="alert">{mediaProjectPreview().error}</p></Show>
+          <Show when={mediaProjectPreview().plan}>{(preview) => <>
+            <div class="wicked-media-output-heading"><strong>Production timeline</strong><span>{preview().stages.length} stages · {preview().resolution} · {preview().aspectRatio}</span></div>
+            <ol class="wicked-media-timeline"><For each={preview().stages}>{(stage, index) => <li>
+              <span class="wicked-media-stage-number">{String(index() + 1).padStart(2, "0")}</span>
+              <div><strong>{stage.id.replaceAll("-", " ")}</strong><p>{stage.purpose}</p><span>{stage.service} · approval required</span></div>
+            </li>}</For></ol>
+            <p class="wicked-media-notice">Ready for review. Each remote generation and local render must be approved separately. Publishing is not part of this workflow.</p>
+          </>}</Show>
+        </div>
+      </ctx.ui.SettingsSection>
       <ctx.ui.SettingsSection title="Game editor integrations" footer="Roblox Studio MCP uses the editor's official local launcher and still requires enabling the MCP server inside Studio. Unreal MCP is an unauthenticated experimental loopback endpoint; never expose it on a network interface.">
         <div class="wicked-hub-mcp-row">
           <div>
