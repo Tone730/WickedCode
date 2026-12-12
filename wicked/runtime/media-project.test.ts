@@ -105,6 +105,12 @@ describe("multitrack FFmpeg export planner", () => {
     expect(plan.args.join(" ")).toContain("2:s:0");
   });
 
+  test("requires an MP4 output extension", () => {
+    expect(() => createMediaTimelineRenderPlan(10, [
+      { id: "video", kind: "video", clips: [{ id: "v", source: "v.mp4", startSeconds: 0, sourceOffsetSeconds: 0, durationSeconds: 10 }] },
+    ], "out.mov")).toThrow("must use the .mp4 extension");
+  });
+
   test("rejects partial or non-SRT caption tracks", () => {
     expect(() => createMediaTimelineRenderPlan(10, [
       { id: "video", kind: "video", clips: [{ id: "v", source: "v.mp4", startSeconds: 0, sourceOffsetSeconds: 0, durationSeconds: 10 }] },
