@@ -68,6 +68,13 @@ async function fetchTrustedArtifact(
  * - bytes are streamed to a unique .part file and verified before publication.
  * - hard-link publication is atomic and fails rather than overwriting an install.
  */
+export function modelArtifactFilename(source: string, modelId: string, extension = "bin"): string {
+  if (!source.trim() || !modelId.trim()) throw new Error("Artifact source and model ID are required.");
+  if (!/^[a-z0-9]{1,8}$/i.test(extension)) throw new Error("Invalid artifact extension.");
+  const key = createHash("sha256").update(source).update("\\0").update(modelId).digest("hex");
+  return key + "." + extension.toLowerCase();
+}
+
 export async function downloadModelArtifact(options: DownloadOptions): Promise<DownloadedArtifact> {
   const { descriptor } = options
   const errors = validateDownloadDescriptor(descriptor)
