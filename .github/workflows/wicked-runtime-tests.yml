@@ -57,6 +57,7 @@ jobs:
       - name: Build installable Wicked Code plugin bundles
         shell: bash
         run: |
+          cd upstream/opencode
           bun run ../../wicked/plugin/build.ts
           test -s ../../wicked/plugin/dist/server.js
           test -s ../../wicked/plugin/dist/gui-experimental.js
