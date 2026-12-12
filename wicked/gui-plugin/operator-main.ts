@@ -119,7 +119,7 @@ export const operatorMain: Plugin.MainSetup = (ctx) => {
     state,
     chooseWorkspace: async () => {
       const parent = ctx.windows.focused();
-      const options = { title: "Choose Wicked Code workspace", properties: ["openDirectory", "createDirectory"] as const };
+      const options = { title: "Choose Wicked Code workspace", properties: ["openDirectory", "createDirectory"] as ("openDirectory" | "createDirectory")[] };
       const result = parent ? await dialog.showOpenDialog(parent, options) : await dialog.showOpenDialog(options);
       if (result.canceled || !result.filePaths[0]) return workspace.value;
       const root = await realpath(result.filePaths[0]);
@@ -143,7 +143,7 @@ export const operatorMain: Plugin.MainSetup = (ctx) => {
       if (!workspace.value) throw new Error("Choose a workspace first.");
       const root = await realpath(workspace.value);
       const parent = ctx.windows.focused();
-      const options = { title: "Attach files to Wicked Code workspace", properties: ["openFile", "multiSelections"] as const };
+      const options = { title: "Attach files to Wicked Code workspace", properties: ["openFile", "multiSelections"] as ("openFile" | "multiSelections")[] };
       const result = parent ? await dialog.showOpenDialog(parent, options) : await dialog.showOpenDialog(options);
       if (result.canceled) return [];
       if (result.filePaths.length > 30) throw new Error("Attach up to 30 files at a time.");
@@ -167,7 +167,7 @@ export const operatorMain: Plugin.MainSetup = (ctx) => {
           kind: record.kind,
           extraction: record.extraction,
           sizeBytes: record.sizeBytes,
-          warnings: record.warnings,
+          warnings: [...record.warnings],
         });
       }
       ctx.log.write("info", "Files attached to Wicked workspace", { count: attached.length });
@@ -180,7 +180,7 @@ export const operatorMain: Plugin.MainSetup = (ctx) => {
       if (!within(root, cwd)) throw new Error("Command working directory escaped the workspace.");
       const request: CommandRequest = {
         executable: input.executable,
-        args: input.args,
+        args: [...input.args],
         cwd,
         workspaceRoot: root,
         purpose: input.purpose,
@@ -208,7 +208,7 @@ export const operatorMain: Plugin.MainSetup = (ctx) => {
       if (caller.signal.aborted) return { status: "failed", risk: decision.risk, approval: decision.approval, reason: "Request cancelled." };
       try {
         const resolvedExecutable = await resolveTool(input.executable, root);
-        const output = await runProcess(resolvedExecutable, input.args, cwd, caller.signal);
+        const output = await runProcess(resolvedExecutable, [...input.args], cwd, caller.signal);
         audit.set([...audit.value.slice(-199), { at: new Date().toISOString(), executable: input.executable, purpose: input.purpose, risk: decision.risk, status: "completed", exitCode: output.exitCode }]);
         ctx.log.write("info", "Wicked Operator command completed", { executable: input.executable, risk: decision.risk, exitCode: output.exitCode });
         return { status: "completed", risk: decision.risk, approval: decision.approval, reason: decision.reason, ...output };
