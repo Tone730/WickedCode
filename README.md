@@ -57,7 +57,7 @@ The application must detect available hardware and recommend settings rather tha
 - `wicked/runtime/install-store.test.ts` — tests record updates, listing, missing records, and corrupt data.
 - `wicked/agents/model-assignment.ts` — per-agent primary/fallback model configuration for planner, coder, reviewer, debugger, researcher, tester, and other roles.
 - `wicked/agents/model-hub-panel.tsx` and `.css` — standalone SolidJS Model Hub panel source and host adapter (not yet mounted in the upstream app).
-- `wicked/gui-plugin/` — OpenCode GUI SDK plugin that contributes a real **Wicked Model Hub** Settings page, reads provider inventory from the authenticated server client, and sends assignment changes through a typed RPC contract to the server plugin. The GUI store is a display cache; server plugin storage is authoritative.
+- `wicked/gui-plugin/` — OpenCode GUI SDK plugin that contributes a real **Wicked Model Hub** Settings page, reads provider inventory, discovers local Ollama/LM Studio models, and offers user-initiated Ollama pulls with streamed progress. Assignment changes use a typed RPC contract; server plugin storage is authoritative.
 - `wicked/agents/opencode-plugin/assignment-rpc.ts` and tests — server-authoritative assignment persistence, validation, and defensive snapshots.
 - `wicked/gui-plugin/rpc-contract.ts` — typed GUI-to-server RPC boundary for live assignment reads/writes.
 - `wicked/agents/model-assignment.test.ts` — tests role-specific routing, fallback selection, broad OpenCode provider IDs, and validation.
@@ -67,7 +67,7 @@ The application must detect available hardware and recommend settings rather tha
 - `.github/workflows/wicked-runtime-tests.yml` — runs the Wicked Code overlay test suite with Bun on relevant pushes and pull requests.
 - `wicked/runtime/README.md` — runtime and model-management integration contract.
 
-These files are a product overlay beside the pinned upstream submodule. The Model Hub GUI-to-server assignment bridge, server-side persistence, default agent-role mapping, and local-plugin installer are implemented. CI builds the bundles and validates them through OpenCode's actual plugin entrypoint resolver. Remaining work is a real Windows desktop smoke test and end-to-end session routing verification; CI does not claim those have been run.
+These files are a product overlay beside the pinned upstream submodule. The Model Hub GUI-to-server assignment bridge, server-side persistence, default agent-role mapping, local-plugin installer, local runtime discovery, and Ollama pull UI are implemented. CI builds the bundles and validates them through OpenCode's actual plugin entrypoint resolver. Remaining work is a real Windows desktop smoke test and end-to-end session routing verification; CI does not claim those have been run.
 
 ## Repository layout (target)
 
