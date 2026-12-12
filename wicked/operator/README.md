@@ -5,7 +5,7 @@ Wicked Operator is the supervised desktop/terminal control layer for Wicked Code
 ## Current implementation
 
 - `command-policy.ts`: workspace-default executable allowlist with an explicit per-request unrestricted filesystem scope, argv-only execution contract, risk classification, approval requirement, and blocks for shell wrappers, privilege escalation, destructive history/deletion commands, and credentials on command lines. Workspace mode confines cwd and absolute paths to the selected project; unrestricted mode removes only that project-root boundary.
-- `operator.ts`: host adapter with bounded timeout/output, explicit approval callback for writes/builds/network actions, and structured execution results.
+- `operator.ts`: host adapter with bounded timeout/output, explicit approval callback for writes/builds/network actions, structured execution results, and an optional audit sink. Audit events record timestamp, executable, redacted argv, working directory, purpose, risk, outcome, and decision reason; stdout/stderr and environment variables are deliberately excluded. Credential-like argv values are redacted before the sink receives them. The desktop host must connect this sink to durable, user-visible audit history.
 - Tests verify the policy and host approval boundary.
 
 ## User-selectable command policy
@@ -38,5 +38,6 @@ The desktop host must implement `OperatorHost.run` using a process API that acce
 - [x] Expose the model-callable `wicked_operator` tool through OpenCode's permission-aware bash tool and shared command-risk policy.
 - [ ] Add a task orchestrator with resumable steps, cancellation, checkpoints, and a review agent.
 - [ ] Implement a Windows/macOS accessibility / Computer Use adapter with user-visible control and emergency stop.
-- [ ] Add audit history, output artifacts, and rollback-aware patch application.
+- [x] Define redacted Operator audit events and callback contract.
+- [ ] Connect audit events to durable GUI history, output artifacts, and rollback-aware patch application.
 - [ ] Add Windows integration tests and installer packaging.
