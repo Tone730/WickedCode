@@ -16,7 +16,7 @@ const profile = (name: string, mode: WickedCustomAgentProfile["mode"] = "subagen
 describe("custom agent registry", () => {
   test("saves, retrieves, filters, sorts, and removes profiles", () => {
     const registry = createCustomAgentRegistry([profile("z-review"), profile("a-plan", "primary")]);
-    expect(registry.list().map((agent) => agent.name)).toEqual(["z-review"]);
+    expect(registry.list().map((agent) => agent.name)).toEqual(["a-plan", "z-review"]);
     expect(registry.list({ mode: "primary" }).map((agent) => agent.name)).toEqual(["a-plan"]);
     expect(registry.get("z-review")?.description).toBe("z-review specialist");
     expect(registry.remove("z-review")).toBe(true);
