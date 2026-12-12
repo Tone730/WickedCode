@@ -25,6 +25,7 @@
     "../gui-plugin/rpc-contract.ts",
     "../runtime/discovery.ts",
     "../runtime/ollama-pull.ts",
+    "../runtime/model-discovery.ts",
     "../operator/command-policy.ts"
   ]
 }
