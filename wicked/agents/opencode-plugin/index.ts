@@ -90,18 +90,25 @@ export default definePlugin({
       await unrealMcpRegistration?.dispose();
       unrealMcpRegistration = undefined;
       await ctx.storage.set(UNREAL_MCP_STORAGE_KEY, { enabled: false, port });
-      if (enabled) {
-        unrealMcpRegistration = await ctx.mcp.transform((editor) => {
-          editor.set("Wicked_Unreal_UEFN", {
-            type: "remote",
-            url: "http://127.0.0.1:" + port + "/mcp",
-            oauth: false,
-            timeout: { startup: 15_000, execution: 120_000 },
+      try {
+        if (enabled) {
+          unrealMcpRegistration = await ctx.mcp.transform((editor) => {
+            editor.set("Wicked_Unreal_UEFN", {
+              type: "remote",
+              url: "http://127.0.0.1:" + port + "/mcp",
+              oauth: false,
+              timeout: { startup: 15_000, execution: 120_000 },
+            });
           });
-        });
+        }
+        await ctx.mcp.reload();
+        await ctx.storage.set(UNREAL_MCP_STORAGE_KEY, { enabled, port });
+      } catch (error) {
+        await unrealMcpRegistration?.dispose();
+        unrealMcpRegistration = undefined;
+        await ctx.storage.set(UNREAL_MCP_STORAGE_KEY, { enabled: false, port });
+        throw error;
       }
-      await ctx.mcp.reload();
-      await ctx.storage.set(UNREAL_MCP_STORAGE_KEY, { enabled, port });
       return {
         enabled,
         port,
@@ -113,7 +120,10 @@ export default definePlugin({
     const savedUnreal = await ctx.storage.get(UNREAL_MCP_STORAGE_KEY) as { enabled?: boolean; port?: number } | undefined;
     if (savedUnreal?.enabled === true) {
       try { await configureUnrealMcp(true, savedUnreal.port ?? 8000); }
-      catch (error) { console.warn("[wicked.agent-router] Could not restore Unreal MCP connection:", error); }
+      catch (error) {
+        await ctx.storage.set(UNREAL_MCP_STORAGE_KEY, { enabled: false, port: savedUnreal.port ?? 8000 });
+        console.warn("[wicked.agent-router] Could not restore Unreal MCP connection:", error);
+      }
     }
     if (await ctx.storage.get(ROBLOX_MCP_STORAGE_KEY) === true) {
       try {
