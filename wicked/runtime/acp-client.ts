@@ -113,6 +113,7 @@ export class AcpAgentClient {
     if (!cwd || !cwd.startsWith("/") && !/^[A-Za-z]:\\\\/.test(cwd)) {
       throw new Error("ACP session working directory must be an absolute path.");
     }
+    if (!this.negotiated?.capabilities?.session) throw new Error("ACP agent did not advertise session support.");
     const result = await this.request<AcpSessionResult>("session/new", { cwd, mcpServers: [] });
     if (!isRecord(result) || typeof result.sessionId !== "string" || !result.sessionId) {
       throw new Error("ACP agent returned an invalid session/new response.");
@@ -134,7 +135,8 @@ export class AcpAgentClient {
   async cancel(): Promise<void> {
     this.assertInitialized();
     if (!this.activeSessionId) return;
-    await this.request("session/cancel", { sessionId: this.activeSessionId });
+    // ACP v2 defines session/cancel as a notification, not a request.
+    this.transport.send({ jsonrpc: "2.0", method: "session/cancel", params: { sessionId: this.activeSessionId } });
   }
 
   async closeSession(): Promise<void> {
