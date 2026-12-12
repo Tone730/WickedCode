@@ -20,7 +20,7 @@ export interface CommandDecision {
 
 const READ_COMMANDS = new Set([
   "rg", "grep", "find", "ls", "dir", "cat", "type", "head", "tail", "wc", "file", "stat",
-  "pwd", "where", "which", "figlet", "toilet", "chafa", "viu",
+  "pwd", "where", "which", "apt-cache", "figlet", "toilet", "chafa", "viu",
 ]);
 const NETWORK_COMMANDS = new Set([
   "dig", "drill", "host", "nslookup", "whois", "curl", "wget", "ping", "ping.exe",
@@ -33,9 +33,9 @@ const BUILD_COMMANDS = new Set([
   "playwright", "vitest", "vite", "tsc", "eslint", "prettier", "biome", "oxlint",
   "stylelint", "lighthouse", "storybook", "astro", "next", "wrangler",
   "ffmpeg", "ffprobe", "magick", "convert", "inkscape", "blender",
-  "gimp", "krita", "kdenlive",
+  "gimp", "krita", "kdenlive", "winget", "choco", "scoop", "apt", "apt-get", "dnf", "yum", "pacman", "brew",
 ]);
-const PACKAGE_MANAGERS = new Set(["bun", "npm", "pnpm", "yarn"]);
+const PACKAGE_MANAGERS = new Set(["bun", "npm", "pnpm", "yarn", "winget", "choco", "scoop", "apt", "apt-get", "dnf", "yum", "pacman", "brew"]);
 const WRITE_COMMANDS = new Set(["mkdir", "touch"]);
 const BLOCKED_FILE_MUTATIONS = new Set(["cp", "copy", "mv", "move", "ren", "rename", "robocopy"]);
 const BLOCKED_EXECUTABLES = new Set(["cmd", "cmd.exe", "powershell", "powershell.exe", "pwsh", "pwsh.exe", "sh", "bash", "zsh", "fish", "wsl", "wsl.exe", "sudo", "su", "runas", "reg", "reg.exe", "diskpart", "format.com", "shutdown", "taskkill", "sc", "sc.exe"]);
