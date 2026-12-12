@@ -136,3 +136,60 @@ export function createMultiAgentDispatchPlan(
 
   return { assessment, tasks, maxParallel, execution: "staged" };
 }
+
+
+export interface MultiAgentExecutionWave {
+  index: number;
+  taskIds: string[];
+}
+
+/**
+ * Produce deterministic, dependency-safe batches for a multi-agent plan.
+ * This scheduler never starts agents; the host must preflight each task's model
+ * and apply native permissions before executing a wave.
+ */
+export function scheduleMultiAgentTasks(
+  tasks: readonly MultiAgentTask[],
+  maxParallel = 3,
+): MultiAgentExecutionWave[] {
+  if (!Array.isArray(tasks) || tasks.length > 64) {
+    throw new Error("Multi-agent plans must contain between 0 and 64 tasks.");
+  }
+  if (!Number.isSafeInteger(maxParallel) || maxParallel < 1 || maxParallel > 8) {
+    throw new Error("Multi-agent concurrency must be an integer between 1 and 8.");
+  }
+
+  const byId = new Map<string, MultiAgentTask>();
+  for (const task of tasks) {
+    if (!task || typeof task.id !== "string" || !task.id.trim() || task.id.length > 160 ||
+        !["planning", "specialist", "review", "validation"].includes(task.stage) ||
+        !["orchestrator", "planner", "coder", "reviewer", "debugger", "researcher", "tester", "documentation", "roblox-luau"].includes(task.role) ||
+        !Array.isArray(task.dependsOn) || task.dependsOn.some((id) => typeof id !== "string" || !id.trim())) {
+      throw new Error("Multi-agent task contains invalid fields.");
+    }
+    if (byId.has(task.id)) throw new Error("Multi-agent task IDs must be unique.");
+    byId.set(task.id, task);
+  }
+  for (const task of tasks) {
+    if (new Set(task.dependsOn).size !== task.dependsOn.length) {
+      throw new Error(`Task ${task.id} contains duplicate dependencies.`);
+    }
+    for (const dependency of task.dependsOn) {
+      if (!byId.has(dependency)) throw new Error(`Task ${task.id} depends on unknown task ${dependency}.`);
+      if (dependency === task.id) throw new Error(`Task ${task.id} cannot depend on itself.`);
+    }
+  }
+
+  const completed = new Set<string>();
+  const waves: MultiAgentExecutionWave[] = [];
+  while (completed.size < tasks.length) {
+    const ready = tasks
+      .filter((task) => !completed.has(task.id) && task.dependsOn.every((id) => completed.has(id)))
+      .slice(0, maxParallel);
+    if (!ready.length) throw new Error("Multi-agent task dependencies contain a cycle.");
+    const taskIds = ready.map((task) => task.id);
+    waves.push({ index: waves.length, taskIds });
+    for (const id of taskIds) completed.add(id);
+  }
+  return waves;
+}
