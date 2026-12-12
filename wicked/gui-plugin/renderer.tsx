@@ -5,7 +5,7 @@ import { GAME_MCP_CATALOG } from "../runtime/game-mcp-catalog";
 import { DEVELOPER_TOOL_CATALOG } from "../runtime/tool-catalog";
 import { readProviderModels, type ModelOption } from "./inventory";
 import { AgentRouterRpc } from "./rpc-contract";
-import { createMediaProjectPlan, createMediaTimeline, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, type MediaTimelineTrack, type MediaTrackKind } from "../runtime/media-project";
+import { createMediaProjectPlan, createMediaTimeline, splitMediaTimelineClip, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, type MediaTimelineTrack, type MediaTrackKind } from "../runtime/media-project";
 import { OperatorIpc } from "./operator-ipc";
 import { listComfyUiWorkflowEditableInputs, listComfyUiWorkflowModelInputs, updateComfyUiWorkflowInput, updateComfyUiWorkflowModelInput } from "../runtime/comfyui-workflow";
 import { exportComfyUiWorkflowBundle, importComfyUiWorkflowBundle, mergeComfyUiWorkflowPresets } from "../runtime/comfyui-workflow-library";
@@ -257,6 +257,12 @@ export function ModelHubPage(props: {
       return { ...track, clips: [...track.clips, { id: track.id + "-clip-" + index, source, startSeconds, sourceOffsetSeconds: 0, durationSeconds, ...(track.kind === "audio" ? { gain: 1 } : {}) }] };
     }));
     setMediaTimelineMessage("Clip added. Edit its source and timing below.");
+  };
+  const splitMediaClip = (trackId: string, clipId: string) => {
+    try {
+      setMediaTracks(splitMediaTimelineClip(Number(mediaDuration()), mediaTracks(), trackId, clipId));
+      setMediaTimelineMessage("Clip split at its midpoint; source timing and outer fades were preserved.");
+    } catch (cause) { setMediaTimelineMessage(cause instanceof Error ? cause.message : "Unable to split this clip."); }
   };
   const updateMediaClip = (trackId: string, clipId: string, field: "source" | "startSeconds" | "sourceOffsetSeconds" | "durationSeconds" | "gain", value: string) => {
     setMediaTracks((tracks) => tracks.map((track) => track.id !== trackId ? track : {
@@ -1282,6 +1288,7 @@ export function ModelHubPage(props: {
                   <label>Duration (s)<input type="number" min="0.1" step="0.1" value={clip.durationSeconds} onInput={(event) => updateMediaClip(track.id, clip.id, "durationSeconds", event.currentTarget.value)} /></label>
                   <Show when={track.kind === "audio"}><label>Gain (0–2)<input type="number" min="0" max="2" step="0.1" value={clip.gain ?? 1} onInput={(event) => updateMediaClip(track.id, clip.id, "gain", event.currentTarget.value)} /></label></Show>
                   <Show when={track.kind !== "caption"}><label>Fade in (s)<input type="number" min="0" step="0.1" value={clip.fadeInSeconds ?? 0} onInput={(event) => updateMediaClip(track.id, clip.id, "fadeInSeconds", event.currentTarget.value)} /></label><label>Fade out (s)<input type="number" min="0" step="0.1" value={clip.fadeOutSeconds ?? 0} onInput={(event) => updateMediaClip(track.id, clip.id, "fadeOutSeconds", event.currentTarget.value)} /></label></Show>
+                  <button type="button" onClick={() => splitMediaClip(track.id, clip.id)} disabled={track.kind === "caption" || clip.durationSeconds < 0.2}>Split at midpoint</button>
                   <button type="button" onClick={() => removeMediaClip(track.id, clip.id)}>Remove clip</button>
                 </div>}</For>
               </div>}</For>
