@@ -135,6 +135,8 @@ export type AudioWaveformRequest = {
  width?: number;
  height?: number;
  color?: string;
+ startSeconds?: number;
+ durationSeconds?: number;
 };
 
 /** Creates an argv-only FFmpeg waveform image extraction plan; it does not execute FFmpeg. */
@@ -143,11 +145,14 @@ export function createAudioWaveformPlan(request: AudioWaveformRequest): MediaJob
  if(input===output) throw new Error("Waveform input and output paths must differ.");
  if(!/\.png$/i.test(output)) throw new Error("Waveform output must use the .png extension.");
  const width=request.width??1200, height=request.height??180, color=request.color??"00d1b2";
+ const startSeconds=request.startSeconds??0, durationSeconds=request.durationSeconds;
+ if(!Number.isFinite(startSeconds)||startSeconds<0) throw new Error("Waveform source offset must be a non-negative number.");
+ if(durationSeconds!==undefined&&(!Number.isFinite(durationSeconds)||durationSeconds<=0||durationSeconds>1800)) throw new Error("Waveform duration must be greater than 0 and no more than 1800 seconds.");
  if(!Number.isInteger(width)||width<128||width>4096||!Number.isInteger(height)||height<32||height>512) throw new Error("Waveform dimensions must be 128–4096 pixels wide and 32–512 pixels high.");
  if(!/^[0-9a-fA-F]{6}$/.test(color)) throw new Error("Waveform color must be a six-digit hexadecimal RGB value.");
  return {
   id:"extract-audio-waveform", executable:"ffmpeg",
-  args:["-hide_banner","-n","-i",input,"-filter_complex","showwavespic=s="+width+"x"+height+":split_channels=0:colors=0x"+color,"-frames:v","1",output],
+  args:["-hide_banner","-n",...(startSeconds>0?["-ss",String(startSeconds)]:[]),"-i",input,...(durationSeconds===undefined?[]:["-t",String(durationSeconds)]),"-filter_complex","showwavespic=s="+width+"x"+height+":split_channels=0:colors=0x"+color,"-frames:v","1",output],
   purpose:"Extract a static waveform image from the selected audio source for timeline visualization.",
   output,
  };
