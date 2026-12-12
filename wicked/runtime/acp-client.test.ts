@@ -84,7 +84,7 @@ describe("ACP v2 client", () => {
     const transport = new FakeTransport();
     const client = new AcpAgentClient(transport);
     const initialized = client.initialize();
-    transport.respond(0, { protocolVersion: 2 });
+    transport.respond(0, { protocolVersion: 2, capabilities: { session: {} } });
     await initialized;
     await expect(client.newSession("relative/path")).rejects.toThrow("absolute");
     await expect(client.prompt("hello")).rejects.toThrow("session");
@@ -92,6 +92,24 @@ describe("ACP v2 client", () => {
     transport.respond(1, { sessionId: "s1" });
     await session;
     await expect(client.prompt("  ")).rejects.toThrow("empty");
+    client.close();
+  });
+
+  test("sends session cancellation as a JSON-RPC notification", async () => {
+    const transport = new FakeTransport();
+    const client = new AcpAgentClient(transport);
+    const initialized = client.initialize();
+    transport.respond(0, { protocolVersion: 2, capabilities: { session: {} } });
+    await initialized;
+    const session = client.newSession("/workspace");
+    transport.respond(1, { sessionId: "cancel-me" });
+    await session;
+    await client.cancel();
+    expect(transport.sent[2]).toEqual({
+      jsonrpc: "2.0",
+      method: "session/cancel",
+      params: { sessionId: "cancel-me" },
+    });
     client.close();
   });
 
