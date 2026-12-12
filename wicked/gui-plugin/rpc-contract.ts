@@ -47,7 +47,7 @@ const RuntimeModel = {
   additionalProperties: false,
   properties: {
     id: { type: "string" },
-    runtime: { type: "string", enum: ["ollama", "lmstudio"] },
+    runtime: { type: "string", enum: ["ollama", "lmstudio", "llamacpp"] },
     displayName: { type: "string" },
     sizeBytes: { type: "number", minimum: 0 },
     quantization: { type: "string" },
