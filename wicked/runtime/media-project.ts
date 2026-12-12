@@ -106,6 +106,8 @@ export type MediaTimelineClip = {
   sourceOffsetSeconds: number;
   durationSeconds: number;
   gain?: number;
+  fadeInSeconds?: number;
+  fadeOutSeconds?: number;
 };
 export type MediaTimelineTrack = {
   id: string;
@@ -143,10 +145,13 @@ export function createMediaTimeline(durationSeconds: number, tracks: readonly Me
       if (![clip.startSeconds, clip.sourceOffsetSeconds, clip.durationSeconds].every(Number.isFinite) ||
           clip.startSeconds < 0 || clip.sourceOffsetSeconds < 0 || clip.durationSeconds <= 0 ||
           clip.startSeconds + clip.durationSeconds > durationSeconds ||
-          (clip.gain !== undefined && (!Number.isFinite(clip.gain) || clip.gain < 0 || clip.gain > 2))) {
+          (clip.gain !== undefined && (!Number.isFinite(clip.gain) || clip.gain < 0 || clip.gain > 2)) ||
+          (clip.fadeInSeconds !== undefined && (!Number.isFinite(clip.fadeInSeconds) || clip.fadeInSeconds < 0 || clip.fadeInSeconds > clip.durationSeconds)) ||
+          (clip.fadeOutSeconds !== undefined && (!Number.isFinite(clip.fadeOutSeconds) || clip.fadeOutSeconds < 0 || clip.fadeOutSeconds > clip.durationSeconds)) ||
+          ((clip.fadeInSeconds ?? 0) + (clip.fadeOutSeconds ?? 0) > clip.durationSeconds)) {
         throw new Error("Timeline clip timing or gain is outside the supported range.");
       }
-      if (track.kind === "caption" && clip.gain !== undefined) throw new Error("Caption clips cannot have audio gain.");
+      if (track.kind === "caption" && (clip.gain !== undefined || clip.fadeInSeconds !== undefined || clip.fadeOutSeconds !== undefined)) throw new Error("Caption clips cannot have audio gain or fades.");
       return { ...clip, source };
     }).sort((a, b) => a.startSeconds - b.startSeconds || a.id.localeCompare(b.id));
     return { id: track.id, kind: track.kind, clips };
@@ -205,7 +210,10 @@ export function createMediaTimelineRenderPlan(
     const label = "v" + videoIndex;
     const next = "base" + (videoIndex + 1);
     const clip = input.clip;
-    filters.push("[" + input.index + ":v]trim=duration=" + clip.durationSeconds + ",setpts=PTS-STARTPTS+" + clip.startSeconds + "/TB,scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=30[" + label + "]");
+    const videoFilters = ["trim=duration=" + clip.durationSeconds, "setpts=PTS-STARTPTS+" + clip.startSeconds + "/TB", "scale=1080:1920:force_original_aspect_ratio=increase", "crop=1080:1920", "setsar=1", "fps=30"];
+    if (clip.fadeInSeconds) videoFilters.push("fade=t=in:st=0:d=" + clip.fadeInSeconds);
+    if (clip.fadeOutSeconds) videoFilters.push("fade=t=out:st=" + (clip.durationSeconds - clip.fadeOutSeconds) + ":d=" + clip.fadeOutSeconds);
+    filters.push("[" + input.index + ":v]" + videoFilters.join(",") + "[" + label + "]");
     filters.push("[" + currentVideo + "][" + label + "]overlay=eof_action=pass:shortest=0:enable='between(t," + clip.startSeconds + "," + (clip.startSeconds + clip.durationSeconds) + ")'[" + next + "]");
     currentVideo = next;
     videoIndex += 1;
@@ -217,7 +225,10 @@ export function createMediaTimelineRenderPlan(
     const label = "a" + audioIndex;
     const delay = Math.round(input.clip.startSeconds * 1000);
     const gain = input.clip.gain ?? 1;
-    filters.push("[" + input.index + ":a]atrim=duration=" + input.clip.durationSeconds + ",asetpts=PTS-STARTPTS,adelay=" + delay + "|" + delay + ",volume=" + gain + "[" + label + "]");
+    const audioFilters = ["atrim=duration=" + input.clip.durationSeconds, "asetpts=PTS-STARTPTS", "adelay=" + delay + "|" + delay, "volume=" + gain];
+    if (input.clip.fadeInSeconds) audioFilters.push("afade=t=in:st=0:d=" + input.clip.fadeInSeconds);
+    if (input.clip.fadeOutSeconds) audioFilters.push("afade=t=out:st=" + (input.clip.durationSeconds - input.clip.fadeOutSeconds) + ":d=" + input.clip.fadeOutSeconds);
+    filters.push("[" + input.index + ":a]" + audioFilters.join(",") + "[" + label + "]");
     audioLabels.push("[" + label + "]");
     audioIndex += 1;
   }
