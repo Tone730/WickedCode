@@ -16,6 +16,13 @@ describe("developer tool setup plans", () => {
     expect(plan.commands[0].executable).toBe("brew");
   });
 
+  test("does not assume Debian package management for every Linux distribution", () => {
+    const plan = createDeveloperToolSetupPlan("ffmpeg", "linux");
+    expect(plan.status).toBe("manual");
+    expect(plan.commands).toHaveLength(0);
+    expect(plan.summary).toContain("apt, dnf, pacman");
+  });
+
   test("does not guess Windows package IDs", () => {
     const plan = createDeveloperToolSetupPlan("ffmpeg", "win32");
     expect(plan.status).toBe("manual");
