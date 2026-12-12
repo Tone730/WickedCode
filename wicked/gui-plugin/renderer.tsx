@@ -25,6 +25,8 @@ type LocalRuntime = {
 };
 type OllamaProgress = { status: string; progress: number | null; total?: number; completed?: number };
 type ModelCandidate = { id: string; downloads: number; likes: number; pipelineTag?: string; license?: string; tags: string[]; lastModified?: string; modelCardUrl: string; gated: boolean };
+type HuggingFaceArtifact = { repository: string; revision: string; filename: string; sizeBytes: number; sha256: string; license?: string };
+type ModelDownloadProgress = { jobId: string; modelId: string; status: string; bytesReceived: number; expectedBytes?: number; progress: number | null };
 type GameModelCandidate = {
   domain: "roblox-luau" | "fivem" | "general-abliterated";
   repository: string;
@@ -65,18 +67,29 @@ export function ModelHubPage(props: {
     setAssignments(input: { assignments: Record<string, Assignment> }): Promise<{ saved: boolean }>;
     getLocalModels(input: Record<string, never>): Promise<{ runtimes: LocalRuntime[] }>;
     searchHuggingFaceModels(input: { query: string; limit?: number }): Promise<{ candidates: ModelCandidate[] }>;
+    listHuggingFaceArtifacts(input: { repository: string }): Promise<{ candidates: HuggingFaceArtifact[] }>;
+    downloadHuggingFaceArtifact(input: { repository: string; filename: string }, options?: { signal?: AbortSignal }): Promise<{ jobId: string; modelId: string; filename: string; bytesReceived: number; sha256: string; path: string }>;
     getGameModelCandidates(input: Record<string, never>): Promise<{ candidates: GameModelCandidate[] }>;
     getRobloxStudioMcp(input: Record<string, never>): Promise<McpResult>;
     setRobloxStudioMcp(input: { enabled: boolean }): Promise<McpResult>;
     getUnrealMcp(input: Record<string, never>): Promise<UnrealMcpResult>;
     setUnrealMcp(input: { enabled: boolean; port: number }): Promise<UnrealMcpResult>;
     pullOllama(input: { model: string }, options?: { signal?: AbortSignal }): Promise<{ model: string; digest?: string; totalBytes?: number }>;
-    events: { on(name: "ollamaProgress", listener: (event: { data: OllamaProgress }) => void): () => void };
+    events: {
+      on(name: "ollamaProgress", listener: (event: { data: OllamaProgress }) => void): () => void;
+      on(name: "modelDownloadProgress", listener: (event: { data: ModelDownloadProgress }) => void): () => void;
+    };
   };
   const [models, setModels] = createSignal<ModelOption[]>([]);
   const [localRuntimes, setLocalRuntimes] = createSignal<LocalRuntime[]>([]);
   const [modelSearchQuery, setModelSearchQuery] = createSignal("abliterated coder");
   const [modelCandidates, setModelCandidates] = createSignal<ModelCandidate[]>([]);
+  const [artifactRepository, setArtifactRepository] = createSignal("");
+  const [artifactCandidates, setArtifactCandidates] = createSignal<HuggingFaceArtifact[]>([]);
+  const [artifactBusy, setArtifactBusy] = createSignal(false);
+  const [downloadBusy, setDownloadBusy] = createSignal("");
+  const [downloadStatus, setDownloadStatus] = createSignal("");
+  let activeModelDownload: AbortController | undefined;
   const [gameModelCandidates, setGameModelCandidates] = createSignal<GameModelCandidate[]>([]);
   const [modelSearchBusy, setModelSearchBusy] = createSignal(false);
   const [robloxMcpEnabled, setRobloxMcpEnabled] = createSignal(false);
@@ -99,7 +112,19 @@ export function ModelHubPage(props: {
       const amount = progress.progress === null ? "" : ` ${progress.progress}%`;
       setPullStatus(progress.status + amount);
     });
-    onCleanup(unsubscribe);
+    const unsubscribeDownload = getRouter().events.on("modelDownloadProgress", (event) => {
+      const progress = event.data;
+      const amount = progress.expectedBytes
+        ? ` ${formatBytes(progress.bytesReceived)} / ${formatBytes(progress.expectedBytes)}`
+        : ` ${formatBytes(progress.bytesReceived)}`;
+      setDownloadStatus(progress.status + amount + (progress.progress === null ? "" : ` · ${progress.progress}%`));
+    });
+    onCleanup(() => {
+      unsubscribe();
+      unsubscribeDownload();
+      activePull?.abort();
+      activeModelDownload?.abort();
+    });
     void refresh();
     void refreshLocalRuntimes();
     void syncAssignments();
@@ -176,6 +201,48 @@ export function ModelHubPage(props: {
       setError(cause instanceof Error ? cause.message : "Hugging Face model search failed.");
     } finally { setModelSearchBusy(false); }
   };
+
+  const inspectHuggingFaceArtifacts = async (candidate: ModelCandidate) => {
+    if (candidate.gated || artifactBusy()) return;
+    setArtifactBusy(true);
+    setArtifactRepository(candidate.id);
+    setArtifactCandidates([]);
+    setDownloadStatus("");
+    setError("");
+    try {
+      const result = await getRouter().listHuggingFaceArtifacts({ repository: candidate.id });
+      setArtifactCandidates(result.candidates);
+      if (!result.candidates.length) setDownloadStatus("No public GGUF files with verified SHA-256 metadata were found in this repository.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not inspect Hugging Face GGUF artifacts.");
+    } finally {
+      setArtifactBusy(false);
+    }
+  };
+
+  const downloadHuggingFaceArtifact = async (artifact: HuggingFaceArtifact) => {
+    if (downloadBusy()) return;
+    setDownloadBusy(artifact.filename);
+    setDownloadStatus("Resolving a pinned, hash-verified download…");
+    setError("");
+    activeModelDownload = new AbortController();
+    try {
+      const result = await getRouter().downloadHuggingFaceArtifact(
+        { repository: artifact.repository, filename: artifact.filename },
+        { signal: activeModelDownload.signal },
+      );
+      setDownloadStatus(`Verified and installed ${result.filename} · ${formatBytes(result.bytesReceived)} · SHA-256 ${result.sha256.slice(0, 12)}… · ${result.path}`);
+    } catch (cause) {
+      const cancelled = cause instanceof Error && (cause.name === "AbortError" || /abort|cancel/i.test(cause.message));
+      setDownloadStatus(cancelled ? "Model download cancelled." : "Model download failed.");
+      setError(cancelled ? "" : cause instanceof Error ? cause.message : "Hugging Face model download failed.");
+    } finally {
+      activeModelDownload = undefined;
+      setDownloadBusy("");
+    }
+  };
+
+  const cancelModelDownload = () => activeModelDownload?.abort();
 
   const refreshLocalRuntimes = async () => {
     setLocalLoading(true);
@@ -341,9 +408,30 @@ export function ModelHubPage(props: {
                   <strong>{candidate.id}</strong>
                   <span>{candidate.license ?? "License not declared in API tags"} · {candidate.gated ? "Gated" : "Public"} · {candidate.downloads.toLocaleString()} downloads</span>
                   <a href={candidate.modelCardUrl} target="_blank" rel="noreferrer">Open model card</a>
+                  <ctx.ui.Button variant="ghost" disabled={candidate.gated || artifactBusy() || !!downloadBusy()} busy={artifactBusy() && artifactRepository() === candidate.id} onClick={() => void inspectHuggingFaceArtifacts(candidate)}>Inspect verified GGUF files</ctx.ui.Button>
                 </div>
               )}
             </For>
+          </div>
+        </Show>
+        <Show when={artifactRepository()}>
+          <div class="wicked-hub-artifacts">
+            <strong>Verified GGUF artifacts · {artifactRepository()}</strong>
+            <For each={artifactCandidates()}>
+              {(artifact) => (
+                <div class="wicked-hub-artifact">
+                  <div>
+                    <strong>{artifact.filename}</strong>
+                    <span>{formatBytes(artifact.sizeBytes)} · {artifact.license ?? "License not declared"} · revision {artifact.revision.slice(0, 10)}</span>
+                  </div>
+                  <ctx.ui.Button variant="neutral" busy={downloadBusy() === artifact.filename} disabled={!!downloadBusy()} onClick={() => void downloadHuggingFaceArtifact(artifact)}>Download and verify</ctx.ui.Button>
+                </div>
+              )}
+            </For>
+            <Show when={downloadBusy()}>
+              <ctx.ui.Button variant="ghost" onClick={cancelModelDownload}>Cancel model download</ctx.ui.Button>
+            </Show>
+            <Show when={downloadStatus()}><p class="wicked-hub-runtime-status">{downloadStatus()}</p></Show>
           </div>
         </Show>
       </ctx.ui.SettingsSection>
