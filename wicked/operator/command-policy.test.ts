@@ -56,6 +56,21 @@ describe("operator command policy", () => {
     expect(evaluateCommand({ ...base, executable: "cat", args: ["C:/work/game/src/main.ts"] })).toMatchObject({ allowed: true });
   });
 
+  test("routes common developer and creative tools through approval", () => {
+    for (const executable of ["uv", "ruff", "mypy", "pytest", "cargo", "rustc", "playwright", "ffmpeg", "magick", "blender"]) {
+      expect(evaluateCommand({ ...base, executable, args: ["--version"] })).toMatchObject({ allowed: true, approval: "per-command" });
+    }
+    for (const executable of ["dig", "whois", "traceroute", "mtr", "iperf3", "subfinder"]) {
+      expect(evaluateCommand({ ...base, executable, args: ["example.com"] })).toMatchObject({ allowed: true, risk: "network", approval: "per-command" });
+    }
+    expect(evaluateCommand({ ...base, executable: "figlet", args: ["Wicked"] })).toMatchObject({ allowed: true, risk: "read", approval: "none" });
+  });
+
+  test("blocks active or brute-force Amass modes", () => {
+    expect(evaluateCommand({ ...base, executable: "amass", args: ["enum", "-active", "-d", "example.com"] })).toMatchObject({ allowed: false, approval: "blocked" });
+    expect(evaluateCommand({ ...base, executable: "amass", args: ["enum", "-passive", "-d", "example.com"] })).toMatchObject({ allowed: true, risk: "network", approval: "per-command" });
+  });
+
   test("blocks working outside the chosen project by default", () => {
     expect(evaluateCommand({ ...base, cwd: "C:/Users/Public", executable: "git", args: ["status"] })).toMatchObject({ allowed: false, approval: "blocked" });
   });
