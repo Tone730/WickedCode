@@ -7,14 +7,14 @@ export type ComfyUiWorkflowOutput = {
   nodeId: string;
   classType: string;
   displayName: string;
-  mediaKind: "image" | "video" | "animated" | "unknown";
+  mediaKind: "image" | "video" | "animated" | "audio" | "unknown";
 };
 export type ComfyUiWorkflowReport = {
   nodeCount: number;
   classTypes: string[];
   missingNodeTypes: string[];
   outputs: ComfyUiWorkflowOutput[];
-  mediaKinds: Array<"image" | "video" | "animated">;
+  mediaKinds: Array<"image" | "video" | "animated" | "audio">;
   canSubmit: boolean;
   warnings: string[];
 };
@@ -30,6 +30,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function mediaKind(classType: string): ComfyUiWorkflowOutput["mediaKind"] {
   const name = classType.toLowerCase();
   if (/animated|gif|webp/.test(name)) return "animated";
+  if (/audio|sound/.test(name)) return "audio";
   if (/video|videocombine|combinevideo/.test(name)) return "video";
   if (/image|save|preview|picture/.test(name)) return "image";
   return "unknown";
@@ -37,7 +38,7 @@ function mediaKind(classType: string): ComfyUiWorkflowOutput["mediaKind"] {
 
 function isOutputNode(classType: string, metadata: unknown): boolean {
   if (isRecord(metadata) && metadata.output_node === true) return true;
-  return /save|preview|videocombine|combinevideo|savevideo|saveanimatedwebp/i.test(classType);
+  return /save|preview|videocombine|combinevideo|savevideo|saveanimatedwebp|audiosave|saveaudio|audiooutput/i.test(classType);
 }
 
 /** Parses JSON text without executing or resolving any workflow nodes. */
@@ -104,7 +105,7 @@ export function inspectComfyUiWorkflow(
     ? [...new Set(classTypes.filter((classType) => !Object.prototype.hasOwnProperty.call(catalog, classType)))].sort()
     : [];
   const mediaKinds = [...new Set(outputs.map((output) => output.mediaKind).filter(
-    (kind): kind is "image" | "video" | "animated" => kind !== "unknown",
+    (kind): kind is "image" | "video" | "animated" | "audio" => kind !== "unknown",
   ))];
   const warnings: string[] = [];
   if (!catalog) warnings.push("Node availability was not checked because no live ComfyUI node catalog was supplied.");
