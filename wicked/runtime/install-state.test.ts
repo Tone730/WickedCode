@@ -42,6 +42,12 @@ describe("model install state", () => {
     expect(() => transitionInstall(downloading, "verifying", { bytesReceived: 200 })).toThrow()
     expect(() => transitionInstall(downloading, "verifying", { bytesReceived: 1001 })).toThrow()
     expect(() => transitionInstall(queued, "installed")).toThrow()
+    const failed = transitionInstall(queued, "failed", { error: "Temporary failure" })
+    const retried = transitionInstall(failed, "queued")
+    expect(retried.bytesReceived).toBe(0)
+    expect(retried.progress).toBe(0)
+    const partial = transitionInstall(transitionInstall(retried, "downloading", { bytesReceived: 400 }), "verifying")
+    expect(() => transitionInstall(partial, "installed")).toThrow("Artifact size must match")
   })
 
   test("requires failure detail and validates job IDs", () => {
