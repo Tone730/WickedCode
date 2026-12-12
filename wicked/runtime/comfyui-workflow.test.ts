@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { cloneComfyUiWorkflow, inspectComfyUiWorkflow, listComfyUiWorkflowEditableInputs, parseComfyUiWorkflow, updateComfyUiWorkflowInput } from "./comfyui-workflow";
+import { parseComfyUiModelCatalog } from "./comfyui-models";
+import { cloneComfyUiWorkflow, inspectComfyUiWorkflow, listComfyUiWorkflowEditableInputs, listComfyUiWorkflowModelInputs, parseComfyUiWorkflow, updateComfyUiWorkflowInput, updateComfyUiWorkflowModelInput } from "./comfyui-workflow";
 
 describe("ComfyUI API workflow import", () => {
   const workflow = {
@@ -79,5 +80,38 @@ describe("ComfyUI API workflow import", () => {
     expect(() => updateComfyUiWorkflowInput(withSteps, "2", "steps", 0)).toThrow(/type or range/);
     expect(() => updateComfyUiWorkflowInput(workflow, "2", "seed", 1.5)).toThrow(/type or range/);
     expect(() => updateComfyUiWorkflowInput(workflow, "2", "text", "prompt")).toThrow(/does not exist/);
+  });
+});
+
+
+describe("ComfyUI workflow model selectors", () => {
+  const workflow = {
+    "1": { class_type: "CheckpointLoaderSimple", inputs: { ckpt_name: "old-model.safetensors" } },
+    "2": { class_type: "LoraLoader", inputs: { lora_name: "style.safetensors", strength_model: 0.8 } },
+  };
+  const catalog = parseComfyUiModelCatalog({
+    CheckpointLoaderSimple: { display_name: "Checkpoint Loader", input: { required: {
+      ckpt_name: ["COMBO", { choices: ["base.safetensors", "fast.safetensors"] }],
+    } } },
+    LoraLoader: { input: { required: {
+      lora_name: ["COMBO", { choices: ["style.safetensors", "detail.safetensors"] }],
+    } } },
+  });
+
+  test("matches exact node type and input and flags stale current values", () => {
+    const fields = listComfyUiWorkflowModelInputs(workflow, catalog.selectors);
+    expect(fields).toHaveLength(2);
+    expect(fields[0]).toMatchObject({ nodeId: "1", kind: "checkpoint", currentChoiceAvailable: false });
+    expect(fields[1]).toMatchObject({ nodeId: "2", kind: "lora", currentChoiceAvailable: true });
+    expect(fields.some((field) => field.inputName === "strength_model")).toBe(false);
+  });
+
+  test("updates only exact advertised choices on a detached workflow", () => {
+    const changed = updateComfyUiWorkflowModelInput(workflow, "1", "ckpt_name", "base.safetensors", catalog.selectors);
+    expect((changed["1"] as { inputs: { ckpt_name: string } }).inputs.ckpt_name).toBe("base.safetensors");
+    expect(workflow["1"].inputs.ckpt_name).toBe("old-model.safetensors");
+    expect(() => updateComfyUiWorkflowModelInput(workflow, "1", "ckpt_name", "unlisted.safetensors", catalog.selectors)).toThrow(/advertised choice/);
+    expect(() => updateComfyUiWorkflowModelInput(workflow, "1", "lora_name", "style.safetensors", catalog.selectors)).toThrow(/does not exist/);
+    expect(() => updateComfyUiWorkflowModelInput(workflow, "1", "ckpt_name", "base.safetensors", [])).toThrow(/advertised choice/);
   });
 });
