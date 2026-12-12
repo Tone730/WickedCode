@@ -17,7 +17,7 @@ describe("audio stem mixing plan",()=>{
   expect(plan.executable).toBe("ffmpeg");
   expect(plan.args.join(" ")).toContain("sidechaincompress=threshold=0.03:ratio=8:attack=20:release=250");
   expect(plan.args.join(" ")).toContain("adelay=3000|3000");
-  expect(plan.args).toContain("loudnorm=I=-16:TP=-1.5:LRA=11");
+  expect(plan.args.join(" ")).toContain("loudnorm=I=-16:TP=-1.5:LRA=11");
   expect(plan.args.at(-1)).toBe("master.m4a");
  });
  test("supports a WAV master and music without ducking",()=>{
@@ -27,7 +27,7 @@ describe("audio stem mixing plan",()=>{
  });
  test("rejects unsafe bounds and path collisions",()=>{
   expect(()=>createAudioMixPlan({voiceover:"same.wav",output:"same.wav",durationSeconds:10})).toThrow(/differ/);
-  expect(()=>createAudioMixPlan({voiceover:"v.wav",output:"out.mp3",durationSeconds:10})).toThrow(/m4a or wav/);
+  expect(()=>createAudioMixPlan({voiceover:"v.wav",output:"out.mp3",durationSeconds:10})).toThrow(/\\.m4a or \\.wav/);
   expect(()=>createAudioMixPlan({voiceover:"v.wav",output:"out.wav",durationSeconds:181})).toThrow(/duration/);
   expect(()=>createAudioMixPlan({voiceover:"v.wav",output:"out.wav",durationSeconds:10,soundEffects:[{path:"s.wav",startSeconds:10}]})).toThrow(/start time/);
   expect(()=>createAudioMixPlan({voiceover:"v.wav",output:"out.wav",durationSeconds:10,musicGain:3})).toThrow(/gain/);
@@ -51,6 +51,6 @@ describe("combined media production plan",()=>{
  });
  test("rejects duration mismatch and intermediate path collisions",()=>{
   expect(()=>createMediaProductionPlan({audio:{voiceover:"v.wav",output:"mix.m4a",durationSeconds:10},video:{platform:"tiktok",input:"src.mp4",output:"out.mp4",startSeconds:0,durationSeconds:11}})).toThrow(/durations must match/);
-  expect(()=>createMediaProductionPlan({audio:{voiceover:"v.wav",output:"out.mp4",durationSeconds:10},video:{platform:"tiktok",input:"src.mp4",output:"out.mp4",startSeconds:0,durationSeconds:10}})).toThrow(/distinct/);
+  expect(()=>createMediaProductionPlan({audio:{voiceover:"v.wav",output:"mix.m4a",durationSeconds:10},video:{platform:"tiktok",input:"mix.m4a",output:"out.mp4",startSeconds:0,durationSeconds:10}})).toThrow(/distinct/);
  });
 });
