@@ -75,6 +75,43 @@ export const MODEL_DISCOVERY_PROFILES: readonly ModelDiscoveryProfile[] = [
   },
 ];
 
+export interface CommunityAbliteratedModel {
+  repository: string;
+  baseModel: string;
+  license: string;
+  quantizations: Array<{ name: string; approximateSizeGB: number }>;
+  hardwareFit12GBVRAM: "reasonable-candidate" | "oversized";
+  notes: string[];
+  modelCardUrl: string;
+}
+
+/** Discovery leads from published model cards, not immutable download manifests. Recheck card, revision, and file hash before installation. */
+export const COMMUNITY_ABLITERATED_MODELS: readonly CommunityAbliteratedModel[] = [
+  {
+    repository: "nyan-ame/Qwen2.5-Coder-7B-Instruct-Abliterated-GGUF",
+    baseModel: "Qwen/Qwen2.5-Coder-7B-Instruct",
+    license: "Apache-2.0 (as stated by the community model card; recheck upstream terms)",
+    quantizations: [
+      { name: "Q4_K_M", approximateSizeGB: 4.68 },
+      { name: "Q5_K_M", approximateSizeGB: 5.44 },
+      { name: "Q6_K", approximateSizeGB: 6.25 },
+      { name: "Q8_0", approximateSizeGB: 8.1 },
+    ],
+    hardwareFit12GBVRAM: "reasonable-candidate",
+    notes: ["Best first abliterated coding experiment for a 12 GB GPU; leave VRAM for KV cache and desktop overhead.", "The publisher is a community quantizer, not the original Qwen publisher. Verify the exact file and chat template."],
+    modelCardUrl: "https://huggingface.co/nyan-ame/Qwen2.5-Coder-7B-Instruct-Abliterated-GGUF",
+  },
+  {
+    repository: "TobiasLogic/Qwen2.5-Coder-32B-abliterated-GGUF",
+    baseModel: "Qwen/Qwen2.5-Coder-32B-Instruct",
+    license: "Apache-2.0 (as stated by the community model card; recheck upstream terms)",
+    quantizations: [{ name: "Q4_K_M", approximateSizeGB: 19.9 }],
+    hardwareFit12GBVRAM: "oversized",
+    notes: ["The listed Q4 artifact is larger than 12 GB VRAM before KV cache; use a remote endpoint or a higher-memory machine.", "Benchmark claims on the model card are publisher-reported and should be independently reproduced."],
+    modelCardUrl: "https://huggingface.co/TobiasLogic/Qwen2.5-Coder-32B-abliterated-GGUF",
+  },
+];
+
 export interface ModelCandidateEvidence {
   repository: string;
   modelCardUrl: string;
