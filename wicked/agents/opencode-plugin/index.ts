@@ -99,9 +99,17 @@ export default definePlugin({
       load: () => ctx.storage.get(STORAGE_KEY),
       save: async (value) => ctx.storage.set(STORAGE_KEY, JSON.parse(JSON.stringify(value))),
     });
-    const customAgentRegistry = createCustomAgentRegistry(
-      (await ctx.storage.get(CUSTOM_AGENT_STORAGE_KEY) as unknown[] | undefined) ?? [],
-    );
+    let customAgentRegistry;
+    try {
+      const savedCustomAgents = await ctx.storage.get(CUSTOM_AGENT_STORAGE_KEY);
+      customAgentRegistry = createCustomAgentRegistry(
+        Array.isArray(savedCustomAgents) ? savedCustomAgents : [],
+      );
+    } catch (error) {
+      // A malformed profile must not prevent the coding agent from starting.
+      console.warn("[wicked.agent-router] Ignoring invalid saved custom agent profiles:", error);
+      customAgentRegistry = createCustomAgentRegistry();
+    }
     const persistCustomAgents = async () => {
       await ctx.storage.set(CUSTOM_AGENT_STORAGE_KEY, customAgentRegistry.list({ includeDisabled: true }));
     };
