@@ -95,6 +95,8 @@ jobs:
           test -s .opencode/plugins/wicked-code/dist/server.js
           test -s .opencode/plugins/wicked-code/dist/gui-experimental.js
           test -s .opencode/agents/wicked-code/reviewer.md
+          test -s .opencode/plugins/wicked-code/node_modules/effect/package.json
+          bun -e 'const server = await import("./.opencode/plugins/wicked-code/dist/server.js"); if (server.default?.id !== "wicked.agent-router" || typeof server.default?.setup !== "function") throw new Error("Wicked server plugin could not load with its staged runtime dependencies"); console.log("Wicked server plugin loaded from OpenCode config discovery directory")'
           test -s .opencode/agents/wicked-code/game-developer.md
           test -s .opencode/agents/wicked-code/roblox-luau.md
           test -s .opencode/agents/wicked-code/fivem.md
