@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { parseMediaQualityReport } from "./media-project";
 import { createMediaProjectPlan, createMediaTimeline, createMediaTimelineRenderPlan, createMediaQualityCheckPlan } from "./media-project";
 
 describe("AI media project planner", () => {
@@ -88,6 +89,32 @@ describe("media quality-check planner", () => {
     expect(plan.args).toContain("json");
     expect(plan.args.at(-1)).toBe("exports/final.mp4");
     expect(plan.purpose).toContain("read-only");
+  });
+
+
+
+  test("parses stream metadata into a compact quality report", () => {
+    const report = parseMediaQualityReport(JSON.stringify({
+      format: { duration: "12.5", format_name: "mov,mp4,m4a" },
+      streams: [
+        { index: 0, codec_type: "video", codec_name: "h264", width: 1080, height: 1920, r_frame_rate: "30/1" },
+        { index: 1, codec_type: "audio", codec_name: "aac", channels: 2, sample_rate: "48000" },
+        { index: 2, codec_type: "subtitle", codec_name: "mov_text" },
+      ],
+    }));
+    expect(report.durationSeconds).toBe(12.5);
+    expect(report.container).toBe("mov,mp4,m4a");
+    expect(report.videoStreams).toBe(1);
+    expect(report.audioStreams).toBe(1);
+    expect(report.subtitleStreams).toBe(1);
+    expect(report.streams[0].width).toBe(1080);
+    expect(report.streams[1].sampleRate).toBe(48000);
+  });
+
+  test("rejects malformed JSON, invalid duration, and malformed streams", () => {
+    expect(() => parseMediaQualityReport("{")).toThrow("valid JSON");
+    expect(() => parseMediaQualityReport(JSON.stringify({ format: { duration: "NaN" } }))).toThrow("duration");
+    expect(() => parseMediaQualityReport(JSON.stringify({ streams: [{ index: 0, codec_type: "video" }] }))).toThrow("codec name");
   });
 
   test("rejects an empty or unsafe input path", () => {
