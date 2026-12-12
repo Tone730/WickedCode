@@ -10,6 +10,7 @@ This directory contains Wicked Code-owned runtime planning and model-management 
 - `model-catalog.ts`: source-neutral model-family presets; exact revisions, licenses, and artifacts must be resolved by a provider.
 - `recommendations.ts`: combines hardware planning and artifact metadata; unknown artifact metadata stays unknown.
 - `discovery.ts`: read-only Ollama and LM Studio local model discovery through fixed loopback endpoints.
+- `model-hub.ts`: provider-neutral Model Hub rows and filters for catalog families and discovered installs; unknown task/capability/readiness metadata remains unknown.
 - `install-state.ts`: provider-neutral install state machine, progress tracking, retry handling, and strict descriptor validation.
 - `download.ts`: streamed HTTPS artifact downloader with exact-host validation, redirect rejection, cancellation, size/SHA-256 verification, opaque filenames, and no-overwrite publication.
 - `ollama-pull.ts`: native fixed-loopback Ollama `/api/pull` adapter with streamed status/progress parsing and cancellation.
