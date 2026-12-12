@@ -17,9 +17,9 @@ describe("timeline ripple delete", () => {
     expect(next[1].clips[0].startSeconds).toBe(5);
   });
   test("rejects ripple deletion that would cut through another clip", () => {
-    const overlapping = [{ id: "audio-1", kind: "audio" as const, clips: [
+    const overlapping = [tracks[0], { id: "audio-1", kind: "audio" as const, clips: [
       { id: "a1", source: "voice.wav", startSeconds: 1, sourceOffsetSeconds: 0, durationSeconds: 4 },
-    ] }, ...tracks];
+    ] }];
     expect(() => rippleDeleteMediaTimelineClip(20, overlapping, "video-1", "v1")).toThrow("overlapping clips");
   });
   test("rejects unknown target clips", () => {
