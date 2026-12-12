@@ -22,9 +22,9 @@ describe("ACP stdio launcher", () => {
       'const rl = readline.createInterface({ input: process.stdin });',
       'rl.on("line", (line) => {',
       '  const request = JSON.parse(line);',
-      '  if (request.method === "initialize") process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: request.id, result: { protocolVersion: 2, info: { name: "test-agent", version: "1" } } }) + "\\n");',
+      '  if (request.method === "initialize") process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: request.id, result: { protocolVersion: 2, info: { name: "test-agent", version: "1" } } }) + "\n");',
       '});',
-    ].join("\\n");
+    ].join("\n");
     const spec = { command: process.execPath, args: ["-e", script], cwd };
     const launched = launchApprovedAcpAgent(spec, { ...spec, args: [...spec.args] });
     const client = new AcpAgentClient(launched.transport, { requestTimeoutMs: 5000 });
