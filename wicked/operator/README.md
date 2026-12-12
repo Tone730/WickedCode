@@ -56,3 +56,11 @@ The desktop host must implement `OperatorHost.run` using a process API that acce
 
 
 The server plugin exposes this planner as `wicked_media_plan`. It supports GIF palette/render steps, a single vertical short, or a bounded batch of up to 20 timestamped clips. The assistant can propose candidate timestamps after reviewing supplied media; users should review each selection and rendered draft. Each generated FFmpeg step is then submitted separately to `wicked_operator`, preserving the native approval prompt.
+
+
+## ElevenLabs Creative MCP
+
+- Model Hub exposes an enable/disable control for the official hosted ElevenLabs MCP endpoint: `https://api.elevenlabs.io/v1/mcp`.
+- The server registers it as `Wicked_ElevenLabs_Creative` with OAuth enabled; connection state is persisted in OpenCode plugin storage and restored at startup. Disconnect removes the runtime registration and reloads MCP configuration.
+- The official connector can expose ElevenCreative generation and editing tools including speech, Scribe transcription, dubbing, music, sound effects, image/video generation, lip-sync, and Studio-related workflows. Exact available tools are controlled by the user's ElevenLabs workspace and can evolve independently of Wicked Code.
+- The user must complete OAuth and grant workspace access. Generated media may consume account credits. Voice cloning/conversion requires rights to the source voice. The integration does not publish to social accounts automatically.
