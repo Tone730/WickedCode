@@ -56,7 +56,7 @@ function outputAssets(outputs: unknown): ComfyUiOutputAsset[] {
   const assets: ComfyUiOutputAsset[] = [];
   for (const nodeOutput of Object.values(outputs)) {
     if (!isRecord(nodeOutput)) continue;
-    for (const key of ["images", "gifs", "videos", "audio"]) {
+    for (const key of ["images", "videos", "gifs", "audio"]) {
       const items = nodeOutput[key];
       if (!Array.isArray(items)) continue;
       for (const item of items) {
