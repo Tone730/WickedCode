@@ -1773,7 +1773,7 @@ export function ModelHubPage(props: {
           }}</For>
         </div>
       </ctx.ui.SettingsSection>
-      <ctx.ui.SettingsSection title="Custom specialist agents" footer="Profiles are saved locally by the server plugin. When an active OpenCode agent ID matches a profile name, its instructions and optional temperature are applied. A requested model is selected only when it is enabled in the active provider and the profile mode matches the primary/subagent run; cross-provider switching is not supported. Max-iteration limits and profile permission preferences are not enforced; native OpenCode permissions and platform policy remain authoritative.">
+      <ctx.ui.SettingsSection title="Custom specialist agents" footer="Profiles are saved locally by the server plugin. When an active OpenCode agent ID matches a profile name, its instructions and optional temperature are applied. A requested model is selected only when it is enabled in the active provider and the profile mode matches the primary/subagent run; cross-provider switching is not supported. Profile-level deny rules are enforced before a tool runs; allow and ask remain preferences and never grant access or replace native OpenCode approvals. Max-iteration limits are stored but not enforced.">
         <div class="wicked-hub-role">
           <div class="wicked-hub-role-heading"><strong>{customAgentEditing() ? "Edit specialist" : "Create specialist"}</strong><span>{customAgents().length} / 100 saved</span></div>
           <label><span>Agent ID (lowercase)</span><input value={customAgentName()} onInput={(event) => setCustomAgentName(event.currentTarget.value)} placeholder="security-reviewer" maxLength={48} /></label>
