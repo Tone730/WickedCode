@@ -101,6 +101,7 @@ export async function listHuggingFaceArtifacts(
   if (typeof details.sha !== "string" || !/^[a-f0-9]{40}$/i.test(details.sha)) {
     throw new Error("Hugging Face did not return an immutable model revision.");
   }
+  const revision = details.sha;
   const tags = Array.isArray(details.tags) ? details.tags.filter((tag): tag is string => typeof tag === "string") : [];
   const cardData = details.cardData && typeof details.cardData === "object" ? details.cardData as Record<string, unknown> : {};
   const licenseTag = tags.find((tag) => tag.startsWith("license:"));
@@ -117,12 +118,12 @@ export async function listHuggingFaceArtifacts(
     const sizeBytes = typeof lfs.size === "number" ? lfs.size : typeof file.size === "number" ? file.size : undefined;
     if (!sha256 || !/^[a-f0-9]{64}$/i.test(sha256) || !sizeBytes || !Number.isSafeInteger(sizeBytes) || sizeBytes <= 0) return [];
     const encodedFile = file.rfilename.split("/").map(encodeURIComponent).join("/");
-    const downloadUrl = "https://huggingface.co/" + parts.map(encodeURIComponent).join("/") + "/resolve/" + details.sha + "/" + encodedFile;
+    const downloadUrl = "https://huggingface.co/" + parts.map(encodeURIComponent).join("/") + "/resolve/" + revision + "/" + encodedFile;
     return [{
       filename: file.rfilename,
       sizeBytes,
       sha256,
-      revision: details.sha,
+      revision,
       gated,
       descriptor: {
         source: "huggingface",
