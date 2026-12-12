@@ -1,5 +1,7 @@
 export type CommandRisk = "read" | "write" | "build" | "network" | "destructive" | "privileged";
 export type Approval = "none" | "per-command" | "blocked";
+export type WickedAutonomyLevel = "paranoid" | "cautious" | "balanced" | "autonomous";
+export type ToolApprovalOverride = "none" | "per-command";
 
 export interface CommandRequest {
   executable: string;
@@ -117,7 +119,7 @@ export function evaluateCommand(request: CommandRequest): CommandDecision {
       (subcommand === "tag" && remaining.includes("-d")) ||
       (subcommand === "stash" && ["drop", "clear"].includes(second))
     ) return blocked("This Git operation deletes references or rewrites history and is blocked.", "destructive");
-    if (["push", "pull", "fetch"].includes(subcommand)) return approved("network", "Git network operations require explicit approval.");
+    if (["push", "pull", "fetch"].includes(subcommand)) return approved("network", "Git network operations require explicit approval.", request);
     const mutates =
       ["add", "commit", "checkout", "switch", "restore", "merge"].includes(subcommand) ||
       (subcommand === "branch" && remaining.some((arg) => !arg.startsWith("-"))) ||
@@ -137,13 +139,13 @@ export function evaluateCommand(request: CommandRequest): CommandDecision {
     if (["exec", "x", "dlx", "create", "link", "publish"].includes(subcommand)) {
       if (request.policyMode === "flexible") {
         return subcommand === "publish"
-          ? approved("network", "Developer mode: publishing sends project artifacts to an external registry and requires explicit native approval.")
-          : approved("build", "Developer mode: package execution, project scaffolding, and linking require explicit native approval.");
+          ? approved("network", "Developer mode: publishing sends project artifacts to an external registry and requires explicit native approval.", request)
+          : approved("build", "Developer mode: package execution, project scaffolding, and linking require explicit native approval.", request);
       }
       return blocked("This package-manager operation is available in Developer mode and still requires explicit approval.");
     }
     if (SAFE_INSPECT_ARGS.has(subcommand)) return { allowed: true, risk: "read", approval: "none", reason: "Version/help inspection is read-only." };
-    return approved("build", "Package manager scripts and installs require explicit approval.");
+    return approved("build", "Package manager scripts and installs require explicit approval.", request);
   }
 
   if (["node", "python", "python3"].includes(executable)) {
@@ -155,26 +157,26 @@ export function evaluateCommand(request: CommandRequest): CommandDecision {
         return blocked("Inline or stdin-based interpreter execution is not accepted; run a project script file or module instead.");
       }
       if (subcommand === "-m" && request.args[1]) {
-        return approved("build", "Developer mode: running a language module requires explicit native approval.");
+        return approved("build", "Developer mode: running a language module requires explicit native approval.", request);
       }
       if (subcommand && !subcommand.startsWith("-")) {
-        return approved("build", "Developer mode: running a project script requires explicit native approval.");
+        return approved("build", "Developer mode: running a project script requires explicit native approval.", request);
       }
     }
     return blocked("Direct script interpreters require Developer mode; inline code and stdin execution remain unavailable.");
   }
 
-  if (NETWORK_COMMANDS.has(executable)) return approved("network", "DNS, OSINT, ISP, and other network diagnostics require explicit approval and an authorized target.");
-  if (BUILD_COMMANDS.has(executable)) return approved("build", "Build, test, install, media processing, and package commands require explicit approval.");
+  if (NETWORK_COMMANDS.has(executable)) return approved("network", "DNS, OSINT, ISP, and other network diagnostics require explicit approval and an authorized target.", request);
+  if (BUILD_COMMANDS.has(executable)) return approved("build", "Build, test, install, media processing, and package commands require explicit approval.", request);
 
   if (WRITE_COMMANDS.has(executable)) {
     if (request.args.some((arg) => !arg.startsWith("-") && absolutePath(arg))) {
       return blocked("File creation paths must be relative to the selected workspace.", "destructive");
     }
-    return approved("write", "This command can create or change workspace files and requires approval.");
+    return approved("write", "This command can create or change workspace files and requires approval.", request);
   }
 
   if (READ_COMMANDS.has(executable)) return { allowed: true, risk: "read", approval: "none", reason: "Read-only command is within the selected workspace." };
-  if (request.policyMode === "flexible") return approved("build", "Flexible mode: this unlisted executable requires explicit host approval before it can run.");
+  if (request.policyMode === "flexible") return approved("build", "Flexible mode: this unlisted executable requires explicit host approval before it can run.", request);
   return blocked("Executable is not in the reviewed command allowlist.");
 }
