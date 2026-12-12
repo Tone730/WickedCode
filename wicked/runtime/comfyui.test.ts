@@ -1,41 +1,69 @@
 import { describe, expect, test } from "bun:test";
-import { createComfyUiEndpoints, describeComfyUiOperations } from "./comfyui";
+import { createComfyUiClient, createComfyUiEndpoints, describeComfyUiOperations } from "./comfyui";
 
 describe("ComfyUI local connection planning", () => {
-  test("uses the local default and derives documented API paths", () => {
+  test("derives local API endpoints", () => {
     expect(createComfyUiEndpoints()).toEqual({
-      origin: "http://127.0.0.1:8188",
-      systemStats: "http://127.0.0.1:8188/system_stats",
-      objectInfo: "http://127.0.0.1:8188/object_info",
-      queue: "http://127.0.0.1:8188/queue",
-      prompt: "http://127.0.0.1:8188/prompt",
-      history: "http://127.0.0.1:8188/history",
+      origin: "http://127.0.0.1:8188", systemStats: "http://127.0.0.1:8188/system_stats",
+      objectInfo: "http://127.0.0.1:8188/object_info", queue: "http://127.0.0.1:8188/queue",
+      prompt: "http://127.0.0.1:8188/prompt", history: "http://127.0.0.1:8188/history",
     });
   });
-
-  test("accepts localhost, IPv4 loopback, and IPv6 loopback origins", () => {
+  test("accepts loopback and rejects remote or malformed origins", () => {
     expect(createComfyUiEndpoints("http://localhost:8188/").origin).toBe("http://localhost:8188");
-    expect(createComfyUiEndpoints("https://127.0.0.1:9000").origin).toBe("https://127.0.0.1:9000");
-    expect(createComfyUiEndpoints("http://[::1]:8188").origin).toBe("http://[::1]:8188");
+    expect(createComfyUiEndpoints("https://[::1]:9000").origin).toBe("https://[::1]:9000");
+    for (const address of ["https://example.com", "http://192.168.1.10:8188", "http://user:pass@127.0.0.1:8188", "http://127.0.0.1:8188/api", "file:///tmp/comfy", "http://127.0.0.1:8188?token=secret"]) expect(() => createComfyUiEndpoints(address)).toThrow();
   });
-
-  test("rejects remote hosts, credentials, paths, and non-http protocols", () => {
-    for (const address of [
-      "https://example.com",
-      "http://192.168.1.10:8188",
-      "http://user:pass@127.0.0.1:8188",
-      "http://127.0.0.1:8188/api",
-      "file:///tmp/comfy",
-      "http://127.0.0.1:8188?token=secret",
-    ]) {
-      expect(() => createComfyUiEndpoints(address)).toThrow();
-    }
-  });
-
-  test("marks workflow submission as mutating and approval-gated", () => {
+  test("marks workflow submission as approval-gated", () => {
     const operations = describeComfyUiOperations(createComfyUiEndpoints());
-    expect(operations.filter((operation) => operation.mutates).map((operation) => operation.id))
-      .toEqual(["submit-workflow"]);
+    expect(operations.filter((operation) => operation.mutates).map((operation) => operation.id)).toEqual(["submit-workflow"]);
     expect(operations.at(-1)).toMatchObject({ method: "POST", approvalRequired: true });
+  });
+});
+
+describe("ComfyUI API client", () => {
+  test("reads metadata from fixed local endpoints", async () => {
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    const client = createComfyUiClient(undefined, { fetcher: (async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({ url: String(input), init }); return Response.json({ status: "ok" });
+    }) as typeof fetch });
+    await expect(client.getSystemStats()).resolves.toEqual({ status: "ok" });
+    await expect(client.getNodeCatalog()).resolves.toEqual({ status: "ok" });
+    await expect(client.getQueue()).resolves.toEqual({ status: "ok" });
+    expect(calls.map((call) => call.url)).toEqual(["http://127.0.0.1:8188/system_stats", "http://127.0.0.1:8188/object_info", "http://127.0.0.1:8188/queue"]);
+    expect(calls.every((call) => call.init?.redirect === "error")).toBe(true);
+  });
+  test("requires approval before workflow submission", async () => {
+    let captured: { url: string; init?: RequestInit } | undefined;
+    const client = createComfyUiClient(undefined, { fetcher: (async (input: RequestInfo | URL, init?: RequestInit) => {
+      captured = { url: String(input), init }; return Response.json({ prompt_id: "job-123" });
+    }) as typeof fetch });
+    const workflow = { "1": { class_type: "CheckpointLoaderSimple", inputs: {} } };
+    await expect(client.submitWorkflow({ approved: false, workflow })).rejects.toThrow(/approval/);
+    expect(captured).toBeUndefined();
+    await expect(client.submitWorkflow({ approved: true, workflow, clientId: "wicked-code" })).resolves.toEqual({ prompt_id: "job-123" });
+    expect(captured?.url).toBe("http://127.0.0.1:8188/prompt");
+    expect(captured?.init?.method).toBe("POST");
+    expect(JSON.parse(String(captured?.init?.body))).toEqual({ prompt: workflow, client_id: "wicked-code" });
+  });
+  test("encodes history IDs and rejects malformed IDs", async () => {
+    const urls: string[] = [];
+    const client = createComfyUiClient(undefined, { fetcher: (async (input: RequestInfo | URL) => {
+      urls.push(String(input)); return Response.json({});
+    }) as typeof fetch });
+    await client.getHistory("job/one");
+    expect(urls[0]).toBe("http://127.0.0.1:8188/history/job%2Fone");
+    await expect(client.getHistory(" ")).rejects.toThrow(/prompt ID/);
+  });
+  test("rejects empty workflows and invalid timeout settings", async () => {
+    expect(() => createComfyUiClient(undefined, { timeoutMs: 99 })).toThrow(/timeout/);
+    const client = createComfyUiClient(undefined, { fetcher: (async () => Response.json({})) as typeof fetch });
+    await expect(client.submitWorkflow({ approved: true, workflow: {} })).rejects.toThrow(/non-empty/);
+  });
+  test("reports HTTP and JSON errors", async () => {
+    const httpClient = createComfyUiClient(undefined, { fetcher: (async () => new Response("no", { status: 503 })) as typeof fetch });
+    await expect(httpClient.getQueue()).rejects.toThrow(/503/);
+    const jsonClient = createComfyUiClient(undefined, { fetcher: (async () => new Response("not json")) as typeof fetch });
+    await expect(jsonClient.getQueue()).rejects.toThrow(/invalid JSON/);
   });
 });
