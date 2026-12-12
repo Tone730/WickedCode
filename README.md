@@ -47,7 +47,12 @@ The application must detect available hardware and recommend settings rather tha
 - `wicked/runtime/recommendations.test.ts` — tests unknown-by-default recommendations and concrete artifact assessment.
 - `wicked/runtime/discovery.ts` — discovers installed Ollama and LM Studio models through fixed loopback API endpoints; normalizes model IDs, file sizes, quantization, context metadata, and loaded state.
 - `wicked/runtime/discovery.test.ts` — covers both response formats, malformed entries, offline servers, and loopback-only endpoint selection.
-- `wicked/runtime/README.md` — runtime planner assumptions and next integration steps.
+- `wicked/runtime/install-state.ts` — validates trusted HTTPS model descriptors and tracks queued, downloading, verifying, installed, failed, and cancelled states with progress and retry rules.
+- `wicked/runtime/install-state.test.ts` — tests host allowlisting, progress, retries, and complete-artifact verification.
+- `wicked/agents/model-assignment.ts` — per-agent primary/fallback model configuration for planner, coder, reviewer, debugger, researcher, tester, and other roles.
+- `wicked/agents/model-assignment.test.ts` — tests role-specific routing, fallback selection, and validation.
+- `.github/workflows/wicked-runtime-tests.yml` — runs the Wicked Code overlay test suite with Bun on relevant pushes and pull requests.
+- `wicked/runtime/README.md` — runtime and model-management integration contract.
 
 These files are a product overlay beside the pinned upstream submodule; they are not yet wired into the OpenCode app build.
 
@@ -71,7 +76,8 @@ The exact layout will follow the upstream OpenCode revision selected for the ini
 - [ ] Add hardware detection and AMD/NVIDIA backend selection.
 - [x] Add a source-neutral model-family catalog and hardware-aware memory assessment (not yet wired into the UI or download flow).
 - [x] Add read-only local model discovery for Ollama and LM Studio.
-- [ ] Add model installation/download workflow, persistent download state, and per-agent model assignment.
+- [x] Add provider-neutral install state, progress, retry, and trusted-descriptor validation (provider download adapters and persistent storage remain pending).
+- [x] Add per-agent primary/fallback model assignment configuration (not yet wired into the upstream agent UI/session runtime).
 - [ ] Add approval-aware orchestration and project memory.
 - [ ] Add Windows build, smoke tests, and release workflow.
 
