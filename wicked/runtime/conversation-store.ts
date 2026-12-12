@@ -221,7 +221,9 @@ export class WickedConversationStore {
   }
 
   async clearAll(): Promise<void> {
-    await this.options.storage.delete(this.key);
+    this.queue = this.queue.then(async () => {
+      await this.options.storage.delete(this.key);
+    });
     await this.queue;
   }
 
