@@ -49,7 +49,6 @@ export default definePlugin({
       if (!enabled) {
         await ctx.storage.set(ROBLOX_MCP_STORAGE_KEY, false);
         await robloxMcpRegistration?.dispose();
-      await unrealMcpRegistration?.dispose();
         robloxMcpRegistration = undefined;
         await ctx.mcp.reload();
         return { enabled: false, message: "Wicked Roblox Studio MCP connection disabled." };
