@@ -3,7 +3,7 @@ import { findLocalModels, LOCAL_MODEL_CATALOG } from "./model-catalog";
 
 describe("local model family catalog", () => {
   test("includes strong coding and reasoning families", () => {
-    for (const id of ["qwen3-coder-family", "devstral-small-family", "deepseek-coder-family", "starcoder2-family", "dolphin-family"]) {
+    for (const id of ["qwen3-coder-family", "devstral-small-family", "deepseek-coder-family", "starcoder2-family", "dolphin-family", "community-abliterated-coder-family"]) {
       expect(LOCAL_MODEL_CATALOG.find((model) => model.id === id)).toBeDefined();
     }
   });
