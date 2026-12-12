@@ -5,7 +5,7 @@ This directory contains the OpenCode plugin entrypoint. It uses the pinned OpenC
 
 ## Configuration
 
-The plugin expects two explicit options:
+The server plugin requires an explicit `agentRoles` map from real OpenCode agent IDs to Wicked roles:
 
 ```json
 {
@@ -13,24 +13,13 @@ The plugin expects two explicit options:
     "build": "coder",
     "plan": "planner",
     "review": "reviewer"
-  },
-  "assignments": {
-    "coder": {
-      "primary": { "provider": "ollama", "modelId": "qwen-coder" },
-      "fallback": { "provider": "ollama", "modelId": "deepseek-coder" },
-      "temperature": 0.15,
-      "maxOutputTokens": 4096
-    }
   }
 }
 ```
 
-Agent IDs are illustrative: map the IDs actually configured in the OpenCode instance. Role names and provider references are validated.
-Do not put API keys or other credentials in plugin options.
+Agent IDs are illustrative. No role is inferred from display names. Do not put API keys or other credentials in plugin options.
 
-## Producing plugin options from Model Hub state
-
-The desktop host should call `prepareAgentRouter(appDataDirectory, agentRoles)` from `bootstrap.ts` during startup. It loads saved preferences through `assignment-store.ts`, validates that every mapped Wicked role has an assignment, and returns the exact options expected by this plugin. It does not infer mappings from agent display names or mutate OpenCode configuration itself. Persisted preferences remain in Wicked Code's app data directory; credentials must remain in OpenCode's credential store.
+The GUI sends primary/fallback preferences to the server plugin through the authenticated OpenCode RPC client. The server validates each assignment and persists it in the plugin's own storage namespace. Routing reads that authoritative state on each primary model-resolution request; it does not depend on a local GUI-only copy.
 
 ## Existing upstream desktop surface
 
