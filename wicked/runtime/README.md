@@ -105,3 +105,6 @@ The editable multitrack timeline in `media-project.ts` supports up to 16 indepen
 
 
 The timeline editor also renders a proportional visual overview of each video, audio, and caption track. Video and audio clips can be split at their midpoint: the second segment advances the source offset to preserve continuity, while the original fade-in stays on the first segment and the original fade-out stays on the second. Caption sidecars are not split as media clips. The generated split ID is checked for collisions before the updated timeline is returned.
+
+
+Timeline editing now supports explicit split positions: enter an absolute timeline time inside a video or audio clip, then split. The two segments retain continuous source offsets and preserve only the original outer fades. Video clips also expose an optional transition-in duration. The render plan applies an alpha fade to the incoming clip so the preceding composite can show through; this is a basic dissolve-style transition, not a full transition library. The timeline still produces a command preview only; playback and execution remain separate workflows.
