@@ -8,9 +8,10 @@ import { listInstallRecords, loadInstallRecord, saveInstallRecord } from "./inst
 const descriptor = {
   source: "catalog",
   modelId: "model-7b",
-  url: "https://models.example.test/model.gguf",
+  url: "https://huggingface.co/example/model/resolve/main/model.gguf",
+  sha256: "a".repeat(64),
   expectedBytes: 100,
-  allowedHosts: ["models.example.test"],
+  allowedHosts: ["huggingface.co"],
 }
 const directories: string[] = []
 
