@@ -45,5 +45,5 @@ The 12 GB VRAM / 16 GB RAM target receives conservative starter limits. These ar
 2. Add LM Studio integration only against a documented, version-verified API; keep manual import as a fallback.
 3. Wire capability-aware assignments into the actual OpenCode agent/session configuration.
 4. Build the desktop Model Hub screen on `opencode-model-hub.ts`; call `refresh()` whenever OpenCode's live model inventory changes, then render the combined inventory and role readiness state.
-5. Implement the desktop Model Hub components against the tested view projection and assignment actions; connect controls to the persistent controller and refresh from OpenCode inventory updates.\n6. Surface discovery and install state alongside the now-defined model/agent assignment experience.
+5. Package `../agents/model-hub-panel.tsx` and `../agents/model-hub-panel.css` into the desktop app; provide a host adapter that supplies the latest `OpenCodeModelHubState`, persists `onAssign`/`onClear`, and refreshes inventory from OpenCode.\n6. Surface discovery and install state alongside the now-defined model/agent assignment experience.
 7. Extend CI to cover the desktop/upstream integration once the pinned upstream submodule is checked out in the workflow.
