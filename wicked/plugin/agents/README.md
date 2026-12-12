@@ -1,6 +1,6 @@
 # Wicked Code agent profiles
 
-These 22 project/global agent files complement OpenCode's pinned built-ins:
+These 24 project/global agent files complement OpenCode's pinned built-ins:
 
 | Agent ID | Wicked role | Purpose |
 | --- | --- | --- |
@@ -30,7 +30,9 @@ These 22 project/global agent files complement OpenCode's pinned built-ins:
 | `ascii-art` | coder | ASCII/ANSI art, terminal banners, and text UIs |
 | `web-tools` | tester | Playwright, Storybook, Lighthouse, and API testing |
 | `media-pipeline` | coder | Blender, FFmpeg, and batch creative workflows |
+| `short-form-video` | coder | Reviewable YouTube Shorts/TikTok clip selection, reframing, captions, and export |
+| `ai-media-generation` | coder | Local image, animation, GIF, and video generation workflows |
 
-The profile IDs are declared explicitly in Markdown frontmatter. OpenCode discovers them from the global or project `agents/` directory. The 22 shipped profiles are staged under `agents/wicked-code/` to avoid overwriting similarly named user-owned files elsewhere. Their explicit `name` frontmatter preserves the stable IDs in the router map.
+The profile IDs are declared explicitly in Markdown frontmatter. OpenCode discovers them from the global or project `agents/` directory. The 24 shipped profiles are staged under `agents/wicked-code/` to avoid overwriting similarly named user-owned files elsewhere. Their explicit `name` frontmatter preserves the stable IDs in the router map.
 
 The server plugin defaults to these exact IDs for the pinned OpenCode revision. An explicit `agentRoles` option can override or extend the defaults. If OpenCode changes its built-in IDs in a future upstream update, update the mapping and its tests alongside the pin.
