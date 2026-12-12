@@ -12,6 +12,8 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const router = () => ctx.client.rpc(AgentRouterRpc) as unknown as {
     getRobloxStudioMcp(input: Record<string, never>): Promise<{ enabled: boolean }>;
     setRobloxStudioMcp(input: { enabled: boolean }, options?: { signal?: AbortSignal }): Promise<{ enabled: boolean; message: string }>;
+    getUnrealMcp(input: Record<string, never>): Promise<{ enabled: boolean; port: number }>;
+    setUnrealMcp(input: { enabled: boolean; port: number }, options?: { signal?: AbortSignal }): Promise<{ enabled: boolean; port: number; message: string }>;
   };
   const SettingsSection = ctx.ui.SettingsSection;
   const Button = ctx.ui.Button;
@@ -26,12 +28,36 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [error, setError] = createSignal("");
   const [robloxMcpEnabled, setRobloxMcpEnabled] = createSignal(false);
   const [robloxMcpMessage, setRobloxMcpMessage] = createSignal("");
+  const [unrealMcpEnabled, setUnrealMcpEnabled] = createSignal(false);
+  const [unrealMcpPort, setUnrealMcpPort] = createSignal("8000");
+  const [unrealMcpMessage, setUnrealMcpMessage] = createSignal("");
 
-  onMount(() => { void refreshRobloxMcp(); });
+  onMount(() => { void refreshRobloxMcp(); void refreshUnrealMcp(); });
 
   const refreshRobloxMcp = async () => {
     try { setRobloxMcpEnabled((await router().getRobloxStudioMcp({})).enabled); }
     catch (cause) { setRobloxMcpMessage(cause instanceof Error ? cause.message : "Could not read Roblox Studio MCP state."); }
+  };
+
+  const refreshUnrealMcp = async () => {
+    try {
+      const state = await router().getUnrealMcp({});
+      setUnrealMcpEnabled(state.enabled);
+      setUnrealMcpPort(String(state.port));
+    } catch (cause) { setUnrealMcpMessage(cause instanceof Error ? cause.message : "Could not read Unreal MCP state."); }
+  };
+
+  const toggleUnrealMcp = async () => {
+    const port = Number(unrealMcpPort());
+    if (!Number.isInteger(port) || port < 1024 || port > 65535) { setError("Unreal MCP port must be between 1024 and 65535."); return; }
+    setBusy(true);
+    setError("");
+    try {
+      const result = await router().setUnrealMcp({ enabled: !unrealMcpEnabled(), port }, { signal: ctx.signal });
+      setUnrealMcpEnabled(result.enabled);
+      setUnrealMcpMessage(result.message);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not update Unreal MCP connection."); }
+    finally { setBusy(false); }
   };
 
   const toggleRobloxMcp = async () => {
@@ -127,6 +153,12 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
         <Button variant="neutral" busy={busy()} onClick={() => void toggleRobloxMcp()}>{robloxMcpEnabled() ? "Disconnect Studio" : "Connect Studio"}</Button>
       </div>
       <Show when={robloxMcpMessage()}><p class="wicked-operator-note">{robloxMcpMessage()}</p></Show>
+      <div class="wicked-operator-roblox">
+        <div><strong>Unreal Engine / UEFN MCP</strong><p>Connect to the editor's local MCP server for scene, Blueprint, Verse, asset, and play-session workflows.</p></div>
+        <label><span>Local port</span><input type="number" min="1024" max="65535" value={unrealMcpPort()} onInput={(event) => setUnrealMcpPort(event.currentTarget.value)} /></label>
+        <Button variant="neutral" busy={busy()} onClick={() => void toggleUnrealMcp()}>{unrealMcpEnabled() ? "Disconnect Editor" : "Connect Editor"}</Button>
+      </div>
+      <Show when={unrealMcpMessage()}><p class="wicked-operator-note">{unrealMcpMessage()}</p></Show>
       <p class="wicked-operator-note">Before connecting, enable Assistant → Manage MCP Servers → Enable Studio as MCP server in Roblox Studio. Studio MCP can access places you can open; Roblox Studio's per-game permissions control Open Cloud actions.</p>
       <Show when={files().length > 0}>
         <div class="wicked-operator-files"><For each={files()}>{(file) => <span>{file}</span>}</For></div>
