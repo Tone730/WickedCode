@@ -45,6 +45,14 @@ Uninstall on Windows:
 
 The uninstaller removes only the two Wicked-owned directories and supports PowerShell's `-WhatIf`/confirmation behavior.
 
+## Wicked Operator
+
+The same GUI bundle contributes a **Wicked Operator** Settings page and a main-process setup. Its typed IPC contract supports workspace selection, bounded workspace file listing, user-selected file attachments, and command execution.
+
+The command runner uses argument arrays with `shell: false`, resolves executables from system PATH outside the selected workspace, and enforces a reviewed command allowlist. Shell wrappers, inline interpreters, credential-bearing arguments, parent traversal, absolute paths outside the workspace, and destructive history/deletion commands are blocked. File writes, builds/tests, and network publishing require a per-command native approval dialog. Execution has a 120-second timeout and 2 MiB output cap. Attachments are capped at 250 MiB each / 500 MiB per batch; archives are quarantined and never auto-extracted.
+
+These controls are intentionally retained even when users choose less restrictive model response settings. The Operator does not bypass OpenCode tool permissions or workspace boundaries.
+
 ## Agent routing defaults
 
 For the pinned OpenCode revision, the router uses these exact agent IDs:
