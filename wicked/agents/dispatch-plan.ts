@@ -163,7 +163,7 @@ export function scheduleMultiAgentTasks(
   for (const task of tasks) {
     if (!task || typeof task.id !== "string" || !task.id.trim() || task.id.length > 160 ||
         !["planning", "specialist", "review", "validation"].includes(task.stage) ||
-        !["orchestrator", "planner", "coder", "reviewer", "debugger", "researcher", "tester", "documentation", "roblox-luau"].includes(task.role) ||
+        !["orchestrator", "planner", "coder", "reviewer", "debugger", "researcher", "tester", "documentation", "game-developer", "roblox-luau", "fivem", "game-security"].includes(task.role) ||
         !Array.isArray(task.dependsOn) || task.dependsOn.some((id) => typeof id !== "string" || !id.trim())) {
       throw new Error("Multi-agent task contains invalid fields.");
     }
