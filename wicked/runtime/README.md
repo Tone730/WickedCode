@@ -102,3 +102,6 @@ The Model Hub's **Scan installed tools** action calls `detectDeveloperTools()` i
 
 
 The editable multitrack timeline in `media-project.ts` supports up to 16 independently editable video, audio, and caption tracks and 100 clips. Video and audio clips can carry bounded fade-in and fade-out durations; the render planner emits FFmpeg `fade` and `afade` filters while preserving timeline placement, source offsets, per-clip audio gain, and selectable full-length SRT subtitles. Fade durations must be non-negative and their sum cannot exceed the clip duration. The GUI exposes these controls and previews the generated command; it does not execute FFmpeg or play a live preview.
+
+
+The timeline editor also renders a proportional visual overview of each video, audio, and caption track. Video and audio clips can be split at their midpoint: the second segment advances the source offset to preserve continuity, while the original fade-in stays on the first segment and the original fade-out stays on the second. Caption sidecars are not split as media clips. The generated split ID is checked for collisions before the updated timeline is returned.
