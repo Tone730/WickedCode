@@ -161,7 +161,7 @@ export default definePlugin({
           })),
         };
       },
-      getGameModelCandidates: async () => ({ candidates: GAME_MODEL_CANDIDATES }),
+      getGameModelCandidates: async () => ({ candidates: GAME_MODEL_CANDIDATES.map((candidate) => ({ ...candidate, quantizations: candidate.quantizations.map((quantization) => ({ ...quantization })), notes: [...candidate.notes] })) }),
       searchHuggingFaceModels: async (input: unknown, context) => {
         const value = input as { query: string; limit?: number };
         return { candidates: await searchHuggingFaceModelCatalog(value.query, { limit: value.limit, signal: context.signal }) };
