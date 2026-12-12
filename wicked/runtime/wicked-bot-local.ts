@@ -1,3 +1,4 @@
+import { WickedBot } from "./wicked-bot";
 import type {
   WickedBotCapability,
   WickedBotModel,
@@ -197,4 +198,21 @@ export function createWickedBotLocalAdapter(
       };
     },
   };
+}
+
+/** Ready-to-use local-only Wicked Bot with all supported desktop runtimes. */
+export function createLocalWickedBot(
+  options: {
+    fetcher?: WickedBotFetch;
+    timeoutMs?: number;
+    ports?: Partial<Record<WickedBotLocalRuntime, number>>;
+  } = {},
+): WickedBot {
+  const runtimes: WickedBotLocalRuntime[] = ["ollama", "llamacpp", "lmstudio"];
+  return new WickedBot(runtimes.map((runtime) => createWickedBotLocalAdapter({
+    runtime,
+    ...(options.ports?.[runtime] === undefined ? {} : { port: options.ports[runtime] }),
+    ...(options.fetcher ? { fetcher: options.fetcher } : {}),
+    ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
+  })));
 }
