@@ -70,11 +70,12 @@ describe("editable media timeline", () => {
     expect(timeline.tracks).toHaveLength(2);
   });
 
-  test("rejects invalid timing, duplicate IDs, invalid gain or fades, and excessive tracks", () => {
+  test("rejects invalid timing, duplicate IDs, invalid gain, fades, transitions, and excessive tracks", () => {
     expect(() => createMediaTimeline(20, [{ id: "v", kind: "video", clips: [{ id: "late", source: "v.mp4", startSeconds: 15, sourceOffsetSeconds: 0, durationSeconds: 10 }] }])).toThrow("timing or gain");
     expect(() => createMediaTimeline(20, [{ id: "a", kind: "audio", clips: [{ id: "same", source: "a.wav", startSeconds: 0, sourceOffsetSeconds: 0, durationSeconds: 5 }] }, { id: "b", kind: "audio", clips: [{ id: "same", source: "b.wav", startSeconds: 5, sourceOffsetSeconds: 0, durationSeconds: 5 }] }])).toThrow("Clip IDs must be unique");
     expect(() => createMediaTimeline(20, [{ id: "a", kind: "audio", clips: [{ id: "bad-gain", source: "a.wav", startSeconds: 0, sourceOffsetSeconds: 0, durationSeconds: 5, gain: 3 }] }])).toThrow("timing or gain");
     expect(() => createMediaTimeline(20, [{ id: "a", kind: "audio", clips: [{ id: "bad-fade", source: "a.wav", startSeconds: 0, sourceOffsetSeconds: 0, durationSeconds: 5, fadeInSeconds: 4, fadeOutSeconds: 2 }] }])).toThrow("timing or gain");
+    expect(() => createMediaTimeline(20, [{ id: "a", kind: "audio", clips: [{ id: "bad-transition", source: "a.wav", startSeconds: 0, sourceOffsetSeconds: 0, durationSeconds: 5, transitionInSeconds: 1 }] }])).toThrow("Only video clips");
     expect(() => createMediaTimeline(20, Array.from({ length: 17 }, (_, i) => ({ id: "t" + i, kind: "video" as const, clips: [] })))).toThrow("between 1 and 16");
   });
 });
@@ -123,6 +124,12 @@ describe("media quality-check planner", () => {
 });
 
 describe("multitrack FFmpeg export planner", () => {
+  test("adds alpha-based video transition-in filters", () => {
+    const plan = createMediaTimelineRenderPlan(10, [{ id: "video", kind: "video", clips: [{ id: "v", source: "v.mp4", startSeconds: 0, sourceOffsetSeconds: 0, durationSeconds: 10, transitionInSeconds: 1.25 }] }], "out.mp4");
+    expect(plan.args.join(" ")).toContain("fade=t=in:st=0:d=1.25:alpha=1");
+    expect(plan.args.join(" ")).toContain("format=rgba");
+  });
+
   test("builds an argv-only vertical render with staggered video and mixed audio", () => {
     const plan = createMediaTimelineRenderPlan(20, [
       { id: "video-main", kind: "video", clips: [{ id: "intro", source: "clips/intro.mp4", startSeconds: 0, sourceOffsetSeconds: 1, durationSeconds: 8 }] },
@@ -183,6 +190,12 @@ describe("media timeline clip splitting", () => {
       { id: "scene", source: "scene.mp4", startSeconds: 2, sourceOffsetSeconds: 4, durationSeconds: 4, fadeInSeconds: 1, fadeOutSeconds: undefined },
       { id: "scene-split", source: "scene.mp4", startSeconds: 6, sourceOffsetSeconds: 8, durationSeconds: 4, fadeInSeconds: undefined, fadeOutSeconds: 2 },
     ]);
+  });
+
+  test("supports an explicit split position and rejects positions outside the clip", () => {
+    const tracks = splitMediaTimelineClip(20, [{ id: "video", kind: "video", clips: [{ id: "scene", source: "scene.mp4", startSeconds: 2, sourceOffsetSeconds: 3, durationSeconds: 8 }] }], "video", "scene", 7);
+    expect(tracks[0].clips.map((clip) => [clip.startSeconds, clip.sourceOffsetSeconds, clip.durationSeconds])).toEqual([[2, 3, 5], [7, 8, 3]]);
+    expect(() => splitMediaTimelineClip(20, [{ id: "video", kind: "video", clips: [{ id: "scene", source: "scene.mp4", startSeconds: 2, sourceOffsetSeconds: 3, durationSeconds: 8 }] }], "video", "scene", 2)).toThrow("inside the selected clip");
   });
 
   test("rejects missing clips, caption clips, and generated ID collisions", () => {
