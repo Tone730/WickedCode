@@ -9,10 +9,10 @@ import {
 const descriptor = {
   source: "huggingface",
   modelId: "org/model-7b-q4",
-  url: "https://cdn.example.com/model.gguf",
+  url: "https://huggingface.co/org/model/resolve/main/model.gguf",
   expectedBytes: 1000,
   sha256: "a".repeat(64),
-  allowedHosts: ["cdn.example.com"],
+  allowedHosts: ["huggingface.co", "cdn-lfs.huggingface.co"],
 }
 
 describe("model install state", () => {
@@ -23,6 +23,15 @@ describe("model install state", () => {
     )
     expect(validateDownloadDescriptor({ ...descriptor, url: "https://other.example/a" })).toContain(
       "Download host is not in the trusted host list.",
+    )
+    expect(validateDownloadDescriptor({ ...descriptor, allowedHosts: ["evil.example"] })).toContain(
+      "Download host allowlist contains a host outside Wicked Code's trusted model-source registry.",
+    )
+    expect(validateDownloadDescriptor({ ...descriptor, sha256: undefined })).toContain(
+      "A verified SHA-256 is required before installation.",
+    )
+    expect(validateDownloadDescriptor({ ...descriptor, expectedBytes: undefined })).toContain(
+      "A verified expected artifact size is required.",
     )
   })
 
