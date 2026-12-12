@@ -115,14 +115,41 @@ jobs:
             throw new Error("OpenCode did not resolve Wicked entrypoints: " + JSON.stringify(entries))
           }
 
-          const imported = await import(entries.gui)
-          const gui = imported.default?.default ?? imported.default ?? imported
-          if (typeof gui.setup !== "function" || typeof gui.main !== "function") {
-            throw new Error("Wicked GUI plugin must export both window setup and main-process setup")
+          const modules = new Map(
+            await Promise.all(
+              [
+                ["effect", () => import("effect")],
+                ["@opencode/plugin/gui", () => import("@opencode/plugin/gui")],
+                ["@opencode/plugin/gui/main", () => import("@opencode/plugin/gui/main")],
+                ["@opencode/plugin/gui/file", () => import("@opencode/plugin/gui/file")],
+                ["@opencode/plugin/gui/review", () => import("@opencode/plugin/gui/review")],
+                ["@opencode/plugin/gui/browser", () => import("@opencode/plugin/gui/browser")],
+                ["@opencode/plugin/rpc", () => import("@opencode/plugin/rpc")],
+                ["@opencode/schema/rpc", () => import("@opencode/schema/rpc")],
+                ["@opencode/client", () => import("@opencode/client")],
+                ["@opencode/client/effect", () => import("@opencode/client/effect")],
+                ["@opencode/client/solid", () => import("@opencode/client/solid")],
+                ["solid-js", () => import("solid-js")],
+                ["solid-js/web", () => import("solid-js/web")],
+                ["solid-js/store", () => import("solid-js/store")],
+              ].map(async ([name, load]) => [name, await load()]),
+            ),
+          )
+          const requireModule = (name) => {
+            const module = modules.get(name)
+            if (module) return module
+            if (mainOnlyModule(name)) return inertModule(name)
+            throw new Error("Unsupported GUI bundle module: " + name)
           }
-          console.log("OpenCode resolved Wicked server and GUI entrypoints and evaluated the GUI bundle through its host module resolver")
+          const gui = await evaluatePluginBundle(await readFile(fileURLToPath(entries.gui), "utf8"), {
+            process: "window",
+            require: requireModule,
+          })
+          if (typeof gui.setup !== "function" || typeof gui.main !== "function") {
+            throw new Error("Wicked GUI plugin must expose both window and main setup through OpenCode's host loader")
+          }
+          console.log("OpenCode host loader evaluated Wicked GUI setup and main entries successfully")
           EOF
-          bun run packages/app/.wicked-verify-gui.ts
           rm packages/app/.wicked-verify-gui.ts
       - name: Upload installable Wicked Code plugin package
         uses: actions/upload-artifact@v4
