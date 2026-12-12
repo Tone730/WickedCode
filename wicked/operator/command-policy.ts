@@ -136,7 +136,9 @@ export function evaluateCommand(request: CommandRequest): CommandDecision {
     }
     if (["exec", "x", "dlx", "create", "link", "publish"].includes(subcommand)) {
       if (request.policyMode === "flexible") {
-        return approved("build", "Developer mode: package execution, project scaffolding, linking, and publishing require explicit native approval.");
+        return subcommand === "publish"
+          ? approved("network", "Developer mode: publishing sends project artifacts to an external registry and requires explicit native approval.")
+          : approved("build", "Developer mode: package execution, project scaffolding, and linking require explicit native approval.");
       }
       return blocked("This package-manager operation is available in Developer mode and still requires explicit approval.");
     }
