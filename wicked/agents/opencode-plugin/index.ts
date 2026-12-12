@@ -219,7 +219,8 @@ export default definePlugin({
         return { disconnected: true };
       },
       getLocalModels: async () => {
-        const storedPort = await ctx.storage.get(LLAMACPP_PORT_STORAGE_KEY);\n        const runtimes = await discoverLocalModels({ llamacppPort: typeof storedPort === "number" ? storedPort : undefined });
+        const storedPort = await ctx.storage.get(LLAMACPP_PORT_STORAGE_KEY);
+        const runtimes = await discoverLocalModels({ llamacppPort: typeof storedPort === "number" ? storedPort : undefined });
         return {
           runtimes: runtimes.map((runtime) => ({
             runtime: runtime.runtime,
