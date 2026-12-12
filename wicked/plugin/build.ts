@@ -1,8 +1,13 @@
-const root = new URL(".", import.meta.url).pathname;
-const outdir = root + "dist/";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = fileURLToPath(new URL(".", import.meta.url));
+const outdir = join(root, "dist");
+const workspace = process.cwd();
+const guiEntry = join(workspace, "packages/gui-plugins/src/wicked-model-hub/bundle.ts");
 
 const server = await Bun.build({
-  entrypoints: [root + "server.ts"],
+  entrypoints: [join(root, "server.ts")],
   outdir,
   naming: "server.js",
   target: "bun",
@@ -15,7 +20,7 @@ if (!server.success) {
 }
 
 const gui = await Bun.build({
-  entrypoints: [root + "gui-experimental.ts"],
+  entrypoints: [guiEntry],
   outdir,
   naming: "gui-experimental.js",
   target: "bun",
