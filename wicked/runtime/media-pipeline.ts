@@ -50,3 +50,68 @@ export function createClipBatchPlan(input: string, clips: readonly ClipRange[], 
   return { ...plan.steps[0], id: "clip-" + clip.id, purpose: "Render reviewed clip " + clip.id + " as a vertical short-form video." };
  });
 }
+
+
+export type AudioMixEffect = { path: string; startSeconds: number; gain?: number };
+export type AudioMixRequest = {
+ voiceover: string;
+ music?: string;
+ soundEffects?: readonly AudioMixEffect[];
+ output: string;
+ durationSeconds: number;
+ voiceoverGain?: number;
+ musicGain?: number;
+ soundEffectGain?: number;
+ duckMusicUnderVoice?: boolean;
+};
+/** Builds a local FFmpeg audio mix with optional voice-led music ducking and timed effects. */
+export function createAudioMixPlan(request: AudioMixRequest): MediaJobStep {
+ const voice=safePath(request.voiceover,"Voiceover"), output=safePath(request.output,"Audio output");
+ if(voice===output) throw new Error("Voiceover and audio output paths must differ.");
+ if(!/\.(m4a|wav)$/i.test(output)) throw new Error("Audio output must use the .m4a or .wav extension.");
+ if(!Number.isFinite(request.durationSeconds)||request.durationSeconds<1||request.durationSeconds>180) throw new Error("Audio mix duration must be between 1 and 180 seconds.");
+ const effects=request.soundEffects??[];
+ if(effects.length>12) throw new Error("An audio mix can contain at most 12 sound effects.");
+ const gain=(value:number|undefined,fallback:number,label:string)=>{const n=value??fallback;if(!Number.isFinite(n)||n<0||n>2)throw new Error(label+" gain must be between 0 and 2.");return n;};
+ const voiceGain=gain(request.voiceoverGain,1,"Voiceover"),musicGain=gain(request.musicGain,0.22,"Music"),effectGain=gain(request.soundEffectGain,0.8,"Sound effect");
+ const music=request.music===undefined?undefined:safePath(request.music,"Music");
+ if(music===voice||music===output) throw new Error("Audio input and output paths must be distinct.");
+ const seen=new Set([voice,output,...(music?[music]:[])]);
+ for(const effect of effects){
+  const path=safePath(effect.path,"Sound effect");
+  if(seen.has(path)) throw new Error("Audio input and output paths must be unique.");
+  seen.add(path);
+  if(!Number.isFinite(effect.startSeconds)||effect.startSeconds<0||effect.startSeconds>=request.durationSeconds) throw new Error("Sound-effect start time must fall within the mix duration.");
+  gain(effect.gain,effectGain,"Sound effect");
+ }
+ const args=["-hide_banner","-n","-i",voice];
+ const voiceIndex=0;
+ let nextIndex=1;
+ let musicIndex:number|undefined;
+ if(music){musicIndex=nextIndex++;args.push("-i",music);}
+ const effectIndexes:number[]=[];
+ for(const effect of effects){effectIndexes.push(nextIndex++);args.push("-i",effect.path);}
+ const filters:string[]=[];
+ filters.push("["+voiceIndex+":a]aresample=48000,apad,atrim=duration="+request.durationSeconds+",asetpts=PTS-STARTPTS,volume="+voiceGain+"[voice]");
+ let musicLabel:string|undefined;
+ if(music&&musicIndex!==undefined){
+  filters.push("["+musicIndex+":a]aresample=48000,atrim=duration="+request.durationSeconds+",asetpts=PTS-STARTPTS,volume="+musicGain+"[music]");
+  if(request.duckMusicUnderVoice!==false){filters.push("[music][voice]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=250[ducked]");musicLabel="ducked";}
+  else musicLabel="music";
+ }
+ const mixLabels=["[voice]"];
+ if(musicLabel) mixLabels.push("["+musicLabel+"]");
+ effects.forEach((effect,index)=>{
+  const label="sfx"+index;
+  const delay=Math.round(effect.startSeconds*1000);
+  const level=gain(effect.gain,effectGain,"Sound effect");
+  filters.push("["+effectIndexes[index]+":a]aresample=48000,atrim=duration="+Math.max(0.01,request.durationSeconds-effect.startSeconds)+",asetpts=PTS-STARTPTS,volume="+level+",adelay="+delay+"|"+delay+"["+label+"]");
+  mixLabels.push("["+label+"]");
+ });
+ filters.push(mixLabels.join("")+"amix=inputs="+mixLabels.length+":duration=longest:normalize=0,alimiter=limit=0.95,loudnorm=I=-16:TP=-1.5:LRA=11[mix]");
+ args.push("-filter_complex",filters.join(";"),"-map","[mix]");
+ if(output.toLowerCase().endsWith(".wav")) args.push("-c:a","pcm_s16le");
+ else args.push("-c:a","aac","-b:a","192k");
+ args.push("-t",String(request.durationSeconds),output);
+ return {id:"mix-audio-stems",executable:"ffmpeg",args,purpose:"Mix narration, optional ducked background music, and timed sound effects into one normalized audio master.",output};
+}
