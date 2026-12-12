@@ -21,7 +21,7 @@ const roles = new Set<AgentRole>([
   "game-developer", "roblox-luau", "fivem", "game-security",
 ]);
 
-/** Uses the four pinned OpenCode built-ins plus the four profiles shipped by Wicked Code. */
+/** Uses the pinned OpenCode built-ins plus all eight profiles shipped by Wicked Code. */
 export function resolveAgentRoles(value: unknown): Record<string, AgentRole> | undefined {
   if (value === undefined || value === null) return { ...DEFAULT_AGENT_ROLES };
   if (typeof value !== "object" || Array.isArray(value)) return undefined;
