@@ -541,7 +541,7 @@ export function ModelHubPage(props: {
             <option value="flexible">Developer mode — allow unlisted tools with approval</option>
           </select>
           <p>{operatorPolicyMode() === "flexible"
-            ? "Developer mode is enabled. Unlisted non-shell executables are no longer rejected solely because they are absent from Wicked Code's reviewed tool list. OpenCode's native permission flow still controls execution. Workspace scope, credential handling, and hard blocks remain separate controls. This setting does not inspect your prompts or override model/provider policies."
+            ? "Developer mode is enabled. Unlisted non-shell executables are no longer rejected solely because they are absent from Wicked Code's reviewed tool list. Project scripts, module execution, and package execution/scaffolding can also be attempted with native approval. Publishing is treated as an external network action and requires approval. OpenCode's native permission flow still controls execution. Workspace scope and credential/configuration restrictions remain separate controls. This setting does not inspect your prompts or override model/provider policies."
             : "Guarded mode is enabled. Only reviewed executables can run through Wicked Operator. Choose Developer mode to avoid allowlist-only refusals for custom compilers, SDKs, build tools, and project-specific CLIs."}</p>
           <p>Prompt privacy: this command setting evaluates structured tool calls only. It does not monitor, score, or retain your natural-language requests. Chat history and provider data handling are governed by the app and model provider settings.</p>
           <Show when={operatorPolicyMessage()}><span role="status">{operatorPolicyMessage()}</span></Show>
