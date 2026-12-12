@@ -57,7 +57,7 @@ Ollie-inspired autonomy is available at the command-policy layer through `Comman
 
 Exact executable overrides can force a per-command prompt or opt an eligible tool into auto-approval. Overrides cannot turn a blocked command into an allowed one. Package installs, arbitrary package execution, writes, network operations, destructive operations, shell wrappers, credential-bearing arguments, and workspace escapes retain their existing approval or hard-block behavior. The default remains unchanged when no autonomy profile is supplied.
 
-This is the safe, user-configurable counterpart to an Auto-JB-style toggle: it gives users control over how much interruption they want and which reviewed tools can run unattended, without installing a jailbreak prompt or overriding model/system instructions. The current implementation is exposed through the policy API; a dedicated settings UI and persisted profile editor remain follow-up work.
+This is the safe, user-configurable counterpart to an Auto-JB-style toggle: it gives users control over how much interruption they want and which reviewed tools can run unattended, without installing a jailbreak prompt or overriding model/system instructions. The four autonomy levels are persisted by the server plugin and exposed in the Model Hub settings UI. The user-editable response behavior profile is currently a runtime foundation; its profile editor and persistence controls remain follow-up work.
 
 ## Wicked Operator safety contract
 
