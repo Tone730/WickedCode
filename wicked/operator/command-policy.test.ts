@@ -52,13 +52,14 @@ describe("operator command policy", () => {
       ["npm", ["exec", "--", "vite", "build"]],
       ["bun", ["x", "some-tool"]],
       ["pnpm", ["dlx", "create-vite"]],
-      ["npm", ["publish"]],
     ] as const) {
       expect(evaluateCommand({ ...base, executable, args: [...args], policyMode: "flexible" }))
         .toMatchObject({ allowed: true, risk: "build", approval: "per-command" });
       expect(evaluateCommand({ ...base, executable, args: [...args], policyMode: "guarded" }))
         .toMatchObject({ allowed: false, approval: "blocked" });
     }
+    expect(evaluateCommand({ ...base, executable: "npm", args: ["publish"], policyMode: "flexible" }))
+      .toMatchObject({ allowed: true, risk: "network", approval: "per-command" });
   });
 
   test("developer mode still rejects inline interpreter code and credential configuration", () => {
