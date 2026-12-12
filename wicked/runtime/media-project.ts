@@ -239,3 +239,29 @@ export function createMediaTimelineRenderPlan(
     output,
   };
 }
+
+
+export type MediaQualityCheckPlan = {
+  id: "inspect-rendered-media";
+  executable: "ffprobe";
+  args: string[];
+  purpose: string;
+  input: string;
+};
+
+/** Builds a read-only FFprobe metadata inspection command; it does not alter the media file. */
+export function createMediaQualityCheckPlan(inputPath: string): MediaQualityCheckPlan {
+  const input = cleanPath(inputPath, "Media quality-check input");
+  return {
+    id: "inspect-rendered-media",
+    executable: "ffprobe",
+    args: [
+      "-v", "error",
+      "-show_entries", "format=duration,format_name:stream=index,codec_type,codec_name,width,height,r_frame_rate,channels,sample_rate",
+      "-of", "json",
+      input,
+    ],
+    purpose: "Inspect rendered media duration, container, streams, codecs, dimensions, frame rate, and audio properties. This is read-only; review and approve execution through Wicked Operator.",
+    input,
+  };
+}
