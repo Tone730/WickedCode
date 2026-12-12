@@ -5,7 +5,7 @@ import { GAME_MCP_CATALOG } from "../runtime/game-mcp-catalog";
 import { DEVELOPER_TOOL_CATALOG } from "../runtime/tool-catalog";
 import { readProviderModels, type ModelOption } from "./inventory";
 import { AgentRouterRpc } from "./rpc-contract";
-import { createMediaProjectPlan } from "../runtime/media-project";
+import { createMediaProjectPlan, createMediaTimeline, type MediaTimelineTrack, type MediaTrackKind } from "../runtime/media-project";
 import { OperatorIpc } from "./operator-ipc";
 
 type Role = "orchestrator" | "planner" | "coder" | "reviewer" | "debugger" | "researcher" | "tester" | "documentation" | "game-developer" | "roblox-luau" | "fivem" | "game-security";
@@ -165,6 +165,44 @@ export function ModelHubPage(props: {
       }) };
     } catch (cause) { return { error: cause instanceof Error ? cause.message : "Project settings are invalid." }; }
   });
+  const [mediaTracks, setMediaTracks] = createSignal<MediaTimelineTrack[]>([
+    { id: "video-1", kind: "video", clips: [] },
+    { id: "audio-1", kind: "audio", clips: [] },
+    { id: "captions-1", kind: "caption", clips: [] },
+  ]);
+  const [mediaTimelineMessage, setMediaTimelineMessage] = createSignal("");
+  const mediaTimelinePreview = createMemo(() => {
+    try { return { timeline: createMediaTimeline(Number(mediaDuration()), mediaTracks()) }; }
+    catch (cause) { return { error: cause instanceof Error ? cause.message : "Timeline is invalid." }; }
+  });
+  const addMediaTrack = (kind: MediaTrackKind) => {
+    const id = kind + "-" + (mediaTracks().filter((track) => track.kind === kind).length + 1);
+    setMediaTracks((tracks) => [...tracks, { id, kind, clips: [] }]);
+    setMediaTimelineMessage(kind + " track added.");
+  };
+  const addMediaClip = (trackId: string) => {
+    setMediaTracks((tracks) => tracks.map((track) => {
+      if (track.id !== trackId) return track;
+      const index = track.clips.length + 1;
+      const source = track.kind === "video" ? mediaSource() : track.kind === "audio" ? mediaVoicePath() : mediaCaptionsPath();
+      const startSeconds = track.clips.reduce((end, clip) => Math.max(end, clip.startSeconds + clip.durationSeconds), 0);
+      const durationSeconds = Math.max(1, Math.min(5, Number(mediaDuration()) - startSeconds));
+      if (startSeconds + durationSeconds > Number(mediaDuration())) return track;
+      return { ...track, clips: [...track.clips, { id: track.id + "-clip-" + index, source, startSeconds, sourceOffsetSeconds: 0, durationSeconds, ...(track.kind === "audio" ? { gain: 1 } : {}) }] };
+    }));
+    setMediaTimelineMessage("Clip added. Edit its source and timing below.");
+  };
+  const updateMediaClip = (trackId: string, clipId: string, field: "source" | "startSeconds" | "sourceOffsetSeconds" | "durationSeconds" | "gain", value: string) => {
+    setMediaTracks((tracks) => tracks.map((track) => track.id !== trackId ? track : {
+      ...track, clips: track.clips.map((clip) => clip.id !== clipId ? clip : {
+        ...clip, [field]: field === "source" ? value : value.trim() === "" ? Number.NaN : Number(value),
+      }),
+    }));
+  };
+  const removeMediaClip = (trackId: string, clipId: string) => {
+    setMediaTracks((tracks) => tracks.map((track) => track.id !== trackId ? track : { ...track, clips: track.clips.filter((clip) => clip.id !== clipId) }));
+  };
+  const removeMediaTrack = (trackId: string) => setMediaTracks((tracks) => tracks.length <= 1 ? tracks : tracks.filter((track) => track.id !== trackId));
   const [unrealMcpPort, setUnrealMcpPort] = createSignal("8000");
   const [mcpBusy, setMcpBusy] = createSignal("");
   const [mcpMessage, setMcpMessage] = createSignal("");
@@ -781,6 +819,34 @@ export function ModelHubPage(props: {
               <span class="wicked-media-stage-number">{String(index() + 1).padStart(2, "0")}</span>
               <div><strong>{stage.id.replaceAll("-", " ")}</strong><p>{stage.purpose}</p><span>{stage.service} · approval required</span></div>
             </li>}</For></ol>
+            <section class="wicked-media-timeline-editor" aria-label="Editable multitrack timeline">
+              <div class="wicked-media-output-heading"><strong>Multitrack editor</strong><span>{mediaTimelinePreview().timeline ? mediaTimelinePreview().timeline.tracks.reduce((count, track) => count + track.clips.length, 0) + " clips" : "Review required"}</span></div>
+              <p class="wicked-media-notice">Arrange clip timing and source paths across independent video, audio, and caption tracks. This is an editable timeline plan; preview playback and rendering are not wired yet.</p>
+              <div class="wicked-media-options">
+                <button type="button" onClick={() => addMediaTrack("video")}>+ Video track</button>
+                <button type="button" onClick={() => addMediaTrack("audio")}>+ Audio track</button>
+                <button type="button" onClick={() => addMediaTrack("caption")}>+ Caption track</button>
+              </div>
+              <For each={mediaTracks()}>{(track) => <div class="wicked-media-track">
+                <div class="wicked-media-output-heading"><strong>{track.kind.toUpperCase()} · {track.id}</strong><span>{track.clips.length} clips</span></div>
+                <div class="wicked-media-options">
+                  <button type="button" onClick={() => addMediaClip(track.id)} disabled={track.clips.length >= 100}>+ Add clip</button>
+                  <button type="button" onClick={() => removeMediaTrack(track.id)} disabled={mediaTracks().length <= 1}>Remove track</button>
+                </div>
+                <Show when={track.clips.length === 0}><p class="wicked-media-notice">No clips on this track yet.</p></Show>
+                <For each={track.clips}>{(clip) => <div class="wicked-media-clip">
+                  <label>Source path<input value={clip.source} onInput={(event) => updateMediaClip(track.id, clip.id, "source", event.currentTarget.value)} /></label>
+                  <label>Timeline start (s)<input type="number" min="0" step="0.1" value={clip.startSeconds} onInput={(event) => updateMediaClip(track.id, clip.id, "startSeconds", event.currentTarget.value)} /></label>
+                  <label>Source offset (s)<input type="number" min="0" step="0.1" value={clip.sourceOffsetSeconds} onInput={(event) => updateMediaClip(track.id, clip.id, "sourceOffsetSeconds", event.currentTarget.value)} /></label>
+                  <label>Duration (s)<input type="number" min="0.1" step="0.1" value={clip.durationSeconds} onInput={(event) => updateMediaClip(track.id, clip.id, "durationSeconds", event.currentTarget.value)} /></label>
+                  <Show when={track.kind === "audio"}><label>Gain (0–2)<input type="number" min="0" max="2" step="0.1" value={clip.gain ?? 1} onInput={(event) => updateMediaClip(track.id, clip.id, "gain", event.currentTarget.value)} /></label></Show>
+                  <button type="button" onClick={() => removeMediaClip(track.id, clip.id)}>Remove clip</button>
+                </div>}</For>
+              </div>}</For>
+              <Show when={mediaTimelinePreview().error}><p class="wicked-media-validation" role="alert">{mediaTimelinePreview().error}</p></Show>
+              <Show when={mediaTimelinePreview().timeline}><p class="wicked-media-notice">Timeline validates: {mediaTimelinePreview().timeline?.durationSeconds}s · {mediaTimelinePreview().timeline?.tracks.length} tracks. Clips are normalized by start time.</p></Show>
+              <Show when={mediaTimelineMessage()}><p class="wicked-media-notice">{mediaTimelineMessage()}</p></Show>
+            </section>
             <p class="wicked-media-notice">Ready for review. Each remote generation and local render must be approved separately. Publishing is not part of this workflow.</p>
           </>}</Show>
         </div>
