@@ -108,6 +108,7 @@ export type MediaTimelineClip = {
   gain?: number;
   fadeInSeconds?: number;
   fadeOutSeconds?: number;
+  transitionInSeconds?: number;
 };
 export type MediaTimelineTrack = {
   id: string;
@@ -148,10 +149,12 @@ export function createMediaTimeline(durationSeconds: number, tracks: readonly Me
           (clip.gain !== undefined && (!Number.isFinite(clip.gain) || clip.gain < 0 || clip.gain > 2)) ||
           (clip.fadeInSeconds !== undefined && (!Number.isFinite(clip.fadeInSeconds) || clip.fadeInSeconds < 0 || clip.fadeInSeconds > clip.durationSeconds)) ||
           (clip.fadeOutSeconds !== undefined && (!Number.isFinite(clip.fadeOutSeconds) || clip.fadeOutSeconds < 0 || clip.fadeOutSeconds > clip.durationSeconds)) ||
+          (clip.transitionInSeconds !== undefined && (!Number.isFinite(clip.transitionInSeconds) || clip.transitionInSeconds < 0 || clip.transitionInSeconds > clip.durationSeconds)) ||
           ((clip.fadeInSeconds ?? 0) + (clip.fadeOutSeconds ?? 0) > clip.durationSeconds)) {
         throw new Error("Timeline clip timing or gain is outside the supported range.");
       }
-      if (track.kind === "caption" && (clip.gain !== undefined || clip.fadeInSeconds !== undefined || clip.fadeOutSeconds !== undefined)) throw new Error("Caption clips cannot have audio gain or fades.");
+      if (track.kind === "caption" && (clip.gain !== undefined || clip.fadeInSeconds !== undefined || clip.fadeOutSeconds !== undefined || clip.transitionInSeconds !== undefined)) throw new Error("Caption clips cannot have audio gain, fades, or transitions.");
+      if (track.kind !== "video" && clip.transitionInSeconds !== undefined) throw new Error("Only video clips can have visual transitions.");
       return { ...clip, source };
     }).sort((a, b) => a.startSeconds - b.startSeconds || a.id.localeCompare(b.id));
     return { id: track.id, kind: track.kind, clips };
@@ -174,6 +177,7 @@ export function splitMediaTimelineClip(
   tracks: readonly MediaTimelineTrack[],
   trackId: string,
   clipId: string,
+  splitAtSeconds?: number,
 ): MediaTimelineTrack[] {
   const timeline = createMediaTimeline(durationSeconds, tracks);
   const trackIndex = timeline.tracks.findIndex((track) => track.id === trackId);
@@ -183,8 +187,9 @@ export function splitMediaTimelineClip(
   const clipIndex = track.clips.findIndex((clip) => clip.id === clipId);
   if (clipIndex < 0) throw new Error("Timeline clip was not found.");
   const clip = track.clips[clipIndex];
-  const splitAtSeconds = clip.startSeconds + clip.durationSeconds / 2;
-  const firstDuration = splitAtSeconds - clip.startSeconds;
+  const splitPoint = splitAtSeconds ?? (clip.startSeconds + clip.durationSeconds / 2);
+  if (!Number.isFinite(splitPoint) || splitPoint <= clip.startSeconds || splitPoint >= clip.startSeconds + clip.durationSeconds) throw new Error("Split position must be inside the selected clip.");
+  const firstDuration = splitPoint - clip.startSeconds;
   const secondDuration = clip.durationSeconds - firstDuration;
   const secondId = (clip.id.slice(0, 41) + "-split").slice(0, 48);
   if (timeline.tracks.some((item) => item.clips.some((existing) => existing.id === secondId))) {
@@ -198,7 +203,7 @@ export function splitMediaTimelineClip(
   const second: MediaTimelineClip = {
     ...clip,
     id: secondId,
-    startSeconds: splitAtSeconds,
+    startSeconds: splitPoint,
     sourceOffsetSeconds: clip.sourceOffsetSeconds + firstDuration,
     durationSeconds: secondDuration,
     fadeInSeconds: undefined,
@@ -254,6 +259,7 @@ export function createMediaTimelineRenderPlan(
     const clip = input.clip;
     const videoFilters = ["trim=duration=" + clip.durationSeconds, "setpts=PTS-STARTPTS+" + clip.startSeconds + "/TB", "scale=1080:1920:force_original_aspect_ratio=increase", "crop=1080:1920", "setsar=1", "fps=30"];
     if (clip.fadeInSeconds) videoFilters.push("fade=t=in:st=0:d=" + clip.fadeInSeconds);
+    if (clip.transitionInSeconds) videoFilters.push("format=rgba", "fade=t=in:st=0:d=" + clip.transitionInSeconds + ":alpha=1");
     if (clip.fadeOutSeconds) videoFilters.push("fade=t=out:st=" + (clip.durationSeconds - clip.fadeOutSeconds) + ":d=" + clip.fadeOutSeconds);
     filters.push("[" + input.index + ":v]" + videoFilters.join(",") + "[" + label + "]");
     filters.push("[" + currentVideo + "][" + label + "]overlay=eof_action=pass:shortest=0:enable='between(t," + clip.startSeconds + "," + (clip.startSeconds + clip.durationSeconds) + ")'[" + next + "]");
