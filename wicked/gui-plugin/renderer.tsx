@@ -79,6 +79,7 @@ export function ModelHubPage(props: {
   const saved = ctx.stores.assignments;
   const backgroundThemeStore = ctx.stores.backgroundTheme;
   const promptLibraryStore = ctx.stores.promptLibrary;
+  const comfyUiWorkflowLibraryStore = ctx.stores.comfyUiWorkflowLibrary;
   const operator = ctx.main(OperatorIpc);
   const getRouter = () => ctx.client.rpc(AgentRouterRpc) as unknown as {
     getOperatorPolicyMode(input: Record<string, never>): Promise<{ mode: OperatorPolicyMode }>;
@@ -157,11 +158,13 @@ export function ModelHubPage(props: {
   const [comfyUiCatalogBusy, setComfyUiCatalogBusy] = createSignal(false);
   const [comfyUiCatalogKind, setComfyUiCatalogKind] = createSignal("all");
   const [comfyUiWorkflowSource, setComfyUiWorkflowSource] = createSignal("");
+  const [comfyUiWorkflowPresetName, setComfyUiWorkflowPresetName] = createSignal("");
   const [comfyUiWorkflowReport, setComfyUiWorkflowReport] = createSignal<ComfyUiWorkflowReport>();
   const [comfyUiWorkflowBusy, setComfyUiWorkflowBusy] = createSignal(false);
   const [comfyUiWorkflowMessage, setComfyUiWorkflowMessage] = createSignal("");
   const [comfyUiWorkflowSubmitBusy, setComfyUiWorkflowSubmitBusy] = createSignal(false);
   const [comfyUiWorkflowPromptId, setComfyUiWorkflowPromptId] = createSignal("");
+  const comfyUiWorkflowPresets = () => comfyUiWorkflowLibraryStore.value?.workflows ?? [];
   const comfyUiEditableFields = createMemo(() => {
     try { return listComfyUiWorkflowEditableInputs(JSON.parse(comfyUiWorkflowSource())); }
     catch { return []; }
@@ -803,6 +806,33 @@ export function ModelHubPage(props: {
     setMediaScript(prompt);
     setComfyUiWorkflowMessage("Prompt loaded into Media Studio's script field.");
   };
+  const saveComfyUiWorkflowPreset = () => {
+    const name = comfyUiWorkflowPresetName().trim();
+    const source = comfyUiWorkflowSource();
+    if (!name || name.length > 120) { setComfyUiWorkflowMessage("Enter a workflow preset name (maximum 120 characters)."); return; }
+    if (!source.trim() || source.length > 5_000_000) { setComfyUiWorkflowMessage("Import a workflow first (maximum 5 MB)."); return; }
+    try {
+      const parsed = JSON.parse(source);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Workflow must be an API-format JSON object.");
+      const current = comfyUiWorkflowPresets();
+      if (current.length >= 50) { setComfyUiWorkflowMessage("Workflow preset library is full (50 presets maximum). Delete one before saving another."); return; }
+      const id = "workflow-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
+      comfyUiWorkflowLibraryStore.set({ workflows: [...current, { id, name, source, updatedAt: Date.now() }] });
+      setComfyUiWorkflowPresetName("");
+      setComfyUiWorkflowMessage("Workflow preset saved locally. Applying it later will require a fresh inspection.");
+    } catch (cause) { setComfyUiWorkflowMessage(cause instanceof Error ? cause.message : "Workflow JSON is invalid."); }
+  };
+  const loadComfyUiWorkflowPreset = (id: string) => {
+    const preset = comfyUiWorkflowPresets().find((item) => item.id === id);
+    if (!preset) return;
+    setComfyUiWorkflowSource(preset.source); setComfyUiWorkflowReport(undefined); setComfyUiWorkflowPromptId("");
+    setComfyUiWorkflowMessage("Loaded preset: " + preset.name + ". Inspect the workflow again before submission.");
+  };
+  const deleteComfyUiWorkflowPreset = (id: string) => {
+    comfyUiWorkflowLibraryStore.set({ workflows: comfyUiWorkflowPresets().filter((item) => item.id !== id) });
+    setComfyUiWorkflowMessage("Workflow preset deleted.");
+  };
+
   const applyPromptToComfyUiWorkflow = (prompt: string) => {
     try {
       const textTargets = comfyUiEditableFields().filter((field) => field.inputName === "text");
@@ -1097,6 +1127,20 @@ export function ModelHubPage(props: {
           <div class="wicked-media-output-heading"><strong>Workflow import and inspection</strong><span>API JSON · 5 MB max</span></div>
           <p>Paste a ComfyUI API-format workflow JSON export to inspect its nodes and outputs. UI-editor graph exports are not accepted by this importer.</p>
           <label class="wicked-media-wide-field">Workflow JSON<textarea rows="8" maxlength="5000000" placeholder='{"1":{"class_type":"...","inputs":{}}}' value={comfyUiWorkflowSource()} onInput={(event) => { setComfyUiWorkflowSource(event.currentTarget.value); setComfyUiWorkflowReport(undefined); setComfyUiWorkflowPromptId(""); setComfyUiWorkflowMessage("Workflow changed. Inspect it again before submission."); }} /></label>
+          <div class="wicked-media-track">
+            <div class="wicked-media-output-heading"><strong>Saved workflow presets</strong><span>{comfyUiWorkflowPresets().length} / 50</span></div>
+            <p>Store reusable API-format workflow JSON in this installation global settings. Presets contain workflow configuration only; they do not include model files or generated outputs.</p>
+            <div class="wicked-media-options">
+              <input aria-label="Workflow preset name" maxlength="120" placeholder="Preset name · e.g. Portrait SDXL" value={comfyUiWorkflowPresetName()} onInput={(event) => setComfyUiWorkflowPresetName(event.currentTarget.value)} />
+              <ctx.ui.Button variant="neutral" disabled={!comfyUiWorkflowSource().trim() || comfyUiWorkflowPresets().length >= 50} onClick={saveComfyUiWorkflowPreset}>Save current workflow</ctx.ui.Button>
+            </div>
+            <Show when={comfyUiWorkflowPresets().length > 0} fallback={<p>No saved workflow presets yet.</p>}>
+              <div class="wicked-media-options"><For each={[...comfyUiWorkflowPresets()].sort((a, b) => b.updatedAt - a.updatedAt)}>{(preset) => <div class="wicked-media-track">
+                <div class="wicked-media-output-heading"><strong>{preset.name}</strong><span>{new Date(preset.updatedAt).toLocaleString()}</span></div>
+                <div class="wicked-hub-tool-actions"><ctx.ui.Button variant="neutral" onClick={() => loadComfyUiWorkflowPreset(preset.id)}>Load preset</ctx.ui.Button><ctx.ui.Button variant="ghost" onClick={() => deleteComfyUiWorkflowPreset(preset.id)}>Delete</ctx.ui.Button></div>
+              </div>}</For></div>
+            </Show>
+          </div>
           <Show when={comfyUiEditableFields().length > 0}>
             <div class="wicked-media-track">
               <div class="wicked-media-output-heading"><strong>Safe prompt and generation controls</strong><span>{comfyUiEditableFields().length} editable inputs</span></div>
