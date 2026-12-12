@@ -345,6 +345,20 @@ const OperatorPolicyModeResult = {
   required: ["mode"],
 } as const;
 
+const OperatorAutonomy = {
+  type: "object",
+  additionalProperties: false,
+  properties: { level: { type: "string", enum: ["paranoid", "cautious", "balanced", "autonomous"] } },
+  required: ["level"],
+} as const;
+
+const OperatorAutonomyResult = {
+  type: "object",
+  additionalProperties: false,
+  properties: { level: { type: "string", enum: ["paranoid", "cautious", "balanced", "autonomous"] }, saved: { type: "boolean" } },
+  required: ["level"],
+} as const;
+
 const Document = {
   type: "object",
   additionalProperties: false,
@@ -363,6 +377,14 @@ export const AgentRouterRpc = {
     setOperatorPolicyMode: {
       input: OperatorPolicyMode,
       output: { type: "object", additionalProperties: false, properties: { saved: { type: "boolean" }, mode: { type: "string", enum: ["guarded", "flexible"] } }, required: ["saved", "mode"] },
+    },
+    getOperatorAutonomy: {
+      input: { type: "object", additionalProperties: false, properties: {} },
+      output: OperatorAutonomyResult,
+    },
+    setOperatorAutonomy: {
+      input: OperatorAutonomy,
+      output: { type: "object", additionalProperties: false, properties: { saved: { type: "boolean" }, level: { type: "string", enum: ["paranoid", "cautious", "balanced", "autonomous"] } }, required: ["saved", "level"] },
     },
     getAssignments: {
       input: { type: "object", additionalProperties: false, properties: {} },
