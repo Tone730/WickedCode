@@ -25,6 +25,17 @@ type LocalRuntime = {
 };
 type OllamaProgress = { status: string; progress: number | null; total?: number; completed?: number };
 type ModelCandidate = { id: string; downloads: number; likes: number; pipelineTag?: string; license?: string; tags: string[]; lastModified?: string; modelCardUrl: string; gated: boolean };
+type GameModelCandidate = {
+  domain: "roblox-luau" | "fivem";
+  repository: string;
+  baseModel: string;
+  license: string;
+  licenseStatus: "declared" | "conflicting" | "other";
+  quantizations: Array<{ name: string; approximateSizeGB?: number }>;
+  hardwareFit12GBVRAM: "reasonable-candidate" | "oversized" | "unverified";
+  notes: string[];
+  modelCardUrl: string;
+};
 type McpResult = { enabled: boolean; message?: string };
 type UnrealMcpResult = { enabled: boolean; port: number; message?: string };
 
@@ -54,6 +65,7 @@ export function ModelHubPage(props: {
     setAssignments(input: { assignments: Record<string, Assignment> }): Promise<{ saved: boolean }>;
     getLocalModels(input: Record<string, never>): Promise<{ runtimes: LocalRuntime[] }>;
     searchHuggingFaceModels(input: { query: string; limit?: number }): Promise<{ candidates: ModelCandidate[] }>;
+    getGameModelCandidates(input: Record<string, never>): Promise<{ candidates: GameModelCandidate[] }>;
     getRobloxStudioMcp(input: Record<string, never>): Promise<McpResult>;
     setRobloxStudioMcp(input: { enabled: boolean }): Promise<McpResult>;
     getUnrealMcp(input: Record<string, never>): Promise<UnrealMcpResult>;
@@ -65,6 +77,7 @@ export function ModelHubPage(props: {
   const [localRuntimes, setLocalRuntimes] = createSignal<LocalRuntime[]>([]);
   const [modelSearchQuery, setModelSearchQuery] = createSignal("abliterated coder");
   const [modelCandidates, setModelCandidates] = createSignal<ModelCandidate[]>([]);
+  const [gameModelCandidates, setGameModelCandidates] = createSignal<GameModelCandidate[]>([]);
   const [modelSearchBusy, setModelSearchBusy] = createSignal(false);
   const [robloxMcpEnabled, setRobloxMcpEnabled] = createSignal(false);
   const [unrealMcpEnabled, setUnrealMcpEnabled] = createSignal(false);
@@ -292,6 +305,23 @@ export function ModelHubPage(props: {
               </For>
             </Show>
           </Show>
+        </div>
+      </ctx.ui.SettingsSection>
+      <ctx.ui.SettingsSection title="Roblox and FiveM model shortlist" footer="These are published community model cards, not pre-approved downloads. Check the exact artifact, revision, chat template, license, and tool-call compatibility. License conflicts are explicitly flagged.">
+        <div class="wicked-hub-model-results">
+          <For each={gameModelCandidates()}>
+            {(candidate) => (
+              <div class="wicked-hub-model-result">
+                <strong>{candidate.domain === "roblox-luau" ? "Roblox / Luau" : "FiveM / Cfx.re"} · {candidate.repository}</strong>
+                <span>Base: {candidate.baseModel}</span>
+                <span>License: {candidate.license} · {candidate.licenseStatus === "conflicting" ? "Needs license review" : candidate.licenseStatus === "other" ? "Verify terms" : "Declared"}</span>
+                <span>12 GB VRAM: {candidate.hardwareFit12GBVRAM.replaceAll("-", " ")}</span>
+                <span>{candidate.quantizations.length ? candidate.quantizations.map((q) => q.name + (q.approximateSizeGB ? " ~" + q.approximateSizeGB + " GB" : "")).join(" · ") : "Quantization size not verified"}</span>
+                <span>{candidate.notes.join(" ")}</span>
+                <a href={candidate.modelCardUrl} target="_blank" rel="noreferrer">Open model card</a>
+              </div>
+            )}
+          </For>
         </div>
       </ctx.ui.SettingsSection>
       <ctx.ui.SettingsSection title="Model discovery" footer="Searches the public Hugging Face model catalog. Results are untrusted community metadata: review publisher, model card, license, revision, quantization, file hash, and tool-call behavior before installing. No result is downloaded automatically.">
