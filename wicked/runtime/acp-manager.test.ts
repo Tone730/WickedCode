@@ -27,8 +27,7 @@ function fakeSpawnHarness() {
           : {};
     stdout.write(JSON.stringify({ jsonrpc: "2.0", id: request.id, result }) + "\n");
   });
-  const spawnProcess = ((_command: string, _args: readonly string[], _options: SpawnOptions) => child)
-    as typeof import("node:child_process").spawn;
+  const spawnProcess = ((_command: string, _args: readonly string[], _options: SpawnOptions) => child) as typeof import("node:child_process").spawn;
   return { spawnProcess, requests };
 }
 
