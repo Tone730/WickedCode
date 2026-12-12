@@ -108,3 +108,6 @@ The timeline editor also renders a proportional visual overview of each video, a
 
 
 Timeline editing now supports explicit split positions: enter an absolute timeline time inside a video or audio clip, then split. The two segments retain continuous source offsets and preserve only the original outer fades. Video clips also expose an optional transition-in duration. The render plan applies an alpha fade to the incoming clip so the preceding composite can show through; this is a basic dissolve-style transition, not a full transition library. The timeline still produces a command preview only; playback and execution remain separate workflows.
+
+
+The timeline preview monitor resolves active clips at a selected playhead and positions their media elements at the matching source offsets. Browser preview is intentionally limited to absolute HTTP(S) media URLs without embedded credentials; local filesystem paths are not exposed directly to the renderer. Active video and audio elements can be started or paused together. This is an audition monitor, not a frame-accurate compositing engine; transitions and final mix should be verified in the approved local render.
