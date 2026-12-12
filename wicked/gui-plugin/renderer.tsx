@@ -279,8 +279,14 @@ export function ModelHubPage(props: {
     for (const element of Object.values(previewAudioElements)) element.pause();
   };
   const updatePreviewPlayhead = (clip: { trackId: string; startSeconds: number; sourceOffsetSeconds: number }, sourceTime: number, kind: "video" | "audio") => {
-    const activeVideo = mediaPlayheadPreview().video;
-    const activeAudio = mediaPlayheadPreview().audio;
+    const preview = mediaPlayheadPreview();
+    const localVideo = preview.local.filter((item) => mediaLocalPreview()[item.clipId]?.mimeType.startsWith("video/"));
+    const localAudio = preview.local.filter((item) => {
+      const mime = mediaLocalPreview()[item.clipId]?.mimeType;
+      return !!mime && mime.startsWith("audio/");
+    });
+    const activeVideo = [...preview.video, ...localVideo];
+    const activeAudio = [...preview.audio, ...localAudio];
     const masterTrackId = activeVideo[0]?.trackId ?? activeAudio[0]?.trackId;
     if (clip.trackId !== masterTrackId || (kind === "audio" && activeVideo.length > 0)) return;
     setMediaPlayhead(Math.min(Number(mediaDuration()), Math.max(0, clip.startSeconds + sourceTime - clip.sourceOffsetSeconds)));
