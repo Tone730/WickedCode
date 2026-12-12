@@ -32,6 +32,10 @@ Do not put API keys or other credentials in plugin options.
 
 The desktop host should call `prepareAgentRouter(appDataDirectory, agentRoles)` from `bootstrap.ts` during startup. It loads saved preferences through `assignment-store.ts`, validates that every mapped Wicked role has an assignment, and returns the exact options expected by this plugin. It does not infer mappings from agent display names or mutate OpenCode configuration itself. Persisted preferences remain in Wicked Code's app data directory; credentials must remain in OpenCode's credential store.
 
+## Existing upstream desktop surface
+
+The pinned OpenCode desktop already contains a native Settings → Roles page (`packages/app/src/settings/roles/roles.tsx`) that lets users select a model for built-in and configured subagents, and stores those selections through the server config API. Wicked Code's assignment layer extends that model with explicit role presets, primary/fallback choices, readiness diagnostics, and per-role generation settings. The native page does not by itself expose Wicked's full assignment/fallback model, so this plugin bootstrap remains a separate integration seam until the Wicked desktop UI is wired.
+
 ## Hook behavior
 
 - Routes only `kind === "primary"` requests.
