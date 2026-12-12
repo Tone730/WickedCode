@@ -4,10 +4,13 @@ import { Plugin, Store } from "@opencode/plugin/gui";
 const ModelReference = Schema.Struct({
   provider: Schema.String,
   modelId: Schema.String,
+  baseUrl: Schema.optional(Schema.String),
 });
 const Assignment = Schema.Struct({
   primary: ModelReference,
   fallback: Schema.optional(ModelReference),
+  temperature: Schema.optional(Schema.Number),
+  maxOutputTokens: Schema.optional(Schema.Number),
 });
 
 const Assignments = Schema.Struct({
