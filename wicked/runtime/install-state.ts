@@ -17,6 +17,12 @@ export const TRUSTED_MODEL_DOWNLOAD_HOSTS = new Set([
   "cdn-lfs-eu-1.hf.co",
   "cdn-lfs-ap-1.hf.co",
   "cas-bridge.xethub.hf.co",
+  "cas-server.xethub.hf.co",
+  "cas-server.xethub-eu.hf.co",
+  "transfer.xethub.hf.co",
+  "transfer.xethub-eu.hf.co",
+  "us.aws.cdn.hf.co",
+  "us.gcp.cdn.hf.co",
 ]);
 
 export interface ModelDownloadDescriptor {
