@@ -94,6 +94,13 @@ export function ModelHubPage(props: {
   const [toolStatuses, setToolStatuses] = createSignal<ToolStatus[]>([]);
   const [toolScanBusy, setToolScanBusy] = createSignal(false);
   const [toolScanMessage, setToolScanMessage] = createSignal("");
+  const [toolQuery, setToolQuery] = createSignal("");
+  const [toolCategory, setToolCategory] = createSignal("all");
+  const visibleDeveloperTools = createMemo(() => DEVELOPER_TOOL_CATALOG.filter((tool) => {
+    const query = toolQuery().trim().toLowerCase();
+    const matchesQuery = !query || [tool.name, tool.id, tool.purpose, tool.category, tool.command ?? ""].some((value) => value.toLowerCase().includes(query));
+    return matchesQuery && (toolCategory() === "all" || tool.category === toolCategory());
+  }));
   const [localRuntimes, setLocalRuntimes] = createSignal<LocalRuntime[]>([]);
   const [installedModels, setInstalledModels] = createSignal<InstalledModel[]>([]);
   const [selectedGguf, setSelectedGguf] = createSignal("");
@@ -651,8 +658,16 @@ export function ModelHubPage(props: {
           <ctx.ui.Button variant="neutral" busy={toolScanBusy()} onClick={() => void refreshDeveloperTools()}>Scan installed tools</ctx.ui.Button>
           <Show when={toolScanMessage()}><span>{toolScanMessage()}</span></Show>
         </div>
+        <div class="wicked-hub-tool-filters">
+          <input aria-label="Search developer tools" placeholder="Search tools, commands, or skills..." value={toolQuery()} onInput={(event) => setToolQuery(event.currentTarget.value)} />
+          <select aria-label="Filter tools by category" value={toolCategory()} onChange={(event) => setToolCategory(event.currentTarget.value)}>
+            <option value="all">All categories</option>
+            <For each={[...new Set(DEVELOPER_TOOL_CATALOG.map((tool) => tool.category))]}>{(category) => <option value={category}>{category}</option>}</For>
+          </select>
+          <span>{visibleDeveloperTools().length} of {DEVELOPER_TOOL_CATALOG.length} tools</span>
+        </div>
         <div class="wicked-hub-tool-catalog">
-          <For each={DEVELOPER_TOOL_CATALOG}>{(tool) => {
+          <For each={visibleDeveloperTools()}>{(tool) => {
             const status = () => toolStatus(tool.id);
             return (
               <details class="wicked-hub-tool-card">
