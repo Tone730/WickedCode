@@ -163,7 +163,7 @@ export type MediaTimelineRenderStep = {
   output: string;
 };
 
-/** Compiles an approved timeline into an argv-only FFmpeg render plan. Caption tracks are rejected until timed subtitle rendering is supported. */
+/** Compiles a validated timeline into an argv-only FFmpeg render plan. Full-length SRT tracks are muxed as selectable MP4 subtitles. */
 export function createMediaTimelineRenderPlan(
   durationSeconds: number,
   tracks: readonly MediaTimelineTrack[],
@@ -175,8 +175,10 @@ export function createMediaTimelineRenderPlan(
   if (timeline.tracks.some((track) => track.clips.some((clip) => clip.source.split(String.fromCharCode(92)).join("/").toLowerCase() === outputKey))) {
     throw new Error("Timeline render output must differ from every source asset.");
   }
-  if (timeline.tracks.some((track) => track.kind === "caption" && track.clips.length > 0)) {
-    throw new Error("Caption-track rendering is not supported yet. Export captions as a separate sidecar until subtitle timing is implemented.");
+  const captionClips = timeline.tracks.flatMap((track) => track.kind === "caption" ? track.clips : []);
+  if (captionClips.length > 1) throw new Error("Only one caption sidecar is supported per MP4 export.");
+  if (captionClips.some((clip) => clip.startSeconds !== 0 || clip.sourceOffsetSeconds !== 0 || clip.durationSeconds !== durationSeconds || !/\\.srt$/i.test(clip.source))) {
+    throw new Error("Caption export currently requires one full-length SRT track starting at zero, with no source offset.");
   }
   const videoClips = timeline.tracks.flatMap((track) => track.kind === "video" ? track.clips : []);
   const audioClips = timeline.tracks.flatMap((track) => track.kind === "audio" ? track.clips : []);
@@ -184,7 +186,13 @@ export function createMediaTimelineRenderPlan(
   const args = ["-hide_banner", "-n", "-f", "lavfi", "-t", String(durationSeconds), "-i", "color=c=black:s=1080x1920:r=30"];
   const inputs: Array<{ kind: "video" | "audio"; clip: MediaTimelineClip; index: number }> = [];
   for (const track of timeline.tracks) {
-    if (track.kind === "caption") continue;
+    if (track.kind === "caption") {
+      for (const clip of track.clips) {
+        args.push("-i", clip.source);
+        inputs.push({ kind: "caption", clip, index: inputs.length + 1 });
+      }
+      continue;
+    }
     for (const clip of track.clips) {
       args.push("-ss", String(clip.sourceOffsetSeconds), "-t", String(clip.durationSeconds), "-i", clip.source);
       inputs.push({ kind: track.kind, clip, index: inputs.length + 1 });
@@ -217,6 +225,10 @@ export function createMediaTimelineRenderPlan(
   args.push("-filter_complex", filters.join(";"), "-map", "[vout]");
   if (audioLabels.length) args.push("-map", "[aout]", "-c:a", "aac", "-b:a", "192k");
   else args.push("-an");
+  if (captionClips.length) {
+    const captionInput = inputs.find((item) => item.kind === "caption");
+    if (captionInput) args.push("-map", captionInput.index + ":s:0", "-c:s", "mov_text");
+  }
   args.push("-t", String(durationSeconds), "-r", "30", "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart", output);
   return {
     id: "render-multitrack-timeline",
