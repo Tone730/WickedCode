@@ -1,4 +1,6 @@
 import { Plugin } from "@opencode/plugin";
+import { Effect, Schema } from "effect";
+import { resolve } from "node:path";
 import { AgentRouterRpc } from "../../gui-plugin/rpc-contract";
 import { createAgentAssignmentController } from "./assignment-rpc";
 import {
@@ -10,6 +12,7 @@ import {
 import { resolveAgentRoles } from "./agent-roles";
 import { discoverLocalModels } from "../../runtime/discovery";
 import { pullOllamaModel, type OllamaPullProgress } from "../../runtime/ollama-pull";
+import { evaluateCommand, type CommandRequest } from "../../operator/command-policy";
 
 const STORAGE_KEY = "agent-model-assignments";
 type RouterOptions = Pick<OpenCodeAgentRoutingConfig, "agentRoles">;
@@ -77,6 +80,62 @@ export default Plugin.define({
       });
     };
 
+
+    const operatorToolRegistration = await ctx.tool.transform((editor) => {
+      editor.add({
+        name: "wicked_operator",
+        description: "Run a reviewed project command for Wicked Code. Provide an executable and argv array, never shell syntax. Read-only inspection is allowed in the current project; builds, writes, installs, and network operations pass through OpenCode's normal nested bash permission checks. Commands outside the project, shell wrappers, inline code, credential arguments, and destructive operations are blocked.",
+        input: Schema.Struct({
+          executable: Schema.String,
+          args: Schema.Array(Schema.String),
+          cwd: Schema.optional(Schema.String),
+          purpose: Schema.String,
+        }),
+        execute: async (input, call) => {
+          const root = ctx.location.directory;
+          const cwd = resolve(root, input.cwd ?? ".");
+          const request: CommandRequest = {
+            executable: input.executable,
+            args: input.args,
+            cwd,
+            workspaceRoot: root,
+            purpose: input.purpose,
+          };
+          const decision = evaluateCommand(request);
+          if (!decision.allowed || decision.approval === "blocked") {
+            return { content: "Wicked Operator blocked this command: " + decision.reason };
+          }
+          const quote = (value: string) => process.platform === "win32"
+            ? "'" + value.replace(/'/g, "''") + "'"
+            : "'" + value.replace(/'/g, "'\\''") + "'";
+          const invocation = [input.executable, ...input.args].map(quote).join(" ");
+          const command = process.platform === "win32"
+            ? "Set-Location -LiteralPath " + quote(cwd) + "; & " + invocation
+            : "cd -- " + quote(cwd) + " && " + invocation;
+          try {
+            const result = await Effect.runPromise(call.tool.call("bash", { command }), { signal: call.signal });
+            const content = typeof result.content === "string"
+              ? result.content
+              : Array.isArray(result.content)
+                ? result.content.map((item) => item.type === "text" ? item.text : "[attached file output]").join("\\n")
+                : "";
+            return {
+              content: [
+                "Wicked Operator risk: " + decision.risk,
+                "Purpose: " + input.purpose,
+                decision.approval === "per-command" ? "OpenCode's native shell permission flow was used for this command." : "",
+                content,
+              ].filter(Boolean).join("\\n"),
+              ...(result.metadata ? { metadata: result.metadata } : {}),
+            };
+          } catch (error) {
+            const message = error instanceof Error ? error.message : "Command failed.";
+            return { content: "Wicked Operator command failed: " + message };
+          }
+        },
+      });
+    });
+
     await ctx.session.hook("experimental.model.resolve", async (event) => {
       const assignments = assignmentState.read();
       if (event.kind !== "primary" || Object.keys(assignments).length === 0) return;
@@ -98,5 +157,10 @@ export default Plugin.define({
       if (options.temperature !== undefined) event.options.temperature = options.temperature;
       if (options.maxTokens !== undefined) event.options.maxTokens = options.maxTokens;
     });
+
+    return async () => {
+      await operatorToolRegistration.dispose();
+      await registration.dispose();
+    };
   },
 });
