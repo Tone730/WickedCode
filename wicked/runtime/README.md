@@ -31,7 +31,7 @@ This directory contains Wicked Code-owned runtime planning and model-management 
 - `../agents/model-hub-actions.ts`: prepares validated primary/fallback selection changes from the latest enabled inventory and preserves role generation settings.
 - `../gui-plugin/`: OpenCode GUI SDK plugin that contributes the Model Hub and Wicked Operator UI. Its `operator-main.ts` provides a native Electron IPC bridge for workspace selection, arbitrary file attachment, file listing, and approved commands. Its Electron main-process bridge selects workspaces, attaches arbitrary file types as opaque originals, lists workspace files, and executes reviewed commands with native per-command approval, bounded output/time, and an audit log.
 - `../agents/opencode-plugin/`: OpenCode server plugin for live session routing and the model-callable `wicked_operator` tool, which routes argv commands through OpenCode's native permission-aware bash tool; `assignment-rpc.ts` validates and persists Model Hub state in OpenCode plugin storage, and the route hooks read that state. Its RPC also exposes fixed-loopback local-runtime discovery and Ollama pull progress/cancellation. `agent-roles.ts` maps the pinned OpenCode built-ins plus the eight shipped Wicked profiles by exact ID; custom mappings can override defaults.
-- `../plugin/agents/`: reviewer, debugger, tester, and documentation profiles, installed into the OpenCode global or project agent discovery directory.
+- `../plugin/agents/`: reviewer, debugger, tester, documentation, game-developer, roblox-luau, fivem, and game-security profiles, installed into the OpenCode global or project agent discovery directory.
 - `../../scripts/install-windows.ps1` and `uninstall-windows.ps1`: install/remove the server + GUI plugin and Wicked profiles in the user's OpenCode config directory without rewriting existing settings.
 
 ## Wicked Operator safety contract
@@ -54,7 +54,7 @@ The 12 GB VRAM / 16 GB RAM target receives conservative starter limits. These ar
 
 ## Next integration steps
 
-1. Run the Windows installer against a real OpenCode config directory and confirm the desktop sidecar discovers the plugin and four custom agents.
+1. Run the Windows installer against a real OpenCode config directory and confirm the desktop sidecar discovers the plugin and all eight custom agents.
 2. Run a desktop integration test: open Model Hub, assign a primary/fallback, restart the app, and verify the saved assignment remains.
 3. Run a live session test confirming each mapped agent selects the configured model when it is available and tool-capable.
 4. Design a provider-switching adapter for roles whose assigned model belongs to a different provider; the pinned `experimental.model.resolve` hook currently limits switching to the active provider.
