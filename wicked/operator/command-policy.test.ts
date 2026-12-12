@@ -39,6 +39,12 @@ describe("operator command policy", () => {
     expect(evaluateCommand({ ...base, executable: "/tmp/git", args: ["status"] })).toMatchObject({ allowed: false, approval: "blocked" });
   });
 
+  test("blocks absolute file arguments outside the selected workspace", () => {
+    expect(evaluateCommand({ ...base, executable: "cat", args: ["C:/Users/Public/secret.txt"] })).toMatchObject({ allowed: false, approval: "blocked" });
+    expect(evaluateCommand({ ...base, executable: "git", args: ["-C", "/etc", "status"] })).toMatchObject({ allowed: false, approval: "blocked" });
+    expect(evaluateCommand({ ...base, executable: "cat", args: ["C:/work/game/src/main.ts"] })).toMatchObject({ allowed: true });
+  });
+
   test("blocks working outside the chosen project", () => {
     expect(evaluateCommand({ ...base, cwd: "C:/Users/Public", executable: "git", args: ["status"] })).toMatchObject({ allowed: false, approval: "blocked" });
   });
