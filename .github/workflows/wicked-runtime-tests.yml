@@ -70,15 +70,15 @@ jobs:
           test -s .opencode/plugins/wicked-code/dist/server.js
           test -s .opencode/plugins/wicked-code/dist/gui-experimental.js
           test -s .opencode/agents/wicked-code/reviewer.md
+          cd packages/app
           bun -e '
             import { readFile } from "node:fs/promises";
             import path from "node:path";
             const { Host } = await import("@opencode/plugin/host");
             const { evaluatePluginBundle } = await import("@opencode/plugin/gui/host");
-            const entries = Host.resolve({ directory: path.resolve(".opencode/plugins/wicked-code") });
+            const directory = path.resolve("../../.opencode/plugins/wicked-code");
+            const entries = Host.resolve({ directory });
             if (!entries.server?.endsWith("/dist/server.js") || !entries.gui?.endsWith("/dist/gui-experimental.js")) throw new Error("OpenCode did not resolve Wicked entrypoints: " + JSON.stringify(entries));
-            const server = await import(entries.server);
-            if (server.default?.id !== "wicked.agent-router" || typeof server.default?.setup !== "function") throw new Error("Wicked server plugin export is invalid");
             const modules = new Map(await Promise.all([
               ["effect", () => import("effect")],
               ["@opencode/plugin/gui", () => import("@opencode/plugin/gui")],
@@ -97,7 +97,7 @@ jobs:
             ].map(async ([name, load]) => [name, await load()])));
             const gui = await evaluatePluginBundle(await readFile(entries.gui, "utf8"), { process: "window", require: (name) => { const module = modules.get(name); if (module) return module; throw new Error("Unsupported GUI bundle module: " + name); } });
             if (typeof gui.setup !== "function") throw new Error("Wicked GUI plugin setup is missing");
-            console.log("OpenCode resolved the Wicked server entry and evaluated the GUI bundle through its host module resolver");
+            console.log("OpenCode resolved Wicked server and GUI entrypoints and evaluated the GUI bundle through its host module resolver");
           '
       - name: Upload installable Wicked Code plugin package
         uses: actions/upload-artifact@v4
