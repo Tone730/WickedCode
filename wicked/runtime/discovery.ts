@@ -142,7 +142,10 @@ export async function discoverRuntimeModels(
   const fetcher = options.fetcher ?? fetch;
   const timeoutMs = options.timeoutMs ?? 2500;
   try {
-    const endpoint = runtime === "llamacpp" && Number.isInteger(options.llamacppPort) && (options.llamacppPort ?? 0) >= 1024 && (options.llamacppPort ?? 0) <= 65535\n      ? "http://127.0.0.1:" + options.llamacppPort + "/v1/models"\n      : ENDPOINTS[runtime];\n    const response = await fetcher(endpoint, { signal: AbortSignal.timeout(timeoutMs) });
+    const endpoint = runtime === "llamacpp" && Number.isInteger(options.llamacppPort) && (options.llamacppPort ?? 0) >= 1024 && (options.llamacppPort ?? 0) <= 65535
+      ? "http://127.0.0.1:" + options.llamacppPort + "/v1/models"
+      : ENDPOINTS[runtime];
+    const response = await fetcher(endpoint, { signal: AbortSignal.timeout(timeoutMs) });
     if (!response.ok) {
       return { runtime, available: false, models: [], error: `Runtime returned HTTP ${response.status}` };
     }
