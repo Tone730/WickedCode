@@ -908,7 +908,7 @@ export default definePlugin({
       // Custom profiles may add restrictive denials, but "allow" and "ask" never
       // replace or weaken OpenCode's own permission and approval machinery.
       const customProfile = customAgentRegistry.get(event.agent);
-      if (customProfile) {
+      if (customProfile && !customProfile.disabled) {
         const input = event.input && typeof event.input === "object"
           ? event.input as Record<string, unknown>
           : undefined;
