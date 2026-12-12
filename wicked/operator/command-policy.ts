@@ -16,7 +16,10 @@ export interface CommandDecision {
   reason: string;
 }
 
-const READ_COMMANDS = new Set(["git", "rg", "grep", "find", "ls", "dir", "cat", "type", "head", "tail", "wc", "file", "stat", "pwd", "where", "which", "bun", "node", "python", "python3", "pytest", "cargo", "go", "dotnet", "npm", "pnpm", "yarn"]);
+const READ_COMMANDS = new Set(["git", "rg", "grep", "find", "ls", "dir", "cat", "type", "head", "tail", "wc", "file", "stat", "pwd", "where", "which"]);
+const BUILD_COMMANDS = new Set(["bun", "node", "python", "python3", "pytest", "cargo", "go", "dotnet", "npm", "pnpm", "yarn", "cmake", "make", "ninja", "msbuild"]);
+const SAFE_GIT_READ = new Set(["status", "diff", "log", "show", "branch", "rev-parse", "ls-files", "remote", "tag"]);
+const SAFE_INSPECT_ARGS = new Set(["--version", "-version", "--help", "-h"]);
 const WRITE_COMMANDS = new Set(["mkdir", "touch", "cp", "copy", "mv", "move", "ren", "rename", "bun", "node", "python", "python3", "pytest", "cargo", "go", "dotnet", "npm", "pnpm", "yarn", "cmake", "make", "ninja", "msbuild", "robocopy"]);
 const BUILD_ARGS = /(^|\s)(build|compile|test|check|lint|format|install|restore|publish|pack)(\s|$)/i;
 const BLOCKED_EXECUTABLES = new Set(["cmd", "cmd.exe", "powershell", "powershell.exe", "pwsh", "pwsh.exe", "sh", "bash", "zsh", "fish", "wsl", "wsl.exe", "sudo", "su", "runas", "reg", "reg.exe", "diskpart", "format.com", "shutdown", "taskkill", "sc", "sc.exe"]);
@@ -57,13 +60,25 @@ export function evaluateCommand(request: CommandRequest): CommandDecision {
   if (/(^|\s)(--token|--password|--secret|--api-key)(=|\s)/i.test(all)) {
     return { allowed: false, risk: "privileged", approval: "blocked", reason: "Do not pass credentials on command lines; use a secret manager or provider connection." };
   }
-  if (!READ_COMMANDS.has(executable) && !WRITE_COMMANDS.has(executable)) {
+  if (BUILD_COMMANDS.has(executable)) {
+    const subcommand = request.args[0]?.toLowerCase() ?? "";
+    if (["-e", "--eval", "-c", "--command", "exec", "x", "dlx"].includes(subcommand)) {
+      return { allowed: false, risk: "privileged", approval: "blocked", reason: "Inline code evaluation and arbitrary package-executor commands are blocked by the built-in operator." };
+    }
+    if (executable === "git" && !SAFE_GIT_READ.has(subcommand) && !["add", "commit", "checkout", "switch", "restore", "merge", "rebase", "stash", "fetch", "pull", "push"].includes(subcommand)) {
+      return { allowed: false, risk: "privileged", approval: "blocked", reason: "Git subcommand is not in the reviewed operator allowlist." };
+    }
+    if (["node", "python", "python3"].includes(executable) && !SAFE_INSPECT_ARGS.has(subcommand)) {
+      return { allowed: false, risk: "privileged", approval: "blocked", reason: "Direct script interpreters are disabled; use a reviewed project build or test script." };
+    }
+  }
+  if (!READ_COMMANDS.has(executable) && !WRITE_COMMANDS.has(executable) && !BUILD_COMMANDS.has(executable)) {
     return { allowed: false, risk: "privileged", approval: "blocked", reason: "Executable is not in the reviewed command allowlist." };
   }
   if (/(^|\s)(publish|deploy|release|push|upload)(\s|$)/i.test(all)) {
     return { allowed: true, risk: "network", approval: "per-command", reason: "Publishing or remote changes require explicit per-command approval." };
   }
-  if (BUILD_ARGS.test(all) || ["cargo", "go", "dotnet", "npm", "pnpm", "yarn", "cmake", "make", "ninja", "msbuild"].includes(executable)) {
+  if (BUILD_ARGS.test(all) || BUILD_COMMANDS.has(executable) || ["cargo", "go", "dotnet", "npm", "pnpm", "yarn", "cmake", "make", "ninja", "msbuild"].includes(executable)) {
     return { allowed: true, risk: "build", approval: "per-command", reason: "Build, test, install, or package commands require approval before execution." };
   }
   if (WRITE_COMMANDS.has(executable) && !["git", "rg", "grep", "find", "ls", "dir", "cat", "type", "head", "tail", "wc", "file", "stat", "pwd", "where", "which"].includes(executable)) {
