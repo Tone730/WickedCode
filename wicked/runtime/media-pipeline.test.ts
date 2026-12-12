@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createCaptionSidecarPath, createClipBatchPlan, createGifPlan, createShortFormPlan } from "./media-pipeline";
+import { createAudioMixPlan, createCaptionSidecarPath, createClipBatchPlan, createGifPlan, createShortFormPlan } from "./media-pipeline";
 describe("creative media render plans",()=>{
  test("creates vertical short-form output without publishing",()=>{const p=createShortFormPlan({platform:"youtube-shorts",input:"source.mp4",output:"short.mp4",startSeconds:4,durationSeconds:45});expect(p).toMatchObject({aspectRatio:"9:16",width:1080,height:1920,publishRequiresConfirmation:true});expect(p.steps[0].args).toContain("libx264");expect(p.steps[0].args).toContain("loudnorm=I=-16:TP=-1.5:LRA=11");});
  test("supports caption burn-in",()=>{const p=createShortFormPlan({platform:"tiktok",input:"source.mp4",output:"short.mp4",startSeconds:0,durationSeconds:30,subtitles:"captions.srt",burnSubtitles:true});expect(p.steps[0].args.join(" ")).toContain("subtitles=captions.srt");});
@@ -9,4 +9,27 @@ describe("creative media render plans",()=>{
  test("creates bounded batch clip plans from selected timestamps",()=>{const steps=createClipBatchPlan("long.mp4",[{id:"hook",startSeconds:10,durationSeconds:25,output:"hook.mp4"},{id:"tip-2",startSeconds:90,durationSeconds:40,output:"tip.mp4"}],"youtube-shorts");expect(steps).toHaveLength(2);expect(steps[0].id).toBe("clip-hook");expect(steps[1].args).toContain("tip.mp4");});
  test("rejects duplicate clip IDs, outputs, and oversized batches",()=>{expect(()=>createClipBatchPlan("long.mp4",[{id:"a",startSeconds:0,durationSeconds:5,output:"a.mp4"},{id:"a",startSeconds:6,durationSeconds:5,output:"b.mp4"}],"tiktok")).toThrow();expect(()=>createClipBatchPlan("long.mp4",[{id:"a",startSeconds:0,durationSeconds:5,output:"a.mp4"},{id:"b",startSeconds:6,durationSeconds:5,output:"a.mp4"}],"tiktok")).toThrow();expect(()=>createClipBatchPlan("long.mp4",Array.from({length:21},(_,i)=>({id:"c"+i,startSeconds:i*5,durationSeconds:5,output:"c"+i+".mp4"})),"tiktok")).toThrow();});
  test("derives caption sidecar paths",()=>{expect(createCaptionSidecarPath("exports/clip.mp4")).toBe("exports/clip.srt");});
+});
+
+describe("audio stem mixing plan",()=>{
+ test("mixes voice, ducked music, and timed sound effects into an AAC master",()=>{
+  const plan=createAudioMixPlan({voiceover:"voice.wav",music:"music.wav",soundEffects:[{path:"whoosh.wav",startSeconds:3,gain:0.6}],output:"master.m4a",durationSeconds:30});
+  expect(plan.executable).toBe("ffmpeg");
+  expect(plan.args).toContain("sidechaincompress=threshold=0.03:ratio=8:attack=20:release=250");
+  expect(plan.args.join(" ")).toContain("adelay=3000|3000");
+  expect(plan.args).toContain("loudnorm=I=-16:TP=-1.5:LRA=11");
+  expect(plan.args.at(-1)).toBe("master.m4a");
+ });
+ test("supports a WAV master and music without ducking",()=>{
+  const plan=createAudioMixPlan({voiceover:"voice.wav",music:"bed.wav",duckMusicUnderVoice:false,output:"master.wav",durationSeconds:12});
+  expect(plan.args).toContain("pcm_s16le");
+  expect(plan.args.join(" ")).not.toContain("sidechaincompress");
+ });
+ test("rejects unsafe bounds and path collisions",()=>{
+  expect(()=>createAudioMixPlan({voiceover:"same.wav",output:"same.wav",durationSeconds:10})).toThrow(/distinct/);
+  expect(()=>createAudioMixPlan({voiceover:"v.wav",output:"out.mp3",durationSeconds:10})).toThrow(/m4a or wav/);
+  expect(()=>createAudioMixPlan({voiceover:"v.wav",output:"out.wav",durationSeconds:181})).toThrow(/duration/);
+  expect(()=>createAudioMixPlan({voiceover:"v.wav",output:"out.wav",durationSeconds:10,soundEffects:[{path:"s.wav",startSeconds:10}]})).toThrow(/start time/);
+  expect(()=>createAudioMixPlan({voiceover:"v.wav",output:"out.wav",durationSeconds:10,musicGain:3})).toThrow(/gain/);
+ });
 });
