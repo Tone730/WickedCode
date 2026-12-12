@@ -18,7 +18,7 @@ type LocalRuntimeModel = {
   capabilities: string[];
 };
 type LocalRuntime = {
-  runtime: "ollama" | "lmstudio";
+  runtime: "ollama" | "lmstudio" | "llamacpp";
   available: boolean;
   error?: string;
   models: LocalRuntimeModel[];
