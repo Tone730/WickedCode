@@ -29,6 +29,46 @@ describe("Hugging Face model discovery", () => {
     }
   });
 
+
+  test("discovers Ollama and llama.cpp models through fixed loopback APIs", async () => {
+    const original = globalThis.fetch;
+    const requested: string[] = [];
+    globalThis.fetch = (async (input) => {
+      const url = String(input);
+      requested.push(url);
+      if (url.endsWith("/api/tags")) {
+        return new Response(JSON.stringify({ models: [{ name: "qwen-coder:7b" }, { model: "llama3:8b" }] }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ data: [{ id: "local-coder", owned_by: "llama.cpp" }] }), { status: 200 });
+    }) as typeof fetch;
+    try {
+      const { discoverLocalModelRuntimes } = await import("./model-discovery");
+      const result = await discoverLocalModelRuntimes();
+      expect(requested).toEqual([
+        "http://127.0.0.1:11434/api/tags",
+        "http://127.0.0.1:8080/v1/models",
+      ]);
+      expect(result[0]).toMatchObject({ runtime: "ollama", available: true, models: [{ id: "qwen-coder:7b" }, { id: "llama3:8b" }] });
+      expect(result[1]).toMatchObject({ runtime: "llama.cpp", available: true, models: [{ id: "local-coder", ownedBy: "llama.cpp" }] });
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
+
+  test("reports unavailable local runtimes without failing the whole discovery", async () => {
+    const original = globalThis.fetch;
+    globalThis.fetch = (async () => new Response("offline", { status: 503 })) as typeof fetch;
+    try {
+      const { discoverLocalModelRuntimes } = await import("./model-discovery");
+      const result = await discoverLocalModelRuntimes();
+      expect(result).toHaveLength(2);
+      expect(result.every((runtime) => !runtime.available && runtime.models.length === 0)).toBe(true);
+      expect(result[0].error).toContain("503");
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
+
   test("rejects failed API responses", async () => {
     const original = globalThis.fetch;
     globalThis.fetch = (async () => new Response("unavailable", { status: 503 })) as typeof fetch;
