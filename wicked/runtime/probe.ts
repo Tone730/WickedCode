@@ -1,0 +1,208 @@
+import os from "node:os"
+import { spawnSync } from "node:child_process"
+import type { ComputeBackend, GpuVendor, HardwareSnapshot, HostPlatform } from "./profile"
+
+export interface CommandResult {
+  status: number | null
+  stdout: string
+  stderr: string
+  error?: string
+}
+
+export type CommandRunner = (command: string, args: string[]) => CommandResult
+
+export interface HardwareProbeReport {
+  snapshot: HardwareSnapshot
+  gpuName?: string
+  driverVersion?: string
+  /** Installed/probe-visible backends only. They are not considered usable until inference initialization succeeds. */
+  backendCandidates: ComputeBackend[]
+  diagnostics: Array<{ probe: string; ok: boolean; detail: string }>
+}
+
+const runCommand: CommandRunner = (command, args) => {
+  const result = spawnSync(command, args, {
+    encoding: "utf8",
+    timeout: 3000,
+    windowsHide: true,
+    maxBuffer: 1024 * 1024,
+  })
+  return {
+    status: result.status,
+    stdout: result.stdout ?? "",
+    stderr: result.stderr ?? "",
+    error: result.error?.message,
+  }
+}
+
+function platformName(platform: string): HostPlatform {
+  if (platform === "win32") return "windows"
+  if (platform === "linux") return "linux"
+  if (platform === "darwin") return "macos"
+  return "unknown"
+}
+
+function vendorFromText(value: string): GpuVendor {
+  const text = value.toLowerCase()
+  if (/nvidia|geforce|quadro|tesla/.test(text)) return "nvidia"
+  if (/amd|radeon|advanced micro devices/.test(text)) return "amd"
+  if (/intel|arc graphics/.test(text)) return "intel"
+  if (/apple|m[12345] gpu/.test(text)) return "apple"
+  return "unknown"
+}
+
+function parseNvidiaSmi(value: string): { name?: string; memoryGiB?: number; driverVersion?: string } {
+  const line = value.split(/\r?\n/).map((part) => part.trim()).find(Boolean)
+  if (!line) return {}
+  const [name, memory, driverVersion] = line.split(",").map((part) => part.trim())
+  const match = memory?.match(/^(\d+(?:\.\d+)?)\s*MiB$/i)
+  const memoryGiB = match ? Number((Number(match[1]) / 1024).toFixed(2)) : undefined
+  return { name, memoryGiB, driverVersion }
+}
+
+function parseWindowsAdapters(value: string): Array<{ name: string; vendor: GpuVendor }> {
+  try {
+    const parsed: unknown = JSON.parse(value)
+    const items = Array.isArray(parsed) ? parsed : [parsed]
+    return items.flatMap((item) => {
+      if (!item || typeof item !== "object") return []
+      const name = "Name" in item && typeof item.Name === "string" ? item.Name : ""
+      if (!name) return []
+      return [{ name, vendor: vendorFromText(name) }]
+    })
+  } catch {
+    return []
+  }
+}
+
+async function checkEndpoint(url: string): Promise<boolean> {
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(1200) })
+    return response.ok
+  } catch {
+    return false
+  }
+}
+
+export async function probeHardware(
+  options: {
+    platform?: string
+    architecture?: string
+    totalMemoryBytes?: number
+    cpuModel?: string
+    runner?: CommandRunner
+  } = {},
+): Promise<HardwareProbeReport> {
+  const platform = options.platform ?? process.platform
+  const runner = options.runner ?? runCommand
+  const diagnostics: HardwareProbeReport["diagnostics"] = []
+  const totalMemoryGiB = Number(
+    (((options.totalMemoryBytes ?? os.totalmem()) / 1024 ** 3)).toFixed(1),
+  )
+
+  let gpuName: string | undefined
+  let gpuVendor: GpuVendor = "unknown"
+  let memoryGiB: number | undefined
+  let driverVersion: string | undefined
+  const backendCandidates = new Set<ComputeBackend>()
+
+  const nvidia = runner("nvidia-smi", [
+    "--query-gpu=name,memory.total,driver_version",
+    "--format=csv,noheader",
+  ])
+  diagnostics.push({
+    probe: "nvidia-smi",
+    ok: nvidia.status === 0,
+    detail: nvidia.error ?? nvidia.stdout.trim() || nvidia.stderr.trim(),
+  })
+  if (nvidia.status === 0) {
+    const parsed = parseNvidiaSmi(nvidia.stdout)
+    gpuName = parsed.name
+    gpuVendor = "nvidia"
+    memoryGiB = parsed.memoryGiB
+    driverVersion = parsed.driverVersion
+    backendCandidates.add("cuda")
+  }
+
+  if (!gpuName && platform === "win32") {
+    const ps = runner("powershell.exe", [
+      "-NoProfile",
+      "-NonInteractive",
+      "-Command",
+      "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; Get-CimInstance Win32_VideoController | Select-Object Name,DriverVersion | ConvertTo-Json -Compress",
+    ])
+    const adapters = ps.status === 0 ? parseWindowsAdapters(ps.stdout) : []
+    diagnostics.push({
+      probe: "Windows video adapters",
+      ok: adapters.length > 0,
+      detail: ps.error ?? (adapters.map((item) => item.name).join("; ") || ps.stderr.trim()),
+    })
+    const primary = adapters.find((item) => item.vendor !== "unknown") ?? adapters[0]
+    if (primary) {
+      gpuName = primary.name
+      gpuVendor = primary.vendor
+    }
+  }
+
+  const amdSmi = runner("amd-smi", ["static", "--gpu"])
+  const rocmSmi = runner("rocm-smi", ["--showproductname"])
+  const amdOutput = [amdSmi.stdout, rocmSmi.stdout].filter(Boolean).join("\n")
+  diagnostics.push({
+    probe: "AMD management tools",
+    ok: amdSmi.status === 0 || rocmSmi.status === 0,
+    detail: [amdSmi.error, rocmSmi.error, amdOutput.trim()].filter(Boolean).join(" ").slice(0, 300),
+  })
+  if (gpuVendor === "unknown" && (amdSmi.status === 0 || rocmSmi.status === 0)) {
+    gpuVendor = "amd"
+    gpuName = amdOutput.match(/(?:GPU\s*Name|Product Name|Name)\s*[:=]\s*([^\r\n]+)/i)?.[1]?.trim()
+  }
+  if (amdSmi.status === 0 || rocmSmi.status === 0) backendCandidates.add("rocm")
+
+  const vulkan = runner("vulkaninfo", ["--summary"])
+  diagnostics.push({
+    probe: "Vulkan",
+    ok: vulkan.status === 0,
+    detail: vulkan.error ?? vulkan.stdout.split(/\r?\n/).find((line) => /deviceName/i.test(line))?.trim() ?? vulkan.stderr.trim(),
+  })
+  if (vulkan.status === 0) backendCandidates.add("vulkan")
+
+  if (platform === "darwin") {
+    const metal = runner("system_profiler", ["SPDisplaysDataType", "-json"])
+    diagnostics.push({ probe: "Apple display hardware", ok: metal.status === 0, detail: metal.error ?? metal.stdout.slice(0, 250) })
+    if (metal.status === 0) {
+      backendCandidates.add("metal")
+      const match = metal.stdout.match(/"sppci_model"\s*:\s*"([^"]+)"/)
+      if (!gpuName && match) {
+        gpuName = match[1]
+        gpuVendor = vendorFromText(gpuName)
+        if (gpuVendor === "unknown" && /apple/i.test(gpuName)) gpuVendor = "apple"
+      }
+    }
+  }
+
+  const [ollama, lmstudio] = await Promise.all([
+    checkEndpoint("http://127.0.0.1:11434/api/tags"),
+    checkEndpoint("http://127.0.0.1:1234/v1/models"),
+  ])
+  diagnostics.push({ probe: "Ollama API", ok: ollama, detail: ollama ? "Responding" : "Not detected" })
+  diagnostics.push({ probe: "LM Studio API", ok: lmstudio, detail: lmstudio ? "Responding" : "Not detected" })
+
+  const servers: NonNullable<HardwareSnapshot["localServers"]> = []
+  if (ollama) servers.push("ollama")
+  if (lmstudio) servers.push("lmstudio")
+
+  return {
+    snapshot: {
+      platform: platformName(platform),
+      systemMemoryGiB: totalMemoryGiB,
+      gpu: gpuName ? { vendor: gpuVendor, name: gpuName, memoryGiB } : undefined,
+      // Do not mark a backend usable based on an installed CLI alone.
+      availableBackends: ["cpu"],
+      localServers: servers,
+    },
+    gpuName,
+    driverVersion,
+    backendCandidates: [...backendCandidates],
+    diagnostics,
+  }
+}
