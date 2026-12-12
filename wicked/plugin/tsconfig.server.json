@@ -26,6 +26,7 @@
     "../runtime/discovery.ts",
     "../runtime/ollama-pull.ts",
     "../runtime/model-discovery.ts",
+    "../runtime/model-profiles.ts",
     "../operator/command-policy.ts"
   ]
 }
