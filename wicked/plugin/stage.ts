@@ -29,7 +29,7 @@ for (const file of ["server.js", "gui-experimental.js"]) {
   const info = await stat(path).catch(() => undefined);
   if (!info?.isFile() || info.size === 0) throw new Error(`Missing built Wicked plugin entry: ${path}`);
 }
-for (const file of ["reviewer.md", "debugger.md", "tester.md", "documentation.md"]) {
+for (const file of ["reviewer.md", "debugger.md", "tester.md", "documentation.md", "game-developer.md", "roblox-luau.md", "fivem.md", "game-security.md"]) {
   const path = join(pluginRoot, "agents", file);
   const info = await stat(path).catch(() => undefined);
   if (!info?.isFile() || info.size === 0) throw new Error(`Missing Wicked agent profile: ${path}`);
