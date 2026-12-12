@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto"
 import { mkdir, open, link, unlink, stat } from "node:fs/promises"
 import { join, resolve } from "node:path"
-import { validateDownloadDescriptor, type ModelDownloadDescriptor } from "./install-state"
+import { TRUSTED_MODEL_DOWNLOAD_HOSTS, validateDownloadDescriptor, type ModelDownloadDescriptor } from "./install-state"
 
 export interface ModelDownloadProgress {
   bytesReceived: number
@@ -24,6 +24,38 @@ export interface DownloadOptions {
   fetcher?: ModelFetch
   onProgress?: (progress: ModelDownloadProgress) => void
   extension?: string
+}
+
+async function fetchTrustedArtifact(
+  descriptor: ModelDownloadDescriptor,
+  fetcher: ModelFetch,
+  signal?: AbortSignal,
+): Promise<Response> {
+  const allowed = new Set(descriptor.allowedHosts.map((host) => host.toLowerCase()));
+  let current = descriptor.url;
+  for (let hop = 0; hop <= 3; hop++) {
+    const response = await fetcher(current, {
+      method: "GET",
+      redirect: "manual",
+      signal,
+      headers: { "Accept-Encoding": "identity" },
+    });
+    if (![301, 302, 303, 307, 308].includes(response.status)) return response;
+    const location = response.headers.get("location");
+    await response.body?.cancel().catch(() => undefined);
+    if (!location) throw new Error("Model source returned a redirect without a location.");
+    if (hop === 3) throw new Error("Model source exceeded the trusted redirect limit.");
+    const next = new URL(location, current);
+    const host = next.hostname.toLowerCase();
+    if (next.protocol !== "https:" || next.username || next.password || (next.port && next.port !== "443")) {
+      throw new Error("Model redirect must remain HTTPS without credentials or custom ports.");
+    }
+    if (!allowed.has(host) || !TRUSTED_MODEL_DOWNLOAD_HOSTS.has(host)) {
+      throw new Error("Model redirect escaped Wicked Code's trusted model-source hosts.");
+    }
+    current = next.toString();
+  }
+  throw new Error("Model source exceeded the trusted redirect limit.");
 }
 
 /**
@@ -59,12 +91,7 @@ export async function downloadModelArtifact(options: DownloadOptions): Promise<D
   let handle: Awaited<ReturnType<typeof open>> | undefined
   let published = false
   try {
-    const response = await fetcher(descriptor.url, {
-      method: "GET",
-      redirect: "error",
-      signal: options.signal,
-      headers: { "Accept-Encoding": "identity" },
-    })
+    const response = await fetchTrustedArtifact(descriptor, fetcher, options.signal)
     if (!response.ok) throw new Error(`Model source returned HTTP ${response.status}.`)
     if (!response.body) throw new Error("Model source returned an empty response body.")
 
