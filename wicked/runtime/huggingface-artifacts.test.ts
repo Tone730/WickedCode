@@ -68,8 +68,9 @@ describe("verified Hugging Face GGUF artifact resolution", () => {
       source: "huggingface",
       expectedBytes: size,
       sha256: sha,
-      allowedHosts: ["us.aws.cdn.hf.co"],
     });
+    expect(result.descriptor.allowedHosts).toContain("us.aws.cdn.hf.co");
+    expect(result.descriptor.allowedHosts.every((host) => ["huggingface.co", "cas-server.xethub.hf.co", "cas-server.xethub-eu.hf.co", "transfer.xethub.hf.co", "transfer.xethub-eu.hf.co", "us.aws.cdn.hf.co", "us.gcp.cdn.hf.co", "cdn-lfs-us-1.hf.co", "cdn-lfs-eu-1.hf.co"].includes(host))).toBe(true);
     expect(result.descriptor.url).toBe("https://us.aws.cdn.hf.co/model?token=opaque");
     expect(result.candidate.revision).toBe(revision);
   });
