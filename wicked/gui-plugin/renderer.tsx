@@ -49,6 +49,7 @@ type GameModelCandidate = {
   modelCardUrl: string;
 };
 type ToolStatus = { id: string; name: string; category: string; status: "available" | "missing" | "manual"; detectedCommand?: string; note: string };
+type CustomAgentProfile = { version: 1; name: string; description: string; mode: "primary" | "subagent" | "all"; systemPrompt: string; model?: { provider: string; modelId: string }; temperature?: number; maxIterations: number; disabled: boolean; permissions: Record<string, "allow" | "ask" | "deny" | Record<string, "allow" | "ask" | "deny">> };
 type OperatorPolicyMode = "guarded" | "flexible";
 type OperatorAutonomyLevel = "paranoid" | "cautious" | "balanced" | "autonomous";
 type ToolSetupPlan = { toolId: string; toolName: string; platform: "win32" | "darwin" | "linux" | "unknown"; status: "supported" | "manual"; summary: string; commands: Array<{ executable: string; args: string[]; purpose: string; phase: "inspect" | "install" }>; approvalRequired: boolean };
@@ -90,6 +91,11 @@ export function ModelHubPage(props: {
     getOperatorAutonomy(input: Record<string, never>): Promise<{ level: OperatorAutonomyLevel }>;
     setOperatorAutonomy(input: { level: OperatorAutonomyLevel }): Promise<{ saved: boolean; level: OperatorAutonomyLevel }>;
     getAssignments(input: Record<string, never>): Promise<{ assignments: Record<string, Assignment> }>;
+    listCustomAgents(input: { mode?: "primary" | "subagent" | "all"; includeDisabled?: boolean }): Promise<{ agents: CustomAgentProfile[] }>;
+    saveCustomAgent(input: { profile: CustomAgentProfile }): Promise<{ saved: boolean; profile: CustomAgentProfile }>;
+    removeCustomAgent(input: { name: string }): Promise<{ removed: boolean }>;
+    setCustomAgentDisabled(input: { name: string; disabled: boolean }): Promise<{ saved: boolean; profile: CustomAgentProfile }>;
+
     detectDeveloperTools(input: Record<string, never>): Promise<{ tools: ToolStatus[] }>;
     getDeveloperToolSetupPlan(input: { toolId: string }): Promise<ToolSetupPlan>;
     setAssignments(input: { assignments: Record<string, Assignment> }): Promise<{ saved: boolean }>;
@@ -438,6 +444,16 @@ export function ModelHubPage(props: {
   const [unrealMcpPort, setUnrealMcpPort] = createSignal("8000");
   const [mcpBusy, setMcpBusy] = createSignal("");
   const [mcpMessage, setMcpMessage] = createSignal("");
+  const [customAgents, setCustomAgents] = createSignal<CustomAgentProfile[]>([]);
+  const [customAgentName, setCustomAgentName] = createSignal("");
+  const [customAgentDescription, setCustomAgentDescription] = createSignal("");
+  const [customAgentMode, setCustomAgentMode] = createSignal<CustomAgentProfile["mode"]>("subagent");
+  const [customAgentPrompt, setCustomAgentPrompt] = createSignal("");
+  const [customAgentPermissions, setCustomAgentPermissions] = createSignal("{}");
+  const [customAgentMaxIterations, setCustomAgentMaxIterations] = createSignal("20");
+  const [customAgentEditing, setCustomAgentEditing] = createSignal("");
+  const [customAgentBusy, setCustomAgentBusy] = createSignal(false);
+  const [customAgentMessage, setCustomAgentMessage] = createSignal("");
   const [loading, setLoading] = createSignal(false);
   const [operatorPolicyMode, setOperatorPolicyMode] = createSignal<OperatorPolicyMode>("guarded");
   const [operatorPolicyBusy, setOperatorPolicyBusy] = createSignal(false);
@@ -480,6 +496,7 @@ export function ModelHubPage(props: {
     void syncOperatorPolicyMode();
     void syncOperatorAutonomy();
     void syncAssignments();
+    void syncCustomAgents();
     void syncEditorMcp();
     void refreshComfyUi();
   });
@@ -531,6 +548,92 @@ export function ModelHubPage(props: {
       setOperatorAutonomyMessage(cause instanceof Error ? cause.message : "Could not save autonomy settings.");
     } finally {
       setOperatorAutonomyBusy(false);
+    }
+  };
+
+  const syncCustomAgents = async () => {
+    try {
+      const result = await getRouter().listCustomAgents({ includeDisabled: true });
+      setCustomAgents(result.agents);
+    } catch (cause) {
+      setCustomAgentMessage(cause instanceof Error ? cause.message : "Could not load custom agents.");
+    }
+  };
+
+  const resetCustomAgentEditor = () => {
+    setCustomAgentEditing("");
+    setCustomAgentName("");
+    setCustomAgentDescription("");
+    setCustomAgentMode("subagent");
+    setCustomAgentPrompt("");
+    setCustomAgentPermissions("{}");
+    setCustomAgentMaxIterations("20");
+  };
+
+  const editCustomAgent = (profile: CustomAgentProfile) => {
+    setCustomAgentEditing(profile.name);
+    setCustomAgentName(profile.name);
+    setCustomAgentDescription(profile.description);
+    setCustomAgentMode(profile.mode);
+    setCustomAgentPrompt(profile.systemPrompt);
+    setCustomAgentPermissions(JSON.stringify(profile.permissions, null, 2));
+    setCustomAgentMaxIterations(String(profile.maxIterations));
+    setCustomAgentMessage("Editing " + profile.name);
+  };
+
+  const saveCustomAgent = async () => {
+    setCustomAgentBusy(true);
+    setCustomAgentMessage("");
+    try {
+      const permissions = JSON.parse(customAgentPermissions());
+      if (!permissions || typeof permissions !== "object" || Array.isArray(permissions)) {
+        throw new Error("Permissions must be a JSON object.");
+      }
+      const profile: CustomAgentProfile = {
+        version: 1,
+        name: customAgentName().trim(),
+        description: customAgentDescription().trim(),
+        mode: customAgentMode(),
+        systemPrompt: customAgentPrompt(),
+        maxIterations: Number(customAgentMaxIterations()),
+        disabled: false,
+        permissions,
+      };
+      const result = await getRouter().saveCustomAgent({ profile });
+      setCustomAgents((current) => [...current.filter((agent) => agent.name !== result.profile.name), result.profile].sort((a, b) => a.name.localeCompare(b.name)));
+      setCustomAgentMessage("Saved " + result.profile.name + ". Native OpenCode permissions remain authoritative.");
+      resetCustomAgentEditor();
+    } catch (cause) {
+      setCustomAgentMessage(cause instanceof Error ? cause.message : "Could not save custom agent.");
+    } finally {
+      setCustomAgentBusy(false);
+    }
+  };
+
+  const toggleCustomAgentDisabled = async (profile: CustomAgentProfile) => {
+    setCustomAgentBusy(true);
+    try {
+      const result = await getRouter().setCustomAgentDisabled({ name: profile.name, disabled: !profile.disabled });
+      setCustomAgents((current) => current.map((agent) => agent.name === profile.name ? result.profile : agent));
+      setCustomAgentMessage(result.profile.disabled ? "Disabled " + profile.name : "Enabled " + profile.name);
+    } catch (cause) {
+      setCustomAgentMessage(cause instanceof Error ? cause.message : "Could not update custom agent.");
+    } finally {
+      setCustomAgentBusy(false);
+    }
+  };
+
+  const removeCustomAgent = async (profile: CustomAgentProfile) => {
+    setCustomAgentBusy(true);
+    try {
+      const result = await getRouter().removeCustomAgent({ name: profile.name });
+      if (result.removed) setCustomAgents((current) => current.filter((agent) => agent.name !== profile.name));
+      if (customAgentEditing() === profile.name) resetCustomAgentEditor();
+      setCustomAgentMessage(result.removed ? "Removed " + profile.name : "Agent was already removed.");
+    } catch (cause) {
+      setCustomAgentMessage(cause instanceof Error ? cause.message : "Could not remove custom agent.");
+    } finally {
+      setCustomAgentBusy(false);
     }
   };
 
@@ -1648,6 +1751,37 @@ export function ModelHubPage(props: {
               </details>
             );
           }}</For>
+        </div>
+      </ctx.ui.SettingsSection>
+      <ctx.ui.SettingsSection title="Custom specialist agents" footer="Profiles are saved locally by the server plugin. Tool permissions default to ask; OpenCode's native permissions and platform policy always remain authoritative. Profiles are not yet injected into agent execution automatically.">
+        <div class="wicked-hub-role">
+          <div class="wicked-hub-role-heading"><strong>{customAgentEditing() ? "Edit specialist" : "Create specialist"}</strong><span>{customAgents().length} / 100 saved</span></div>
+          <label><span>Agent ID (lowercase)</span><input value={customAgentName()} onInput={(event) => setCustomAgentName(event.currentTarget.value)} placeholder="security-reviewer" maxLength={48} /></label>
+          <label><span>Description</span><input value={customAgentDescription()} onInput={(event) => setCustomAgentDescription(event.currentTarget.value)} placeholder="Reviews application security and code quality" maxLength={500} /></label>
+          <label><span>Availability</span><select value={customAgentMode()} onChange={(event) => setCustomAgentMode(event.currentTarget.value as CustomAgentProfile["mode"])}><option value="subagent">Subagent</option><option value="primary">Primary</option><option value="all">Primary and subagent</option></select></label>
+          <label><span>Maximum iterations (1–100)</span><input type="number" min="1" max="100" value={customAgentMaxIterations()} onInput={(event) => setCustomAgentMaxIterations(event.currentTarget.value)} /></label>
+          <label><span>Specialist instructions</span><textarea rows="5" value={customAgentPrompt()} onInput={(event) => setCustomAgentPrompt(event.currentTarget.value)} placeholder="Describe the specialist's responsibilities and working approach..." maxLength={12000} /></label>
+          <label><span>Tool permission preferences (JSON)</span><textarea rows="4" value={customAgentPermissions()} onInput={(event) => setCustomAgentPermissions(event.currentTarget.value)} /></label>
+          <div class="wicked-hub-tool-actions">
+            <ctx.ui.Button variant="primary" busy={customAgentBusy()} disabled={customAgentBusy()} onClick={() => void saveCustomAgent()}>{customAgentEditing() ? "Save changes" : "Create agent"}</ctx.ui.Button>
+            <ctx.ui.Button variant="ghost" disabled={customAgentBusy()} onClick={resetCustomAgentEditor}>Clear editor</ctx.ui.Button>
+            <ctx.ui.Button variant="ghost" disabled={customAgentBusy()} onClick={() => void syncCustomAgents()}>Refresh</ctx.ui.Button>
+          </div>
+          <Show when={customAgentMessage()}><p class="wicked-hub-runtime-status">{customAgentMessage()}</p></Show>
+        </div>
+        <div class="wicked-hub-tool-catalog">
+          <For each={customAgents()}>{(agent) => (
+            <article class="wicked-hub-tool-card">
+              <div class="wicked-hub-role-heading"><strong>{agent.name}</strong><span>{agent.disabled ? "Disabled" : agent.mode}</span></div>
+              <p>{agent.description}</p>
+              <p>{agent.maxIterations} max iterations · {Object.keys(agent.permissions).length} permission rules</p>
+              <div class="wicked-hub-tool-actions">
+                <ctx.ui.Button variant="neutral" disabled={customAgentBusy()} onClick={() => editCustomAgent(agent)}>Edit</ctx.ui.Button>
+                <ctx.ui.Button variant="ghost" disabled={customAgentBusy()} onClick={() => void toggleCustomAgentDisabled(agent)}>{agent.disabled ? "Enable" : "Disable"}</ctx.ui.Button>
+                <ctx.ui.Button variant="ghost" disabled={customAgentBusy()} onClick={() => void removeCustomAgent(agent)}>Remove</ctx.ui.Button>
+              </div>
+            </article>
+          )}</For>
         </div>
       </ctx.ui.SettingsSection>
       <ctx.ui.SettingsSection title="Agent model assignments" footer="Assignments are persisted by the server plugin. OpenCode's current model-resolve hook only switches within the active provider, so cross-provider assignments are saved but will not route yet. Capability support is not inferred, and tool permissions remain unchanged.">
