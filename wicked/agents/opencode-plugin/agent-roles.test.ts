@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { DEFAULT_AGENT_ROLES, resolveAgentRoles } from "./agent-roles";
+import { DEFAULT_AGENT_ROLES, resolveAgentRoles, resolveWickedWorkMode, WICKED_WORK_MODES } from "./agent-roles";
 
 describe("default OpenCode agent role mapping", () => {
   test("maps pinned OpenCode built-ins and shipped Wicked profiles", () => {
@@ -48,5 +48,26 @@ describe("default OpenCode agent role mapping", () => {
     expect(resolveAgentRoles({ agentRoles: [] })).toBeUndefined();
     expect(resolveAgentRoles({ agentRoles: { build: "unknown" } })).toBeUndefined();
     expect(resolveAgentRoles({ agentRoles: { " ": "coder" } })).toBeUndefined();
+  });
+});
+
+
+describe("Ollie-inspired work modes", () => {
+  test("maps plan, build, and explore to explicit Wicked roles", () => {
+    expect(WICKED_WORK_MODES.plan.role).toBe("planner");
+    expect(WICKED_WORK_MODES.build.role).toBe("coder");
+    expect(WICKED_WORK_MODES.explore.role).toBe("researcher");
+  });
+
+  test("keeps plan and explore read-only and build under native permissions", () => {
+    expect(WICKED_WORK_MODES.plan.mutationPolicy).toBe("read-only");
+    expect(WICKED_WORK_MODES.explore.mutationPolicy).toBe("read-only");
+    expect(WICKED_WORK_MODES.build.mutationPolicy).toBe("native-permission-gated");
+  });
+
+  test("rejects unknown modes", () => {
+    expect(resolveWickedWorkMode("plan")?.id).toBe("plan");
+    expect(resolveWickedWorkMode("unrestricted")).toBeUndefined();
+    expect(resolveWickedWorkMode(null)).toBeUndefined();
   });
 });
