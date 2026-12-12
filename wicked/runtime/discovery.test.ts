@@ -43,7 +43,27 @@ describe("local model discovery", () => {
     const results = await discoverLocalModels({ fetcher });
     expect(urls).toContain("http://127.0.0.1:11434/api/tags");
     expect(urls).toContain("http://127.0.0.1:1234/api/v1/models");
+    expect(urls).toContain("http://127.0.0.1:8080/v1/models");
     expect(results.every((result) => result.available)).toBe(true);
+  });
+
+  test("parses llama.cpp OpenAI-compatible model inventory without inventing capabilities", () => {
+    const models = parseRuntimeModels("llamacpp", {
+      object: "list",
+      data: [{ id: "qwen-coder-q4", object: "model", owned_by: "llama.cpp", meta: { n_ctx: 8192 } }],
+    });
+    expect(models).toHaveLength(1);
+    expect(models[0]).toMatchObject({
+      id: "qwen-coder-q4",
+      runtime: "llamacpp",
+      loaded: true,
+      contextLength: 8192,
+      capabilities: [],
+    });
+  });
+
+  test("ignores malformed llama.cpp model entries", () => {
+    expect(parseRuntimeModels("llamacpp", { data: [null, {}, { id: 42 }] })).toEqual([]);
   });
 
   test("reports unavailable runtime cleanly", async () => {
