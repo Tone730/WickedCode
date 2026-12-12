@@ -317,6 +317,20 @@ const DeveloperToolSetupPlan = {
   required: ["toolId", "toolName", "platform", "status", "summary", "commands", "approvalRequired"],
 } as const;
 
+const OperatorPolicyMode = {
+  type: "object",
+  additionalProperties: false,
+  properties: { mode: { type: "string", enum: ["guarded", "flexible"] } },
+  required: ["mode"],
+} as const;
+
+const OperatorPolicyModeResult = {
+  type: "object",
+  additionalProperties: false,
+  properties: { mode: { type: "string", enum: ["guarded", "flexible"] }, saved: { type: "boolean" } },
+  required: ["mode"],
+} as const;
+
 const Document = {
   type: "object",
   additionalProperties: false,
@@ -328,6 +342,14 @@ const Document = {
 export const AgentRouterRpc = {
   id: "wicked.agent-router",
   methods: {
+    getOperatorPolicyMode: {
+      input: { type: "object", additionalProperties: false, properties: {} },
+      output: OperatorPolicyModeResult,
+    },
+    setOperatorPolicyMode: {
+      input: OperatorPolicyMode,
+      output: { type: "object", additionalProperties: false, properties: { saved: { type: "boolean" }, mode: { type: "string", enum: ["guarded", "flexible"] } }, required: ["saved", "mode"] },
+    },
     getAssignments: {
       input: { type: "object", additionalProperties: false, properties: {} },
       output: Document,
