@@ -9,6 +9,8 @@ import { createMediaProjectPlan, createMediaTimeline, createMediaTimelineRenderP
 import { OperatorIpc } from "./operator-ipc";
 import { listComfyUiWorkflowEditableInputs, listComfyUiWorkflowModelInputs, updateComfyUiWorkflowInput, updateComfyUiWorkflowModelInput } from "../runtime/comfyui-workflow";
 
+type PromptCategory = "image" | "video" | "audio" | "voice" | "editing" | "general";
+type SavedPrompt = { id: string; name: string; category: PromptCategory; prompt: string; tags: string[]; favorite: boolean; updatedAt: number };
 type Role = "orchestrator" | "planner" | "coder" | "reviewer" | "debugger" | "researcher" | "tester" | "documentation" | "game-developer" | "roblox-luau" | "fivem" | "game-security";
 type Assignment = { primary: ModelOption & { baseUrl?: string }; fallback?: ModelOption & { baseUrl?: string }; temperature?: number; maxOutputTokens?: number };
 type LocalRuntimeModel = {
@@ -76,6 +78,7 @@ export function ModelHubPage(props: {
   const ctx = props.ctx;
   const saved = ctx.stores.assignments;
   const backgroundThemeStore = ctx.stores.backgroundTheme;
+  const promptLibraryStore = ctx.stores.promptLibrary;
   const operator = ctx.main(OperatorIpc);
   const getRouter = () => ctx.client.rpc(AgentRouterRpc) as unknown as {
     getOperatorPolicyMode(input: Record<string, never>): Promise<{ mode: OperatorPolicyMode }>;
@@ -167,6 +170,18 @@ export function ModelHubPage(props: {
     if (!comfyUiCatalog()?.available) return [];
     try { return listComfyUiWorkflowModelInputs(JSON.parse(comfyUiWorkflowSource()), comfyUiCatalog()?.selectors ?? []); }
     catch { return []; }
+  });
+  const [promptQuery, setPromptQuery] = createSignal("");
+  const [promptName, setPromptName] = createSignal("");
+  const [promptCategory, setPromptCategory] = createSignal<PromptCategory>("general");
+  const [promptText, setPromptText] = createSignal("");
+  const [promptTags, setPromptTags] = createSignal("");
+  const [editingPromptId, setEditingPromptId] = createSignal("");
+  const promptTemplates = () => promptLibraryStore.value?.templates ?? [];
+  const visiblePrompts = createMemo(() => {
+    const query = promptQuery().trim().toLocaleLowerCase();
+    return promptTemplates().filter((item) => !query || [item.name, item.prompt, ...item.tags].some((value) => value.toLocaleLowerCase().includes(query)))
+      .sort((a, b) => Number(b.favorite) - Number(a.favorite) || b.updatedAt - a.updatedAt);
   });
   const [mediaTitle, setMediaTitle] = createSignal("New short-form project");
   const [mediaPlatform, setMediaPlatform] = createSignal<"youtube-shorts" | "tiktok">("youtube-shorts");
@@ -750,6 +765,43 @@ export function ModelHubPage(props: {
     return queued;
   };
 
+  const savePromptTemplate = () => {
+    const name = promptName().trim();
+    const prompt = promptText();
+    if (!name || name.length > 120 || !prompt.trim() || prompt.length > 12000) {
+      setComfyUiWorkflowMessage("Prompt name and prompt text are required (maximum 120 and 12,000 characters).");
+      return;
+    }
+    const tags = [...new Set(promptTags().split(",").map((tag) => tag.trim()).filter(Boolean))];
+    if (tags.length > 20 || tags.some((tag) => tag.length > 48)) {
+      setComfyUiWorkflowMessage("Use no more than 20 tags, each 48 characters or fewer.");
+      return;
+    }
+    const current = promptTemplates();
+    const id = editingPromptId() || `prompt-${Date.now()}`;
+    const next: SavedPrompt = { id, name, category: promptCategory(), prompt, tags, favorite: current.find((item) => item.id === id)?.favorite ?? false, updatedAt: Date.now() };
+    const templates = current.some((item) => item.id === id) ? current.map((item) => item.id === id ? next : item) : [...current, next];
+    if (templates.length > 500) {
+      setComfyUiWorkflowMessage("Prompt library is full (500 prompts maximum). Delete an entry before adding another.");
+      return;
+    }
+    promptLibraryStore.set({ templates });
+    setEditingPromptId(""); setPromptName(""); setPromptText(""); setPromptTags(""); setPromptCategory("general");
+    setComfyUiWorkflowMessage("Prompt saved to your persistent library.");
+  };
+  const editPromptTemplate = (item: SavedPrompt) => {
+    setEditingPromptId(item.id); setPromptName(item.name); setPromptCategory(item.category); setPromptText(item.prompt); setPromptTags(item.tags.join(", "));
+  };
+  const togglePromptFavorite = (id: string) => promptLibraryStore.set({ templates: promptTemplates().map((item) => item.id === id ? { ...item, favorite: !item.favorite } : item) });
+  const removePromptTemplate = (id: string) => {
+    promptLibraryStore.set({ templates: promptTemplates().filter((item) => item.id !== id) });
+    if (editingPromptId() === id) setEditingPromptId("");
+  };
+  const usePromptInMediaStudio = (prompt: string) => {
+    setMediaScript(prompt);
+    setComfyUiWorkflowMessage("Prompt loaded into Media Studio's script field.");
+  };
+
   return (
     <div class={`wicked-theme-shell wicked-theme-${backgroundTheme()}`}>
     <ctx.ui.SettingsLayout
@@ -931,6 +983,37 @@ export function ModelHubPage(props: {
         </div>
         <Show when={mcpMessage()}><p class="wicked-hub-runtime-status">{mcpMessage()}</p></Show>
         <p class="wicked-hub-runtime-status">Official endpoint: https://api.elevenlabs.io/v1/mcp · Access is scoped to your ElevenLabs workspace and can be revoked there.</p>
+      </ctx.ui.SettingsSection>
+      <ctx.ui.SettingsSection title="Prompt library" footer="Prompts are stored in your Wicked Code global settings store on this installation. Keep prompts free of secrets; this feature does not sync them to a cloud service.">
+        <div class="wicked-media-form-grid">
+          <label>Prompt name<input value={promptName()} maxLength={120} placeholder="Cinematic product hero" onInput={(event) => setPromptName(event.currentTarget.value)} /></label>
+          <label>Category<select value={promptCategory()} onChange={(event) => setPromptCategory(event.currentTarget.value as PromptCategory)}>
+            <option value="general">General</option><option value="image">Image</option><option value="video">Video</option><option value="audio">Audio</option><option value="voice">Voice</option><option value="editing">Editing</option>
+          </select></label>
+          <label>Tags (comma separated)<input value={promptTags()} placeholder="cinematic, product, 9:16" onInput={(event) => setPromptTags(event.currentTarget.value)} /></label>
+        </div>
+        <label>Prompt text<textarea rows={5} maxLength={12000} value={promptText()} placeholder="Write a reusable prompt…" onInput={(event) => setPromptText(event.currentTarget.value)} /></label>
+        <div class="wicked-hub-tool-actions">
+          <ctx.ui.Button onClick={savePromptTemplate}>{editingPromptId() ? "Update prompt" : "Save prompt"}</ctx.ui.Button>
+          <Show when={editingPromptId()}><ctx.ui.Button variant="ghost" onClick={() => { setEditingPromptId(""); setPromptName(""); setPromptText(""); setPromptTags(""); setPromptCategory("general"); }}>Cancel edit</ctx.ui.Button></Show>
+          <span>{promptTemplates().length} / 500 saved</span>
+        </div>
+        <label>Search saved prompts<input value={promptQuery()} placeholder="Search names, prompt text, or tags…" onInput={(event) => setPromptQuery(event.currentTarget.value)} /></label>
+        <Show when={visiblePrompts().length > 0} fallback={<p class="wicked-hub-runtime-status">No saved prompts match this search yet.</p>}>
+          <div class="wicked-hub-tool-catalog">
+            <For each={visiblePrompts()}>{(item) => <article class="wicked-hub-tool-card">
+              <div class="wicked-hub-role-heading"><strong>{item.name}</strong><span>{item.category} · {item.favorite ? "Favorite" : "Saved"}</span></div>
+              <p>{item.prompt.length > 320 ? item.prompt.slice(0, 320) + "…" : item.prompt}</p>
+              <Show when={item.tags.length}><p>{item.tags.map((tag) => `#${tag}`).join(" · ")}</p></Show>
+              <div class="wicked-hub-tool-actions">
+                <ctx.ui.Button variant="neutral" onClick={() => usePromptInMediaStudio(item.prompt)}>Use in Media Studio</ctx.ui.Button>
+                <ctx.ui.Button variant="ghost" onClick={() => togglePromptFavorite(item.id)}>{item.favorite ? "★ Favorited" : "☆ Favorite"}</ctx.ui.Button>
+                <ctx.ui.Button variant="ghost" onClick={() => editPromptTemplate(item)}>Edit</ctx.ui.Button>
+                <ctx.ui.Button variant="ghost" onClick={() => removePromptTemplate(item.id)}>Delete</ctx.ui.Button>
+              </div>
+            </article>}</For>
+          </div>
+        </Show>
       </ctx.ui.SettingsSection>
       <ctx.ui.SettingsSection title="ComfyUI · local image and video generation" footer="Read-only connection to the local ComfyUI service at 127.0.0.1:8188. Workflow submission remains a separate approval-gated action.">
         <div class="wicked-hub-mcp-row">
