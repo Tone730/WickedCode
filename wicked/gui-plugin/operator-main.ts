@@ -110,7 +110,7 @@ async function runProcess(executable: string, args: string[], cwd: string, signa
   });
 }
 
-export const operatorMain: Plugin.MainSetup = (ctx) => {
+export const operatorMain: Plugin.MainSetup = async (ctx) => {\n  const { dialog } = await import("electron");
   const workspace = ctx.storage.store("operator-workspace", { schema: WorkspaceState, initial: "" });
   const audit = ctx.storage.store("operator-audit", { schema: AuditState, initial: [] });
   const state = () => ({ workspaceRoot: workspace.value, active: Boolean(workspace.value) });
