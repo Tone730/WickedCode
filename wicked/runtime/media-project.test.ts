@@ -1,5 +1,22 @@
 import { describe, expect, test } from "bun:test";
-import { parseMediaQualityReport, createMediaProjectPlan, createMediaTimeline, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, createMediaTimelineRenderPlan, createMediaQualityCheckPlan } from "./media-project";
+import { parseMediaQualityReport, createMediaProjectPlan, createMediaTimeline, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, snapMediaTimelineClipStart, createMediaTimelineRenderPlan, createMediaQualityCheckPlan } from "./media-project";
+
+describe("timeline clip snapping", () => {
+  const tracks = [
+    { id: "video-1", kind: "video" as const, clips: [{ id: "v1", source: "video.mp4", startSeconds: 1, sourceOffsetSeconds: 0, durationSeconds: 4 }] },
+    { id: "audio-1", kind: "audio" as const, clips: [{ id: "a1", source: "voice.wav", startSeconds: 8, sourceOffsetSeconds: 0, durationSeconds: 2 }] },
+  ];
+  test("snaps to nearby grid, playhead, and clip edges", () => {
+    expect(snapMediaTimelineClipStart(30, tracks, "video-1", "v1", 5.08)).toBeCloseTo(5.1);
+    expect(snapMediaTimelineClipStart(30, tracks, "video-1", "v1", 7.9, { playheadSeconds: 8 })).toBe(8);
+    expect(snapMediaTimelineClipStart(30, tracks, "video-1", "v1", 7.85, { thresholdSeconds: 0.2 })).toBe(8);
+  });
+  test("keeps starts in range and rejects invalid snap settings", () => {
+    expect(snapMediaTimelineClipStart(10, tracks, "video-1", "v1", 99)).toBe(6);
+    expect(() => snapMediaTimelineClipStart(30, tracks, "video-1", "missing", 2)).toThrow("not found");
+    expect(() => snapMediaTimelineClipStart(30, tracks, "video-1", "v1", 2, { gridSeconds: 0 })).toThrow("snap grid");
+  });
+});
 
 describe("AI media project planner", () => {
   test("creates an editable ElevenLabs-to-FFmpeg production workflow", () => {
