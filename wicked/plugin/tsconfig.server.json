@@ -5,10 +5,10 @@
     "moduleResolution": "Bundler",
     "paths": {
       "@opencode/plugin": [
-        "./../../upstream/opencode/packages/plugin/src/promise/index.ts"
+        "../../upstream/opencode/packages/plugin/src/promise/index.ts"
       ],
       "@opencode/schema/*": [
-        "./../../upstream/opencode/packages/schema/src/*.ts"
+        "../../upstream/opencode/packages/schema/src/*.ts"
       ],
       "effect": [
         "./node_modules/effect"
@@ -33,7 +33,8 @@
     "lib": [
       "ES2024",
       "DOM"
-    ]
+    ],
+    "baseUrl": "."
   },
   "include": [
     "server.ts",
