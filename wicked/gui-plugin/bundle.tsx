@@ -3,6 +3,7 @@ import { Command, Plugin, SettingsPage, Style } from "@opencode/plugin/gui";
 import { definition } from "./definition";
 import { ModelHubPage, ROLES } from "./renderer";
 import { MODEL_HUB_CSS } from "./style";
+import { operatorMain } from "./operator-main";
 
 const setup: Plugin.Setup<typeof definition> = (ctx) => {
   ctx.add(Style, MODEL_HUB_CSS);
@@ -29,4 +30,4 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
   }));
 };
 
-export default Plugin.define({ ...definition, setup });
+export default Plugin.define({ ...definition, setup, main: operatorMain });
