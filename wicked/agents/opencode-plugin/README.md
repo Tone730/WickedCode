@@ -23,7 +23,7 @@ The GUI sends primary/fallback preferences to the server plugin through the auth
 
 ## Existing upstream desktop surface
 
-The pinned OpenCode desktop already contains a native Settings → Roles page (`packages/app/src/settings/roles/roles.tsx`) that lets users select a model for built-in and configured subagents, and stores those selections through the server config API. Wicked Code's assignment layer extends that model with explicit role presets, primary/fallback choices, readiness diagnostics, and per-role generation settings. The native page does not by itself expose Wicked's full assignment/fallback model, so this plugin bootstrap remains a separate integration seam until the Wicked desktop UI is wired.
+The pinned OpenCode desktop already contains a native Settings → Roles page (`packages/app/src/settings/roles/roles.tsx`) that lets users select a model for built-in and configured subagents, and stores those selections through the server config API. Wicked Code's assignment layer extends that model with explicit role presets, primary/fallback choices, readiness diagnostics, and per-role generation settings. The Wicked GUI plugin now contributes a separate Model Hub Settings page with primary/fallback assignment controls. Its RPC bridge persists preferences in the server plugin namespace and feeds the routing hooks. This source is bundled and validated in CI, but still must be installed into a running Wicked Code desktop build for end-to-end verification.
 
 ## Hook behavior
 
