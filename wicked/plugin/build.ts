@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
 const outdir = join(root, "dist");
-const guiEntry = join(root, "../gui-plugin/bundle.ts");
+const guiEntry = join(root, "../gui-plugin/bundle.tsx");
 
 const server = await Bun.build({
   entrypoints: [join(root, "server.ts")],
