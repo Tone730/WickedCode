@@ -31,7 +31,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
 
   const refreshFiles = async () => {
     try {
-      setFiles(await operator.listWorkspaceFiles({ path: "." }, { signal: ctx.signal }));
+      setFiles([...(await operator.listWorkspaceFiles({ path: "." }, { signal: ctx.signal }))]);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not list workspace files.");
     }
@@ -42,7 +42,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     setError("");
     try {
       const result = await operator.attachFiles({ signal: ctx.signal });
-      setAttachments((current) => [...current, ...result]);
+      setAttachments((current) => [...current, ...result.map((file) => ({ ...file, warnings: [...file.warnings] }))]);
       await refreshFiles();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not attach files.");
