@@ -191,7 +191,7 @@ export async function resolveHuggingFaceArtifact(
       expectedBytes: candidate.sizeBytes,
       sha256: candidate.sha256,
       license: candidate.license,
-      allowedHosts: [parsed.hostname.toLowerCase()],
+      allowedHosts: [...HUB_HOSTS],
     },
   };
 }
