@@ -131,8 +131,14 @@ export function evaluateCommand(request: CommandRequest): CommandDecision {
 
   if (PACKAGE_MANAGERS.has(executable)) {
     const subcommand = request.args[0]?.toLowerCase() ?? "";
-    if (["exec", "x", "dlx", "create", "link", "publish", "login", "logout", "config", "-e", "--eval", "-c", "--command"].includes(subcommand)) {
-      return blocked("Package-manager command can execute unreviewed code or alter global credentials/configuration.");
+    if (["login", "logout", "config", "-e", "--eval", "-c", "--command"].includes(subcommand)) {
+      return blocked("Package-manager credential and configuration commands are not available through Wicked Operator.");
+    }
+    if (["exec", "x", "dlx", "create", "link", "publish"].includes(subcommand)) {
+      if (request.policyMode === "flexible") {
+        return approved("build", "Developer mode: package execution, project scaffolding, linking, and publishing require explicit native approval.");
+      }
+      return blocked("This package-manager operation is available in Developer mode and still requires explicit approval.");
     }
     if (SAFE_INSPECT_ARGS.has(subcommand)) return { allowed: true, risk: "read", approval: "none", reason: "Version/help inspection is read-only." };
     return approved("build", "Package manager scripts and installs require explicit approval.");
@@ -141,7 +147,19 @@ export function evaluateCommand(request: CommandRequest): CommandDecision {
   if (["node", "python", "python3"].includes(executable)) {
     const subcommand = request.args[0]?.toLowerCase() ?? "";
     if (SAFE_INSPECT_ARGS.has(subcommand)) return { allowed: true, risk: "read", approval: "none", reason: "Version/help inspection is read-only." };
-    return blocked("Direct script interpreters and inline code are disabled; use a reviewed project build or test command.");
+    if (request.policyMode === "flexible") {
+      const inlineExecutionFlags = new Set(["-e", "--eval", "-p", "--print", "-c", "--command", "-"]);
+      if (inlineExecutionFlags.has(subcommand)) {
+        return blocked("Inline or stdin-based interpreter execution is not accepted; run a project script file or module instead.");
+      }
+      if (subcommand === "-m" && request.args[1]) {
+        return approved("build", "Developer mode: running a language module requires explicit native approval.");
+      }
+      if (subcommand && !subcommand.startsWith("-")) {
+        return approved("build", "Developer mode: running a project script requires explicit native approval.");
+      }
+    }
+    return blocked("Direct script interpreters require Developer mode; inline code and stdin execution remain unavailable.");
   }
 
   if (NETWORK_COMMANDS.has(executable)) return approved("network", "DNS, OSINT, ISP, and other network diagnostics require explicit approval and an authorized target.");
