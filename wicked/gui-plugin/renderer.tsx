@@ -826,7 +826,7 @@ export function ModelHubPage(props: {
             </li>}</For></ol>
             <section class="wicked-media-timeline-editor" aria-label="Editable multitrack timeline">
               <div class="wicked-media-output-heading"><strong>Multitrack editor</strong><span>{mediaTimelinePreview().timeline?.tracks.reduce((count, track) => count + track.clips.length, 0) ?? "Review required"}</span></div>
-              <p class="wicked-media-notice">Arrange clip timing and source paths across independent video, audio, and caption tracks. This is an editable timeline plan; preview playback and rendering are not wired yet.</p>
+              <p class="wicked-media-notice">Arrange clip timing and source paths across independent video, audio, and caption tracks. This is an editable timeline plan; full-length SRT tracks can be muxed as selectable MP4 subtitles. Preview playback is not wired yet.</p>
               <div class="wicked-media-options">
                 <button type="button" onClick={() => addMediaTrack("video")}>+ Video track</button>
                 <button type="button" onClick={() => addMediaTrack("audio")}>+ Audio track</button>
