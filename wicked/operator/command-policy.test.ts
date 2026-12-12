@@ -28,10 +28,21 @@ describe("operator command policy", () => {
     expect(evaluateCommand({ ...base, executable: "git", args: ["reset", "--hard"] })).toMatchObject({ allowed: false, approval: "blocked" });
     expect(evaluateCommand({ ...base, executable: "npm", args: ["--token", "secret"] })).toMatchObject({ allowed: false, approval: "blocked" });
     expect(evaluateCommand({ ...base, executable: "python", args: ["-c", "import os"] })).toMatchObject({ allowed: false, approval: "blocked" });
+    expect(evaluateCommand({ ...base, executable: "cp", args: ["source", "outside"] })).toMatchObject({ allowed: false, approval: "blocked" });
+    expect(evaluateCommand({ ...base, executable: "mkdir", args: ["C:/outside"] })).toMatchObject({ allowed: false, approval: "blocked" });
+  });
+
+  test("blocks destructive Git operations and requires approval for repository mutations", () => {
+    expect(evaluateCommand({ ...base, executable: "git", args: ["branch", "-D", "main"] })).toMatchObject({ allowed: false, approval: "blocked" });
+    expect(evaluateCommand({ ...base, executable: "git", args: ["commit", "--amend"] })).toMatchObject({ allowed: false, approval: "blocked" });
+    expect(evaluateCommand({ ...base, executable: "git", args: ["stash", "clear"] })).toMatchObject({ allowed: false, approval: "blocked" });
+    expect(evaluateCommand({ ...base, executable: "git", args: ["branch", "feature/new"] })).toMatchObject({ allowed: true, risk: "write", approval: "per-command" });
+    expect(evaluateCommand({ ...base, executable: "git", args: ["remote", "add", "origin", "https://example.com/repo.git"] })).toMatchObject({ allowed: true, risk: "write", approval: "per-command" });
   });
 
   test("requires approval for remote publishing and deployment", () => {
     expect(evaluateCommand({ ...base, executable: "git", args: ["push", "origin", "main"] })).toMatchObject({ allowed: true, risk: "network", approval: "per-command" });
+    expect(evaluateCommand({ ...base, executable: "git", args: ["fetch", "origin"] })).toMatchObject({ allowed: true, risk: "network", approval: "per-command" });
   });
 
   test("rejects arbitrary executable paths even when their basename is allowed", () => {
