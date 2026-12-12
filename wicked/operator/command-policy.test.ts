@@ -8,9 +8,10 @@ describe("operator command policy", () => {
     expect(evaluateCommand({ ...base, executable: "git", args: ["status"] })).toMatchObject({ allowed: true, risk: "read", approval: "none" });
   });
 
-  test("requires approval for build and file mutations", () => {
+  test("requires approval for build, git writes, and file mutations", () => {
     expect(evaluateCommand({ ...base, executable: "bun", args: ["test"] })).toMatchObject({ allowed: true, risk: "build", approval: "per-command" });
     expect(evaluateCommand({ ...base, executable: "mkdir", args: ["new-folder"] })).toMatchObject({ allowed: true, risk: "write", approval: "per-command" });
+    expect(evaluateCommand({ ...base, executable: "git", args: ["add", "."] })).toMatchObject({ allowed: true, risk: "write", approval: "per-command" });
   });
 
   test("blocks shell wrappers, privileged tools, and unknown executables", () => {
@@ -19,10 +20,14 @@ describe("operator command policy", () => {
     }
   });
 
-  test("blocks traversal, credentials on argv, and destructive commands", () => {
+  test("blocks inline code, arbitrary package executors, traversal, credentials, and destructive commands", () => {
+    for (const args of [["-e", "process.exit()"], ["x", "some-package"]]) {
+      expect(evaluateCommand({ ...base, executable: "bun", args })).toMatchObject({ allowed: false, approval: "blocked" });
+    }
     expect(evaluateCommand({ ...base, executable: "git", args: ["status", "../outside"] })).toMatchObject({ allowed: false, approval: "blocked" });
     expect(evaluateCommand({ ...base, executable: "git", args: ["reset", "--hard"] })).toMatchObject({ allowed: false, approval: "blocked" });
     expect(evaluateCommand({ ...base, executable: "npm", args: ["--token", "secret"] })).toMatchObject({ allowed: false, approval: "blocked" });
+    expect(evaluateCommand({ ...base, executable: "python", args: ["-c", "import os"] })).toMatchObject({ allowed: false, approval: "blocked" });
   });
 
   test("requires approval for remote publishing and deployment", () => {
@@ -30,6 +35,6 @@ describe("operator command policy", () => {
   });
 
   test("blocks working outside the chosen project", () => {
-    expect(evaluateCommand({ ...base, cwd: "C:/Users/Public" , executable: "git", args: ["status"] })).toMatchObject({ allowed: false, approval: "blocked" });
+    expect(evaluateCommand({ ...base, cwd: "C:/Users/Public", executable: "git", args: ["status"] })).toMatchObject({ allowed: false, approval: "blocked" });
   });
 });
