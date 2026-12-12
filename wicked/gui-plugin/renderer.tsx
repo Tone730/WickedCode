@@ -1,6 +1,6 @@
 import { createMemo, createSignal, For, onCleanup, onMount, Show, type Component } from "solid-js";
 import { Schema } from "effect";
-import { Command, SettingsPage, Store, Style, type Plugin } from "@opencode/plugin/gui";
+import { Command, Plugin, SettingsPage, Store, Style } from "@opencode/plugin/gui";
 import { MODEL_HUB_CSS } from "./style";
 import { readProviderModels, type ModelOption } from "./inventory";
 import { AgentRouterRpc } from "./rpc-contract";
