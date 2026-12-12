@@ -3,7 +3,6 @@ import { access, copyFile, mkdir, realpath, readdir, stat } from "node:fs/promis
 import { constants } from "node:fs";
 import { delimiter, basename, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { randomUUID } from "node:crypto";
-import { dialog } from "electron";
 import { Schema } from "effect";
 import type { Plugin } from "@opencode/plugin/gui";
 import { OperatorIpc } from "./operator-ipc";
@@ -110,7 +109,8 @@ async function runProcess(executable: string, args: string[], cwd: string, signa
   });
 }
 
-export const operatorMain: Plugin.MainSetup = async (ctx) => {\n  const { dialog } = await import("electron");
+export const operatorMain: Plugin.MainSetup = async (ctx) => {
+  const { dialog } = await import("electron");
   const workspace = ctx.storage.store("operator-workspace", { schema: WorkspaceState, initial: "" });
   const audit = ctx.storage.store("operator-audit", { schema: AuditState, initial: [] });
   const state = () => ({ workspaceRoot: workspace.value, active: Boolean(workspace.value) });
