@@ -61,6 +61,15 @@ jobs:
           bun run ../../wicked/plugin/build.ts
           test -s ../../wicked/plugin/dist/server.js
           test -s ../../wicked/plugin/dist/gui-experimental.js
+      - name: Stage Wicked Code plugin into the OpenCode workspace
+        shell: bash
+        run: |
+          bun run wicked/plugin/stage.ts
+          cd upstream/opencode
+          bun install --no-save
+          bun -e 'console.log(import.meta.resolve("wicked-code"))'
+          test -s packages/plugins/wicked-code/dist/server.js
+          test -s packages/plugins/wicked-code/dist/gui-experimental.js
       - name: Upload installable Wicked Code plugin package
         uses: actions/upload-artifact@v4
         with:
