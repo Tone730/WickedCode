@@ -29,9 +29,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function mediaKind(classType: string): ComfyUiWorkflowOutput["mediaKind"] {
   const name = classType.toLowerCase();
-  if (/animated|gif|webp|video|videocombine|combinevideo/.test(name)) return "animated";
-  if (/image|save|preview|picture/.test(name)) return "image";
+  if (/animated|gif|webp/.test(name)) return "animated";
   if (/video|videocombine|combinevideo/.test(name)) return "video";
+  if (/image|save|preview|picture/.test(name)) return "image";
   return "unknown";
 }
 
@@ -81,16 +81,6 @@ export function inspectComfyUiWorkflow(
     nodeIds.add(nodeId);
     nodes.set(nodeId, { classType: rawNode.class_type, inputs });
     classTypes.push(rawNode.class_type);
-  }
-
-  const referencedNodes = new Set<string>();
-  for (const node of nodes.values()) {
-    for (const value of Object.values(node.inputs)) {
-      if (Array.isArray(value) && value.length === 2 && typeof value[0] === "string" &&
-          nodeIds.has(value[0]) && Number.isInteger(value[1]) && (value[1] as number) >= 0) {
-        referencedNodes.add(value[0]);
-      }
-    }
   }
 
   const outputs: ComfyUiWorkflowOutput[] = [];
