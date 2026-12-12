@@ -184,7 +184,7 @@ export function createMediaTimelineRenderPlan(
   const audioClips = timeline.tracks.flatMap((track) => track.kind === "audio" ? track.clips : []);
   if (videoClips.length === 0) throw new Error("Add at least one video clip before rendering the timeline.");
   const args = ["-hide_banner", "-n", "-f", "lavfi", "-t", String(durationSeconds), "-i", "color=c=black:s=1080x1920:r=30"];
-  const inputs: Array<{ kind: "video" | "audio"; clip: MediaTimelineClip; index: number }> = [];
+  const inputs: Array<{ kind: "video" | "audio" | "caption"; clip: MediaTimelineClip; index: number }> = [];
   for (const track of timeline.tracks) {
     if (track.kind === "caption") {
       for (const clip of track.clips) {
