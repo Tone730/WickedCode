@@ -1,6 +1,7 @@
 import { createSignal, For, Show, type Component } from "solid-js";
 import type { Plugin } from "@opencode/plugin/gui";
 import { OperatorIpc } from "./operator-ipc";
+import { AgentRouterRpc } from "./rpc-contract";
 import type { definition } from "./definition";
 
 type Context = Parameters<Plugin.Setup<typeof definition>>[0];
@@ -8,6 +9,10 @@ type Context = Parameters<Plugin.Setup<typeof definition>>[0];
 export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const ctx = props.ctx;
   const operator = ctx.main(OperatorIpc);
+  const router = () => ctx.client.rpc(AgentRouterRpc) as unknown as {
+    getRobloxStudioMcp(input: Record<string, never>): Promise<{ enabled: boolean }>;
+    setRobloxStudioMcp(input: { enabled: boolean }, options?: { signal?: AbortSignal }): Promise<{ enabled: boolean; message: string }>;
+  };
   const SettingsSection = ctx.ui.SettingsSection;
   const Button = ctx.ui.Button;
   const [workspace, setWorkspace] = createSignal(operator.state()?.workspaceRoot ?? "");
@@ -19,6 +24,27 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [busy, setBusy] = createSignal(false);
   const [output, setOutput] = createSignal("");
   const [error, setError] = createSignal("");
+  const [robloxMcpEnabled, setRobloxMcpEnabled] = createSignal(false);
+  const [robloxMcpMessage, setRobloxMcpMessage] = createSignal("");
+
+  onMount(() => { void refreshRobloxMcp(); });
+
+  const refreshRobloxMcp = async () => {
+    try { setRobloxMcpEnabled((await router().getRobloxStudioMcp({})).enabled); }
+    catch (cause) { setRobloxMcpMessage(cause instanceof Error ? cause.message : "Could not read Roblox Studio MCP state."); }
+  };
+
+  const toggleRobloxMcp = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const result = await router().setRobloxStudioMcp({ enabled: !robloxMcpEnabled() }, { signal: ctx.signal });
+      setRobloxMcpEnabled(result.enabled);
+      setRobloxMcpMessage(result.message);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not update Roblox Studio MCP connection.");
+    } finally { setBusy(false); }
+  };
 
   const chooseWorkspace = async () => {
     setError("");
@@ -96,6 +122,12 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
         <ctx.ui.Button variant="neutral" disabled={!workspace()} onClick={() => void refreshFiles()}>Refresh files</ctx.ui.Button>
         <ctx.ui.Button variant="neutral" busy={busy()} disabled={!workspace()} onClick={() => void attach()}>Attach files</ctx.ui.Button>
       </div>
+      <div class="wicked-operator-roblox">
+        <div><strong>Roblox Studio MCP</strong><p>Connect Wicked Code to your local Roblox Studio session for Luau editing, asset workflows, and private-place playtesting.</p></div>
+        <Button variant="neutral" busy={busy()} onClick={() => void toggleRobloxMcp()}>{robloxMcpEnabled() ? "Disconnect Studio" : "Connect Studio"}</Button>
+      </div>
+      <Show when={robloxMcpMessage()}><p class="wicked-operator-note">{robloxMcpMessage()}</p></Show>
+      <p class="wicked-operator-note">Before connecting, enable Assistant → Manage MCP Servers → Enable Studio as MCP server in Roblox Studio. Studio MCP can access places you can open; Roblox Studio's per-game permissions control Open Cloud actions.</p>
       <Show when={files().length > 0}>
         <div class="wicked-operator-files"><For each={files()}>{(file) => <span>{file}</span>}</For></div>
       </Show>
