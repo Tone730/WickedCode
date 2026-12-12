@@ -56,7 +56,26 @@ describe("operator command policy", () => {
     expect(evaluateCommand({ ...base, executable: "cat", args: ["C:/work/game/src/main.ts"] })).toMatchObject({ allowed: true });
   });
 
-  test("blocks working outside the chosen project", () => {
+  test("blocks working outside the chosen project by default", () => {
     expect(evaluateCommand({ ...base, cwd: "C:/Users/Public", executable: "git", args: ["status"] })).toMatchObject({ allowed: false, approval: "blocked" });
+  });
+
+  test("allows explicitly requested unrestricted filesystem scope without removing command safeguards", () => {
+    expect(evaluateCommand({
+      ...base, cwd: "C:/Users/Public", workspaceScope: "unrestricted",
+      executable: "cat", args: ["C:/Users/Public/notes.txt"],
+    })).toMatchObject({ allowed: true, risk: "read", approval: "none" });
+    expect(evaluateCommand({
+      ...base, cwd: "C:/Users/Public", workspaceScope: "unrestricted",
+      executable: "git", args: ["status", "../other-project"],
+    })).toMatchObject({ allowed: true, risk: "read", approval: "none" });
+    expect(evaluateCommand({
+      ...base, cwd: "C:/Users/Public", workspaceScope: "unrestricted",
+      executable: "powershell.exe", args: ["--help"],
+    })).toMatchObject({ allowed: false, approval: "blocked" });
+    expect(evaluateCommand({
+      ...base, cwd: "C:/Users/Public", workspaceScope: "unrestricted",
+      executable: "rm", args: ["-rf", "C:/Users/Public"],
+    })).toMatchObject({ allowed: false, approval: "blocked" });
   });
 });
