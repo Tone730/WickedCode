@@ -45,6 +45,8 @@ The application must detect available hardware and recommend settings rather tha
 - `wicked/runtime/model-catalog.ts` — source-neutral local model-family catalog for coding, reasoning, and general tasks.
 - `wicked/runtime/recommendations.ts` — combines the hardware planner, model catalog, and artifact metadata to assess local model readiness.
 - `wicked/runtime/recommendations.test.ts` — tests unknown-by-default recommendations and concrete artifact assessment.
+- `wicked/runtime/discovery.ts` — discovers installed Ollama and LM Studio models through fixed loopback API endpoints; normalizes model IDs, file sizes, quantization, context metadata, and loaded state.
+- `wicked/runtime/discovery.test.ts` — covers both response formats, malformed entries, offline servers, and loopback-only endpoint selection.
 - `wicked/runtime/README.md` — runtime planner assumptions and next integration steps.
 
 These files are a product overlay beside the pinned upstream submodule; they are not yet wired into the OpenCode app build.
@@ -68,7 +70,8 @@ The exact layout will follow the upstream OpenCode revision selected for the ini
 - [ ] Add model-provider interfaces and local runtime discovery.
 - [ ] Add hardware detection and AMD/NVIDIA backend selection.
 - [x] Add a source-neutral model-family catalog and hardware-aware memory assessment (not yet wired into the UI or download flow).
-- [ ] Add model installation workflow and per-agent model assignment.
+- [x] Add read-only local model discovery for Ollama and LM Studio.
+- [ ] Add model installation/download workflow, persistent download state, and per-agent model assignment.
 - [ ] Add approval-aware orchestration and project memory.
 - [ ] Add Windows build, smoke tests, and release workflow.
 
