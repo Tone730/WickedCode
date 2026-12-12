@@ -42,6 +42,7 @@ type GameModelCandidate = {
   notes: string[];
   modelCardUrl: string;
 };
+type ToolStatus = { id: string; name: string; category: string; status: "available" | "missing" | "manual"; detectedCommand?: string; note: string };
 type McpResult = { enabled: boolean; message?: string };
 type UnrealMcpResult = { enabled: boolean; port: number; message?: string };
 
@@ -69,6 +70,7 @@ export function ModelHubPage(props: {
   const operator = ctx.main(OperatorIpc);
   const getRouter = () => ctx.client.rpc(AgentRouterRpc) as unknown as {
     getAssignments(input: Record<string, never>): Promise<{ assignments: Record<string, Assignment> }>;
+    detectDeveloperTools(input: Record<string, never>): Promise<{ tools: ToolStatus[] }>;
     setAssignments(input: { assignments: Record<string, Assignment> }): Promise<{ saved: boolean }>;
     getLocalModels(input: { llamacppPort?: number }): Promise<{ runtimes: LocalRuntime[] }>;
     connectLlamaCppProvider(input: { port: number; modelId: string; contextLength: number }): Promise<{ providerId: string; modelId: string; toolsSupported: boolean }>;
@@ -89,6 +91,9 @@ export function ModelHubPage(props: {
     };
   };
   const [models, setModels] = createSignal<ModelOption[]>([]);
+  const [toolStatuses, setToolStatuses] = createSignal<ToolStatus[]>([]);
+  const [toolScanBusy, setToolScanBusy] = createSignal(false);
+  const [toolScanMessage, setToolScanMessage] = createSignal("");
   const [localRuntimes, setLocalRuntimes] = createSignal<LocalRuntime[]>([]);
   const [installedModels, setInstalledModels] = createSignal<InstalledModel[]>([]);
   const [selectedGguf, setSelectedGguf] = createSignal("");
@@ -142,6 +147,7 @@ export function ModelHubPage(props: {
       activeModelDownload?.abort();
     });
     void refresh();
+    void refreshDeveloperTools();
     void refreshLocalRuntimes();
     void refreshInstalledModels();
     void refreshLlamaServerState();
@@ -262,6 +268,24 @@ export function ModelHubPage(props: {
   };
 
   const cancelModelDownload = () => activeModelDownload?.abort();
+
+  const refreshDeveloperTools = async () => {
+    setToolScanBusy(true);
+    setToolScanMessage("");
+    try {
+      const result = await getRouter().detectDeveloperTools({});
+      setToolStatuses(result.tools);
+      const available = result.tools.filter((tool) => tool.status === "available").length;
+      const manual = result.tools.filter((tool) => tool.status === "manual").length;
+      setToolScanMessage(`Found ${available} command-line tools. ${manual} libraries or GUI apps need manual verification.`);
+    } catch (cause) {
+      setToolScanMessage(cause instanceof Error ? cause.message : "Could not inspect local developer tools.");
+    } finally {
+      setToolScanBusy(false);
+    }
+  };
+
+  const toolStatus = (id: string) => toolStatuses().find((item) => item.id === id);
 
   const refreshLocalRuntimes = async (llamacppPort?: number) => {
     setLocalLoading(true);
@@ -622,20 +646,28 @@ export function ModelHubPage(props: {
           )}</For>
         </div>
       </ctx.ui.SettingsSection>
-      <ctx.ui.SettingsSection title="Developer tools and integrations" footer="Catalog entries are recommendations, not proof of installation. Use the install guidance to add tools to the selected environment. Network diagnostics and OSINT tools must be used only in passive mode or against systems you own or are authorized to assess.">
+      <ctx.ui.SettingsSection title="Developer tools and integrations" footer="Detection checks executable names on PATH only. It does not execute tools, install software, or prove version/runtime compatibility. Libraries and GUI applications require manual verification. Network diagnostics and OSINT tools must be used only passively or against systems you own or are authorized to assess.">
+        <div class="wicked-hub-tool-actions">
+          <ctx.ui.Button variant="secondary" busy={toolScanBusy()} onClick={() => void refreshDeveloperTools()}>Scan installed tools</ctx.ui.Button>
+          <Show when={toolScanMessage()}><span>{toolScanMessage()}</span></Show>
+        </div>
         <div class="wicked-hub-tool-catalog">
-          <For each={DEVELOPER_TOOL_CATALOG}>{(tool) => (
-            <details class="wicked-hub-tool-card">
-              <summary>
-                <strong>{tool.name}</strong>
-                <span>{tool.category} · {tool.kind}</span>
-              </summary>
-              <p>{tool.purpose}</p>
-              <p><strong>Command:</strong> {tool.command ?? "Library / application / workflow"}</p>
-              <p><strong>Usage:</strong> {tool.safeUse}</p>
-              <p><strong>Setup:</strong> {tool.installHint}</p>
-            </details>
-          )}</For>
+          <For each={DEVELOPER_TOOL_CATALOG}>{(tool) => {
+            const status = () => toolStatus(tool.id);
+            return (
+              <details class="wicked-hub-tool-card">
+                <summary>
+                  <strong>{tool.name}</strong>
+                  <span>{tool.category} · {status()?.status ?? "not scanned"}</span>
+                </summary>
+                <p>{tool.purpose}</p>
+                <p><strong>Command:</strong> {tool.command ?? "Library / application / workflow"}</p>
+                <p><strong>Detection:</strong> {status()?.note ?? "Run a scan to check PATH."}</p>
+                <p><strong>Usage:</strong> {tool.safeUse}</p>
+                <p><strong>Setup:</strong> {tool.installHint}</p>
+              </details>
+            );
+          }}</For>
         </div>
       </ctx.ui.SettingsSection>
       <ctx.ui.SettingsSection title="Agent model assignments" footer="Assignments are persisted by the server plugin. OpenCode's current model-resolve hook only switches within the active provider, so cross-provider assignments are saved but will not route yet. Capability support is not inferred, and tool permissions remain unchanged.">
