@@ -32,6 +32,8 @@ import { detectDeveloperTools } from "../../runtime/tool-detection";
 import { createDeveloperToolSetupPlan } from "../../runtime/tool-setup-plan";
 import { createClipBatchPlan, createGifPlan, createShortFormPlan } from "../../runtime/media-pipeline";
 import { createMediaProjectPlan, createMediaTimeline, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, parseMediaQualityReport } from "../../runtime/media-project";
+import { createComfyUiClient } from "../../runtime/comfyui";
+import { parseComfyUiHistory, parseComfyUiQueue } from "../../runtime/comfyui-jobs";
 
 const STORAGE_KEY = "agent-model-assignments";
 const ROBLOX_MCP_STORAGE_KEY = "roblox-studio-mcp-enabled";
@@ -467,6 +469,27 @@ export default definePlugin({
         serverUrl: ELEVENLABS_MCP_SERVER_URL,
       }),
       setElevenLabsMcp: async (input: unknown) => configureElevenLabsMcp((input as { enabled: boolean }).enabled),
+      getComfyUiStatus: async () => {
+        try {
+          const client = createComfyUiClient();
+          const [queuePayload, historyPayload] = await Promise.all([client.getQueue(), client.getRecentHistory(12)]);
+          const queue = parseComfyUiQueue(queuePayload);
+          const history = parseComfyUiHistory(historyPayload);
+          const seen = new Set<string>();
+          const jobs = [...queue.running, ...queue.pending, ...history.jobs].filter((job) => {
+            if (seen.has(job.promptId)) return false;
+            seen.add(job.promptId);
+            return true;
+          }).slice(0, 20).map((job) => ({
+            promptId: job.promptId,
+            state: job.state,
+            outputs: job.outputs.slice(0, 12).map((asset) => ({ filename: asset.filename, mediaKind: asset.mediaKind, viewPath: asset.viewPath })),
+          }));
+          return { available: true, message: "Connected to local ComfyUI.", running: queue.running.length, pending: queue.pending.length, jobs };
+        } catch {
+          return { available: false, message: "ComfyUI is not reachable at http://127.0.0.1:8188. Start ComfyUI locally and refresh.", running: 0, pending: 0, jobs: [] };
+        }
+      },
       getUnrealMcp: async () => {
         const saved = await ctx.storage.get(UNREAL_MCP_STORAGE_KEY) as { enabled?: boolean; port?: number } | undefined;
         return { enabled: saved?.enabled === true, port: saved?.port ?? 8000 };
