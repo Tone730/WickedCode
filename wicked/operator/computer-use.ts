@@ -1,0 +1,103 @@
+export type DesktopScope = "screen-read" | "accessibility-read" | "input-control" | "external-actions";
+export type DesktopAction =
+  | { kind: "screenshot" }
+  | { kind: "accessibility-tree" }
+  | { kind: "click"; x: number; y: number; button?: "left" | "right" | "middle" }
+  | { kind: "type-text"; text: string }
+  | { kind: "press-keys"; keys: string[] }
+  | { kind: "scroll"; x: number; y: number; deltaX: number; deltaY: number }
+  | { kind: "open-url"; url: string }
+  | { kind: "launch-app"; appId: string }
+  | { kind: "emergency-stop" };
+
+export interface ComputerUseHost {
+  captureScreen(): Promise<unknown>;
+  accessibilityTree(): Promise<unknown>;
+  perform(action: Exclude<DesktopAction, { kind: "screenshot" | "accessibility-tree" | "emergency-stop" }>): Promise<unknown>;
+  stop(): Promise<void>;
+}
+
+export interface DesktopPermissionBroker {
+  request(scope: DesktopScope, reason: string): Promise<boolean>;
+  confirmExternalAction(action: DesktopAction): Promise<boolean>;
+}
+
+export type ComputerUseResult =
+  | { status: "completed"; result?: unknown }
+  | { status: "denied"; reason: string }
+  | { status: "stopped" }
+  | { status: "unavailable"; reason: string };
+
+const EXTERNAL_ACTIONS = new Set(["open-url", "launch-app"]);
+
+/**
+ * Safety/controller layer for a future OS accessibility adapter. It intentionally does not
+ * implement global input itself; the host must provide an OS-supported, permissioned adapter.
+ */
+export function createComputerUseController(host: ComputerUseHost, permissions: DesktopPermissionBroker) {
+  let active = false;
+  let screenRead = false;
+  let accessibilityRead = false;
+  let inputControl = false;
+  let externalActions = false;
+
+  return {
+    get state() {
+      return { active, screenRead, accessibilityRead, inputControl, externalActions };
+    },
+
+    async start(): Promise<ComputerUseResult> {
+      screenRead = await permissions.request("screen-read", "Allow Wicked Code to capture the desktop when you request it.");
+      if (!screenRead) return { status: "denied", reason: "Screen capture permission was not granted." };
+      accessibilityRead = await permissions.request("accessibility-read", "Allow Wicked Code to inspect accessible window and control labels.");
+      inputControl = await permissions.request("input-control", "Allow Wicked Code to click, type, and control applications.");
+      externalActions = await permissions.request("external-actions", "Allow Wicked Code to open applications and URLs.");
+      active = true;
+      return { status: "completed" };
+    },
+
+    async execute(action: DesktopAction): Promise<ComputerUseResult> {
+      if (action.kind === "emergency-stop") {
+        await host.stop();
+        active = false;
+        inputControl = false;
+        externalActions = false;
+        return { status: "stopped" };
+      }
+      if (!active) return { status: "unavailable", reason: "Start a user-authorized computer-use session first." };
+      if (action.kind === "screenshot") {
+        if (!screenRead) return { status: "denied", reason: "Screen capture permission is missing." };
+        return { status: "completed", result: await host.captureScreen() };
+      }
+      if (action.kind === "accessibility-tree") {
+        if (!accessibilityRead) return { status: "denied", reason: "Accessibility inspection permission is missing." };
+        return { status: "completed", result: await host.accessibilityTree() };
+      }
+      if (["click", "type-text", "press-keys", "scroll"].includes(action.kind) && !inputControl) {
+        return { status: "denied", reason: "Input-control permission is missing." };
+      }
+      if (EXTERNAL_ACTIONS.has(action.kind)) {
+        if (!externalActions) return { status: "denied", reason: "External application permission is missing." };
+        if (!await permissions.confirmExternalAction(action)) return { status: "denied", reason: "User declined the external action." };
+      }
+      if (action.kind === "open-url") {
+        try {
+          const url = new URL(action.url);
+          if (!["https:", "http:"].includes(url.protocol)) return { status: "denied", reason: "Only HTTP(S) URLs can be opened." };
+        } catch {
+          return { status: "denied", reason: "URL is invalid." };
+        }
+      }
+      return { status: "completed", result: await host.perform(action) };
+    },
+
+    async stop(): Promise<void> {
+      await host.stop();
+      active = false;
+      screenRead = false;
+      accessibilityRead = false;
+      inputControl = false;
+      externalActions = false;
+    },
+  };
+}
