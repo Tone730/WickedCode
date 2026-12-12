@@ -24,6 +24,14 @@ describe("developer tool catalog", () => {
     expect(findDeveloperTool("iperf3")?.safeUse).toBe("authorized-targets");
   });
 
+  test("includes expanded web, UI, DNS, ISP, OSINT, and media tooling", () => {
+    for (const id of ["cypress", "deno", "biome", "tailwindcss", "radix-ui", "imnodes", "egui", "doggo", "kdig", "dnsx", "theharvester", "sherlock", "tcpdump", "tshark", "wireshark", "darktable", "exiftool", "obs", "handbrake", "ascii-image-converter", "boxes"]) {
+      expect(findDeveloperTool(id)).toBeDefined();
+    }
+    expect(findDeveloperTool("sherlock")?.safeUse).toBe("passive");
+    expect(findDeveloperTool("tcpdump")?.safeUse).toBe("authorized-targets");
+  });
+
   test("returns no result for unknown IDs", () => {
     expect(findDeveloperTool("not-a-tool")).toBeUndefined();
   });
