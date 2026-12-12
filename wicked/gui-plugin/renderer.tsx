@@ -229,6 +229,7 @@ export function ModelHubPage(props: {
   ]);
   const [mediaTimelineMessage, setMediaTimelineMessage] = createSignal("");
   const [mediaPlayhead, setMediaPlayhead] = createSignal(0);
+  const [mediaPreviewPlaying, setMediaPreviewPlaying] = createSignal(false);
   const previewVideoElements: Record<string, HTMLVideoElement> = {};
   const previewAudioElements: Record<string, HTMLAudioElement> = {};
   const mediaPlayheadPreview = createMemo(() => {
@@ -244,12 +245,22 @@ export function ModelHubPage(props: {
     for (const clip of preview.audio) { const element = previewAudioElements[clip.clipId]; if (element) element.currentTime = clip.sourceTimeSeconds; }
   };
   const playMediaPreview = () => {
+    setMediaPreviewPlaying(true);
     for (const clip of mediaPlayheadPreview().video) { const element = previewVideoElements[clip.clipId]; if (element) void element.play().catch(() => {}); }
     for (const clip of mediaPlayheadPreview().audio) { const element = previewAudioElements[clip.clipId]; if (element) void element.play().catch(() => {}); }
   };
   const pauseMediaPreview = () => {
+    setMediaPreviewPlaying(false);
     for (const element of Object.values(previewVideoElements)) element.pause();
     for (const element of Object.values(previewAudioElements)) element.pause();
+  };
+  const updatePreviewPlayhead = (clip: { startSeconds: number; sourceOffsetSeconds: number }, sourceTime: number) => {
+    setMediaPlayhead(Math.min(Number(mediaDuration()), Math.max(0, clip.startSeconds + sourceTime - clip.sourceOffsetSeconds)));
+  };
+  const preparePreviewElement = (element: HTMLMediaElement, clip: { sourceTimeSeconds: number; gain?: number }) => {
+    element.currentTime = clip.sourceTimeSeconds;
+    if (element instanceof HTMLAudioElement && clip.gain !== undefined) element.volume = Math.min(1, clip.gain);
+    if (mediaPreviewPlaying()) void element.play().catch(() => {});
   };
   const [mediaRenderOutput, setMediaRenderOutput] = createSignal("exports/short-form/final.mp4");
   const mediaRenderPreview = createMemo(() => {
@@ -1305,8 +1316,8 @@ export function ModelHubPage(props: {
                 <label>Playhead <input aria-label="Timeline preview position" type="range" min="0" max={mediaDuration()} step="0.1" value={Math.min(Number(mediaDuration()), mediaPlayhead())} onInput={(event) => seekMediaPreview(event.currentTarget.value)} /></label>
                 <div class="wicked-media-options"><button type="button" onClick={playMediaPreview} disabled={mediaPlayheadPreview().video.length + mediaPlayheadPreview().audio.length === 0}>Play active clips together</button><button type="button" onClick={pauseMediaPreview}>Pause all</button><button type="button" onClick={() => seekMediaPreview("0")}>Return to start</button></div>
                 <Show when={mediaPlayheadPreview().video.length === 0 && mediaPlayheadPreview().audio.length === 0}><p class="wicked-media-notice">No browser-previewable clips at this position. Use absolute HTTP(S) media URLs; local filesystem paths are intentionally not exposed to the browser preview.</p></Show>
-                <For each={mediaPlayheadPreview().video}>{(clip) => <div class="wicked-media-preview-item"><strong>{clip.trackId} · {clip.clipId}</strong><video ref={(element) => { previewVideoElements[clip.clipId] = element; }} src={clip.source} controls preload="metadata" onLoadedMetadata={(event) => { event.currentTarget.currentTime = clip.sourceTimeSeconds; }} onTimeUpdate={(event) => setMediaPlayhead(Math.min(Number(mediaDuration()), Math.max(0, clip.startSeconds + event.currentTarget.currentTime - clip.sourceOffsetSeconds)))} /></div>}</For>
-                <For each={mediaPlayheadPreview().audio}>{(clip) => <div class="wicked-media-preview-item"><strong>{clip.trackId} · {clip.clipId}</strong><audio ref={(element) => { previewAudioElements[clip.clipId] = element; }} src={clip.source} controls preload="metadata" onLoadedMetadata={(event) => { event.currentTarget.currentTime = clip.sourceTimeSeconds; event.currentTarget.volume = Math.min(1, clip.gain ?? 1); }} /></div>}</For>
+                <For each={mediaPlayheadPreview().video}>{(clip) => <div class="wicked-media-preview-item"><strong>{clip.trackId} · {clip.clipId}</strong><video ref={(element) => { previewVideoElements[clip.clipId] = element; }} src={clip.source} controls preload="metadata" onLoadedMetadata={(event) => preparePreviewElement(event.currentTarget, clip)} onTimeUpdate={(event) => updatePreviewPlayhead(clip, event.currentTarget.currentTime)} /></div>}</For>
+                <For each={mediaPlayheadPreview().audio}>{(clip) => <div class="wicked-media-preview-item"><strong>{clip.trackId} · {clip.clipId}</strong><audio ref={(element) => { previewAudioElements[clip.clipId] = element; }} src={clip.source} controls preload="metadata" onLoadedMetadata={(event) => preparePreviewElement(event.currentTarget, clip)} onTimeUpdate={(event) => updatePreviewPlayhead(clip, event.currentTarget.currentTime)} /></div>}</For>
                 <p class="wicked-media-notice">Preview only: active video and audio clips are positioned to the same timeline playhead and can be started or paused together. Local paths require a future approved media-serving bridge. This does not render or publish.</p>
               </div>
               <For each={mediaTracks()}>{(track) => <div class="wicked-media-track">
