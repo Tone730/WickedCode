@@ -5,7 +5,7 @@ import { GAME_MCP_CATALOG } from "../runtime/game-mcp-catalog";
 import { DEVELOPER_TOOL_CATALOG } from "../runtime/tool-catalog";
 import { readProviderModels, type ModelOption } from "./inventory";
 import { AgentRouterRpc } from "./rpc-contract";
-import { createMediaProjectPlan, createMediaTimeline, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, snapMediaTimelineClipStart, moveMediaTimelineSelection, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, type MediaTimelineTrack, type MediaTrackKind } from "../runtime/media-project";
+import { createMediaProjectPlan, createMediaTimeline, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, rippleDeleteMediaTimelineClip, snapMediaTimelineClipStart, moveMediaTimelineSelection, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, type MediaTimelineTrack, type MediaTrackKind } from "../runtime/media-project";
 import { createAudioWaveformPlan } from "../runtime/media-pipeline";
 import { OperatorIpc } from "./operator-ipc";
 import { listComfyUiWorkflowEditableInputs, listComfyUiWorkflowModelInputs, updateComfyUiWorkflowInput, updateComfyUiWorkflowModelInput } from "../runtime/comfyui-workflow";
@@ -363,6 +363,13 @@ export function ModelHubPage(props: {
       setMediaTracks(splitMediaTimelineClip(Number(mediaDuration()), mediaTracks(), trackId, clipId, splitAt));
       setMediaTimelineMessage("Clip split at the selected timeline position; source timing and outer fades were preserved.");
     } catch (cause) { setMediaTimelineMessage(cause instanceof Error ? cause.message : "Unable to split this clip."); }
+  };
+  const rippleDeleteMediaClip = (trackId: string, clipId: string) => {
+    try {
+      setMediaTracks(rippleDeleteMediaTimelineClip(Number(mediaDuration()), mediaTracks(), trackId, clipId));
+      setMediaSelectedClipIds((ids) => ids.filter((id) => id !== clipId));
+      setMediaTimelineMessage("Clip removed and later clips shifted left across all tracks.");
+    } catch (cause) { setMediaTimelineMessage(cause instanceof Error ? cause.message : "Unable to ripple-delete this clip."); }
   };
   const updateMediaClip = (trackId: string, clipId: string, field: "source" | "startSeconds" | "sourceOffsetSeconds" | "durationSeconds" | "gain" | "fadeInSeconds" | "fadeOutSeconds" | "transitionInSeconds", value: string) => {
     setMediaTracks((tracks) => tracks.map((track) => track.id !== trackId ? track : {
@@ -1455,6 +1462,7 @@ export function ModelHubPage(props: {
                   <label>Split at timeline time (s)<input type="number" min={clip.startSeconds + 0.01} max={clip.startSeconds + clip.durationSeconds - 0.01} step="0.1" placeholder={String(clip.startSeconds + clip.durationSeconds / 2)} value={mediaSplitPosition()[clip.id] ?? ""} onInput={(event) => setMediaSplitPosition((positions) => ({ ...positions, [clip.id]: event.currentTarget.value }))} /></label>
                   <button type="button" onClick={() => splitMediaClip(track.id, clip.id)} disabled={track.kind === "caption" || clip.durationSeconds < 0.2}>Split clip</button>
                   <button type="button" onClick={() => removeMediaClip(track.id, clip.id)}>Remove clip</button>
+                  <button type="button" onClick={() => rippleDeleteMediaClip(track.id, clip.id)}>Ripple delete</button>
                 </div>}</For>
               </div>}</For>
               <Show when={mediaTimelinePreview().error}><p class="wicked-media-validation" role="alert">{mediaTimelinePreview().error}</p></Show>
