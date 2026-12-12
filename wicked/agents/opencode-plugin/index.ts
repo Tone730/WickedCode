@@ -680,7 +680,7 @@ export default definePlugin({
             return { content: "Wicked media timeline: " + (error instanceof Error ? error.message : "Could not validate the timeline.") };
           }
         },
-
+      });
       editor.add({
         name: "wicked_media_timeline_export_plan",
         description: "Compile a validated multitrack video/audio timeline into a local FFmpeg argv plan. Returns commands for review and separate approval; it does not execute, overwrite, upload, or publish.",
@@ -707,7 +707,6 @@ export default definePlugin({
             return { content: "Wicked media export planner: " + (error instanceof Error ? error.message : "Could not compile the render plan.") };
           }
         },
-      });
       });
     });
 
