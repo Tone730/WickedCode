@@ -38,7 +38,7 @@ describe("Model Hub agent assignment overview", () => {
   test("rejects invalid configuration before any live provider lookup", () => {
     let lookups = 0;
     const overview = buildAgentAssignmentOverview(
-      { coder: { primary: { provider: "not-a-provider", modelId: "x" } } } as unknown as AgentModelAssignments,
+      { coder: { primary: { provider: "bad provider", modelId: "x" } } } as unknown as AgentModelAssignments,
       () => { lookups++; return undefined; },
     );
     expect(overview.valid).toBe(false);
