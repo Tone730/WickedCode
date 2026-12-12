@@ -37,6 +37,8 @@ const UNREAL_MCP_STORAGE_KEY = "unreal-mcp-settings";
 const LLAMACPP_PORT_STORAGE_KEY = "llamacpp-provider-port";
 const LLAMACPP_PROVIDER_CONFIG_KEY = "llamacpp-provider-config";
 const LLAMACPP_PROVIDER_ID = "wicked-llamacpp";
+const OPERATOR_POLICY_MODE_KEY = "operator-policy-mode";
+type OperatorPolicyMode = "guarded" | "flexible";
 type RouterOptions = Pick<OpenCodeAgentRoutingConfig, "agentRoles">;
 
 type ModelDownloadProgressEvent = {
@@ -168,6 +170,17 @@ export default definePlugin({
     let publishProgress: (progress: OllamaPullProgress) => void = () => {};
     let publishModelDownloadProgress: (progress: ModelDownloadProgressEvent) => void = () => {};
     const registration = await ctx.rpc.register(AgentRouterRpc, {
+      getOperatorPolicyMode: async () => {
+        const stored = await ctx.storage.get(OPERATOR_POLICY_MODE_KEY);
+        const mode: OperatorPolicyMode = stored === "flexible" ? "flexible" : "guarded";
+        return { mode };
+      },
+      setOperatorPolicyMode: async (input: unknown) => {
+        const value = input as { mode?: unknown };
+        if (value?.mode !== "guarded" && value?.mode !== "flexible") throw new Error("Operator policy mode must be guarded or flexible.");
+        await ctx.storage.set(OPERATOR_POLICY_MODE_KEY, value.mode);
+        return { saved: true, mode: value.mode };
+      },
       getAssignments: async () => ({ assignments: assignmentState.read() }),
       detectDeveloperTools: async () => ({ tools: detectDeveloperTools() }),
       getDeveloperToolSetupPlan: async (input: unknown) => {
@@ -442,7 +455,7 @@ export default definePlugin({
     const operatorToolRegistration = await ctx.tool.transform((editor) => {
       editor.add({
         name: "wicked_operator",
-        description: "Run a reviewed command for Wicked Code. Provide an executable and argv array, never shell syntax. workspaceScope defaults to workspace; explicitly set it to unrestricted only when the user requests access outside the project folder. Unrestricted removes the project-root boundary for this invocation, not command-risk checks or OpenCode's native approvals. Builds, writes, installs, and network operations pass through OpenCode's normal nested bash permission checks. Shell wrappers, inline code, credential arguments, and destructive operations remain blocked.",
+        description: "Run reviewed commands using argv, never shell syntax. User-selectable guarded/flexible modes live in Wicked Model Hub. Flexible mode allows unlisted developer tools only with OpenCode native approval; hard blocks remain. Workspace scope is the default; unrestricted scope must be explicitly requested and still retains risk checks and native approvals. Shell wrappers, inline code, credentials in arguments, privileged system control, and destructive operations remain blocked.",
         input: Schema.Struct({
           executable: Schema.String,
           args: Schema.Array(Schema.String),
@@ -460,6 +473,7 @@ export default definePlugin({
             workspaceRoot: root,
             workspaceScope: input.workspaceScope ?? "workspace",
             purpose: input.purpose,
+            policyMode: (await ctx.storage.get(OPERATOR_POLICY_MODE_KEY)) === "flexible" ? "flexible" : "guarded",
           };
           const decision = evaluateCommand(request);
           if (!decision.allowed || decision.approval === "blocked") {
