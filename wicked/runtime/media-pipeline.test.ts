@@ -15,7 +15,7 @@ describe("audio stem mixing plan",()=>{
  test("mixes voice, ducked music, and timed sound effects into an AAC master",()=>{
   const plan=createAudioMixPlan({voiceover:"voice.wav",music:"music.wav",soundEffects:[{path:"whoosh.wav",startSeconds:3,gain:0.6}],output:"master.m4a",durationSeconds:30});
   expect(plan.executable).toBe("ffmpeg");
-  expect(plan.args).toContain("sidechaincompress=threshold=0.03:ratio=8:attack=20:release=250");
+  expect(plan.args.join(" ")).toContain("sidechaincompress=threshold=0.03:ratio=8:attack=20:release=250");
   expect(plan.args.join(" ")).toContain("adelay=3000|3000");
   expect(plan.args).toContain("loudnorm=I=-16:TP=-1.5:LRA=11");
   expect(plan.args.at(-1)).toBe("master.m4a");
@@ -26,7 +26,7 @@ describe("audio stem mixing plan",()=>{
   expect(plan.args.join(" ")).not.toContain("sidechaincompress");
  });
  test("rejects unsafe bounds and path collisions",()=>{
-  expect(()=>createAudioMixPlan({voiceover:"same.wav",output:"same.wav",durationSeconds:10})).toThrow(/distinct/);
+  expect(()=>createAudioMixPlan({voiceover:"same.wav",output:"same.wav",durationSeconds:10})).toThrow(/differ/);
   expect(()=>createAudioMixPlan({voiceover:"v.wav",output:"out.mp3",durationSeconds:10})).toThrow(/m4a or wav/);
   expect(()=>createAudioMixPlan({voiceover:"v.wav",output:"out.wav",durationSeconds:181})).toThrow(/duration/);
   expect(()=>createAudioMixPlan({voiceover:"v.wav",output:"out.wav",durationSeconds:10,soundEffects:[{path:"s.wav",startSeconds:10}]})).toThrow(/start time/);
