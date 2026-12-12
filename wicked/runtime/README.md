@@ -4,6 +4,7 @@ This directory contains Wicked Code-owned runtime planning and model-management 
 
 ## Current modules
 
+- `agent-observation-prompts.ts`: provider-neutral Observer/Reflector prompt builders and bounded output parsing. Conversation excerpts are explicitly marked as untrusted data; prompts preserve user assertions, decisions, blockers, and test outcomes. The host still owns model calls, cancellation, and persistence.
 - `agent-observations.ts`: Ollie-inspired observational-memory primitives for long-running sessions: validated observation records, priority-aware context budgeting, user-assertion preservation, background-buffer threshold planning, and safe historical-context formatting. Model execution and persistence remain host-injected; the helpers never call a model or silently discard user goals.
 
 - `comfyui.ts`: validates localhost/loopback ComfyUI origins and provides a timeout-bounded API client for system stats, node catalog, queue, and history. Workflow submission uses the documented `/prompt` payload and requires an explicit approval flag; redirects are rejected and requests stay on fixed local endpoints.
