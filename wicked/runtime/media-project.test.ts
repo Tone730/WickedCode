@@ -70,10 +70,11 @@ describe("editable media timeline", () => {
     expect(timeline.tracks).toHaveLength(2);
   });
 
-  test("rejects invalid timing, duplicate IDs, invalid gain, and excessive tracks", () => {
+  test("rejects invalid timing, duplicate IDs, invalid gain or fades, and excessive tracks", () => {
     expect(() => createMediaTimeline(20, [{ id: "v", kind: "video", clips: [{ id: "late", source: "v.mp4", startSeconds: 15, sourceOffsetSeconds: 0, durationSeconds: 10 }] }])).toThrow("timing or gain");
     expect(() => createMediaTimeline(20, [{ id: "a", kind: "audio", clips: [{ id: "same", source: "a.wav", startSeconds: 0, sourceOffsetSeconds: 0, durationSeconds: 5 }] }, { id: "b", kind: "audio", clips: [{ id: "same", source: "b.wav", startSeconds: 5, sourceOffsetSeconds: 0, durationSeconds: 5 }] }])).toThrow("Clip IDs must be unique");
     expect(() => createMediaTimeline(20, [{ id: "a", kind: "audio", clips: [{ id: "bad-gain", source: "a.wav", startSeconds: 0, sourceOffsetSeconds: 0, durationSeconds: 5, gain: 3 }] }])).toThrow("timing or gain");
+    expect(() => createMediaTimeline(20, [{ id: "a", kind: "audio", clips: [{ id: "bad-fade", source: "a.wav", startSeconds: 0, sourceOffsetSeconds: 0, durationSeconds: 5, fadeInSeconds: 4, fadeOutSeconds: 2 }] }])).toThrow("timing or gain");
     expect(() => createMediaTimeline(20, Array.from({ length: 17 }, (_, i) => ({ id: "t" + i, kind: "video" as const, clips: [] })))).toThrow("between 1 and 16");
   });
 });
@@ -126,13 +127,15 @@ describe("multitrack FFmpeg export planner", () => {
     const plan = createMediaTimelineRenderPlan(20, [
       { id: "video-main", kind: "video", clips: [{ id: "intro", source: "clips/intro.mp4", startSeconds: 0, sourceOffsetSeconds: 1, durationSeconds: 8 }] },
       { id: "video-overlay", kind: "video", clips: [{ id: "overlay", source: "clips/overlay.mp4", startSeconds: 4, sourceOffsetSeconds: 0, durationSeconds: 5 }] },
-      { id: "audio", kind: "audio", clips: [{ id: "voice", source: "audio/voice.wav", startSeconds: 2, sourceOffsetSeconds: 0, durationSeconds: 10, gain: 0.8 }] },
+      { id: "audio", kind: "audio", clips: [{ id: "voice", source: "audio/voice.wav", startSeconds: 2, sourceOffsetSeconds: 0, durationSeconds: 10, gain: 0.8, fadeInSeconds: 1.5, fadeOutSeconds: 2 }] },
     ], "exports/final.mp4");
     expect(plan.executable).toBe("ffmpeg");
     expect(plan.args).toContain("clips/intro.mp4");
     expect(plan.args).toContain("audio/voice.wav");
     expect(plan.args.join(" ")).toContain("1080:1920");
     expect(plan.args.join(" ")).toContain("adelay=2000|2000");
+    expect(plan.args.join(" ")).toContain("afade=t=in:st=0:d=1.5");
+    expect(plan.args.join(" ")).toContain("afade=t=out:st=8:d=2");
     expect(plan.args.at(-1)).toBe("exports/final.mp4");
     expect(plan.args).toContain("-n");
   });
