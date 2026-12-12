@@ -43,3 +43,13 @@ The desktop host must implement `OperatorHost.run` using a process API that acce
 - [x] Define redacted Operator audit events and callback contract.
 - [ ] Connect audit events to durable GUI history, output artifacts, and rollback-aware patch application.
 - [ ] Add Windows integration tests and installer packaging.
+
+
+## Creative media, GIF, and short-form automation
+
+- `wicked/runtime/media-pipeline.ts` builds validated, argv-only FFmpeg plans for looping animated GIFs (separate palette-generation and palette-use passes) and vertical short-form clips.
+- Short-form exports target a 1080×1920, 9:16 H.264/AAC MP4 with optional subtitle burn-in, audio loudness normalization, and fast-start metadata. The planner supports YouTube Shorts and TikTok export profiles; it does not assume a platform's current upload duration or API limits.
+- `auto-editor` can prepare silence/activity-based rough cuts, and Whisper/faster-whisper can produce timestamped subtitle drafts. Review edit decisions and captions before final render.
+- Creative model catalog includes ComfyUI video workflows, LTX-Video, Wan video models, and Stable Video Diffusion. These are optional external model/tool integrations; availability, model license, and hardware fit must be checked on the target machine.
+- Downloading media with yt-dlp is network-risk and requires native per-command approval. Use only content the user owns or is authorized to archive.
+- Render/export is separate from upload/publishing. The planner never posts, uploads, schedules, or edits a channel account. Any future publishing adapter must use official supported APIs, account authorization, and explicit per-item confirmation. Never claim a post was published unless the platform confirms it.
