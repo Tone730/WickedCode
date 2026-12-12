@@ -88,3 +88,8 @@ The Model Hub's **Scan installed tools** action calls `detectDeveloperTools()` i
 ## Saved prompt library
 
 `wicked/runtime/prompt-library.ts` provides bounded prompt-template collection primitives with categories for image, video, audio, voice, editing, and general prompts. It supports stable IDs, tags, favorites, category and text filtering, detached reads, updates, and deletion. The collection is intentionally storage-agnostic; persistent storage must be provided by the host application rather than hidden process memory.
+
+
+## Generation history
+
+`wicked/runtime/generation-history.ts` provides bounded, storage-agnostic history records for image, video, GIF, and audio jobs. Records include prompt, state, timestamps, provider/model metadata, workflow references, errors, and artifact references. It supports filtering, search, sorting, detached reads, updates, deletion, and clearing. The host application remains responsible for durable storage, authorization, and safely resolving artifact URIs; embedded data and executable URIs are rejected.
