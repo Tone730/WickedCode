@@ -10,18 +10,22 @@ import { OperatorIpc } from "./operator-ipc";
 import { classifyIncomingFile } from "../runtime/file-intake";
 import { evaluateCommand, type CommandRequest } from "../operator/command-policy";
 import { buildLlamaServerArgs, llamaServerHealthUrl, validateLlamaServerOptions } from "../runtime/llama-server";
+import { listInstallRecords } from "../runtime/install-store";
+import { modelArtifactFilename } from "../runtime/download";
 
 let llamaServerProcess: ChildProcess | undefined;
 let llamaServerState = { running: false, port: 8080, modelId: "", executable: "", log: "" };
 
-function configuredModelDirectory(): string {
-  const custom = process.env.WICKED_MODEL_DIR?.trim();
-  if (custom) return resolve(custom);
+function configuredOpenCodeConfigDirectory(): string {
   const explicit = process.env.OPENCODE_CONFIG_DIR?.trim();
   const xdg = process.env.XDG_CONFIG_HOME?.trim();
   const appData = process.env.APPDATA?.trim();
-  const config = explicit ? resolve(explicit) : xdg ? resolve(xdg, "opencode") : appData ? resolve(appData, "opencode") : resolve(homedir(), ".config", "opencode");
-  return join(config, "models");
+  return explicit ? resolve(explicit) : xdg ? resolve(xdg, "opencode") : appData ? resolve(appData, "opencode") : resolve(homedir(), ".config", "opencode");
+}
+
+function configuredModelDirectory(): string {
+  const custom = process.env.WICKED_MODEL_DIR?.trim();
+  return custom ? resolve(custom) : join(configuredOpenCodeConfigDirectory(), "models");
 }
 
 function appendLlamaLog(chunk: Buffer): void {
@@ -203,6 +207,14 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       await mkdir(directory, { recursive: true });
       const root = await realpath(directory);
       const entries = await readdir(root, { withFileTypes: true });
+      const records = await listInstallRecords(join(configuredOpenCodeConfigDirectory(), "state", "model-installs")).catch((error) => {
+        ctx.log.write("warn", "Could not read installed model metadata", { error: error instanceof Error ? error.message : "Unknown error" });
+        return [];
+      });
+      const displayNames = new Map(records.filter((record) => record.status === "installed").map((record) => [
+        modelArtifactFilename(record.source, record.modelId, "gguf"),
+        record.modelId,
+      ]));
       const models = [];
       for (const entry of entries) {
         if (!entry.isFile() || !entry.name.toLowerCase().endsWith(".gguf")) continue;
@@ -210,7 +222,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
         if (!within(root, path)) continue;
         const info = await stat(path);
         if (!info.isFile() || info.size <= 0) continue;
-        models.push({ id: entry.name, path, sizeBytes: info.size });
+        models.push({ id: entry.name, displayName: displayNames.get(entry.name) ?? entry.name, path, sizeBytes: info.size });
       }
       return models.sort((a, b) => a.id.localeCompare(b.id));
     },
