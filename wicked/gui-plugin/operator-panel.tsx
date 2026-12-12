@@ -8,6 +8,8 @@ type Context = Parameters<Plugin.Setup<typeof definition>>[0];
 export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const ctx = props.ctx;
   const operator = ctx.main(OperatorIpc);
+  const SettingsSection = ctx.ui.SettingsSection;
+  const Button = ctx.ui.Button;
   const [workspace, setWorkspace] = createSignal(operator.state()?.workspaceRoot ?? "");
   const [files, setFiles] = createSignal<string[]>([]);
   const [attachments, setAttachments] = createSignal<Array<{ name: string; relativePath: string; kind: string; extraction: string; sizeBytes: number; warnings: string[] }>>([]);
@@ -87,10 +89,10 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   };
 
   return (
-    <ctx.ui.SettingsSection title="Wicked Operator" footer="Read-only inspection can run directly. Builds, edits, installs, and network operations show a native approval prompt. Commands run without a shell and are limited to the selected workspace.">
+    <SettingsSection title="Wicked Operator" footer="Read-only inspection can run directly. Builds, edits, installs, and network operations show a native approval prompt. Commands run without a shell and are limited to the selected workspace.">
       <div class="wicked-operator-workspace">
         <div><strong>Workspace</strong><p>{workspace() || "No project selected"}</p></div>
-        <ctx.ui.Button variant="neutral" onClick={() => void chooseWorkspace()}>Choose workspace</ctx.ui.Button>
+        <Button variant="neutral" onClick={() => void chooseWorkspace()}>Choose workspace</Button>
         <ctx.ui.Button variant="neutral" disabled={!workspace()} onClick={() => void refreshFiles()}>Refresh files</ctx.ui.Button>
         <ctx.ui.Button variant="neutral" busy={busy()} disabled={!workspace()} onClick={() => void attach()}>Attach files</ctx.ui.Button>
       </div>
@@ -112,6 +114,6 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
       <Show when={error()}><p class="wicked-operator-error">{error()}</p></Show>
       <Show when={output()}><pre class="wicked-operator-output">{output()}</pre></Show>
       <p class="wicked-operator-note">Unknown file formats can be attached as opaque originals. Archives are not extracted or executed automatically. Full document, image, audio, and video understanding depends on the configured parser/model tools.</p>
-    </ctx.ui.SettingsSection>
+    </SettingsSection>
   );
 };
