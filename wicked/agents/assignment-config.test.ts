@@ -27,7 +27,7 @@ describe("agent assignment config boundary", () => {
   test("rejects malformed role entries and unsupported providers without throwing", () => {
     expect(parseAgentAssignments(JSON.stringify({ coder: null })).ok).toBe(false)
     const unsupported = parseAgentAssignments(JSON.stringify({
-      coder: { primary: { provider: "unknown-provider", modelId: "x" } },
+      coder: { primary: { provider: "unknown provider", modelId: "x" } },
     }))
     expect(unsupported.ok).toBe(false)
     expect(unsupported.errors.join(" ")).toContain("provider is not supported")
