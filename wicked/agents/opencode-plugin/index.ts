@@ -1,5 +1,6 @@
 import { Plugin } from "@opencode/plugin";
 import { AgentRouterRpc } from "../../gui-plugin/rpc-contract";
+import { createAgentAssignmentController } from "./assignment-rpc";
 import {
   openCodeGenerationOptions,
   resolveOpenCodeAgentRoute,
@@ -50,20 +51,20 @@ export default Plugin.define({
       return;
     }
 
-    let assignments = readAssignments(await ctx.storage.get(STORAGE_KEY));
+    const assignmentState = await createAgentAssignmentController({
+      load: () => ctx.storage.get(STORAGE_KEY),
+      save: async (value) => ctx.storage.set(STORAGE_KEY, JSON.parse(JSON.stringify(value))),
+    });
     await ctx.rpc.register(AgentRouterRpc, {
-      getAssignments: async () => ({ assignments }),
+      getAssignments: async () => ({ assignments: assignmentState.read() }),
       setAssignments: async (input) => {
-        const next = readAssignments(input.assignments);
-        const errors = validateAgentAssignments(input.assignments as AgentModelAssignments);
-        if (errors.length) throw new Error("Invalid Model Hub assignments: " + errors.join(" "));
-        assignments = next;
-        await ctx.storage.set(STORAGE_KEY, JSON.parse(JSON.stringify(assignments)));
+        await assignmentState.replace((input as { assignments: unknown }).assignments);
         return { saved: true };
       },
     });
 
     await ctx.session.hook("experimental.model.resolve", async (event) => {
+      const assignments = assignmentState.read();
       if (event.kind !== "primary" || Object.keys(assignments).length === 0) return;
       const models = await ctx.model.list();
       const routing: OpenCodeAgentRoutingConfig = { ...config, assignments };
@@ -77,6 +78,7 @@ export default Plugin.define({
     });
 
     await ctx.session.hook("context", (event) => {
+      const assignments = assignmentState.read();
       const routing: OpenCodeAgentRoutingConfig = { ...config, assignments };
       const options = openCodeGenerationOptions(event.agent, routing);
       if (options.temperature !== undefined) event.options.temperature = options.temperature;
