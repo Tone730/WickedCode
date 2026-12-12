@@ -68,6 +68,10 @@ export function createComfyUiClient(address = "http://127.0.0.1:8188", options: 
       if (!promptId.trim() || promptId.length > 200) throw new Error("ComfyUI prompt ID must contain 1 to 200 characters.");
       return request(endpoints.history + "/" + encodeURIComponent(promptId));
     },
+    getRecentHistory: (limit = 20) => {
+      if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new Error("ComfyUI history limit must be an integer from 1 to 100.");
+      return request(endpoints.history + "?max_items=" + limit);
+    },
     submitWorkflow: ({ approved, workflow, clientId }: ComfyUiSubmitOptions) => {
       if (approved !== true) throw new Error("Workflow submission requires explicit user approval.");
       validateWorkflow(workflow);
