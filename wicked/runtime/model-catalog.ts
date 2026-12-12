@@ -6,7 +6,10 @@ export type ModelFamily =
   | "granite-code"
   | "codegemma"
   | "llama"
-  | "mistral";
+  | "mistral"
+  | "devstral"
+  | "deepseek-coder"
+  | "dolphin";
 
 export interface LocalModelPreset {
   id: string;
@@ -98,7 +101,37 @@ export const LOCAL_MODEL_CATALOG: readonly LocalModelPreset[] = [
     description: "General-purpose and code-capable model family with a range of deployment sizes.",
     notes: ["Capabilities and tool support differ by checkpoint and serving backend."],
   },
-];
+,
+  {
+    id: "devstral-small-family",
+    name: "Devstral Small family",
+    family: "devstral",
+    tasks: ["coding", "reasoning", "instruct"],
+    quantizations: ["Q4_K_M", "Q5_K_M", "Q8_0", "BF16"],
+    sources: ["ollama", "lm-studio", "llama.cpp", "openrouter"],
+    description: "Software-engineering models for repository-level coding and agentic development.",
+    notes: ["Larger variants may exceed a 12 GB GPU; verify exact artifact and KV-cache requirements.", "Review the exact model card and license before use or distribution."],
+  },
+  {
+    id: "deepseek-coder-family",
+    name: "DeepSeek Coder family",
+    family: "deepseek-coder",
+    tasks: ["coding", "reasoning", "instruct"],
+    quantizations: ["Q4_K_M", "Q5_K_M", "Q8_0", "BF16"],
+    sources: ["ollama", "lm-studio", "llama.cpp", "openrouter"],
+    description: "Code-focused model family for debugging, code understanding, and generation.",
+    notes: ["Do not confuse DeepSeek Coder weights with unrelated repositories or code licenses; verify the weight license.", "Larger variants may need CPU offload and reduced context."],
+  },
+  {
+    id: "dolphin-family",
+    name: "Dolphin community fine-tunes",
+    family: "dolphin",
+    tasks: ["general", "instruct", "coding"],
+    quantizations: ["Q4_K_M", "Q5_K_M", "Q8_0"],
+    sources: ["ollama", "lm-studio", "llama.cpp"],
+    description: "Community instruction fine-tunes with variant-dependent behavior; not a dedicated game coding model.",
+    notes: ["Check publisher, base model, exact license, and prompt/tool-call behavior.", "Community fine-tunes are not automatically safer, more accurate, or less restrictive."],
+  }];
 
 export function findLocalModels(task?: ModelTask): LocalModelPreset[] {
   return LOCAL_MODEL_CATALOG.filter((model) => !task || model.tasks.includes(task));
