@@ -1407,7 +1407,7 @@ export function ModelHubPage(props: {
                 <Show when={track.clips.length === 0}><p class="wicked-media-notice">No clips on this track yet.</p></Show>
                 <For each={track.clips}>{(clip) => <div class="wicked-media-clip">
                   <label>Source path<input value={clip.source} onInput={(event) => updateMediaClip(track.id, clip.id, "source", event.currentTarget.value)} /></label>
-                  <label>Timeline start (s)<input type="number" min="0" step="0.1" value={clip.startSeconds} onInput={(event) => updateMediaClip(track.id, clip.id, "startSeconds", event.currentTarget.value)} /></label>
+                  <label>Timeline start (s)<input type="number" min="0" step="0.1" value={clip.startSeconds} onChange={(event) => updateMediaClip(track.id, clip.id, "startSeconds", event.currentTarget.value)} /></label>
                   <label>Source offset (s)<input type="number" min="0" step="0.1" value={clip.sourceOffsetSeconds} onInput={(event) => updateMediaClip(track.id, clip.id, "sourceOffsetSeconds", event.currentTarget.value)} /></label>
                   <label>Duration (s)<input type="number" min="0.1" step="0.1" value={clip.durationSeconds} onInput={(event) => updateMediaClip(track.id, clip.id, "durationSeconds", event.currentTarget.value)} /></label>
                   <Show when={track.kind === "audio"}>
