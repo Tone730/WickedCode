@@ -24,6 +24,8 @@ const gui = await Bun.build({
   naming: "gui-experimental.js",
   target: "bun",
   format: "cjs",
+  jsx: "automatic",
+  jsxImportSource: "solid-js",
   external: ["@opencode/plugin/gui", "effect", "solid-js"],
 });
 if (!gui.success) {
