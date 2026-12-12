@@ -51,7 +51,7 @@ describe("agent dispatch preflight", () => {
     let lookups = 0;
     const plan = planAgentDispatch(
       { role: "coder" },
-      { coder: { primary: { provider: "unknown", modelId: "bad" } } } as unknown as AgentModelAssignments,
+      { coder: { primary: { provider: "bad provider", modelId: "bad" } } } as unknown as AgentModelAssignments,
       () => {
         lookups++;
         return undefined;
