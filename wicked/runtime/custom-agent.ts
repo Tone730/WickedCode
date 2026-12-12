@@ -88,6 +88,12 @@ export function validateCustomAgentProfile(value: unknown): WickedCustomAgentPro
   };
 }
 
+function matchesPermissionPattern(pattern: string, resource: string): boolean {
+  if (pattern === "*") return true;
+  const escaped = pattern.split("*").map((part) => part.replace(/[.*+?^\${}()|[\]\\]/g, "\\/** Resolve a profile's requested permission; default is ask, never allow. */")).join(".*");
+  return new RegExp("^" + escaped + "$").test(resource);
+}
+
 /** Resolve a profile's requested permission; default is ask, never allow. */
 export function resolveCustomAgentPermission(
   profileValue: unknown,
@@ -99,5 +105,6 @@ export function resolveCustomAgentPermission(
   const rule = profile.permissions[tool] ?? profile.permissions["*"];
   if (!rule) return "ask";
   if (typeof rule === "string") return rule;
-  return rule[resource] ?? rule["*"] ?? "ask";
+  const match = Object.entries(rule).find(([pattern]) => matchesPermissionPattern(pattern, resource));
+  return match?.[1] ?? "ask";
 }
