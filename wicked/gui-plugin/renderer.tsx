@@ -5,7 +5,7 @@ import { GAME_MCP_CATALOG } from "../runtime/game-mcp-catalog";
 import { DEVELOPER_TOOL_CATALOG } from "../runtime/tool-catalog";
 import { readProviderModels, type ModelOption } from "./inventory";
 import { AgentRouterRpc } from "./rpc-contract";
-import { createMediaProjectPlan, createMediaTimeline, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, snapMediaTimelineClipStart, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, type MediaTimelineTrack, type MediaTrackKind } from "../runtime/media-project";
+import { createMediaProjectPlan, createMediaTimeline, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, snapMediaTimelineClipStart, moveMediaTimelineSelection, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, type MediaTimelineTrack, type MediaTrackKind } from "../runtime/media-project";
 import { createAudioWaveformPlan } from "../runtime/media-pipeline";
 import { OperatorIpc } from "./operator-ipc";
 import { listComfyUiWorkflowEditableInputs, listComfyUiWorkflowModelInputs, updateComfyUiWorkflowInput, updateComfyUiWorkflowModelInput } from "../runtime/comfyui-workflow";
@@ -229,6 +229,7 @@ export function ModelHubPage(props: {
     { id: "captions-1", kind: "caption", clips: [] },
   ]);
   const [mediaTimelineZoom, setMediaTimelineZoom] = createSignal(1);
+  const [mediaSelectedClipIds, setMediaSelectedClipIds] = createSignal<string[]>([]);
   const [mediaSnapEnabled, setMediaSnapEnabled] = createSignal(true);
   const [mediaSnapGrid, setMediaSnapGrid] = createSignal("0.1");
   const [mediaSnapThreshold, setMediaSnapThreshold] = createSignal("0.2");
@@ -377,6 +378,19 @@ export function ModelHubPage(props: {
   };
   const removeMediaClip = (trackId: string, clipId: string) => {
     setMediaTracks((tracks) => tracks.map((track) => track.id !== trackId ? track : { ...track, clips: track.clips.filter((clip) => clip.id !== clipId) }));
+  };
+  const toggleMediaClipSelection = (clipId: string, selected: boolean) => setMediaSelectedClipIds((ids) => selected ? [...new Set([...ids, clipId])] : ids.filter((id) => id !== clipId));
+  const moveSelectedMediaClips = (deltaSeconds: number) => {
+    try {
+      setMediaTracks((tracks) => moveMediaTimelineSelection(Number(mediaDuration()), tracks, mediaSelectedClipIds(), deltaSeconds));
+      setMediaTimelineMessage("Selected clips moved together; relative spacing was preserved.");
+    } catch (cause) { setMediaTimelineMessage(cause instanceof Error ? cause.message : "Unable to move selected clips."); }
+  };
+  const removeSelectedMediaClips = () => {
+    const selected = new Set(mediaSelectedClipIds());
+    setMediaTracks((tracks) => tracks.map((track) => ({ ...track, clips: track.clips.filter((clip) => !selected.has(clip.id)) })));
+    setMediaSelectedClipIds([]);
+    setMediaTimelineMessage("Selected clips removed from the timeline.");
   };
   const removeMediaTrack = (trackId: string) => setMediaTracks((tracks) => tracks.length <= 1 ? tracks : tracks.filter((track) => track.id !== trackId));
   const [unrealMcpPort, setUnrealMcpPort] = createSignal("8000");
@@ -1367,6 +1381,7 @@ export function ModelHubPage(props: {
                 <button type="button" onClick={() => addMediaTrack("audio")}>+ Audio track</button>
                 <button type="button" onClick={() => addMediaTrack("caption")}>+ Caption track</button>
               </div>
+              <div class="wicked-media-group-tools"><strong>{mediaSelectedClipIds().length} clips selected</strong><button type="button" disabled={mediaSelectedClipIds().length === 0} onClick={() => moveSelectedMediaClips(-1)}>Move −1s</button><button type="button" disabled={mediaSelectedClipIds().length === 0} onClick={() => moveSelectedMediaClips(-0.1)}>Move −0.1s</button><button type="button" disabled={mediaSelectedClipIds().length === 0} onClick={() => moveSelectedMediaClips(0.1)}>Move +0.1s</button><button type="button" disabled={mediaSelectedClipIds().length === 0} onClick={() => moveSelectedMediaClips(1)}>Move +1s</button><button type="button" disabled={mediaSelectedClipIds().length === 0} onClick={removeSelectedMediaClips}>Remove selected</button></div>
               <div class="wicked-media-snap"><label><input type="checkbox" checked={mediaSnapEnabled()} onChange={(event) => setMediaSnapEnabled(event.currentTarget.checked)} /> Snap clip starts</label><label>Grid (s)<input type="number" min="0.01" max="10" step="0.05" value={mediaSnapGrid()} onInput={(event) => setMediaSnapGrid(event.currentTarget.value)} /></label><label>Snap range (s)<input type="number" min="0" max="2" step="0.05" value={mediaSnapThreshold()} onInput={(event) => setMediaSnapThreshold(event.currentTarget.value)} /></label></div>
               <label class="wicked-media-zoom">Timeline zoom · {mediaTimelineZoom().toFixed(2)}×<input aria-label="Timeline zoom" type="range" min="1" max="4" step="0.25" value={mediaTimelineZoom()} onInput={(event) => setMediaTimelineZoom(Number(event.currentTarget.value))} /></label>
               <div class="wicked-media-visual-scroll"><div class="wicked-media-visual" aria-label="Timeline clip overview" style={{ width: (mediaTimelineZoom() * 100) + "%", "min-width": "100%" }}>
@@ -1407,7 +1422,7 @@ export function ModelHubPage(props: {
                   <button type="button" onClick={() => removeMediaTrack(track.id)} disabled={mediaTracks().length <= 1}>Remove track</button>
                 </div>
                 <Show when={track.clips.length === 0}><p class="wicked-media-notice">No clips on this track yet.</p></Show>
-                <For each={track.clips}>{(clip) => <div class="wicked-media-clip">
+                <For each={track.clips}>{(clip) => <div class="wicked-media-clip"><label class="wicked-media-clip-select"><input type="checkbox" checked={mediaSelectedClipIds().includes(clip.id)} onChange={(event) => toggleMediaClipSelection(clip.id, event.currentTarget.checked)} /> Select for group editing</label>
                   <label>Source path<input value={clip.source} onInput={(event) => updateMediaClip(track.id, clip.id, "source", event.currentTarget.value)} /></label>
                   <label>Timeline start (s)<input type="number" min="0" step="0.1" value={clip.startSeconds} onChange={(event) => updateMediaClip(track.id, clip.id, "startSeconds", event.currentTarget.value)} /></label>
                   <div class="wicked-media-options" aria-label={"Nudge " + clip.id + " on timeline"}><button type="button" onClick={() => updateMediaClip(track.id, clip.id, "startSeconds", String(clip.startSeconds - 1))}>−1s</button><button type="button" onClick={() => updateMediaClip(track.id, clip.id, "startSeconds", String(clip.startSeconds - 0.1))}>−0.1s</button><button type="button" onClick={() => updateMediaClip(track.id, clip.id, "startSeconds", String(clip.startSeconds + 0.1))}>+0.1s</button><button type="button" onClick={() => updateMediaClip(track.id, clip.id, "startSeconds", String(clip.startSeconds + 1))}>+1s</button><button type="button" onClick={() => updateMediaClip(track.id, clip.id, "startSeconds", String(mediaPlayhead()))}>Align start to playhead</button><button type="button" onClick={() => updateMediaClip(track.id, clip.id, "startSeconds", String(mediaPlayhead() - clip.durationSeconds))}>Align end to playhead</button></div>
