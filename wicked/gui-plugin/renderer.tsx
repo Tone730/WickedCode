@@ -172,6 +172,8 @@ export function ModelHubPage(props: {
     catch { return []; }
   });
   const [promptQuery, setPromptQuery] = createSignal("");
+  const [promptCategoryFilter, setPromptCategoryFilter] = createSignal<"all" | PromptCategory>("all");
+  const [comfyUiPromptTarget, setComfyUiPromptTarget] = createSignal("");
   const [promptName, setPromptName] = createSignal("");
   const [promptCategory, setPromptCategory] = createSignal<PromptCategory>("general");
   const [promptText, setPromptText] = createSignal("");
@@ -180,7 +182,7 @@ export function ModelHubPage(props: {
   const promptTemplates = () => promptLibraryStore.value?.templates ?? [];
   const visiblePrompts = createMemo(() => {
     const query = promptQuery().trim().toLocaleLowerCase();
-    return promptTemplates().filter((item) => !query || [item.name, item.prompt, ...item.tags].some((value) => value.toLocaleLowerCase().includes(query)))
+    return promptTemplates().filter((item) => (promptCategoryFilter() === "all" || item.category === promptCategoryFilter()) && (!query || [item.name, item.prompt, ...item.tags].some((value) => value.toLocaleLowerCase().includes(query))))
       .sort((a, b) => Number(b.favorite) - Number(a.favorite) || b.updatedAt - a.updatedAt);
   });
   const [mediaTitle, setMediaTitle] = createSignal("New short-form project");
@@ -803,8 +805,9 @@ export function ModelHubPage(props: {
   };
   const applyPromptToComfyUiWorkflow = (prompt: string) => {
     try {
-      const target = comfyUiEditableFields().find((field) => field.inputName === "text");
-      if (!target) throw new Error("Import a ComfyUI API workflow with an editable text input first.");
+      const textTargets = comfyUiEditableFields().filter((field) => field.inputName === "text");
+      const target = textTargets.find((field) => field.nodeId === comfyUiPromptTarget()) ?? (textTargets.length === 1 ? textTargets[0] : undefined);
+      if (!target) throw new Error(textTargets.length ? "Choose the ComfyUI text node to receive this prompt." : "Import a ComfyUI API workflow with an editable text input first.");
       const current = JSON.parse(comfyUiWorkflowSource()) as Record<string, unknown>;
       const updated = updateComfyUiWorkflowInput(current, target.nodeId, target.inputName, prompt.slice(0, 10000));
       setComfyUiWorkflowSource(JSON.stringify(updated, null, 2));
@@ -1013,6 +1016,16 @@ export function ModelHubPage(props: {
           <span>{promptTemplates().length} / 500 saved</span>
         </div>
         <label>Search saved prompts<input value={promptQuery()} placeholder="Search names, prompt text, or tags…" onInput={(event) => setPromptQuery(event.currentTarget.value)} /></label>
+        <div class="wicked-media-form-grid">
+          <label>Filter category<select value={promptCategoryFilter()} onChange={(event) => setPromptCategoryFilter(event.currentTarget.value as "all" | PromptCategory)}>
+            <option value="all">All categories</option><option value="general">General</option><option value="image">Image</option><option value="video">Video</option><option value="audio">Audio</option><option value="voice">Voice</option><option value="editing">Editing</option>
+          </select></label>
+          <label>ComfyUI prompt destination<select value={comfyUiPromptTarget()} onChange={(event) => setComfyUiPromptTarget(event.currentTarget.value)} disabled={!comfyUiEditableFields().some((field) => field.inputName === "text")}>
+            <option value="">Choose text node…</option>
+            <For each={comfyUiEditableFields().filter((field) => field.inputName === "text")}>{(field) => <option value={field.nodeId}>Node {field.nodeId} · {field.classType}</option>}</For>
+          </select></label>
+        </div>
+        <p class="wicked-hub-runtime-status">{visiblePrompts().length} shown · {promptTemplates().filter((item) => item.favorite).length} favorites · {promptTemplates().length} total</p>
         <Show when={visiblePrompts().length > 0} fallback={<p class="wicked-hub-runtime-status">No saved prompts match this search yet.</p>}>
           <div class="wicked-hub-tool-catalog">
             <For each={visiblePrompts()}>{(item) => <article class="wicked-hub-tool-card">
