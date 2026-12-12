@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createGenerationHistory, type GenerationRecord } from "./generation-history";
+import { createGenerationHistory, generationRecordFromComfyUiJob, type GenerationRecord } from "./generation-history";
 
 const sample: GenerationRecord = {
   id: "job-1", kind: "video", state: "completed", prompt: "A cinematic city at night",
