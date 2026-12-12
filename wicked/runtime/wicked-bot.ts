@@ -49,6 +49,8 @@ export interface WickedBotProviderAdapter {
   readonly providerId: string;
   listModels(signal?: AbortSignal): Promise<readonly WickedBotModel[]>;
   generate(input: WickedBotGenerateInput): Promise<WickedBotGenerateResult>;
+  /** Optional incremental output; adapters without streaming use generate(). */
+  stream?(input: WickedBotGenerateInput, onDelta: (delta: string) => void): Promise<WickedBotGenerateResult>;
 }
 
 export interface WickedBotPreferences {
@@ -115,6 +117,43 @@ export class WickedBot {
       }
     }));
     return results.flat().filter((model) => model.providerId.length > 0 && model.id.length > 0);
+  }
+
+  /** Streams assistant text while preserving local-first privacy routing. */
+  async stream(input: WickedBotTurnInput, onDelta: (delta: string) => void): Promise<WickedBotTurnResult> {
+    if (input.messages.length === 0) throw new Error("Wicked Bot requires at least one message.");
+    if (input.signal?.aborted) throw new Error("Wicked Bot request was cancelled.");
+    const preferences = input.preferences ?? {};
+    const models = rankWickedBotModels(await this.listModels(input.signal), preferences);
+    if (models.length === 0) throw new Error("No available model matches the requested capabilities and provider preferences.");
+    const attemptedModels: string[] = [];
+    let lastError: unknown;
+    for (const model of models) {
+      if (input.signal?.aborted) throw new Error("Wicked Bot request was cancelled.");
+      const provider = this.adapters.find((candidate) => candidate.providerId === model.providerId);
+      if (!provider) continue;
+      attemptedModels.push(model.id);
+      try {
+        const request: WickedBotGenerateInput = {
+          model, messages: input.messages,
+          ...(input.temperature === undefined ? {} : { temperature: input.temperature }),
+          ...(input.maxOutputTokens === undefined ? {} : { maxOutputTokens: input.maxOutputTokens }),
+          ...(input.signal ? { signal: input.signal } : {}),
+        };
+        let result: WickedBotGenerateResult;
+        if (provider.stream) result = await provider.stream(request, onDelta);
+        else {
+          result = await provider.generate(request);
+          if (result.content) onDelta(result.content);
+        }
+        return { ...result, selectedModel: model, attemptedModels };
+      } catch (error) {
+        lastError = error;
+        if (!model.local || preferences.allowHostedFallback !== true) break;
+      }
+    }
+    if (lastError instanceof Error) throw lastError;
+    throw new Error("No configured Wicked Bot provider could complete the request.");
   }
 
   async generate(input: WickedBotTurnInput): Promise<WickedBotTurnResult> {
