@@ -9,6 +9,7 @@ import type { Plugin } from "@opencode/plugin/gui";
 import { OperatorIpc } from "./operator-ipc";
 import { classifyIncomingFile } from "../runtime/file-intake";
 import { evaluateCommand, type CommandRequest } from "../operator/command-policy";
+import { buildLlamaServerArgs, llamaServerHealthUrl, validateLlamaServerOptions } from "../runtime/llama-server";
 
 let llamaServerProcess: ChildProcess | undefined;
 let llamaServerState = { running: false, port: 8080, modelId: "", executable: "", log: "" };
@@ -220,9 +221,6 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       }
       const { modelId, port, contextSize, gpuLayers } = input;
       if (basename(modelId) !== modelId || !modelId.toLowerCase().endsWith(".gguf")) throw new Error("Select a GGUF file from the Wicked model directory.");
-      if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error("llama.cpp port must be between 1024 and 65535.");
-      if (!Number.isInteger(contextSize) || contextSize < 512 || contextSize > 32768) throw new Error("Context size must be between 512 and 32768 tokens.");
-      if (!Number.isInteger(gpuLayers) || gpuLayers < 0 || gpuLayers > 999) throw new Error("GPU layers must be between 0 and 999.");
       const directory = configuredModelDirectory();
       await mkdir(directory, { recursive: true });
       const root = await realpath(directory);
@@ -230,7 +228,11 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       if (!within(root, modelPath)) throw new Error("Model file escaped the Wicked model directory.");
       const modelInfo = await stat(modelPath);
       if (!modelInfo.isFile() || modelInfo.size <= 0) throw new Error("Selected model file is not a valid non-empty file.");
-      const existing = await fetch("http://127.0.0.1:" + port + "/health", { signal: AbortSignal.timeout(600) }).catch(() => undefined);
+      const optionErrors = validateLlamaServerOptions({ modelPath, port, contextSize, gpuLayers });
+      if (optionErrors.length) throw new Error(optionErrors.join(" "));
+      const serverArgs = buildLlamaServerArgs({ modelPath, port, contextSize, gpuLayers });
+      const healthUrl = llamaServerHealthUrl(port);
+      const existing = await fetch(healthUrl, { signal: AbortSignal.timeout(600) }).catch(() => undefined);
       if (existing) throw new Error("Port " + port + " already has a local service. Choose another port or stop that service.");
       const workspaceRoot = workspace.value ? await realpath(workspace.value) : root;
       const executable = await resolveTool("llama-server", workspaceRoot);
@@ -251,7 +253,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
         : await dialog.showMessageBox({ type: "warning", title: "Start local llama.cpp server?", message: "Wicked Code will run llama-server with the selected GGUF model.", detail, buttons: ["Start server", "Cancel"], defaultId: 1, cancelId: 1, noLink: true });
       if (confirmation.response !== 0) throw new Error("User declined to start llama.cpp.");
       if (caller.signal.aborted) throw new Error("Start request was cancelled.");
-      const child = spawn(executable, ["-m", modelPath, "--host", "127.0.0.1", "--port", String(port), "-c", String(contextSize), "-ngl", String(gpuLayers), "--jinja"], {
+      const child = spawn(executable, serverArgs, {
         cwd: root,
         env: envForTools(),
         shell: false,
@@ -274,7 +276,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       const deadline = Date.now() + 45_000;
       let ready = false;
       while (Date.now() < deadline && !caller.signal.aborted && child.exitCode === null) {
-        const response = await fetch("http://127.0.0.1:" + port + "/health", { signal: AbortSignal.timeout(1200) }).catch(() => undefined);
+        const response = await fetch(healthUrl, { signal: AbortSignal.timeout(1200) }).catch(() => undefined);
         if (response?.ok) { ready = true; break; }
         await new Promise((resolvePromise) => setTimeout(resolvePromise, 500));
       }
