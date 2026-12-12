@@ -81,4 +81,11 @@ describe("custom specialist agent profiles", () => {
     expect(resolveCustomAgentModel(profile, "subagent", { providerID: "ollama", id: "llama3" }, inventory)?.id).toBe("qwen-coder");
   });
 
+
+  test("does not apply profile model routing to generation or compaction events", () => {
+    const profile = { ...base, mode: "all" as const, model: { provider: "ollama", modelId: "qwen-coder" } };
+    const inventory = [{ providerID: "ollama", id: "qwen-coder" }];
+    expect(resolveCustomAgentModel(profile, "generate", { providerID: "ollama", id: "llama3" }, inventory)).toBeUndefined();
+    expect(resolveCustomAgentModel(profile, "compaction", { providerID: "ollama", id: "llama3" }, inventory)).toBeUndefined();
+  });
 });
