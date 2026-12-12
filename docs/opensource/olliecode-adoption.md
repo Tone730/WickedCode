@@ -23,11 +23,17 @@ Do not confuse these projects or assume they share code. The GitLab source page 
 | Configurable autonomy and tool permissions | Ollie v0.4.0 documents paranoid, cautious, balanced, and autonomous profiles with per-tool overrides. | Wicked Operator already has safe/flexible/developer execution modes and explicit approval gates. Preserve those controls; next step is a unified settings surface for per-tool review preferences, without bypassing immutable command/path checks. |
 | Subagents and parallel tasks | Ollie documents named subagents, restricted tool sets, delegation depth limits, and parallel task calls. | Wicked Code has specialized agent roles and native OpenCode sessions. A first-class team/delegation coordinator is still a follow-up; do not duplicate OpenCode's native agent execution engine. |
 | Project instructions and custom agents | Ollie supports global/project AGENTS.md files, markdown agent definitions, and `/init`. | OpenCode already supplies project instruction support; Wicked Code has bundled specialist profiles. A user-facing agent profile manager and project-instruction generator remain candidates. |
-| Slash commands and keyboard-driven TUI | Ollie exposes `/mode`, `/model`, `/session`, `/theme`, `/compact`, and keyboard shortcuts in its terminal UI. | Map equivalent actions into Wicked Code's GUI command/search surfaces instead of transplanting the terminal UI framework.
+| Slash commands and keyboard-driven TUI | Ollie exposes `/mode`, `/model`, `/session`, `/theme`, `/compact`, and keyboard shortcuts in its terminal UI. | Map equivalent actions into Wicked Code's GUI command/search surfaces instead of transplanting the terminal UI framework. |
 | Themes | Ollie ships Ollie, Catppuccin, Dracula, Nord, Tokyo Night, and Monokai terminal palettes. | Wicked Code already has selectable cyberpunk, Wicked Fire, and Wicked Mono backgrounds. Adapt the palettes as optional UI color themes rather than treating them as background images. |
 | Auto JB prompt toggle | Documented by the GitLab fork. | Do not copy a prompt intended to bypass safeguards. Wicked Code should instead provide transparent, configurable review/approval behavior while retaining platform safety and native permission controls. |
 
-## Implementation notes\n\nThe observational-memory modules are foundations, not a claim of feature parity with Ollie's full live Observer/Reflector orchestration. The host must still call an appropriate model, schedule background work, inject the resulting memory into agent context, and manage user-visible memory controls. Keep raw notes local by default and make retention/deletion explicit.\n\n## Licensing and reuse notes
+## Implementation notes
+
+Custom specialist profiles now have a persistent server-side registry exposed through the agent-router RPC contract. The registry validates profile fields, caps the number of profiles, supports primary/subagent/all modes, and provides list, save, disable, and remove operations. Profile permissions default to `ask`; native OpenCode permissions remain authoritative. The GUI still needs a dedicated editor and the runtime still needs to apply profiles when selecting or launching agents.
+
+The observational-memory modules are foundations, not a claim of feature parity with Ollie's full live Observer/Reflector orchestration. The host must still call an appropriate model, schedule background work, inject the resulting memory into agent context, and manage user-visible memory controls. Keep raw notes local by default and make retention/deletion explicit.
+
+## Licensing and reuse notes
 
 Both projects identify their source as MIT. Before copying any source files, verify the exact upstream repository, current LICENSE text, file-level copyright notices, dependency licenses, and provenance. Prefer small, attributable adaptations over importing a second OpenCode fork wholesale. Preserve upstream notices and record source commit/revision for any copied code.
 
