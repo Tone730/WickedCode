@@ -30,7 +30,7 @@ describe("agent assignment config boundary", () => {
       coder: { primary: { provider: "unknown provider", modelId: "x" } },
     }))
     expect(unsupported.ok).toBe(false)
-    expect(unsupported.errors.join(" ")).toContain("provider is not supported")
+    expect(unsupported.errors.join(" ")).toContain("provider ID must be a safe")
   })
 
   test("does not serialize invalid assignments", () => {
