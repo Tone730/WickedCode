@@ -105,6 +105,8 @@ export function resolveCustomAgentPermission(
   const rule = profile.permissions[tool] ?? profile.permissions["*"];
   if (!rule) return "ask";
   if (typeof rule === "string") return rule;
-  const match = Object.entries(rule).find(([pattern]) => matchesPermissionPattern(pattern, resource));
+  const match = Object.entries(rule)
+    .filter(([pattern]) => matchesPermissionPattern(pattern, resource))
+    .sort(([a], [b]) => (b.replace(/\\*/g, "").length - a.replace(/\\*/g, "").length))[0];
   return match?.[1] ?? "ask";
 }
