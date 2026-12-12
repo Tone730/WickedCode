@@ -244,8 +244,8 @@ export function ModelHubPage(props: {
     for (const clip of preview.audio) { const element = previewAudioElements[clip.clipId]; if (element) element.currentTime = clip.sourceTimeSeconds; }
   };
   const playMediaPreview = () => {
-    for (const element of Object.values(previewVideoElements)) void element.play().catch(() => {});
-    for (const element of Object.values(previewAudioElements)) void element.play().catch(() => {});
+    for (const clip of mediaPlayheadPreview().video) { const element = previewVideoElements[clip.clipId]; if (element) void element.play().catch(() => {}); }
+    for (const clip of mediaPlayheadPreview().audio) { const element = previewAudioElements[clip.clipId]; if (element) void element.play().catch(() => {}); }
   };
   const pauseMediaPreview = () => {
     for (const element of Object.values(previewVideoElements)) element.pause();
