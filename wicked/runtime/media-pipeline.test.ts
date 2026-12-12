@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createAudioMixPlan, createCaptionSidecarPath, createClipBatchPlan, createGifPlan, createShortFormPlan } from "./media-pipeline";
+import { createAudioMixPlan, createCaptionSidecarPath, createClipBatchPlan, createGifPlan, createMediaProductionPlan, createShortFormPlan } from "./media-pipeline";
 describe("creative media render plans",()=>{
  test("creates vertical short-form output without publishing",()=>{const p=createShortFormPlan({platform:"youtube-shorts",input:"source.mp4",output:"short.mp4",startSeconds:4,durationSeconds:45});expect(p).toMatchObject({aspectRatio:"9:16",width:1080,height:1920,publishRequiresConfirmation:true});expect(p.steps[0].args).toContain("libx264");expect(p.steps[0].args).toContain("loudnorm=I=-16:TP=-1.5:LRA=11");});
  test("supports caption burn-in",()=>{const p=createShortFormPlan({platform:"tiktok",input:"source.mp4",output:"short.mp4",startSeconds:0,durationSeconds:30,subtitles:"captions.srt",burnSubtitles:true});expect(p.steps[0].args.join(" ")).toContain("subtitles=captions.srt");});
@@ -31,5 +31,26 @@ describe("audio stem mixing plan",()=>{
   expect(()=>createAudioMixPlan({voiceover:"v.wav",output:"out.wav",durationSeconds:181})).toThrow(/duration/);
   expect(()=>createAudioMixPlan({voiceover:"v.wav",output:"out.wav",durationSeconds:10,soundEffects:[{path:"s.wav",startSeconds:10}]})).toThrow(/start time/);
   expect(()=>createAudioMixPlan({voiceover:"v.wav",output:"out.wav",durationSeconds:10,musicGain:3})).toThrow(/gain/);
+ });
+});
+
+
+describe("combined media production plan",()=>{
+ test("mixes audio stems before rendering the final short with replacement audio",()=>{
+  const plan=createMediaProductionPlan({
+   audio:{voiceover:"voice.wav",music:"music.wav",soundEffects:[{path:"impact.wav",startSeconds:2}],output:"master.m4a",durationSeconds:30},
+   video:{platform:"youtube-shorts",input:"source.mp4",output:"final.mp4",startSeconds:4,durationSeconds:30,subtitles:"captions.srt",burnSubtitles:true}
+  });
+  expect(plan.steps).toHaveLength(2);
+  expect(plan.steps[0].id).toBe("mix-audio-stems");
+  expect(plan.steps[1].args).toContain("master.m4a");
+  expect(plan.steps[1].args).toContain("0:v:0");
+  expect(plan.steps[1].args).toContain("1:a:0");
+  expect(plan.steps[1].args.join(" ")).toContain("subtitles=captions.srt");
+  expect(plan.publishRequiresConfirmation).toBe(true);
+ });
+ test("rejects duration mismatch and intermediate path collisions",()=>{
+  expect(()=>createMediaProductionPlan({audio:{voiceover:"v.wav",output:"mix.m4a",durationSeconds:10},video:{platform:"tiktok",input:"src.mp4",output:"out.mp4",startSeconds:0,durationSeconds:11}})).toThrow(/durations must match/);
+  expect(()=>createMediaProductionPlan({audio:{voiceover:"v.wav",output:"out.mp4",durationSeconds:10},video:{platform:"tiktok",input:"src.mp4",output:"out.mp4",startSeconds:0,durationSeconds:10}})).toThrow(/distinct/);
  });
 });
