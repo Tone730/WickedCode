@@ -336,11 +336,11 @@ export function parseMediaQualityReport(output: string): MediaQualityReport {
       index: stream.index as number,
       codecType: stream.codec_type,
       codecName: stream.codec_name,
-      ...(stream.width !== undefined && Number(stream.width) > 0 ? { width: positiveOptional("width") } : {}),
-      ...(stream.height !== undefined && Number(stream.height) > 0 ? { height: positiveOptional("height") } : {}),
+      ...(stream.width !== undefined && Number(stream.width) > 0 ? { width: positiveOptional("width")! } : {}),
+      ...(stream.height !== undefined && Number(stream.height) > 0 ? { height: positiveOptional("height")! } : {}),
       ...(frameRate ? { frameRate } : {}),
-      ...(stream.channels !== undefined ? { channels: positiveOptional("channels") } : {}),
-      ...(stream.sample_rate !== undefined ? { sampleRate: positiveOptional("sample_rate") } : {}),
+      ...(stream.channels !== undefined ? { channels: positiveOptional("channels")! } : {}),
+      ...(stream.sample_rate !== undefined ? { sampleRate: positiveOptional("sample_rate")! } : {}),
     };
   });
   return {
