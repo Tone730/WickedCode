@@ -26,20 +26,14 @@ if (-not $Bun) {
   throw "Bun is required. Install Bun, then rerun scripts/install-windows.ps1."
 }
 
-$Dist = Join-Path $RepoRoot "wicked\plugin\dist"
-$ServerBundle = Join-Path $Dist "server.js"
-$GuiBundle = Join-Path $Dist "gui-experimental.js"
-
-if (-not (Test-Path $ServerBundle) -or -not (Test-Path $GuiBundle)) {
-  Push-Location (Join-Path $RepoRoot "upstream\opencode")
-  try {
-    & bun install --frozen-lockfile
-    if ($LASTEXITCODE -ne 0) { throw "OpenCode dependency installation failed." }
-    & bun run ../../wicked/plugin/build.ts
-    if ($LASTEXITCODE -ne 0) { throw "Wicked Code plugin build failed." }
-  } finally {
-    Pop-Location
-  }
+Push-Location (Join-Path $RepoRoot "upstream\opencode")
+try {
+  & bun install --frozen-lockfile
+  if ($LASTEXITCODE -ne 0) { throw "OpenCode dependency installation failed." }
+  & bun run ../../wicked/plugin/build.ts
+  if ($LASTEXITCODE -ne 0) { throw "Wicked Code plugin build failed." }
+} finally {
+  Pop-Location
 }
 
 Push-Location $RepoRoot
