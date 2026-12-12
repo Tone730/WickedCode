@@ -113,7 +113,7 @@ export async function probeHardware(
   diagnostics.push({
     probe: "nvidia-smi",
     ok: nvidia.status === 0,
-    detail: nvidia.error ?? nvidia.stdout.trim() || nvidia.stderr.trim(),
+    detail: nvidia.error ?? (nvidia.stdout.trim() || nvidia.stderr.trim()),
   })
   if (nvidia.status === 0) {
     const parsed = parseNvidiaSmi(nvidia.stdout)
