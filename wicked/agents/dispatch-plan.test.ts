@@ -68,3 +68,48 @@ describe("agent dispatch preflight", () => {
     expect(plan.diagnostics).toContain("No model assignment is configured for this agent.");
   });
 });
+
+import { createMultiAgentDispatchPlan } from "./dispatch-plan";
+
+describe("complexity-driven multi-agent dispatch", () => {
+  test("keeps quick questions on one agent", () => {
+    const plan = createMultiAgentDispatchPlan({ prompt: "What does this function return?" });
+    expect(plan.execution).toBe("single");
+    expect(plan.tasks).toHaveLength(1);
+    expect(plan.tasks[0].stage).toBe("specialist");
+  });
+
+  test("orders complex work through planning, specialists, review and validation", () => {
+    const plan = createMultiAgentDispatchPlan({
+      prompt: "1. Architect a provider migration\n2. Implement routing changes\n3. Add integration tests",
+      changedFileCount: 10,
+      highImpact: true,
+    });
+    expect(plan.execution).toBe("staged");
+    expect(plan.tasks[0]).toMatchObject({ role: "planner", stage: "planning", dependsOn: [] });
+    const specialistIds = plan.tasks.filter((task) => task.stage === "specialist").map((task) => task.id);
+    const review = plan.tasks.find((task) => task.stage === "review");
+    const validation = plan.tasks.find((task) => task.stage === "validation");
+    expect(specialistIds.length).toBeGreaterThan(0);
+    expect(review?.dependsOn).toEqual(specialistIds);
+    expect(validation?.dependsOn).toEqual([review?.id]);
+  });
+
+  test("allows explicit quality-gate configuration without changing specialist selection", () => {
+    const plan = createMultiAgentDispatchPlan({
+      prompt: "Debug a Roblox Luau crash and add an integration test",
+      changedFileCount: 4,
+    }, { includeQualityGates: false });
+    expect(plan.tasks.some((task) => task.role === "roblox-luau")).toBe(true);
+    expect(plan.tasks.some((task) => task.stage === "review" || task.stage === "validation")).toBe(false);
+  });
+
+  test("clamps concurrency and avoids duplicate task IDs", () => {
+    const plan = createMultiAgentDispatchPlan({
+      prompt: "Debug a Roblox Luau crash and write documentation",
+      changedFileCount: 5,
+    }, { maxParallel: 99 });
+    expect(plan.maxParallel).toBe(8);
+    expect(new Set(plan.tasks.map((task) => task.id)).size).toBe(plan.tasks.length);
+  });
+});
