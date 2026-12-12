@@ -159,3 +159,6 @@ Multi-agent dispatch plans can be converted into deterministic execution waves w
 ## Custom specialist agents
 
 `validateCustomAgentProfile` validates user-defined specialist profiles with a stable name, description, primary/subagent mode, optional model preference, temperature, bounded iteration budget, prompt, and per-tool permission rules. Permission resolution defaults to `ask`, disabled profiles resolve to `deny`, and resource-specific rules can narrow access. These profiles are declarative configuration only: they do not grant tools or override the host's native permission engine. User-authored prompts must be treated as lower-priority project/user instructions.
+
+
+The custom-agent registry provides storage-agnostic list/get/save/remove/disable operations for up to 100 validated profiles. It supports primary, subagent, and shared availability modes, filters disabled agents by default, sorts names deterministically, and returns defensive copies so callers cannot mutate registry state indirectly. Durable persistence and the agent-picker UI remain host integration work.
