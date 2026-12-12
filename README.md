@@ -40,6 +40,11 @@ The application must detect available hardware and recommend settings rather tha
 - `wicked/runtime/probe.ts` — cross-platform hardware and local-server discovery; accelerator backends remain untrusted candidates until runtime initialization succeeds.
 - `wicked/runtime/probe.test.ts` — tests for NVIDIA VRAM parsing, AMD tooling discovery, and safe CPU fallback.
 - `wicked/runtime/probing.md` — documents probe guarantees and limitations.
+- `wicked/runtime/memory.ts` — estimates model weights, KV cache, runtime overhead, and CPU/GPU memory split from supplied metadata.
+- `wicked/runtime/memory.test.ts` — deterministic memory-estimation tests, including unknown-metadata behavior.
+- `wicked/runtime/model-catalog.ts` — source-neutral local model-family catalog for coding, reasoning, and general tasks.
+- `wicked/runtime/recommendations.ts` — combines the hardware planner, model catalog, and artifact metadata to assess local model readiness.
+- `wicked/runtime/recommendations.test.ts` — tests unknown-by-default recommendations and concrete artifact assessment.
 - `wicked/runtime/README.md` — runtime planner assumptions and next integration steps.
 
 These files are a product overlay beside the pinned upstream submodule; they are not yet wired into the OpenCode app build.
@@ -62,7 +67,8 @@ The exact layout will follow the upstream OpenCode revision selected for the ini
 - [ ] Establish clean branding/theme boundaries without forking core behavior unnecessarily.
 - [ ] Add model-provider interfaces and local runtime discovery.
 - [ ] Add hardware detection and AMD/NVIDIA backend selection.
-- [ ] Add model catalog, install workflow, and per-agent model assignment.
+- [x] Add a source-neutral model-family catalog and hardware-aware memory assessment (not yet wired into the UI or download flow).
+- [ ] Add model installation workflow and per-agent model assignment.
 - [ ] Add approval-aware orchestration and project memory.
 - [ ] Add Windows build, smoke tests, and release workflow.
 
