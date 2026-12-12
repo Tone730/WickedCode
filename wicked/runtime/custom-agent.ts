@@ -90,7 +90,7 @@ export function validateCustomAgentProfile(value: unknown): WickedCustomAgentPro
 
 function matchesPermissionPattern(pattern: string, resource: string): boolean {
   if (pattern === "*") return true;
-  const escaped = pattern.split("*").map((part) => part.replace(/[.*+?^\${}()|[\]\\]/g, "\\/** Resolve a profile's requested permission; default is ask, never allow. */")).join(".*");
+  const escaped = pattern.split("*").map((part) => part.replace(/[.+?^${}()|[\]\\]/g, (character) => "\\" + character)).join(".*");
   return new RegExp("^" + escaped + "$").test(resource);
 }
 
