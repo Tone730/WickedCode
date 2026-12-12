@@ -31,6 +31,7 @@ import { GAME_MODEL_CANDIDATES } from "../../runtime/model-profiles";
 import { detectDeveloperTools } from "../../runtime/tool-detection";
 import { createDeveloperToolSetupPlan } from "../../runtime/tool-setup-plan";
 import { createClipBatchPlan, createGifPlan, createShortFormPlan } from "../../runtime/media-pipeline";
+import { createMediaProjectPlan } from "../../runtime/media-project";
 
 const STORAGE_KEY = "agent-model-assignments";
 const ROBLOX_MCP_STORAGE_KEY = "roblox-studio-mcp-enabled";
@@ -615,6 +616,42 @@ export default definePlugin({
             };
           } catch (error) {
             return { content: "Wicked media planner: " + (error instanceof Error ? error.message : "Could not create the media plan.") };
+          }
+        },
+      });
+      editor.add({
+        name: "wicked_media_project_plan",
+        description: "Create a staged AI media production workflow combining approved scripts, connected ElevenLabs MCP capabilities, editable audio/visual stems, and local FFmpeg assembly. It does not invent MCP tool names, execute generation, render, upload, or publish. Review and approve each stage.",
+        input: Schema.Struct({
+          title: Schema.String,
+          platform: Schema.Literals(["youtube-shorts", "tiktok"]),
+          outputDirectory: Schema.String,
+          durationSeconds: Schema.Number,
+          script: Schema.optional(Schema.String),
+          sourceVideo: Schema.optional(Schema.String),
+          voiceoverPath: Schema.optional(Schema.String),
+          musicPath: Schema.optional(Schema.String),
+          soundEffectPaths: Schema.optional(Schema.Array(Schema.String)),
+          visualAssetPaths: Schema.optional(Schema.Array(Schema.String)),
+          captionsPath: Schema.optional(Schema.String),
+          includeVoiceover: Schema.optional(Schema.Boolean),
+          includeCaptions: Schema.optional(Schema.Boolean),
+          includeMusic: Schema.optional(Schema.Boolean),
+          includeSoundEffects: Schema.optional(Schema.Boolean),
+          includeGeneratedVisuals: Schema.optional(Schema.Boolean),
+        }),
+        execute: async (input) => {
+          try {
+            const plan = createMediaProjectPlan(input);
+            return {
+              content: JSON.stringify({
+                status: "review-required",
+                note: "This is a plan only. Use currently discovered ElevenLabs MCP tools for remote generation, then execute local render commands separately through wicked_operator. No upload or publishing is included.",
+                ...plan,
+              }),
+            };
+          } catch (error) {
+            return { content: "Wicked media project planner: " + (error instanceof Error ? error.message : "Could not create the project plan.") };
           }
         },
       });
