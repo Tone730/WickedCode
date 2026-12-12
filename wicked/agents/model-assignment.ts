@@ -3,7 +3,7 @@
  * Assignments are configuration only; runtime adapters check availability and capabilities before launch.
  */
 export type AgentRole = "orchestrator" | "planner" | "coder" | "reviewer" | "debugger" | "researcher" | "tester" | "documentation"
-export type ModelProvider = "ollama" | "lmstudio" | "llamacpp" | "openai" | "anthropic" | "openrouter" | "custom"
+export type ModelProvider = "ollama" | "lmstudio" | "llamacpp" | "openai" | "anthropic" | "openrouter" | "custom" | (string & {})
 
 export interface ModelReference {
   provider: ModelProvider
@@ -19,12 +19,11 @@ export interface AgentModelAssignment {
 export type AgentModelAssignments = Partial<Record<AgentRole, AgentModelAssignment>>
 
 const roles: readonly AgentRole[] = ["orchestrator", "planner", "coder", "reviewer", "debugger", "researcher", "tester", "documentation"]
-const providers: readonly string[] = ["ollama", "lmstudio", "llamacpp", "openai", "anthropic", "openrouter", "custom"]
 
 export function validateModelReference(reference: ModelReference): string[] {
   const errors: string[] = []
   if (!reference || typeof reference !== "object" || Array.isArray(reference)) return ["Model reference must be an object."]
-  if (!providers.includes(reference.provider)) errors.push("Model provider is not supported.")
+  if (typeof reference.provider !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/.test(reference.provider)) errors.push("Model provider ID must be a safe 1–128 character identifier.")
   if (typeof reference.modelId !== "string" || !reference.modelId.trim() || reference.modelId.length > 256) {
     errors.push("Model ID must contain 1–256 characters.")
   }
