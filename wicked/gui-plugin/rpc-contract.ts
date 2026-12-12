@@ -433,6 +433,26 @@ export const AgentRouterRpc = {
       input: { type: "object", additionalProperties: false, properties: {} },
       output: { type: "object", additionalProperties: false, properties: { enabled: { type: "boolean" }, serverUrl: { type: "string" } }, required: ["enabled", "serverUrl"] },
     },
+    getComfyUiStatus: {
+      input: { type: "object", additionalProperties: false, properties: {} },
+      output: {
+        type: "object", additionalProperties: false,
+        properties: {
+          available: { type: "boolean" }, message: { type: "string" }, running: { type: "integer" }, pending: { type: "integer" },
+          jobs: { type: "array", items: {
+            type: "object", additionalProperties: false,
+            properties: {
+              promptId: { type: "string" }, state: { type: "string", enum: ["running", "pending", "completed", "failed", "unknown"] },
+              outputs: { type: "array", items: {
+                type: "object", additionalProperties: false,
+                properties: { filename: { type: "string" }, mediaKind: { type: "string", enum: ["image", "video", "animated", "audio", "unknown"] }, viewPath: { type: "string" } },
+                required: ["filename", "mediaKind", "viewPath"],
+              } },
+            }, required: ["promptId", "state", "outputs"],
+          } },
+        }, required: ["available", "message", "running", "pending", "jobs"],
+      },
+    },
     setElevenLabsMcp: {
       input: ElevenLabsMcpToggle,
       output: ElevenLabsMcpResult,
