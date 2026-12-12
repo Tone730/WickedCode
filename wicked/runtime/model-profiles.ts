@@ -1,0 +1,100 @@
+export type ModelProfileDomain = "general-coding" | "roblox-luau" | "fivem" | "unity-unreal" | "game-security" | "abliterated-discovery";
+export type ModelDistribution = "official-open-weight" | "community-finetune" | "community-abliterated" | "hosted-api";
+
+export interface ModelDiscoveryProfile {
+  id: ModelProfileDomain;
+  title: string;
+  tasks: string[];
+  searchQueries: string[];
+  recommendedFamilies: string[];
+  distribution: ModelDistribution[];
+  hardwareNotes: string;
+  verification: string[];
+}
+
+export const MODEL_DISCOVERY_PROFILES: readonly ModelDiscoveryProfile[] = [
+  {
+    id: "general-coding",
+    title: "Repository and software engineering",
+    tasks: ["code generation", "multi-file edits", "debugging", "test repair", "tool calling"],
+    searchQueries: ["Qwen coder instruct GGUF", "Devstral Small coding model", "DeepSeek Coder distilled GGUF", "StarCoder2 instruct"],
+    recommendedFamilies: ["Qwen Coder", "Devstral", "DeepSeek Coder", "StarCoder2", "Granite Code"],
+    distribution: ["official-open-weight", "community-finetune", "hosted-api"],
+    hardwareNotes: "On 12 GB VRAM / 16 GB RAM, start with a 7B-9B Q4-class model; larger 14B-24B models may require CPU offload, lower context, or a remote endpoint. Verify actual artifact size and KV-cache use.",
+    verification: ["exact model card and publisher", "license and use restrictions", "quantization and artifact SHA-256", "context and tool-call format", "runtime compatibility"],
+  },
+  {
+    id: "roblox-luau",
+    title: "Roblox Studio and Luau engineering",
+    tasks: ["Luau typing", "Rojo project layouts", "Studio plugin development", "DataStore", "client/server authority", "NPCs and UI", "profiling"],
+    searchQueries: ["Qwen coder Luau Roblox Studio", "Luau code instruction fine tune", "Roblox Studio coding assistant model"],
+    recommendedFamilies: ["Qwen Coder", "DeepSeek Coder", "StarCoder2"],
+    distribution: ["official-open-weight", "community-finetune", "hosted-api"],
+    hardwareNotes: "No dedicated Luau checkpoint is assumed. Prefer a strong code model plus Luau language-server diagnostics and Studio tests over an unverified niche fine-tune.",
+    verification: ["test generated Luau in Studio or Luau CLI", "check client/server trust boundaries", "review remote-event validation", "verify Rojo and project version compatibility"],
+  },
+  {
+    id: "fivem",
+    title: "FiveM and Cfx.re resource engineering",
+    tasks: ["Lua resource scaffolding", "fxmanifest", "NUI", "ACE permissions", "OneSync", "SQL migrations", "server/client event design"],
+    searchQueries: ["Qwen coder Lua FiveM resource development", "FiveM Lua code assistant model", "Lua programming instruct GGUF"],
+    recommendedFamilies: ["Qwen Coder", "DeepSeek Coder", "StarCoder2"],
+    distribution: ["official-open-weight", "community-finetune", "hosted-api"],
+    hardwareNotes: "No verified FiveM-exclusive checkpoint is assumed; pair a general coding model with FXServer resource templates, linting, and a private test server.",
+    verification: ["fxmanifest and dependency versions", "server-side permission checks", "database migration safety", "private-server tests"],
+  },
+  {
+    id: "unity-unreal",
+    title: "Unity, Unreal, Godot, UEFN and game tooling",
+    tasks: ["C# and C++", "Verse", "GDScript", "Blueprint integration", "shaders", "editor plugins", "build and profiling"],
+    searchQueries: ["Qwen coder C sharp Unreal C++ model", "Devstral game engine coding", "Verse programming coding model"],
+    recommendedFamilies: ["Qwen Coder", "Devstral", "DeepSeek Coder"],
+    distribution: ["official-open-weight", "community-finetune", "hosted-api"],
+    hardwareNotes: "Use engine-native compilers, editor diagnostics, and project tests; a model does not replace the engine toolchain.",
+    verification: ["engine version", "SDK and build toolchain", "project compile", "automated tests", "asset import validation"],
+  },
+  {
+    id: "game-security",
+    title: "Defensive game security and anti-cheat research",
+    tasks: ["server authority", "integrity checks", "replay analysis", "telemetry", "threat models", "false-positive review"],
+    searchQueries: ["code model defensive game security research", "C++ Rust security code model", "anti-cheat server-side validation research"],
+    recommendedFamilies: ["Qwen Coder", "DeepSeek Coder", "Devstral"],
+    distribution: ["official-open-weight", "hosted-api"],
+    hardwareNotes: "Use a coding model with static-analysis and controlled-lab tools; keep targets owned or explicitly authorized.",
+    verification: ["scope authorization", "reproducible lab", "no live-game target", "defensive finding and remediation"],
+  },
+  {
+    id: "abliterated-discovery",
+    title: "Community-modified and abliterated model discovery",
+    tasks: ["local experimentation", "instruction following comparison", "creative workflows", "offline evaluation"],
+    searchQueries: ["abliterated coding model GGUF Hugging Face", "community abliterated Qwen coder model card", "Dolphin coding instruct GGUF"],
+    recommendedFamilies: ["Qwen-derived community fine-tunes", "Dolphin-family instruct models", "other explicitly published community variants"],
+    distribution: ["community-finetune", "community-abliterated"],
+    hardwareNotes: "Abliterated is a community modification label, not a quality, safety, license, or capability guarantee. Many variants exceed 12 GB VRAM; size from the exact quantized artifact controls fit.",
+    verification: ["verify publisher and model card", "review the actual license", "inspect source revision and quantization", "run prompt-injection and tool-call tests", "do not assume reduced refusals means better coding", "never grant unrestricted desktop or network tools based only on model label"],
+  },
+];
+
+export interface ModelCandidateEvidence {
+  repository: string;
+  modelCardUrl: string;
+  license: string;
+  revision: string;
+  quantization?: string;
+  artifactBytes?: number;
+  sha256?: string;
+  toolFormat?: string;
+}
+
+export function validateModelCandidateEvidence(value: ModelCandidateEvidence): string[] {
+  const errors: string[] = [];
+  if (!/^[A-Za-z0-9._-]{1,128}\/[A-Za-z0-9._-]{1,128}$/.test(value.repository)) errors.push("A concrete publisher/model repository is required.");
+  let url: URL | undefined;
+  try { url = new URL(value.modelCardUrl); } catch { /* validated below */ }
+  if (!url || url.protocol !== "https:" || !["huggingface.co", "www.huggingface.co"].includes(url.hostname)) errors.push("Model card must resolve to an HTTPS Hugging Face model page.");
+  if (!value.license.trim() || /unknown|unspecified/i.test(value.license)) errors.push("The model license must be identified before recommendation or distribution.");
+  if (!value.revision.trim()) errors.push("Pin an immutable model revision.");
+  if (value.artifactBytes !== undefined && (!Number.isSafeInteger(value.artifactBytes) || value.artifactBytes <= 0)) errors.push("Artifact size must be a positive safe integer.");
+  if (value.sha256 !== undefined && !/^[a-f0-9]{64}$/i.test(value.sha256)) errors.push("Artifact SHA-256 must contain 64 hexadecimal characters.");
+  return errors;
+}
