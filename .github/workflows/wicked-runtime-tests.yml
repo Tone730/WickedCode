@@ -45,3 +45,11 @@ jobs:
           bun-version: "1.4.4"
       - name: Run Wicked Code unit tests
         run: bun test wicked
+      - name: Typecheck Wicked GUI plugin against the pinned OpenCode SDK
+        shell: bash
+        run: |
+          cd upstream/opencode
+          bun install --frozen-lockfile
+          mkdir -p packages/gui-plugins/src/wicked-model-hub
+          cp ../../wicked/gui-plugin/* packages/gui-plugins/src/wicked-model-hub/
+          bun run --cwd packages/gui-plugins typecheck
