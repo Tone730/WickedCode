@@ -170,7 +170,11 @@ export default definePlugin({
     const registration = await ctx.rpc.register(AgentRouterRpc, {
       getAssignments: async () => ({ assignments: assignmentState.read() }),
       detectDeveloperTools: async () => ({ tools: detectDeveloperTools() }),
-      getDeveloperToolSetupPlan: async (input) => createDeveloperToolSetupPlan(input.toolId),
+      getDeveloperToolSetupPlan: async (input: unknown) => {
+        const value = input as { toolId?: unknown };
+        if (typeof value?.toolId !== "string" || value.toolId.length < 1 || value.toolId.length > 96) throw new Error("Developer tool ID is invalid.");
+        return createDeveloperToolSetupPlan(value.toolId);
+      },
       setAssignments: async (input: unknown) => {
         await assignmentState.replace((input as { assignments: unknown }).assignments);
         return { saved: true };
