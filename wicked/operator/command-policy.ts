@@ -33,7 +33,7 @@ const BUILD_COMMANDS = new Set([
   "go", "dotnet", "npm", "pnpm", "yarn", "cmake", "make", "ninja", "msbuild",
   "uv", "ruff", "mypy", "pyright", "black", "isort", "tox", "nox", "poetry", "pdm", "pip",
   "playwright", "vitest", "vite", "tsc", "eslint", "prettier", "biome", "oxlint",
-  "stylelint", "lighthouse", "storybook", "astro", "next", "wrangler", "cypress", "deno", "biome", "electron", "handbrakecli", "exiftool", "ascii-image-converter", "boxes", "auto-editor", "whisper",
+  "stylelint", "lighthouse", "storybook", "astro", "next", "wrangler", "cypress", "deno", "biome", "electron", "handbrakecli", "exiftool", "ascii-image-converter", "boxes", "auto-editor", "whisper", "gifsicle", "gifski", "realesrgan-ncnn-vulkan", "rembg",
   "ffmpeg", "ffprobe", "magick", "convert", "inkscape", "blender",
   "gimp", "krita", "kdenlive", "winget", "choco", "scoop", "apt", "apt-get", "dnf", "yum", "pacman", "brew",
 ]);
