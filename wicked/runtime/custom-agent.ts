@@ -110,3 +110,30 @@ export function resolveCustomAgentPermission(
     .sort(([a], [b]) => b.split("*").join("").length - a.split("*").join("").length)[0];
   return match?.[1] ?? "ask";
 }
+
+
+export interface CustomAgentRuntimeModel {
+  providerID: string;
+  id: string;
+  enabled?: boolean;
+}
+
+/** Resolve a requested profile model against the live inventory. Cross-provider
+ * changes are deliberately rejected because model.resolve cannot switch providers. */
+export function resolveCustomAgentModel(
+  profileValue: unknown,
+  kind: "primary" | "subagent",
+  current: { providerID: string; id: string },
+  models: readonly CustomAgentRuntimeModel[],
+): { providerID: string; id: string } | undefined {
+  const profile = validateCustomAgentProfile(profileValue);
+  if (profile.disabled || !profile.model ||
+      (profile.mode !== "all" && profile.mode !== kind) ||
+      profile.model.provider !== current.providerID) return undefined;
+  const candidate = models.find((model) =>
+    model.providerID === current.providerID &&
+    model.id === profile.model?.modelId &&
+    model.enabled !== false
+  );
+  return candidate ? { providerID: candidate.providerID, id: candidate.id } : undefined;
+}
