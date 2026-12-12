@@ -8,6 +8,8 @@ import {
   type OpenCodeModelRecord,
 } from "../opencode-routing";
 import { resolveAgentRoles } from "./agent-roles";
+import { discoverLocalModels } from "../../runtime/discovery";
+import { pullOllamaModel, type OllamaPullProgress } from "../../runtime/ollama-pull";
 
 const STORAGE_KEY = "agent-model-assignments";
 type RouterOptions = Pick<OpenCodeAgentRoutingConfig, "agentRoles">;
@@ -30,13 +32,50 @@ export default Plugin.define({
       load: () => ctx.storage.get(STORAGE_KEY),
       save: async (value) => ctx.storage.set(STORAGE_KEY, JSON.parse(JSON.stringify(value))),
     });
-    await ctx.rpc.register(AgentRouterRpc, {
+    let publishProgress: (progress: OllamaPullProgress) => void = () => {};
+    const registration = await ctx.rpc.register(AgentRouterRpc, {
       getAssignments: async () => ({ assignments: assignmentState.read() }),
       setAssignments: async (input: unknown) => {
         await assignmentState.replace((input as { assignments: unknown }).assignments);
         return { saved: true };
       },
+      getLocalModels: async () => {
+        const runtimes = await discoverLocalModels();
+        return {
+          runtimes: runtimes.map((runtime) => ({
+            runtime: runtime.runtime,
+            available: runtime.available,
+            ...(runtime.error ? { error: runtime.error } : {}),
+            models: runtime.models.map((model) => ({
+              id: model.id,
+              runtime: model.runtime,
+              displayName: model.displayName,
+              ...(model.sizeBytes !== undefined ? { sizeBytes: model.sizeBytes } : {}),
+              ...(model.quantization ? { quantization: model.quantization } : {}),
+              ...(model.contextLength !== undefined ? { contextLength: model.contextLength } : {}),
+              loaded: model.loaded,
+              capabilities: model.capabilities,
+            })),
+          })),
+        };
+      },
+      pullOllama: async (input, context) => pullOllamaModel({
+        model: (input as { model: string }).model,
+        signal: context.signal,
+        onProgress: publishProgress,
+      }),
     });
+    publishProgress = (progress) => {
+      void registration.events.emit("ollamaProgress", {
+        status: progress.status,
+        progress: progress.progress,
+        ...(progress.digest ? { digest: progress.digest } : {}),
+        ...(progress.total !== undefined ? { total: progress.total } : {}),
+        ...(progress.completed !== undefined ? { completed: progress.completed } : {}),
+      }).catch(() => {
+        // A disconnected GUI must not interrupt a provider-owned Ollama pull.
+      });
+    };
 
     await ctx.session.hook("experimental.model.resolve", async (event) => {
       const assignments = assignmentState.read();
