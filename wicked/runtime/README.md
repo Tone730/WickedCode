@@ -45,6 +45,19 @@ This directory contains Wicked Code-owned runtime planning and model-management 
 - `../plugin/agents/`: reviewer, debugger, tester, documentation, game-developer, roblox-luau, fivem, and game-security profiles, installed into the OpenCode global or project agent discovery directory.
 - `../../scripts/install-windows.ps1` and `uninstall-windows.ps1`: install/remove the server + GUI plugin and Wicked profiles in the user's OpenCode config directory without rewriting existing settings.
 
+## Configurable autonomy and Auto-JB-inspired customization
+
+Ollie-inspired autonomy is available at the command-policy layer through `CommandRequest.autonomy`:
+
+- `paranoid`: every build/write/network operation continues to require per-command approval.
+- `cautious`: auto-approves only the reviewed TypeScript compiler and ESLint checks.
+- `balanced`: additionally auto-approves reviewed formatting and static-analysis tools.
+- `autonomous`: additionally auto-approves the reviewed Vitest and Pytest test runners.
+
+Exact executable overrides can force a per-command prompt or opt an eligible tool into auto-approval. Overrides cannot turn a blocked command into an allowed one. Package installs, arbitrary package execution, writes, network operations, destructive operations, shell wrappers, credential-bearing arguments, and workspace escapes retain their existing approval or hard-block behavior. The default remains unchanged when no autonomy profile is supplied.
+
+This is the safe, user-configurable counterpart to an Auto-JB-style toggle: it gives users control over how much interruption they want and which reviewed tools can run unattended, without installing a jailbreak prompt or overriding model/system instructions. The current implementation is exposed through the policy API; a dedicated settings UI and persisted profile editor remain follow-up work.
+
 ## Wicked Operator safety contract
 
 The desktop panel resolves the selected workspace and executable to real paths, refuses workspace escape, launches argv without a shell, filters inherited environment variables, caps output and duration, and uses a native approval dialog for builds, writes, installs, and network actions. The model-callable `wicked_operator` tool shares the command-risk policy and delegates to OpenCode's native bash tool so its normal permission prompts still apply. Shell wrappers, inline code evaluation, unknown executables, credential-bearing arguments, and destructive history/deletion commands are blocked.
