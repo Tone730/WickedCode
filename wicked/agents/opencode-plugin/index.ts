@@ -35,6 +35,8 @@ import { createClipBatchPlan, createGifPlan, createShortFormPlan } from "../../r
 const STORAGE_KEY = "agent-model-assignments";
 const ROBLOX_MCP_STORAGE_KEY = "roblox-studio-mcp-enabled";
 const UNREAL_MCP_STORAGE_KEY = "unreal-mcp-settings";
+const ELEVENLABS_MCP_STORAGE_KEY = "elevenlabs-mcp-enabled";
+const ELEVENLABS_MCP_SERVER_URL = "https://api.elevenlabs.io/v1/mcp";
 const LLAMACPP_PORT_STORAGE_KEY = "llamacpp-provider-port";
 const LLAMACPP_PROVIDER_CONFIG_KEY = "llamacpp-provider-config";
 const LLAMACPP_PROVIDER_ID = "wicked-llamacpp";
@@ -152,6 +154,45 @@ export default definePlugin({
           : "Wicked Unreal/UEFN MCP connection disabled.",
       };
     };
+    let elevenLabsMcpRegistration: { dispose(): Promise<void> } | undefined;
+    const configureElevenLabsMcp = async (enabled: boolean) => {
+      await elevenLabsMcpRegistration?.dispose();
+      elevenLabsMcpRegistration = undefined;
+      await ctx.storage.set(ELEVENLABS_MCP_STORAGE_KEY, false);
+      try {
+        if (enabled) {
+          elevenLabsMcpRegistration = await ctx.mcp.transform((editor) => {
+            editor.set("Wicked_ElevenLabs_Creative", {
+              type: "remote",
+              url: ELEVENLABS_MCP_SERVER_URL,
+              oauth: true,
+              timeout: { startup: 30_000, execution: 180_000 },
+            });
+          });
+        }
+        await ctx.mcp.reload();
+        await ctx.storage.set(ELEVENLABS_MCP_STORAGE_KEY, enabled);
+      } catch (error) {
+        await elevenLabsMcpRegistration?.dispose();
+        elevenLabsMcpRegistration = undefined;
+        await ctx.storage.set(ELEVENLABS_MCP_STORAGE_KEY, false);
+        throw error;
+      }
+      return {
+        enabled,
+        serverUrl: ELEVENLABS_MCP_SERVER_URL,
+        message: enabled
+          ? "ElevenLabs Creative MCP configured. Complete the OAuth sign-in when prompted, then review the tools exposed by your ElevenLabs workspace."
+          : "ElevenLabs Creative MCP disconnected from Wicked Code.",
+      };
+    };
+    if (await ctx.storage.get(ELEVENLABS_MCP_STORAGE_KEY) === true) {
+      try { await configureElevenLabsMcp(true); }
+      catch (error) {
+        await ctx.storage.set(ELEVENLABS_MCP_STORAGE_KEY, false);
+        console.warn("[wicked.agent-router] Could not restore ElevenLabs MCP:", error);
+      }
+    }
     const savedUnreal = await ctx.storage.get(UNREAL_MCP_STORAGE_KEY) as { enabled?: boolean; port?: number } | undefined;
     if (savedUnreal?.enabled === true) {
       try { await configureUnrealMcp(true, savedUnreal.port ?? 8000); }
@@ -420,6 +461,11 @@ export default definePlugin({
       },
       getRobloxStudioMcp: async () => ({ enabled: await ctx.storage.get(ROBLOX_MCP_STORAGE_KEY) === true }),
       setRobloxStudioMcp: async (input: unknown) => configureRobloxStudioMcp((input as { enabled: boolean }).enabled),
+      getElevenLabsMcp: async () => ({
+        enabled: await ctx.storage.get(ELEVENLABS_MCP_STORAGE_KEY) === true,
+        serverUrl: ELEVENLABS_MCP_SERVER_URL,
+      }),
+      setElevenLabsMcp: async (input: unknown) => configureElevenLabsMcp((input as { enabled: boolean }).enabled),
       getUnrealMcp: async () => {
         const saved = await ctx.storage.get(UNREAL_MCP_STORAGE_KEY) as { enabled?: boolean; port?: number } | undefined;
         return { enabled: saved?.enabled === true, port: saved?.port ?? 8000 };
