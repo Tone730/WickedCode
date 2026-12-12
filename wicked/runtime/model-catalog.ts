@@ -141,7 +141,7 @@ export const LOCAL_MODEL_CATALOG: readonly LocalModelPreset[] = [
     sources: ["lm-studio", "llama.cpp", "ollama"],
     description: "Community-modified code checkpoints with reduced refusal behavior; not a separate coding architecture.",
     notes: ["A 7B Q4_K_M Qwen2.5-Coder community GGUF is listed around 4.68 GB; exact file and SHA-256 must be verified.", "A 32B Q4 community GGUF is listed around 19.9 GB and is not a practical fit for 12 GB VRAM.", "Reduced refusals do not imply better coding, correct tool use, or safe execution. Keep operator permissions active."],
-  }  }];
+  }];
 
 export function findLocalModels(task?: ModelTask): LocalModelPreset[] {
   return LOCAL_MODEL_CATALOG.filter((model) => !task || model.tasks.includes(task));
