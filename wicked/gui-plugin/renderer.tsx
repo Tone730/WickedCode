@@ -931,6 +931,17 @@ export function ModelHubPage(props: {
           <div class="wicked-media-output-heading"><strong>Workflow import and inspection</strong><span>API JSON · 5 MB max</span></div>
           <p>Paste a ComfyUI API-format workflow JSON export to inspect its nodes and outputs. UI-editor graph exports are not accepted by this importer.</p>
           <label class="wicked-media-wide-field">Workflow JSON<textarea rows="8" maxlength="5000000" placeholder='{"1":{"class_type":"...","inputs":{}}}' value={comfyUiWorkflowSource()} onInput={(event) => { setComfyUiWorkflowSource(event.currentTarget.value); setComfyUiWorkflowReport(undefined); setComfyUiWorkflowPromptId(""); setComfyUiWorkflowMessage("Workflow changed. Inspect it again before submission."); }} /></label>
+          <Show when={comfyUiEditableFields().length > 0}>
+            <div class="wicked-media-track">
+              <div class="wicked-media-output-heading"><strong>Safe prompt and generation controls</strong><span>{comfyUiEditableFields().length} editable inputs</span></div>
+              <p>Only existing prompt text and common generation settings are editable here. Model links, node connections, file paths, and unknown inputs remain unchanged.</p>
+              <div class="wicked-media-form-grid">
+                <For each={comfyUiEditableFields()}>{(field) => <label>{field.classType} · node {field.nodeId} · {field.inputName}
+                  <input type={field.kind === "text" ? "text" : "number"} step={field.kind === "integer" ? "1" : "any"} value={String(field.value)} onChange={(event) => updateComfyUiWorkflowField(field.nodeId, field.inputName, field.kind, event.currentTarget.value)} />
+                </label>}</For>
+              </div>
+            </div>
+          </Show>
           <div class="wicked-media-options">
             <ctx.ui.Button variant="submit" busy={comfyUiWorkflowBusy()} disabled={comfyUiWorkflowBusy() || !comfyUiWorkflowSource().trim()} onClick={() => void inspectComfyUiWorkflow()}>Inspect workflow</ctx.ui.Button>
             <ctx.ui.Button variant="neutral" disabled={comfyUiWorkflowBusy() || (!comfyUiWorkflowSource() && !comfyUiWorkflowReport())} onClick={() => { setComfyUiWorkflowSource(""); setComfyUiWorkflowReport(undefined); setComfyUiWorkflowPromptId(""); setComfyUiWorkflowMessage(""); }}>Clear</ctx.ui.Button>
