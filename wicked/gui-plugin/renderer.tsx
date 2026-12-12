@@ -75,6 +75,7 @@ export function ModelHubPage(props: {
 }) {
   const ctx = props.ctx;
   const saved = ctx.stores.assignments;
+  const backgroundThemeStore = ctx.stores.backgroundTheme;
   const operator = ctx.main(OperatorIpc);
   const getRouter = () => ctx.client.rpc(AgentRouterRpc) as unknown as {
     getOperatorPolicyMode(input: Record<string, never>): Promise<{ mode: OperatorPolicyMode }>;
@@ -107,7 +108,11 @@ export function ModelHubPage(props: {
       on(name: "modelDownloadProgress", listener: (event: { data: ModelDownloadProgress }) => void): () => void;
     };
   };
-  const [backgroundTheme, setBackgroundTheme] = createSignal<"cyberpunk" | "wicked-fire" | "wicked-mono">("cyberpunk");
+  const [backgroundTheme, setBackgroundThemeState] = createSignal<"cyberpunk" | "wicked-fire" | "wicked-mono">(backgroundThemeStore.value ?? "cyberpunk");
+  const selectBackgroundTheme = (theme: "cyberpunk" | "wicked-fire" | "wicked-mono") => {
+    setBackgroundThemeState(theme);
+    backgroundThemeStore.set(theme);
+  };
   const [models, setModels] = createSignal<ModelOption[]>([]);
   const [toolStatuses, setToolStatuses] = createSignal<ToolStatus[]>([]);
   const [toolScanBusy, setToolScanBusy] = createSignal(false);
@@ -754,15 +759,15 @@ export function ModelHubPage(props: {
     >
       <ctx.ui.SettingsSection title="Wicked Code backgrounds" footer="Background selection is local to this settings view. Your default cyberpunk appearance remains available at all times.">
         <div class="wicked-theme-options">
-          <button type="button" class={backgroundTheme() === "cyberpunk" ? "wicked-theme-choice active" : "wicked-theme-choice"} onClick={() => setBackgroundTheme("cyberpunk")}>
+          <button type="button" class={backgroundTheme() === "cyberpunk" ? "wicked-theme-choice active" : "wicked-theme-choice"} onClick={() => selectBackgroundTheme("cyberpunk")}>
             <span class="wicked-theme-preview wicked-theme-preview-cyberpunk" />
             <strong>Cyberpunk glass</strong><small>Original Wicked Code look</small>
           </button>
-          <button type="button" class={backgroundTheme() === "wicked-fire" ? "wicked-theme-choice active" : "wicked-theme-choice"} onClick={() => setBackgroundTheme("wicked-fire")}>
+          <button type="button" class={backgroundTheme() === "wicked-fire" ? "wicked-theme-choice active" : "wicked-theme-choice"} onClick={() => selectBackgroundTheme("wicked-fire")}>
             <span class="wicked-theme-preview wicked-theme-preview-fire" />
             <strong>Wicked Leak · Inferno</strong><small>Anime red, gold and fire</small>
           </button>
-          <button type="button" class={backgroundTheme() === "wicked-mono" ? "wicked-theme-choice active" : "wicked-theme-choice"} onClick={() => setBackgroundTheme("wicked-mono")}>
+          <button type="button" class={backgroundTheme() === "wicked-mono" ? "wicked-theme-choice active" : "wicked-theme-choice"} onClick={() => selectBackgroundTheme("wicked-mono")}>
             <span class="wicked-theme-preview wicked-theme-preview-mono" />
             <strong>Wicked Leak · Noir</strong><small>Monochrome gothic style</small>
           </button>
