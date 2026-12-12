@@ -15,3 +15,5 @@
 .wicked-media-preview-item { display: grid; gap: 6px; min-width: 0; }
 .wicked-media-preview-item video { width: min(100%, 560px); max-height: 360px; background: #080a10; border-radius: 8px; }
 .wicked-media-preview-item audio { width: min(100%, 560px); }
+
+.wicked-media-waveform-image { display:block; width:100%; max-width:960px; max-height:240px; object-fit:contain; border:1px solid var(--border,rgba(255,255,255,.14)); border-radius:8px; background:#080a10; }
