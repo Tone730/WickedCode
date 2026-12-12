@@ -429,6 +429,14 @@ export const AgentRouterRpc = {
       input: RobloxMcpToggle,
       output: RobloxMcpResult,
     },
+    getElevenLabsMcp: {
+      input: { type: "object", additionalProperties: false, properties: {} },
+      output: { type: "object", additionalProperties: false, properties: { enabled: { type: "boolean" }, serverUrl: { type: "string" } }, required: ["enabled", "serverUrl"] },
+    },
+    setElevenLabsMcp: {
+      input: ElevenLabsMcpToggle,
+      output: ElevenLabsMcpResult,
+    },
     getUnrealMcp: {
       input: { type: "object", additionalProperties: false, properties: {} },
       output: { type: "object", additionalProperties: false, properties: { enabled: { type: "boolean" }, port: { type: "integer" } }, required: ["enabled", "port"] },
