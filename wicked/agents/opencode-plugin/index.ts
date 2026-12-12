@@ -218,9 +218,11 @@ export default definePlugin({
         await ctx.provider.reload();
         return { disconnected: true };
       },
-      getLocalModels: async () => {
+      getLocalModels: async (input: unknown) => {
+        const requestedPort = (input as { llamacppPort?: number }).llamacppPort;
         const storedPort = await ctx.storage.get(LLAMACPP_PORT_STORAGE_KEY);
-        const runtimes = await discoverLocalModels({ llamacppPort: typeof storedPort === "number" ? storedPort : undefined });
+        const port = Number.isInteger(requestedPort) ? requestedPort : typeof storedPort === "number" ? storedPort : undefined;
+        const runtimes = await discoverLocalModels({ llamacppPort: port });
         return {
           runtimes: runtimes.map((runtime) => ({
             runtime: runtime.runtime,
