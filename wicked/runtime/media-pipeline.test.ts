@@ -62,6 +62,20 @@ describe("combined media production plan",()=>{
   expect(()=>createAudioWaveformPlan({input:"voice.wav",output:"waveform.png",width:64})).toThrow("dimensions");
   expect(()=>createAudioWaveformPlan({input:"voice.wav",output:"waveform.png",color:"red"})).toThrow("hexadecimal");
  });
+ test("limits waveform extraction to the selected timeline clip source range",()=>{
+  const plan=createAudioWaveformPlan({input:"voice.wav",output:"clip-waveform.png",startSeconds:12.5,durationSeconds:8});
+  expect(plan.args).toContain("-ss");
+  expect(plan.args).toContain("12.5");
+  expect(plan.args).toContain("-t");
+  expect(plan.args).toContain("8");
+  expect(plan.args.indexOf("-ss")).toBeLessThan(plan.args.indexOf("-i"));
+  expect(plan.args.indexOf("-t")).toBeGreaterThan(plan.args.indexOf("-i"));
+ });
+ test("rejects invalid waveform source ranges",()=>{
+  expect(()=>createAudioWaveformPlan({input:"voice.wav",output:"wave.png",startSeconds:-0.1})).toThrow("offset");
+  expect(()=>createAudioWaveformPlan({input:"voice.wav",output:"wave.png",durationSeconds:0})).toThrow("duration");
+  expect(()=>createAudioWaveformPlan({input:"voice.wav",output:"wave.png",durationSeconds:1801})).toThrow("duration");
+ });
  test("reduces normalized peak data into bounded waveform bars",()=>{
   expect(normalizeWaveformPeaks([0.1,0.2,0.8,0.4],8)).toEqual([0.1,0.2,0.8,0.4]);
   expect(()=>normalizeWaveformPeaks([],32)).toThrow("non-empty");
