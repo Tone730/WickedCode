@@ -78,6 +78,7 @@ jobs:
           mkdir -p packages/gui-plugins/src/runtime packages/gui-plugins/src/operator
           cp ../../wicked/runtime/file-intake.ts packages/gui-plugins/src/runtime/file-intake.ts
           cp ../../wicked/runtime/game-mcp-catalog.ts packages/gui-plugins/src/runtime/game-mcp-catalog.ts
+          cp ../../wicked/runtime/llama-server.ts packages/gui-plugins/src/runtime/llama-server.ts
           cp ../../wicked/operator/command-policy.ts packages/gui-plugins/src/operator/command-policy.ts
           bun run --cwd packages/gui-plugins typecheck
           bun x tsc --noEmit -p ../../wicked/plugin/tsconfig.server.json
