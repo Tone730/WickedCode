@@ -1,0 +1,15 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugins": [
+    {
+      "package": "wicked-code",
+      "options": {
+        "agentRoles": {
+          "build": "coder",
+          "plan": "planner",
+          "review": "reviewer"
+        }
+      }
+    }
+  ]
+}
