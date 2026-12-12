@@ -1,0 +1,59 @@
+# Wicked Code
+
+Wicked Code is a local-first AI development workspace built on the OpenCode ecosystem. It aims to combine a familiar coding-agent workflow with a polished cyberpunk glass interface, a flexible model hub, and reliable Windows-native local inference.
+
+> Status: repository bootstrap / architecture phase. The repository was empty at the start of this work; no application code or build pipeline has been imported yet.
+
+## Project principles
+
+- **Preserve upstream foundations:** build on the OpenCode TypeScript/Bun architecture rather than copying an unrelated application.
+- **Local-first, provider-flexible:** support local inference and remote APIs through explicit provider adapters.
+- **Hardware-aware:** optimize defaults for Windows, 16 GB system RAM, and a 12 GB GPU; support both AMD and NVIDIA where the selected runtime/build supports them.
+- **Transparent model management:** show model source, license, quantization, memory requirements, capabilities, and runtime compatibility.
+- **Secure by default:** keep secrets out of logs and source control; isolate tool execution; require explicit user approval for consequential actions. Safety settings may be configurable, but core security boundaries must not be silently disabled.
+- **Keep the familiar workflow:** retain the productive OpenCode interaction model while modernizing the visual design.
+
+## Planned capabilities
+
+1. OpenCode-based desktop and coding-agent experience.
+2. Model Hub with provider discovery, local model discovery, and model-to-task assignment.
+3. Local GGUF inference through llama.cpp, with backend selection for supported AMD and NVIDIA hardware.
+4. OpenAI-compatible and Anthropic-compatible provider adapters, including compatible local servers.
+5. Hardware-aware install and inference profiles, including conservative 12 GB VRAM / 16 GB RAM presets.
+6. Specialized agents, project-scoped memory, task orchestration, and an approval-aware Autopilot.
+7. Windows packaging and repeatable build/test automation.
+
+## Initial hardware target
+
+- OS: Windows 10/11 x64 first; ARM64 support evaluated separately.
+- GPU: AMD and NVIDIA support paths; actual acceleration depends on driver, backend, and model build.
+- VRAM: 12 GB.
+- System RAM: 16 GB.
+- Model format: GGUF for llama.cpp-based local inference; additional formats only when a supported runtime is integrated.
+
+The application must detect available hardware and recommend settings rather than assuming every model fits in VRAM. Context size, batch size, KV-cache precision, and GPU offload should be tunable, with safe conservative defaults.
+
+## Repository layout (target)
+
+- `packages/` — shared application and agent packages
+- `apps/` — desktop and web entry points
+- `docs/` — architecture, model compatibility, security, and release notes
+- `scripts/` — development, validation, and packaging automation
+
+The exact layout will follow the upstream OpenCode revision selected for the initial integration.
+
+## Development sequence
+
+- [x] Establish the Wicked Code project identity and repository.
+- [x] Record architecture, hardware, provider, and security requirements.
+- [ ] Pin and import the OpenCode upstream foundation.
+- [ ] Establish clean branding/theme boundaries without forking core behavior unnecessarily.
+- [ ] Add model-provider interfaces and local runtime discovery.
+- [ ] Add hardware detection and AMD/NVIDIA backend selection.
+- [ ] Add model catalog, install workflow, and per-agent model assignment.
+- [ ] Add approval-aware orchestration and project memory.
+- [ ] Add Windows build, smoke tests, and release workflow.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the current development expectations. Architecture decisions belong in `docs/`.
