@@ -26,8 +26,8 @@ This directory contains Wicked Code-owned runtime planning and model-management 
 - `../agents/opencode-model-hub.ts`: composes the inventory adapter and persistent Model Hub controller; the desktop host can refresh from `ctx.model.list()` and immediately recalculate role readiness without recreating the controller.
 - `../agents/model-hub-view.ts`: creates a UI-ready projection with searchable/provider-filtered candidates, role cards, readiness counts, and explicit unknown/disabled capability labels.
 - `../agents/model-hub-actions.ts`: prepares validated primary/fallback selection changes from the latest enabled inventory and preserves role generation settings.
-- `../gui-plugin/`: OpenCode GUI SDK plugin that contributes a SettingsPage, queries the authenticated server provider inventory, and persists per-role model preferences in the SDK's durable store. It must be bundled as `gui-experimental` and installed with the server plugin before the page appears.
-- `../agents/opencode-plugin/`: OpenCode plugin entrypoint for live session routing; its `config.ts` bridge converts validated Model Hub assignments plus explicit OpenCode agent IDs into plugin options. The plugin package still needs to be packaged into the desktop distribution.
+- `../gui-plugin/`: OpenCode GUI SDK plugin that contributes a SettingsPage, queries the authenticated server provider inventory, and calls the server plugin through `rpc-contract.ts`; its durable GUI store is only a display cache.
+- `../agents/opencode-plugin/`: OpenCode server plugin for live session routing; `assignment-rpc.ts` validates and persists Model Hub state in OpenCode plugin storage, and the route hooks read that state. The plugin still requires explicit `agentRoles` options.
 
 ## Download safety contract
 
@@ -45,10 +45,11 @@ The 12 GB VRAM / 16 GB RAM target receives conservative starter limits. These ar
 
 ## Next integration steps
 
-1. Add provider catalog resolvers that supply trusted artifact descriptors and verified license/revision metadata.
-2. Add LM Studio integration only against a documented, version-verified API; keep manual import as a fallback.
-3. Wire capability-aware assignments into the actual OpenCode agent/session configuration.
-4. Build the desktop Model Hub screen on `opencode-model-hub.ts`; call `refresh()` whenever OpenCode's live model inventory changes, then render the combined inventory and role readiness state.
-5. Build and install `../gui-plugin/` as the plugin's `gui-experimental` bundle alongside the server plugin; verify the Settings page appears in OpenCode's plugin-contributed settings navigation.
-6. Surface discovery and install state alongside the now-defined model/agent assignment experience.
-7. Extend CI to cover the desktop/upstream integration once the pinned upstream submodule is checked out in the workflow.
+1. Install the built Wicked plugin package into the Wicked Code desktop distribution and include the explicit agent-role configuration.
+2. Run a desktop integration test: open Model Hub, assign a primary/fallback, restart the app, and verify the saved assignment remains.
+3. Run a live session test confirming a mapped agent selects the configured model when it is available and tool-capable.
+4. Design a provider-switching adapter for roles whose assigned model belongs to a different provider; the pinned `experimental.model.resolve` hook currently limits switching to the active provider.
+5. Add provider catalog resolvers that supply trusted artifact descriptors and verified license/revision metadata.
+6. Add LM Studio integration only against a documented, version-verified API; keep manual import as a fallback.
+7. Surface discovery and install state alongside the Model Hub assignment experience.
+8. Add Windows desktop smoke tests and packaging validation, including AMD and NVIDIA hardware-specific runtime checks.
