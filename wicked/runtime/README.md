@@ -12,6 +12,8 @@ This directory contains Wicked Code-owned runtime planning and model-management 
 - `discovery.ts`: read-only Ollama and LM Studio local model discovery through fixed loopback endpoints.
 - `install-state.ts`: provider-neutral install state machine, progress tracking, retry handling, and strict descriptor validation.
 - `download.ts`: streamed HTTPS artifact downloader with exact-host validation, redirect rejection, cancellation, size/SHA-256 verification, opaque filenames, and no-overwrite publication.
+- `ollama-pull.ts`: native fixed-loopback Ollama `/api/pull` adapter with streamed progress and cancellation.
+- `install-store.ts`: atomic, hashed-filename persistence for install records; IDs never become filesystem paths.
 - `ollama-pull.ts`: native Ollama `/api/pull` adapter with streamed status/progress parsing; Ollama owns its model storage.
 - `../agents/model-assignment.ts`: per-role primary/fallback model routing for specialized agents.
 
@@ -27,7 +29,7 @@ The 12 GB VRAM / 16 GB RAM target receives conservative starter limits. These ar
 
 ## Next integration steps
 
-1. Add durable install-record persistence and provider catalog resolvers that supply trusted artifact descriptors.
+1. Add provider catalog resolvers that supply trusted artifact descriptors and verified license/revision metadata.
 2. Add LM Studio integration only against a documented, version-verified API; keep manual import as a fallback.
 3. Wire agent assignments into the actual agent/session configuration and validate model capabilities before launch.
 4. Surface discovery, readiness, install state, and assignment controls in Model Hub.
