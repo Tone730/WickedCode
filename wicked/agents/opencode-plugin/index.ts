@@ -7,29 +7,14 @@ import {
   type OpenCodeAgentRoutingConfig,
   type OpenCodeModelRecord,
 } from "../opencode-routing";
-import type { AgentRole } from "../model-assignment";
+import { resolveAgentRoles } from "./agent-roles";
 
 const STORAGE_KEY = "agent-model-assignments";
-const roles: readonly AgentRole[] = [
-  "orchestrator", "planner", "coder", "reviewer",
-  "debugger", "researcher", "tester", "documentation",
-];
-
 type RouterOptions = Pick<OpenCodeAgentRoutingConfig, "agentRoles">;
 
 function readConfig(value: unknown): RouterOptions | undefined {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
-  const input = value as Record<string, unknown>;
-  const agentRoles = input.agentRoles;
-  if (!agentRoles || typeof agentRoles !== "object" || Array.isArray(agentRoles)) return undefined;
-  const mapping: Record<string, AgentRole> = {};
-  for (const [agentID, role] of Object.entries(agentRoles)) {
-    if (!agentID.trim() || agentID.length > 128 || typeof role !== "string" || !roles.includes(role as AgentRole)) {
-      return undefined;
-    }
-    mapping[agentID] = role as AgentRole;
-  }
-  return { agentRoles: mapping };
+  const agentRoles = resolveAgentRoles(value);
+  return agentRoles ? { agentRoles } : undefined;
 }
 
 export default Plugin.define({
