@@ -7,6 +7,7 @@ This directory contains Wicked Code-owned runtime planning and model-management 
 - `profile.ts`: deterministic planning from explicit hardware and backend probe results.
 - `probe.ts`: host/GPU and local Ollama/LM Studio discovery. Detected accelerator tooling is only a candidate until inference initialization succeeds.
 - `memory.ts`: estimates model weights, KV cache, runtime overhead, and CPU/GPU memory split from supplied metadata.
+- `tool-catalog.ts` and `tool-detection.ts`: curated developer/creative tool metadata and a non-executing PATH detector. The detector only checks executable presence; it does not install, execute, or verify versions.
 - `model-catalog.ts`, `model-profiles.ts`, and `model-discovery.ts`: source-neutral model families, live Hugging Face search on a fixed official API host, concrete community-abliterated coder discovery leads, and specialized discovery profiles for Roblox/Luau, FiveM, Unity/Unreal/UEFN, game security, and community-abliterated models. No unverified fine-tune or download URL is treated as trusted; search results remain suggestions until their exact revision, license, quantization, and SHA-256 are verified.
 - `recommendations.ts`: combines hardware planning and artifact metadata; unknown artifact metadata stays unknown.
 - `discovery.ts`: read-only Ollama and LM Studio local model discovery through fixed loopback endpoints.
@@ -55,6 +56,10 @@ Assignments are preferences, not proof of runtime readiness. Before dispatch, qu
 GPU vendor is not proof of backend availability. The runtime detector must report which backends can actually initialize on the current driver/build. For example, an AMD Windows system is not automatically treated as ROCm-capable; Vulkan is selected only when the inference runtime confirms it.
 
 The 12 GB VRAM / 16 GB RAM target receives conservative starter limits. These are planning limits, not promises that every model or quantization will fit.
+
+## Developer tool manager contract
+
+The Model Hub's **Scan installed tools** action calls `detectDeveloperTools()` in the server plugin. Detection checks only PATH directories using filesystem access checks; it does not invoke a command, install a package, or claim version compatibility. CLI entries without a command are marked manual, as are libraries and GUI applications that need a package-manager or application-specific probe. Missing from PATH is not proof that software is absent. Installation remains a separate future feature requiring explicit user selection, pinned trusted sources, platform-specific manifests, checksum/signature verification where available, and native approval before modifying the host.
 
 ## Next integration steps
 
