@@ -38,6 +38,10 @@ This directory contains Wicked Code-owned runtime planning and model-management 
 
 The desktop panel resolves the selected workspace and executable to real paths, refuses workspace escape, launches argv without a shell, filters inherited environment variables, caps output and duration, and uses a native approval dialog for builds, writes, installs, and network actions. The model-callable `wicked_operator` tool shares the command-risk policy and delegates to OpenCode's native bash tool so its normal permission prompts still apply. Shell wrappers, inline code evaluation, unknown executables, credential-bearing arguments, and destructive history/deletion commands are blocked.
 
+## llama.cpp server lifecycle
+
+The Wicked Operator can start and stop a separately installed `llama-server` executable against a verified GGUF file in the configured model directory. It binds only to `127.0.0.1`, uses a user-approved process launch, and exposes context size and GPU-layer controls. The server binary is not yet bundled or downloaded by the installer: install a llama.cpp build appropriate to the machine's CPU/GPU and place `llama-server` on the system PATH. GPU acceleration is only available when that binary was built for a compatible backend and the driver can initialize it. A successful local health check does not prove CUDA/Vulkan/ROCm acceleration.
+
 ## Download safety contract
 
 A download adapter must receive a resolved descriptor from a trusted provider/catalog, use HTTPS, enforce the configured exact-host allowlist, stream into a temporary artifact, support cancellation, verify a supplied SHA-256 and expected size, then atomically finalize. Never derive filesystem paths from model IDs. Ollama installs should use its native pull API; do not assume undocumented LM Studio download endpoints.
