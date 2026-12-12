@@ -9,9 +9,10 @@ export function createShortFormPlan(request: ShortFormRequest): ShortFormPlan {
  if (!Number.isFinite(request.startSeconds)||request.startSeconds<0) throw new Error("Start time must be a non-negative number.");
  if (!Number.isFinite(request.durationSeconds)||request.durationSeconds<1||request.durationSeconds>180) throw new Error("Short-form clip duration must be between 1 and 180 seconds.");
  if(input===output) throw new Error("Input and output paths must differ.");
+ if(request.platform!=="youtube-shorts"&&request.platform!=="tiktok") throw new Error("Unsupported short-form platform.");
  const filters=["scale=1080:1920:force_original_aspect_ratio=increase","crop=1080:1920","setsar=1"];
  if(request.burnSubtitles&&request.subtitles) filters.push("subtitles="+request.subtitles.replace(/\\/g,"/").replace(/:/g,"\\:").replace(/'/g,"\\'"));
- const args=["-hide_banner","-y","-ss",String(request.startSeconds),"-i",input,"-t",String(request.durationSeconds),"-vf",filters.join(","),"-c:v","libx264","-preset","medium","-crf","20","-pix_fmt","yuv420p","-c:a","aac","-b:a","192k",...(request.normalizeAudio===false?[]:["-af","loudnorm=I=-16:TP=-1.5:LRA=11"]),"-movflags","+faststart",output];
+ const args=["-hide_banner","-n","-ss",String(request.startSeconds),"-i",input,"-t",String(request.durationSeconds),"-vf",filters.join(","),"-c:v","libx264","-preset","medium","-crf","20","-pix_fmt","yuv420p","-c:a","aac","-b:a","192k",...(request.normalizeAudio===false?[]:["-af","loudnorm=I=-16:TP=-1.5:LRA=11"]),"-movflags","+faststart",output];
  return {platform:request.platform,aspectRatio:"9:16",width:1080,height:1920,durationSeconds:request.durationSeconds,steps:[{id:"render-vertical-clip",executable:"ffmpeg",args,purpose:"Render a vertical 9:16 short-form video locally.",output}],publishRequiresConfirmation:true};
 }
 /** Two-pass GIF palette workflow; each step is a separate argv-only FFmpeg invocation. */
@@ -25,8 +26,8 @@ export function createGifPlan(input:string,output:string,palettePath:string,opti
  if(!Number.isInteger(fps)||fps<1||fps>30) throw new Error("GIF frame rate must be an integer from 1 to 30.");
  const filter="fps="+fps+",scale="+width+":-1:flags=lanczos";
  return [
- {id:"gif-palette",executable:"ffmpeg",args:["-hide_banner","-y","-ss",String(start),"-t",String(duration),"-i",source,"-vf",filter+",palettegen=stats_mode=diff",palette],purpose:"Generate an optimized GIF color palette.",output:palette},
- {id:"gif-render",executable:"ffmpeg",args:["-hide_banner","-y","-ss",String(start),"-t",String(duration),"-i",source,"-i",palette,"-lavfi",filter+"[x];[x][1:v]paletteuse=dither=sierra2_4a:diff_mode=rectangle","-loop","0",destination],purpose:"Render a looping optimized animated GIF.",output:destination}
+ {id:"gif-palette",executable:"ffmpeg",args:["-hide_banner","-n","-ss",String(start),"-t",String(duration),"-i",source,"-vf",filter+",palettegen=stats_mode=diff",palette],purpose:"Generate an optimized GIF color palette.",output:palette},
+ {id:"gif-render",executable:"ffmpeg",args:["-hide_banner","-n","-ss",String(start),"-t",String(duration),"-i",source,"-i",palette,"-lavfi",filter+"[x];[x][1:v]paletteuse=dither=sierra2_4a:diff_mode=rectangle","-loop","0",destination],purpose:"Render a looping optimized animated GIF.",output:destination}
  ];
 }
 export function createCaptionSidecarPath(videoPath:string):string { const path=safePath(videoPath,"Video"),dot=path.lastIndexOf("."); return (dot>path.lastIndexOf("/")&&dot>path.lastIndexOf("\\")?path.slice(0,dot):path)+".srt"; }
