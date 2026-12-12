@@ -12,8 +12,6 @@ Build from a checkout with the pinned OpenCode workspace dependencies installed:
 ```sh
 cd upstream/opencode
 bun install --frozen-lockfile
-mkdir -p packages/gui-plugins/src/wicked-model-hub
-cp ../../wicked/gui-plugin/* packages/gui-plugins/src/wicked-model-hub/
 bun run ../../wicked/plugin/build.ts
 ```
 
