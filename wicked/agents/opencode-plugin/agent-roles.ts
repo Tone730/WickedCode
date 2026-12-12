@@ -9,11 +9,16 @@ export const DEFAULT_AGENT_ROLES = {
   debugger: "debugger",
   tester: "tester",
   documentation: "documentation",
+  "game-developer": "game-developer",
+  "roblox-luau": "roblox-luau",
+  fivem: "fivem",
+  "game-security": "game-security",
 } as const satisfies Readonly<Record<string, AgentRole>>;
 
 const roles = new Set<AgentRole>([
   "orchestrator", "planner", "coder", "reviewer",
   "debugger", "researcher", "tester", "documentation",
+  "game-developer", "roblox-luau", "fivem", "game-security",
 ]);
 
 /** Uses the four pinned OpenCode built-ins plus the four profiles shipped by Wicked Code. */
