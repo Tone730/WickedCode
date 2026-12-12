@@ -1,34 +1,9 @@
 import { createMemo, createSignal, For, onCleanup, onMount, Show, type Component } from "solid-js";
-import { Schema } from "effect";
-import { Command, Plugin, SettingsPage, Store, Style } from "@opencode/plugin/gui";
+import type { Plugin } from "@opencode/plugin/gui";
+import type { definition } from "./definition";
 import { MODEL_HUB_CSS } from "./style";
 import { readProviderModels, type ModelOption } from "./inventory";
 import { AgentRouterRpc } from "./rpc-contract";
-
-const ModelReference = Schema.Struct({
-  provider: Schema.String,
-  modelId: Schema.String,
-  baseUrl: Schema.optional(Schema.String),
-});
-const AssignmentSchema = Schema.Struct({
-  primary: ModelReference,
-  fallback: Schema.optional(ModelReference),
-  temperature: Schema.optional(Schema.Number),
-  maxOutputTokens: Schema.optional(Schema.Number),
-});
-const AssignmentsSchema = Schema.Struct({
-  orchestrator: Schema.optional(AssignmentSchema),
-  planner: Schema.optional(AssignmentSchema),
-  coder: Schema.optional(AssignmentSchema),
-  reviewer: Schema.optional(AssignmentSchema),
-  debugger: Schema.optional(AssignmentSchema),
-  researcher: Schema.optional(AssignmentSchema),
-  tester: Schema.optional(AssignmentSchema),
-  documentation: Schema.optional(AssignmentSchema),
-});
-const definition = {
-  stores: { assignments: Store.global(AssignmentsSchema, {}) },
-};
 
 type Role = "orchestrator" | "planner" | "coder" | "reviewer" | "debugger" | "researcher" | "tester" | "documentation";
 type Assignment = { primary: ModelOption & { baseUrl?: string }; fallback?: ModelOption & { baseUrl?: string }; temperature?: number; maxOutputTokens?: number };
@@ -50,7 +25,7 @@ type LocalRuntime = {
 };
 type OllamaProgress = { status: string; progress: number | null; total?: number; completed?: number };
 
-const ROLES: readonly { id: Role; title: string; description: string }[] = [
+export const ROLES: readonly { id: Role; title: string; description: string }[] = [
   { id: "orchestrator", title: "Orchestrator", description: "Coordinates work and delegates tasks." },
   { id: "planner", title: "Planner", description: "Breaks requests into implementation steps." },
   { id: "coder", title: "Coder", description: "Writes and modifies project code." },
@@ -61,7 +36,7 @@ const ROLES: readonly { id: Role; title: string; description: string }[] = [
   { id: "documentation", title: "Documentation", description: "Writes and maintains project documentation." },
 ];
 
-function ModelHubPage(props: {
+export function ModelHubPage(props: {
   ctx: Parameters<Plugin.Setup<typeof definition>>[0];
   target?: string;
 }) {
@@ -294,24 +269,3 @@ function ModelHubPage(props: {
   );
 }
 
-const setup: Plugin.Setup<typeof definition> = (ctx) => {
-  ctx.add(Style, MODEL_HUB_CSS);
-  const Page: Component<{ target?: string }> = (props) => <ModelHubPage ctx={ctx} target={props.target} />;
-  ctx.add(SettingsPage, {
-    id: "wicked-model-hub",
-    title: "Wicked Model Hub",
-    entries: [
-      { id: "wicked-model-hub", title: "Wicked Model Hub", keywords: "models providers agents routing local ollama lm studio" },
-      ...ROLES.map((role) => ({ id: "wicked-agent-" + role.id, title: role.title + " model", description: role.description, keywords: "agent model primary fallback" })),
-    ],
-    render: (input) => <Page target={input.target} />,
-  });
-  ctx.add(Command, () => ({
-    id: "open-model-hub",
-    title: "Open Wicked Model Hub",
-    group: "Wicked Code",
-    run: () => ctx.layout.settings("wicked-model-hub"),
-  }));
-};
-
-export default Plugin.define({ ...definition, setup });
