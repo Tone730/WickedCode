@@ -38,6 +38,7 @@ import { parseComfyUiModelCatalog } from "../../runtime/comfyui-models";
 import { discoverProjectInstructions } from "../../runtime/project-instructions";
 import { AgentLoopGuard } from "../agent-loop-guard";
 import { createCustomAgentRegistry } from "../../runtime/custom-agent-registry";
+import { resolveCustomAgentModel } from "../../runtime/custom-agent";
 import { inspectComfyUiWorkflow, parseComfyUiWorkflow } from "../../runtime/comfyui-workflow";
 
 
@@ -871,7 +872,23 @@ export default definePlugin({
     });
 
     await ctx.session.hook("experimental.model.resolve", async (event) => {
+      const customProfile = customAgentRegistry.get(event.agent);
       const assignments = assignmentState.read();
+      const shouldCheckCustomModel = customProfile && !customProfile.disabled &&
+        customProfile.model && (customProfile.mode === "all" || customProfile.mode === event.kind);
+      if (shouldCheckCustomModel) {
+        const models = await ctx.model.list();
+        const selected = resolveCustomAgentModel(
+          customProfile,
+          event.kind,
+          event.model,
+          models as unknown as Array<{ providerID: string; id: string; enabled?: boolean }>,
+        );
+        if (selected) {
+          event.model = { ...event.model, ...selected } as typeof event.model;
+          return;
+        }
+      }
       if (event.kind !== "primary" || Object.keys(assignments).length === 0) return;
       const models = await ctx.model.list();
       const routing: OpenCodeAgentRoutingConfig = { ...config, assignments };
