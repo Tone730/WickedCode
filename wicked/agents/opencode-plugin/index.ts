@@ -455,7 +455,7 @@ export default definePlugin({
     const operatorToolRegistration = await ctx.tool.transform((editor) => {
       editor.add({
         name: "wicked_operator",
-        description: "Run reviewed commands using argv, never shell syntax. User-selectable guarded/flexible modes live in Wicked Model Hub. Flexible mode allows unlisted developer tools only with OpenCode native approval; hard blocks remain. Workspace scope is the default; unrestricted scope must be explicitly requested and still retains risk checks and native approvals. Shell wrappers, inline code, credentials in arguments, privileged system control, and destructive operations remain blocked.",
+        description: "Run a local developer tool through Wicked Operator. Guarded mode uses the reviewed executable list; Developer mode does not reject an unlisted non-shell executable solely because it is unlisted. OpenCode's native permission flow still governs execution. This tool evaluates structured execution details only; it does not inspect or classify the user's natural-language prompt. Workspace scope is the default; unrestricted scope must be explicitly requested. Shell wrappers, inline code, credential arguments, privileged system control, and destructive operations remain blocked by the current Operator policy.",
         input: Schema.Struct({
           executable: Schema.String,
           args: Schema.Array(Schema.String),
