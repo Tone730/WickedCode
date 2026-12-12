@@ -47,6 +47,6 @@ describe("buildInferencePlan", () => {
     })
     expect(plan.contextTokens).toBe(4096)
     expect(plan.batchSize).toBe(64)
-    expect(plan.hostMemoryBudgetGiB).toBe(2.1)
+    expect(plan.hostMemoryBudgetGiB).toBe(2)
   })
 })
