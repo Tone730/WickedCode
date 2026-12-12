@@ -230,6 +230,8 @@ export function ModelHubPage(props: {
   ]);
   const [mediaTimelineZoom, setMediaTimelineZoom] = createSignal(1);
   const [mediaSnapEnabled, setMediaSnapEnabled] = createSignal(true);
+  const [mediaSnapGrid, setMediaSnapGrid] = createSignal("0.1");
+  const [mediaSnapThreshold, setMediaSnapThreshold] = createSignal("0.2");
   const [mediaTimelineMessage, setMediaTimelineMessage] = createSignal("");
   const [mediaPlayhead, setMediaPlayhead] = createSignal(0);
   const [mediaPreviewPlaying, setMediaPreviewPlaying] = createSignal(false);
@@ -367,7 +369,7 @@ export function ModelHubPage(props: {
         if (clip.id !== clipId) return clip;
         let nextValue: string | number = field === "source" ? value : value.trim() === "" ? Number.NaN : Number(value);
         if (field === "startSeconds" && mediaSnapEnabled() && typeof nextValue === "number" && Number.isFinite(nextValue)) {
-          nextValue = snapMediaTimelineClipStart(Number(mediaDuration()), tracks, trackId, clipId, nextValue, { playheadSeconds: mediaPlayhead() });
+          nextValue = snapMediaTimelineClipStart(Number(mediaDuration()), tracks, trackId, clipId, nextValue, { gridSeconds: Number(mediaSnapGrid()), thresholdSeconds: Number(mediaSnapThreshold()), playheadSeconds: mediaPlayhead() });
         }
         return { ...clip, [field]: nextValue };
       }),
@@ -1365,7 +1367,7 @@ export function ModelHubPage(props: {
                 <button type="button" onClick={() => addMediaTrack("audio")}>+ Audio track</button>
                 <button type="button" onClick={() => addMediaTrack("caption")}>+ Caption track</button>
               </div>
-              <label class="wicked-media-snap"><input type="checkbox" checked={mediaSnapEnabled()} onChange={(event) => setMediaSnapEnabled(event.currentTarget.checked)} /> Snap clip starts to 0.1s grid, nearby clip edges, and playhead</label>
+              <div class="wicked-media-snap"><label><input type="checkbox" checked={mediaSnapEnabled()} onChange={(event) => setMediaSnapEnabled(event.currentTarget.checked)} /> Snap clip starts</label><label>Grid (s)<input type="number" min="0.01" max="10" step="0.05" value={mediaSnapGrid()} onInput={(event) => setMediaSnapGrid(event.currentTarget.value)} /></label><label>Snap range (s)<input type="number" min="0" max="2" step="0.05" value={mediaSnapThreshold()} onInput={(event) => setMediaSnapThreshold(event.currentTarget.value)} /></label></div>
               <label class="wicked-media-zoom">Timeline zoom · {mediaTimelineZoom().toFixed(2)}×<input aria-label="Timeline zoom" type="range" min="1" max="4" step="0.25" value={mediaTimelineZoom()} onInput={(event) => setMediaTimelineZoom(Number(event.currentTarget.value))} /></label>
               <div class="wicked-media-visual-scroll"><div class="wicked-media-visual" aria-label="Timeline clip overview" style={{ width: (mediaTimelineZoom() * 100) + "%", "min-width": "100%" }}>
                 <div class="wicked-media-visual-ruler"><span>0s</span><span>{Math.round(Number(mediaDuration()) / 4)}s</span><span>{Math.round(Number(mediaDuration()) / 2)}s</span><span>{Math.round(Number(mediaDuration()) * 3 / 4)}s</span><span>{mediaDuration()}s</span></div>
