@@ -107,6 +107,7 @@ export function ModelHubPage(props: {
       on(name: "modelDownloadProgress", listener: (event: { data: ModelDownloadProgress }) => void): () => void;
     };
   };
+  const [backgroundTheme, setBackgroundTheme] = createSignal<"cyberpunk" | "wicked-fire" | "wicked-mono">("cyberpunk");
   const [models, setModels] = createSignal<ModelOption[]>([]);
   const [toolStatuses, setToolStatuses] = createSignal<ToolStatus[]>([]);
   const [toolScanBusy, setToolScanBusy] = createSignal(false);
@@ -745,11 +746,28 @@ export function ModelHubPage(props: {
   };
 
   return (
+    <div class={`wicked-theme-shell wicked-theme-${backgroundTheme()}`}>
     <ctx.ui.SettingsLayout
       title="Wicked Model Hub"
       description="Discover connected models and assign specialized models to Wicked Code agents."
       actions={<ctx.ui.Button variant="neutral" busy={loading()} onClick={() => void refresh()}>Refresh models</ctx.ui.Button>}
     >
+      <ctx.ui.SettingsSection title="Wicked Code backgrounds" footer="Background selection is local to this settings view. Your default cyberpunk appearance remains available at all times.">
+        <div class="wicked-theme-options">
+          <button type="button" class={backgroundTheme() === "cyberpunk" ? "wicked-theme-choice active" : "wicked-theme-choice"} onClick={() => setBackgroundTheme("cyberpunk")}>
+            <span class="wicked-theme-preview wicked-theme-preview-cyberpunk" />
+            <strong>Cyberpunk glass</strong><small>Original Wicked Code look</small>
+          </button>
+          <button type="button" class={backgroundTheme() === "wicked-fire" ? "wicked-theme-choice active" : "wicked-theme-choice"} onClick={() => setBackgroundTheme("wicked-fire")}>
+            <span class="wicked-theme-preview wicked-theme-preview-fire" />
+            <strong>Wicked Leak · Inferno</strong><small>Anime red, gold and fire</small>
+          </button>
+          <button type="button" class={backgroundTheme() === "wicked-mono" ? "wicked-theme-choice active" : "wicked-theme-choice"} onClick={() => setBackgroundTheme("wicked-mono")}>
+            <span class="wicked-theme-preview wicked-theme-preview-mono" />
+            <strong>Wicked Leak · Noir</strong><small>Monochrome gothic style</small>
+          </button>
+        </div>
+      </ctx.ui.SettingsSection>
       <ctx.ui.SettingsSection title="Developer mode and safety controls" footer="This setting governs local tool execution, not what you may ask the model. Wicked Operator does not scan, classify, or log natural-language prompts. Developer mode reduces arbitrary allowlist refusals; OpenCode and model-provider permissions or policies remain separate.">
         <div class="wicked-hub-policy">
           <label for="wicked-operator-policy">Tool execution mode</label>
@@ -1179,6 +1197,7 @@ export function ModelHubPage(props: {
         </For>
       </ctx.ui.SettingsSection>
     </ctx.ui.SettingsLayout>
+    </div>
   );
 }
 
