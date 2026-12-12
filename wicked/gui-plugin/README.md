@@ -25,3 +25,8 @@ Official references: https://docs.x.ai/docs/overview and https://grok.com/produc
 
 The `opensource-ecosystem` agent skill tracks candidate integrations including OpenHands, Goose, AutoGPT, Ollama, llama.cpp, vLLM, SGLang, ComfyUI, Whisper, and Playwright. It prioritizes API/MCP/ACP adapters and checks exact component licenses before code reuse. Listing a project does not mean it has been installed or integrated.
 
+
+
+## Secure local media preview
+
+The desktop Operator IPC can load a local audio/video clip for the Media Studio preview without exposing a file URL or granting the renderer arbitrary filesystem access. Requests must be relative to the selected workspace, are canonicalized with realpath, and are rejected if they escape the workspace or use unsupported media extensions. Browser preview is capped at 24 MiB per file and returns a MIME-typed data URL over app IPC. Larger media remains available to approved local FFmpeg workflows but is not loaded into renderer memory. This is a bounded convenience preview, not a streaming server.
