@@ -25,7 +25,7 @@ const gui = await Bun.build({
   target: "bun",
   format: "cjs",
   jsx: { runtime: "automatic", importSource: "solid-js" },
-  external: ["@opencode/plugin/gui", "effect", "solid-js"],
+  external: ["@opencode/plugin/gui", "effect", "solid-js", "electron"],
 });
 if (!gui.success) {
   for (const log of gui.logs) console.error(log);
