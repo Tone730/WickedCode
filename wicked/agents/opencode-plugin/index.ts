@@ -46,7 +46,9 @@ const LLAMACPP_PORT_STORAGE_KEY = "llamacpp-provider-port";
 const LLAMACPP_PROVIDER_CONFIG_KEY = "llamacpp-provider-config";
 const LLAMACPP_PROVIDER_ID = "wicked-llamacpp";
 const OPERATOR_POLICY_MODE_KEY = "operator-policy-mode";
+const OPERATOR_AUTONOMY_KEY = "operator-autonomy-level";
 type OperatorPolicyMode = "guarded" | "flexible";
+type OperatorAutonomyLevel = "paranoid" | "cautious" | "balanced" | "autonomous";
 type RouterOptions = Pick<OpenCodeAgentRoutingConfig, "agentRoles">;
 
 type ModelDownloadProgressEvent = {
@@ -227,6 +229,20 @@ export default definePlugin({
         if (value?.mode !== "guarded" && value?.mode !== "flexible") throw new Error("Operator policy mode must be guarded or flexible.");
         await ctx.storage.set(OPERATOR_POLICY_MODE_KEY, value.mode);
         return { saved: true, mode: value.mode };
+      },
+      getOperatorAutonomy: async () => {
+        const stored = await ctx.storage.get(OPERATOR_AUTONOMY_KEY);
+        const levels = new Set(["paranoid", "cautious", "balanced", "autonomous"]);
+        const level: OperatorAutonomyLevel = typeof stored === "string" && levels.has(stored) ? stored as OperatorAutonomyLevel : "balanced";
+        return { level };
+      },
+      setOperatorAutonomy: async (input: unknown) => {
+        const value = input as { level?: unknown };
+        if (!["paranoid", "cautious", "balanced", "autonomous"].includes(String(value?.level))) {
+          throw new Error("Operator autonomy must be paranoid, cautious, balanced, or autonomous.");
+        }
+        await ctx.storage.set(OPERATOR_AUTONOMY_KEY, value.level);
+        return { saved: true, level: value.level as OperatorAutonomyLevel };
       },
       getAssignments: async () => ({ assignments: assignmentState.read() }),
       detectDeveloperTools: async () => ({ tools: detectDeveloperTools() }),
@@ -577,6 +593,8 @@ export default definePlugin({
             workspaceScope: input.workspaceScope ?? "workspace",
             purpose: input.purpose,
             policyMode: (await ctx.storage.get(OPERATOR_POLICY_MODE_KEY)) === "flexible" ? "flexible" : "guarded",
+            autonomy: (["paranoid", "cautious", "balanced", "autonomous"].includes(String(await ctx.storage.get(OPERATOR_AUTONOMY_KEY)))
+              ? await ctx.storage.get(OPERATOR_AUTONOMY_KEY) : "balanced") as OperatorAutonomyLevel,
           };
           const decision = evaluateCommand(request);
           if (!decision.allowed || decision.approval === "blocked") {
