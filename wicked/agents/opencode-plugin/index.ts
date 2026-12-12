@@ -30,7 +30,7 @@ import { searchHuggingFaceModels as searchHuggingFaceModelCatalog } from "../../
 import { GAME_MODEL_CANDIDATES } from "../../runtime/model-profiles";
 import { detectDeveloperTools } from "../../runtime/tool-detection";
 import { createDeveloperToolSetupPlan } from "../../runtime/tool-setup-plan";
-import { createGifPlan, createShortFormPlan } from "../../runtime/media-pipeline";
+import { createClipBatchPlan, createGifPlan, createShortFormPlan } from "../../runtime/media-pipeline";
 
 const STORAGE_KEY = "agent-model-assignments";
 const ROBLOX_MCP_STORAGE_KEY = "roblox-studio-mcp-enabled";
@@ -513,7 +513,8 @@ export default definePlugin({
         name: "wicked_media_plan",
         description: "Create a validated local FFmpeg render plan for an animated GIF or a 9:16 YouTube Shorts/TikTok export. This tool only prepares argv steps; execute each step separately through wicked_operator so OpenCode can request approval. It never uploads or publishes.",
         input: Schema.Struct({
-          action: Schema.Literals(["gif", "short-form"]),
+          action: Schema.Literals(["gif", "short-form", "clip-batch"]),
+          clips: Schema.optional(Schema.Array(Schema.Struct({ id: Schema.String, startSeconds: Schema.Number, durationSeconds: Schema.Number, output: Schema.String }))),
           input: Schema.String,
           output: Schema.String,
           palettePath: Schema.optional(Schema.String),
@@ -528,7 +529,11 @@ export default definePlugin({
         }),
         execute: async (input) => {
           try {
-            const steps = input.action === "gif"
+            const steps = input.action === "clip-batch"
+              ? input.platform && input.clips
+                ? createClipBatchPlan(input.input, input.clips, input.platform)
+                : (() => { throw new Error("Clip batches require a platform and a list of clip IDs, timestamps, durations, and output paths."); })()
+              : input.action === "gif"
               ? input.palettePath
                 ? createGifPlan(input.input, input.output, input.palettePath, {
                     startSeconds: input.startSeconds,
