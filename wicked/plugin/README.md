@@ -35,7 +35,7 @@ On Windows, run from PowerShell:
 .\scripts\install-windows.ps1
 ```
 
-The installer honors `OPENCODE_CONFIG_DIR`, then `XDG_CONFIG_HOME`, and otherwise uses OpenCode's `~/.config/opencode` default. It builds the bundles if needed, then copies the package to `plugins/wicked-code` and the four additional agent profiles to `agents/wicked-code`. It does not modify the user's existing `opencode.json`, provider credentials, permissions, or policies. Restart OpenCode Desktop after installation; its sidecar discovers the server plugin and the desktop host loads its GUI bundle from that server.
+The installer honors `OPENCODE_CONFIG_DIR`, then `XDG_CONFIG_HOME`, and otherwise uses OpenCode's `~/.config/opencode` default. It builds the bundles if needed, then copies the package to `plugins/wicked-code` and the eight additional agent profiles to `agents/wicked-code`. It does not modify the user's existing `opencode.json`, provider credentials, permissions, or policies. Restart OpenCode Desktop after installation; its sidecar discovers the server plugin and the desktop host loads its GUI bundle from that server.
 
 Uninstall on Windows:
 
@@ -60,11 +60,11 @@ For the pinned OpenCode revision, the router uses these exact agent IDs:
 | `tester` | tester |
 | `documentation` | documentation |
 
-The four custom profiles are installed under `agents/wicked-code/` and declare stable IDs in their frontmatter. The router uses these defaults even when the plugin is auto-discovered without options. An explicit `agentRoles` plugin option can override or extend them; unknown or malformed mappings disable routing instead of being guessed.
+The eight custom profiles are installed under `agents/wicked-code/` and declare stable IDs in their frontmatter. The router uses these defaults even when the plugin is auto-discovered without options. An explicit `agentRoles` plugin option can override or extend them; unknown or malformed mappings disable routing instead of being guessed.
 
 ## Model Hub and dispatch behavior
 
-The GUI reads the authenticated server's provider inventory and sends assignments through the typed RPC contract. The server plugin validates and persists assignments in OpenCode's plugin storage namespace; the GUI's local store is only a display cache. It also discovers Ollama and LM Studio models through fixed loopback endpoints and supports user-initiated Ollama pulls with progress events and RPC cancellation. LM Studio installation remains read-only until a documented API is integrated. No credentials are copied into plugin options or storage.
+The server plugin registers a model-callable `wicked_operator` tool. It accepts an executable plus an argv array, validates project boundaries and command risk, then delegates through OpenCode's native bash tool so the normal permission checks still apply. The GUI also provides a native Electron workspace/file picker and a command panel with per-command confirmation.\n\nThe GUI reads the authenticated server's provider inventory and sends assignments through the typed RPC contract. The server plugin validates and persists assignments in OpenCode's plugin storage namespace; the GUI's local store is only a display cache. It also discovers Ollama and LM Studio models through fixed loopback endpoints and supports user-initiated Ollama pulls with progress events and RPC cancellation. LM Studio installation remains read-only until a documented API is integrated. No credentials are copied into plugin options or storage.
 
 The pinned `experimental.model.resolve` hook can only switch models within the active provider. Cross-provider assignments are retained but will not route until a supported provider-switching integration exists. Capability support is not inferred. OpenCode's permission, approval, and workspace boundaries remain authoritative.
 
