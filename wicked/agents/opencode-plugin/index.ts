@@ -31,7 +31,7 @@ import { GAME_MODEL_CANDIDATES } from "../../runtime/model-profiles";
 import { detectDeveloperTools } from "../../runtime/tool-detection";
 import { createDeveloperToolSetupPlan } from "../../runtime/tool-setup-plan";
 import { createClipBatchPlan, createGifPlan, createShortFormPlan } from "../../runtime/media-pipeline";
-import { createMediaProjectPlan, createMediaTimeline, createMediaTimelineRenderPlan } from "../../runtime/media-project";
+import { createMediaProjectPlan, createMediaTimeline, createMediaTimelineRenderPlan, createMediaQualityCheckPlan } from "../../runtime/media-project";
 
 const STORAGE_KEY = "agent-model-assignments";
 const ROBLOX_MCP_STORAGE_KEY = "roblox-studio-mcp-enabled";
@@ -678,6 +678,18 @@ export default definePlugin({
             return { content: JSON.stringify({ status: "timeline-ready", note: "Review clip order, timing, source rights, and audio levels before rendering.", ...createMediaTimeline(input.durationSeconds, input.tracks) }) };
           } catch (error) {
             return { content: "Wicked media timeline: " + (error instanceof Error ? error.message : "Could not validate the timeline.") };
+          }
+        },
+      });
+      editor.add({
+        name: "wicked_media_quality_check_plan",
+        description: "Build a read-only FFprobe metadata inspection command for a rendered media file. It does not modify the file; execute through Wicked Operator after reviewing the path.",
+        input: Schema.Struct({ inputPath: Schema.String }),
+        execute: async (input) => {
+          try {
+            return { content: JSON.stringify({ status: "approval-required", ...createMediaQualityCheckPlan(input.inputPath) }) };
+          } catch (error) {
+            return { content: "Wicked media quality check: " + (error instanceof Error ? error.message : "Could not compile the inspection plan.") };
           }
         },
       });
