@@ -108,6 +108,40 @@ const OllamaPullResult = {
   required: ["model"],
 } as const;
 
+const ModelSearch = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    query: { type: "string", minLength: 1, maxLength: 128 },
+    limit: { type: "integer", minimum: 1, maximum: 25 },
+  },
+  required: ["query"],
+} as const;
+
+const ModelCandidate = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    id: { type: "string" },
+    downloads: { type: "number" },
+    likes: { type: "number" },
+    pipelineTag: { type: "string" },
+    license: { type: "string" },
+    tags: { type: "array", items: { type: "string" } },
+    lastModified: { type: "string" },
+    modelCardUrl: { type: "string" },
+    gated: { type: "boolean" },
+  },
+  required: ["id", "downloads", "likes", "tags", "modelCardUrl", "gated"],
+} as const;
+
+const ModelSearchResult = {
+  type: "object",
+  additionalProperties: false,
+  properties: { candidates: { type: "array", items: ModelCandidate } },
+  required: ["candidates"],
+} as const;
+
 const RobloxMcpToggle = {
   type: "object",
   additionalProperties: false,
@@ -178,7 +212,7 @@ export const AgentRouterRpc = {
       input: OllamaPull,
       output: OllamaPullResult,
     },
-    getRobloxStudioMcp: {
+    searchHuggingFaceModels: {\n      input: ModelSearch,\n      output: ModelSearchResult,\n    },\n    getRobloxStudioMcp: {
       input: { type: "object", additionalProperties: false, properties: {} },
       output: { type: "object", additionalProperties: false, properties: { enabled: { type: "boolean" } }, required: ["enabled"] },
     },
