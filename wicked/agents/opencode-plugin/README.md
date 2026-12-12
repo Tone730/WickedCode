@@ -28,6 +28,10 @@ The plugin expects two explicit options:
 Agent IDs are illustrative: map the IDs actually configured in the OpenCode instance. Role names and provider references are validated.
 Do not put API keys or other credentials in plugin options.
 
+## Producing plugin options from Model Hub state
+
+The desktop integration should call `buildOpenCodePluginOptions(assignments, agentRoles)` from `config.ts` after loading saved preferences with `loadAgentAssignments(...)`. The bridge validates that every mapped Wicked role has an assignment and returns the exact `assignments` + `agentRoles` object expected by this plugin. It does not infer mappings from agent display names. Persisted preferences remain in Wicked Code's app data directory; credentials must remain in OpenCode's credential store.
+
 ## Hook behavior
 
 - Routes only `kind === "primary"` requests.
