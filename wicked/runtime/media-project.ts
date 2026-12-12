@@ -33,6 +33,10 @@ export type MediaProjectPlan = {
   platform: ShortFormPlatform;
   aspectRatio: "9:16";
   resolution: "1080x1920";
+  frameRate: 30;
+  videoCodec: "h264";
+  audioCodec: "aac";
+  container: "mp4";
   durationSeconds: number;
   outputDirectory: string;
   stages: MediaProjectStage[];
@@ -55,11 +59,15 @@ export function createMediaProjectPlan(options: MediaProjectOptions): MediaProje
   const script = options.script?.trim();
   if (script && script.length > 20_000) throw new Error("Script must be 20,000 characters or fewer.");
   const paths = new Set<string>();
+  const canonicalPath = (value: string) => value.replaceAll("\\\\", "/").replace(/\\/+/g, "/").replace(/\\/$/, "").toLocaleLowerCase("en-US");
+  const outputKey = canonicalPath(outputDirectory);
   const addPath = (value: string | undefined, label: string): string | undefined => {
     if (value === undefined) return undefined;
     const path = cleanPath(value, label);
-    if (paths.has(path)) throw new Error("Project asset paths must be unique: " + path);
-    paths.add(path);
+    const key = canonicalPath(path);
+    if (key === outputKey) throw new Error("An asset path cannot be the output directory.");
+    if (paths.has(key)) throw new Error("Project asset paths must be unique (case-insensitive): " + path);
+    paths.add(key);
     return path;
   };
   const sourceVideo = addPath(options.sourceVideo, "Source video");
@@ -87,5 +95,5 @@ export function createMediaProjectPlan(options: MediaProjectOptions): MediaProje
   if (options.includeGeneratedVisuals || visuals.length) stages.push({ id: "create-visual-assets", service: "elevenlabs-mcp", purpose: "Generate or animate approved visual assets using tools actually exposed by the connected workspace.", inputs: [], outputs: visuals, approvalRequired: true });
   stages.push({ id: "assemble-and-render-review", service: "local-ffmpeg", purpose: "Assemble approved stems and visuals into a 9:16 1080x1920 review export; preserve source assets and do not publish.", inputs: [ ...(sourceVideo ? [sourceVideo] : []), ...(voiceover ? [voiceover] : []), ...(music ? [music] : []), ...soundEffects, ...visuals, ...(captions ? [captions] : []) ], outputs: [outputDirectory], approvalRequired: true });
   stages.push({ id: "quality-check-and-final-approval", service: "user-review", purpose: "Inspect playback, captions, audio levels, framing, rights, and platform export settings before any distribution.", inputs: [outputDirectory], outputs: [], approvalRequired: true });
-  return { title, platform: options.platform, aspectRatio: "9:16", resolution: "1080x1920", durationSeconds: options.durationSeconds, outputDirectory, stages, publishRequiresSeparateConfirmation: true };
+  return { title, platform: options.platform, aspectRatio: "9:16", resolution: "1080x1920", frameRate: 30, videoCodec: "h264", audioCodec: "aac", container: "mp4", durationSeconds: options.durationSeconds, outputDirectory, stages, publishRequiresSeparateConfirmation: true };
 }
