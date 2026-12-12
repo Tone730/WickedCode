@@ -411,3 +411,41 @@ export function parseMediaQualityReport(output: string): MediaQualityReport {
     subtitleStreams: streams.filter((stream) => stream.codecType === "subtitle").length,
   };
 }
+
+export type MediaTimelinePreviewClip = {
+  trackId: string;
+  clipId: string;
+  source: string;
+  sourceTimeSeconds: number;
+  gain?: number;
+};
+
+/** Returns browser-playable clips active at a timeline playhead. Only absolute HTTP(S) URLs are exposed. */
+export function getMediaTimelinePreviewAtTime(
+  durationSeconds: number,
+  tracks: readonly MediaTimelineTrack[],
+  timeSeconds: number,
+): { timeSeconds: number; video: MediaTimelinePreviewClip[]; audio: MediaTimelinePreviewClip[] } {
+  const timeline = createMediaTimeline(durationSeconds, tracks);
+  if (!Number.isFinite(timeSeconds) || timeSeconds < 0 || timeSeconds > durationSeconds) {
+    throw new Error("Preview position must be within the timeline duration.");
+  }
+  const video: MediaTimelinePreviewClip[] = [];
+  const audio: MediaTimelinePreviewClip[] = [];
+  for (const track of timeline.tracks) {
+    if (track.kind === "caption") continue;
+    for (const clip of track.clips) {
+      if (timeSeconds < clip.startSeconds || timeSeconds >= clip.startSeconds + clip.durationSeconds) continue;
+      let url: URL;
+      try { url = new URL(clip.source); } catch { continue; }
+      if ((url.protocol !== "http:" && url.protocol !== "https:") || url.username || url.password) continue;
+      const previewClip = {
+        trackId: track.id, clipId: clip.id, source: url.toString(),
+        sourceTimeSeconds: clip.sourceOffsetSeconds + timeSeconds - clip.startSeconds,
+        ...(clip.gain === undefined ? {} : { gain: clip.gain }),
+      };
+      (track.kind === "video" ? video : audio).push(previewClip);
+    }
+  }
+  return { timeSeconds, video, audio };
+}
