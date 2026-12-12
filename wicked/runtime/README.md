@@ -117,3 +117,8 @@ The preview monitor now keeps its play state while the playhead advances. As cli
 
 
 Audio waveform support includes a bounded FFmpeg showwavespic extraction plan (PNG output, validated dimensions and RGB color) and a peak-normalization helper that reduces decoded peak data into a capped bar series. The editor lets the user select any audio clip and builds the extraction command from that clip's source offset and duration, so the image represents the selected source range rather than the entire file. After the user loads the generated PNG, it appears inside that clip's editor and in its proportional position and width on the audio timeline lane. The waveform remains a visual reference image, not sample-level editable peak data. The panel only previews the FFmpeg command; generating the image requires a separate approved FFmpeg execution.
+
+
+
+
+Timeline clips now support validated clip-relative keyframe data for video opacity and audio gain. Keyframes are strictly time-ordered, capped at 100 per property, bounded to the clip duration, and constrained to opacity 0–1 or gain 0–2. The runtime provides linear interpolation with endpoint holding and an immutable helper to replace a clip's automation. Track-kind mismatches are rejected. This establishes the automation model and tested editing primitives; the current FFmpeg render planner and GUI do not yet consume or expose these keyframes.
