@@ -137,12 +137,12 @@ export function parseRuntimeModels(runtime: LocalRuntime, payload: unknown): Dis
  */
 export async function discoverRuntimeModels(
   runtime: LocalRuntime,
-  options: { fetcher?: LocalFetch; timeoutMs?: number } = {},
+  options: { fetcher?: LocalFetch; timeoutMs?: number; llamacppPort?: number } = {},
 ): Promise<RuntimeDiscoveryResult> {
   const fetcher = options.fetcher ?? fetch;
   const timeoutMs = options.timeoutMs ?? 2500;
   try {
-    const response = await fetcher(ENDPOINTS[runtime], { signal: AbortSignal.timeout(timeoutMs) });
+    const endpoint = runtime === "llamacpp" && Number.isInteger(options.llamacppPort) && (options.llamacppPort ?? 0) >= 1024 && (options.llamacppPort ?? 0) <= 65535\n      ? "http://127.0.0.1:" + options.llamacppPort + "/v1/models"\n      : ENDPOINTS[runtime];\n    const response = await fetcher(endpoint, { signal: AbortSignal.timeout(timeoutMs) });
     if (!response.ok) {
       return { runtime, available: false, models: [], error: `Runtime returned HTTP ${response.status}` };
     }
@@ -159,7 +159,7 @@ export async function discoverRuntimeModels(
 }
 
 export async function discoverLocalModels(
-  options: { fetcher?: LocalFetch; timeoutMs?: number } = {},
+  options: { fetcher?: LocalFetch; timeoutMs?: number; llamacppPort?: number } = {},
 ): Promise<RuntimeDiscoveryResult[]> {
   return Promise.all([
     discoverRuntimeModels("ollama", options),
