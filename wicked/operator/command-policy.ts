@@ -44,6 +44,9 @@ export function evaluateCommand(request: CommandRequest): CommandDecision {
   if (!request.executable || !request.purpose.trim()) {
     return { allowed: false, risk: "privileged", approval: "blocked", reason: "Executable and a human-readable purpose are required." };
   }
+  if (basename(request.executable) !== request.executable) {
+    return { allowed: false, risk: "privileged", approval: "blocked", reason: "Use a reviewed executable name, not an arbitrary executable path." };
+  }
   if (BLOCKED_EXECUTABLES.has(executable)) {
     return { allowed: false, risk: "privileged", approval: "blocked", reason: "Shell wrappers and privileged/system-control executables are not run by the built-in operator." };
   }
