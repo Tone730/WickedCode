@@ -12,6 +12,7 @@ export const TRUSTED_MODEL_DOWNLOAD_HOSTS = new Set([
   "huggingface.co",
   "hf.co",
   "cdn-lfs.huggingface.co",
+  "cdn-lfs.hf.co",
   "cdn-lfs-us-1.hf.co",
   "cdn-lfs-eu-1.hf.co",
   "cdn-lfs-ap-1.hf.co",
@@ -53,13 +54,14 @@ const transitions: Record<InstallStatus, readonly InstallStatus[]> = {
 
 export function validateDownloadDescriptor(input: ModelDownloadDescriptor): string[] {
   const errors: string[] = []
-  if (!input.source.trim()) errors.push("A source identifier is required.")
-  if (!input.modelId.trim()) errors.push("A model identifier is required.")
-  if (input.modelId.length > 256) errors.push("Model identifier is too long.")
-  if (!input.url.trim()) errors.push("A resolved download URL is required.")
-  if (!Array.isArray(input.allowedHosts) || input.allowedHosts.length === 0) {
+  if (typeof input.source !== "string" || !input.source.trim()) errors.push("A source identifier is required.")
+  if (typeof input.modelId !== "string" || !input.modelId.trim()) errors.push("A model identifier is required.")
+  if (typeof input.modelId === "string" && input.modelId.length > 256) errors.push("Model identifier is too long.")
+  if (typeof input.url !== "string" || !input.url.trim()) errors.push("A resolved download URL is required.")
+  const allowedHosts = Array.isArray(input.allowedHosts) ? input.allowedHosts : []
+  if (allowedHosts.length === 0) {
     errors.push("At least one trusted download host must be configured.")
-  } else if (input.allowedHosts.some((host) => !TRUSTED_MODEL_DOWNLOAD_HOSTS.has(host.toLowerCase()))) {
+  } else if (allowedHosts.some((host) => typeof host !== "string" || !TRUSTED_MODEL_DOWNLOAD_HOSTS.has(host.toLowerCase()))) {
     errors.push("Download host allowlist contains a host outside Wicked Code's trusted model-source registry.")
   }
 
@@ -73,7 +75,7 @@ export function validateDownloadDescriptor(input: ModelDownloadDescriptor): stri
     if (parsed.protocol !== "https:") errors.push("Downloads must use HTTPS.")
     if (parsed.username || parsed.password) errors.push("Credentials are not allowed in download URLs.")
     if (parsed.port && parsed.port !== "443") errors.push("Non-standard download ports are not allowed.")
-    const hosts = input.allowedHosts.map((host) => host.toLowerCase())
+    const hosts = allowedHosts.map((host) => host.toLowerCase())
     if (!hosts.includes(parsed.hostname.toLowerCase())) errors.push("Download host is not in the trusted host list.")
     if (!TRUSTED_MODEL_DOWNLOAD_HOSTS.has(parsed.hostname.toLowerCase())) errors.push("Download host is not in Wicked Code's trusted model-source registry.")
     if (["localhost", "127.0.0.1", "::1"].includes(parsed.hostname.toLowerCase())) {
