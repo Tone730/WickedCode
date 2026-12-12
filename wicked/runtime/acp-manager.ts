@@ -38,6 +38,7 @@ export interface AcpAgentManagerOptions extends Pick<AcpClientOptions, "requestT
  */
 export class AcpAgentManager {
   private readonly agents = new Map<string, ManagedAcpAgent>();
+  private readonly starting = new Set<string>();
 
   constructor(private readonly options: AcpAgentManagerOptions = {}) {}
 
@@ -49,13 +50,21 @@ export class AcpAgentManager {
     if (!/^[a-z0-9][a-z0-9._-]{0,95}$/i.test(input.agentId)) {
       throw new Error("ACP agent ID is invalid.");
     }
-    if (this.agents.has(input.agentId)) throw new Error("ACP agent is already running.");
-    const processHandle = launchApprovedAcpAgent(input.launch, input.approval, this.options.spawnProcess);
-    const client = new AcpAgentClient(processHandle.transport, {
-      requestTimeoutMs: this.options.requestTimeoutMs,
-      onNotification: (method, params) => this.options.onNotification?.(input.agentId, method, params),
-    });
+    if (!input.workspace || !(input.workspace.startsWith("/") || /^[A-Za-z]:[\\/]/.test(input.workspace))) {
+      throw new Error("ACP session working directory must be absolute.");
+    }
+    if (this.agents.has(input.agentId) || this.starting.has(input.agentId)) {
+      throw new Error("ACP agent is already running or starting.");
+    }
+    this.starting.add(input.agentId);
+    let processHandle: AcpProcessHandle | undefined;
+    let client: AcpAgentClient | undefined;
     try {
+      processHandle = launchApprovedAcpAgent(input.launch, input.approval, this.options.spawnProcess);
+      client = new AcpAgentClient(processHandle.transport, {
+        requestTimeoutMs: this.options.requestTimeoutMs,
+        onNotification: (method, params) => this.options.onNotification?.(input.agentId, method, params),
+      });
       const initialized = await client.initialize();
       const session = await client.newSession(input.workspace);
       const state: ManagedAcpAgentState = {
@@ -71,9 +80,11 @@ export class AcpAgentManager {
       this.agents.set(input.agentId, { state, client, processHandle });
       return { ...state };
     } catch (error) {
-      client.close();
-      processHandle.terminate();
+      client?.close();
+      processHandle?.terminate();
       throw error;
+    } finally {
+      this.starting.delete(input.agentId);
     }
   }
 
