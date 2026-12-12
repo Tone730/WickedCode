@@ -114,7 +114,7 @@ describe("ACP v2 client", () => {
     const invalid: string[] = [];
     const decode = createAcpLineDecoder((message) => messages.push(message), (line) => invalid.push(line));
     decode('{"jsonrpc":"2.0","id":1,');
-    decode('"result":{"ok":true}}\\nnot-json\\n{"jsonrpc":"2.0","method":"session/update"}\\n');
+    decode('"result":{"ok":true}}\nnot-json\n{"jsonrpc":"2.0","method":"session/update"}\n');
     expect(messages).toHaveLength(2);
     expect(messages[0]).toMatchObject({ id: 1, result: { ok: true } });
     expect(messages[1]).toMatchObject({ method: "session/update" });
