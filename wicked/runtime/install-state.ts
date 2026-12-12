@@ -107,8 +107,9 @@ export function transitionInstall(
   if (!transitions[record.status].includes(next)) {
     throw new Error(`Invalid install transition: ${record.status} -> ${next}`)
   }
-  const bytes = options.bytesReceived ?? record.bytesReceived
-  if (!Number.isSafeInteger(bytes) || bytes < record.bytesReceived) {
+  const retrying = next === "queued" && (record.status === "failed" || record.status === "cancelled")
+  const bytes = retrying ? 0 : (options.bytesReceived ?? record.bytesReceived)
+  if (!Number.isSafeInteger(bytes) || bytes < (retrying ? 0 : record.bytesReceived)) {
     throw new Error("Received byte count must be a non-decreasing safe integer.")
   }
   if (record.expectedBytes !== undefined && bytes > record.expectedBytes) {
@@ -116,6 +117,9 @@ export function transitionInstall(
   }
   if (next === "failed" && !options.error?.trim()) {
     throw new Error("A failure reason is required.")
+  }
+  if (next === "installed" && record.expectedBytes !== undefined && bytes !== record.expectedBytes) {
+    throw new Error("Artifact size must match the expected size before installation.")
   }
 
   const progress = record.expectedBytes
@@ -125,7 +129,7 @@ export function transitionInstall(
     ...record,
     status: next,
     bytesReceived: bytes,
-    progress: next === "installed" ? 100 : progress,
+    progress: retrying ? (record.expectedBytes ? 0 : null) : (next === "installed" ? 100 : progress),
     updatedAt: options.now ?? Date.now(),
     error: next === "failed" ? options.error : undefined,
   }
