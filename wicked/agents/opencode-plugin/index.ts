@@ -165,7 +165,7 @@ export default definePlugin({
             editor.set("Wicked_ElevenLabs_Creative", {
               type: "remote",
               url: ELEVENLABS_MCP_SERVER_URL,
-              oauth: true,
+              oauth: {},
               timeout: { startup: 30_000, execution: 180_000 },
             });
           });
