@@ -73,6 +73,7 @@ jobs:
           cat > packages/app/.wicked-verify-gui.ts <<'EOF'
           import { readFile } from "node:fs/promises"
           import path from "node:path"
+          import { fileURLToPath } from "node:url"
           import { Host } from "@opencode/plugin/host"
           import { evaluatePluginBundle } from "@opencode/plugin/gui/host"
 
@@ -102,7 +103,7 @@ jobs:
               ].map(async ([name, load]) => [name, await load()]),
             ),
           )
-          const gui = await evaluatePluginBundle(await readFile(entries.gui, "utf8"), {
+          const gui = await evaluatePluginBundle(await readFile(fileURLToPath(entries.gui), "utf8"), {
             process: "window",
             require: (name) => {
               const module = modules.get(name)
