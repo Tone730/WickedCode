@@ -416,6 +416,8 @@ export type MediaTimelinePreviewClip = {
   trackId: string;
   clipId: string;
   source: string;
+  startSeconds: number;
+  sourceOffsetSeconds: number;
   sourceTimeSeconds: number;
   gain?: number;
 };
@@ -441,6 +443,7 @@ export function getMediaTimelinePreviewAtTime(
       if ((url.protocol !== "http:" && url.protocol !== "https:") || url.username || url.password) continue;
       const previewClip = {
         trackId: track.id, clipId: clip.id, source: url.toString(),
+        startSeconds: clip.startSeconds, sourceOffsetSeconds: clip.sourceOffsetSeconds,
         sourceTimeSeconds: clip.sourceOffsetSeconds + timeSeconds - clip.startSeconds,
         ...(clip.gain === undefined ? {} : { gain: clip.gain }),
       };
