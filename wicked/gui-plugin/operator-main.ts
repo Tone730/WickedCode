@@ -215,10 +215,10 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       const mimeTypes: Record<string, string> = {
         ".mp4": "video/mp4", ".m4v": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime",
         ".mp3": "audio/mpeg", ".wav": "audio/wav", ".m4a": "audio/mp4", ".aac": "audio/aac",
-        ".ogg": "audio/ogg", ".opus": "audio/ogg", ".flac": "audio/flac",
+        ".ogg": "audio/ogg", ".opus": "audio/ogg", ".flac": "audio/flac", ".png": "image/png",
       };
       const mimeType = mimeTypes[extension];
-      if (!mimeType) throw new Error("Only supported audio and video media files can be previewed.");
+      if (!mimeType) throw new Error("Only supported audio, video, and PNG image files can be previewed.");
       const info = await stat(file);
       const maxPreviewBytes = 24 * 1024 * 1024;
       if (!info.isFile() || info.size <= 0 || info.size > maxPreviewBytes) {
