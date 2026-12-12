@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { parseMediaQualityReport, createMediaProjectPlan, createMediaTimeline, splitMediaTimelineClip, createMediaTimelineRenderPlan, createMediaQualityCheckPlan } from "./media-project";
+import { parseMediaQualityReport, createMediaProjectPlan, createMediaTimeline, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, createMediaTimelineRenderPlan, createMediaQualityCheckPlan } from "./media-project";
 
 describe("AI media project planner", () => {
   test("creates an editable ElevenLabs-to-FFmpeg production workflow", () => {
