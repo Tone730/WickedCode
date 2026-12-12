@@ -168,6 +168,48 @@ export type MediaTimelineRenderStep = {
   output: string;
 };
 
+/** Splits one video/audio clip at an absolute timeline time while preserving its source continuity and outer fades. */
+export function splitMediaTimelineClip(
+  durationSeconds: number,
+  tracks: readonly MediaTimelineTrack[],
+  trackId: string,
+  clipId: string,
+): MediaTimelineTrack[] {
+  const timeline = createMediaTimeline(durationSeconds, tracks);
+  const trackIndex = timeline.tracks.findIndex((track) => track.id === trackId);
+  if (trackIndex < 0) throw new Error("Timeline track was not found.");
+  const track = timeline.tracks[trackIndex];
+  if (track.kind === "caption") throw new Error("Caption sidecars cannot be split as media clips.");
+  const clipIndex = track.clips.findIndex((clip) => clip.id === clipId);
+  if (clipIndex < 0) throw new Error("Timeline clip was not found.");
+  const clip = track.clips[clipIndex];
+  const splitAtSeconds = clip.startSeconds + clip.durationSeconds / 2;
+  const firstDuration = splitAtSeconds - clip.startSeconds;
+  const secondDuration = clip.durationSeconds - firstDuration;
+  const secondId = (clip.id.slice(0, 41) + "-split").slice(0, 48);
+  if (timeline.tracks.some((item) => item.clips.some((existing) => existing.id === secondId))) {
+    throw new Error("A split clip with the generated ID already exists.");
+  }
+  const first: MediaTimelineClip = {
+    ...clip,
+    durationSeconds: firstDuration,
+    fadeOutSeconds: undefined,
+  };
+  const second: MediaTimelineClip = {
+    ...clip,
+    id: secondId,
+    startSeconds: splitAtSeconds,
+    sourceOffsetSeconds: clip.sourceOffsetSeconds + firstDuration,
+    durationSeconds: secondDuration,
+    fadeInSeconds: undefined,
+  };
+  const nextTracks = timeline.tracks.map((item, index) => index !== trackIndex ? item : {
+    ...item,
+    clips: item.clips.flatMap((existing, index) => index === clipIndex ? [first, second] : [existing]),
+  });
+  return createMediaTimeline(durationSeconds, nextTracks).tracks;
+}
+
 /** Compiles a validated timeline into an argv-only FFmpeg render plan. Full-length SRT tracks are muxed as selectable MP4 subtitles. */
 export function createMediaTimelineRenderPlan(
   durationSeconds: number,
