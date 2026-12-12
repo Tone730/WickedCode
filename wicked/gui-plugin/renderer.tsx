@@ -93,6 +93,7 @@ export function ModelHubPage(props: {
   let activePull: AbortController | undefined;
   const [filter, setFilter] = createSignal("");
   onMount(() => {
+    void getRouter().getGameModelCandidates({}).then((result) => setGameModelCandidates(result.candidates)).catch(() => {});
     const unsubscribe = getRouter().events.on("ollamaProgress", (event) => {
       const progress = event.data;
       const amount = progress.progress === null ? "" : ` ${progress.progress}%`;
