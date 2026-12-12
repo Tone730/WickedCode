@@ -34,6 +34,11 @@ describe("operator command policy", () => {
     expect(evaluateCommand({ ...base, executable: "git", args: ["push", "origin", "main"] })).toMatchObject({ allowed: true, risk: "network", approval: "per-command" });
   });
 
+  test("rejects arbitrary executable paths even when their basename is allowed", () => {
+    expect(evaluateCommand({ ...base, executable: "C:/temp/git.exe", args: ["status"] })).toMatchObject({ allowed: false, approval: "blocked" });
+    expect(evaluateCommand({ ...base, executable: "/tmp/git", args: ["status"] })).toMatchObject({ allowed: false, approval: "blocked" });
+  });
+
   test("blocks working outside the chosen project", () => {
     expect(evaluateCommand({ ...base, cwd: "C:/Users/Public", executable: "git", args: ["status"] })).toMatchObject({ allowed: false, approval: "blocked" });
   });
