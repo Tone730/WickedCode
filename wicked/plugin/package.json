@@ -12,6 +12,8 @@
     "build": "bun build.ts"
   },
   "peerDependencies": {
-    "@opencode/plugin": "*"
+    "@opencode/plugin": "*",
+    "effect": "*",
+    "solid-js": "*"
   }
 }
