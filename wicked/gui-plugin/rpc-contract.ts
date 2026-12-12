@@ -229,7 +229,11 @@ export const AgentRouterRpc = {
       input: OllamaPull,
       output: OllamaPullResult,
     },
-    getGameModelCandidates: {\n      input: { type: "object", additionalProperties: false, properties: {} },\n      output: { type: "object", additionalProperties: false, properties: { candidates: { type: "array", items: GameModelCandidate } }, required: ["candidates"] },\n    },\n    searchHuggingFaceModels: {
+    getGameModelCandidates: {
+      input: { type: "object", additionalProperties: false, properties: {} },
+      output: { type: "object", additionalProperties: false, properties: { candidates: { type: "array", items: GameModelCandidate } }, required: ["candidates"] },
+    },
+    searchHuggingFaceModels: {
       input: ModelSearch,
       output: ModelSearchResult,
     },
