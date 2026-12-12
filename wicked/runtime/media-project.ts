@@ -97,3 +97,59 @@ export function createMediaProjectPlan(options: MediaProjectOptions): MediaProje
   stages.push({ id: "quality-check-and-final-approval", service: "user-review", purpose: "Inspect playback, captions, audio levels, framing, rights, and platform export settings before any distribution.", inputs: [outputDirectory], outputs: [], approvalRequired: true });
   return { title, platform: options.platform, aspectRatio: "9:16", resolution: "1080x1920", frameRate: 30, videoCodec: "h264", audioCodec: "aac", container: "mp4", durationSeconds: options.durationSeconds, outputDirectory, stages, publishRequiresSeparateConfirmation: true };
 }
+
+export type MediaTrackKind = "video" | "audio" | "caption";
+export type MediaTimelineClip = {
+  id: string;
+  source: string;
+  startSeconds: number;
+  sourceOffsetSeconds: number;
+  durationSeconds: number;
+  gain?: number;
+};
+export type MediaTimelineTrack = {
+  id: string;
+  kind: MediaTrackKind;
+  clips: MediaTimelineClip[];
+};
+export type MediaTimeline = {
+  durationSeconds: number;
+  tracks: MediaTimelineTrack[];
+};
+
+/** Validates and normalizes an editable multitrack timeline; it does not render or modify source media. */
+export function createMediaTimeline(durationSeconds: number, tracks: readonly MediaTimelineTrack[]): MediaTimeline {
+  if (!Number.isFinite(durationSeconds) || durationSeconds < 1 || durationSeconds > 180) {
+    throw new Error("Timeline duration must be between 1 and 180 seconds.");
+  }
+  if (tracks.length < 1 || tracks.length > 16) throw new Error("A timeline must contain between 1 and 16 tracks.");
+  const trackIds = new Set<string>();
+  const clipIds = new Set<string>();
+  let clipCount = 0;
+  const normalized = tracks.map((track) => {
+    if (!/^[a-zA-Z0-9_-]{1,48}$/.test(track.id) || trackIds.has(track.id)) {
+      throw new Error("Track IDs must be unique and contain only letters, numbers, underscores, or hyphens.");
+    }
+    trackIds.add(track.id);
+    if (!["video", "audio", "caption"].includes(track.kind)) throw new Error("Unsupported timeline track kind.");
+    const clips = track.clips.map((clip) => {
+      clipCount += 1;
+      if (clipCount > 100) throw new Error("A timeline can contain at most 100 clips.");
+      if (!/^[a-zA-Z0-9_-]{1,48}$/.test(clip.id) || clipIds.has(clip.id)) {
+        throw new Error("Clip IDs must be unique and contain only letters, numbers, underscores, or hyphens.");
+      }
+      clipIds.add(clip.id);
+      const source = cleanPath(clip.source, "Timeline clip source");
+      if (![clip.startSeconds, clip.sourceOffsetSeconds, clip.durationSeconds].every(Number.isFinite) ||
+          clip.startSeconds < 0 || clip.sourceOffsetSeconds < 0 || clip.durationSeconds <= 0 ||
+          clip.startSeconds + clip.durationSeconds > durationSeconds ||
+          (clip.gain !== undefined && (!Number.isFinite(clip.gain) || clip.gain < 0 || clip.gain > 2))) {
+        throw new Error("Timeline clip timing or gain is outside the supported range.");
+      }
+      if (track.kind === "caption" && clip.gain !== undefined) throw new Error("Caption clips cannot have audio gain.");
+      return { ...clip, source };
+    }).sort((a, b) => a.startSeconds - b.startSeconds || a.id.localeCompare(b.id));
+    return { id: track.id, kind: track.kind, clips };
+  });
+  return { durationSeconds, tracks: normalized };
+}
