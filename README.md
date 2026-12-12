@@ -2,7 +2,7 @@
 
 Wicked Code is a local-first AI development workspace built on the OpenCode ecosystem. It aims to combine a familiar coding-agent workflow with a polished cyberpunk glass interface, a flexible model hub, and reliable Windows-native local inference.
 
-> Status: repository bootstrap / architecture phase. The repository was empty at the start of this work; no application code or build pipeline has been imported yet.
+ > Status: upstream foundation pinned as a Git submodule at `upstream/opencode`. The source tree is not yet built or validated locally.
 
 ## Project principles
 
@@ -46,7 +46,8 @@ The exact layout will follow the upstream OpenCode revision selected for the ini
 
 - [x] Establish the Wicked Code project identity and repository.
 - [x] Record architecture, hardware, provider, and security requirements.
-- [ ] Pin and import the OpenCode upstream foundation.
+- [x] Pin the OpenCode upstream foundation as a Git submodule (`upstream/opencode`).
+- [ ] Validate the imported source and establish the first reproducible Windows build.
 - [ ] Establish clean branding/theme boundaries without forking core behavior unnecessarily.
 - [ ] Add model-provider interfaces and local runtime discovery.
 - [ ] Add hardware detection and AMD/NVIDIA backend selection.
@@ -56,4 +57,4 @@ The exact layout will follow the upstream OpenCode revision selected for the ini
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the current development expectations. Architecture decisions belong in `docs/`.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the current development expectations. Architecture decisions belong in `docs/`. See [upstream integration](docs/upstream-integration.md) for submodule setup and update policy.
