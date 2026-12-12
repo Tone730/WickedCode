@@ -4,6 +4,8 @@ This directory contains Wicked Code-owned runtime planning and model-management 
 
 ## Current modules
 
+- `comfyui.ts`: validates localhost/loopback ComfyUI origins and provides a timeout-bounded API client for system stats, node catalog, queue, and history. Workflow submission uses the documented `/prompt` payload and requires an explicit approval flag; redirects are rejected and requests stay on fixed local endpoints.
+
 - `profile.ts`: deterministic planning from explicit hardware and backend probe results.
 - `probe.ts`: host/GPU and local Ollama/LM Studio discovery. Detected accelerator tooling is only a candidate until inference initialization succeeds.
 - `memory.ts`: estimates model weights, KV cache, runtime overhead, and CPU/GPU memory split from supplied metadata.
