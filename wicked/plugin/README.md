@@ -53,6 +53,12 @@ The command runner uses argument arrays with `shell: false`, resolves executable
 
 These controls are intentionally retained even when users choose less restrictive model response settings. The Operator does not bypass OpenCode tool permissions or workspace boundaries.
 
+## Local llama.cpp inference
+
+The Wicked Operator page lists verified GGUF files in the configured model directory and can start or stop a local `llama-server` process. Users choose a loopback port, context length, and GPU layer count (zero selects CPU offload). Launch arguments are validated and constructed as argv, never shell text; the process binds to `127.0.0.1`, shows its startup log, and must pass a local health check before being marked ready.
+
+The installer currently does not bundle or fetch the llama.cpp executable. Install a compatible llama.cpp build separately and put `llama-server` on PATH. NVIDIA CUDA and AMD Vulkan/ROCm acceleration depend on that exact build and the installed driver; the GPU-layer control does not itself prove acceleration.
+
 ## Agent routing defaults
 
 For the pinned OpenCode revision, the router uses these exact agent IDs:
