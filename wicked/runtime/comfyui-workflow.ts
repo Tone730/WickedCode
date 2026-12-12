@@ -201,3 +201,85 @@ export function updateComfyUiWorkflowInput(
   node.inputs[inputName] = value;
   return copy;
 }
+
+
+export type ComfyUiWorkflowModelInput = {
+  nodeId: string;
+  classType: string;
+  inputName: string;
+  kind: import("./comfyui-models").ComfyUiModelKind;
+  value: string;
+  choices: string[];
+  currentChoiceAvailable: boolean;
+};
+
+/**
+ * Lists workflow model inputs only when the current live catalog advertises
+ * the exact node type/input pair. The current value is never treated as a path.
+ */
+export function listComfyUiWorkflowModelInputs(
+  workflow: unknown,
+  selectors: readonly import("./comfyui-models").ComfyUiModelSelector[],
+): ComfyUiWorkflowModelInput[] {
+  if (!isRecord(workflow) || !Array.isArray(selectors)) return [];
+  const byKey = new Map<string, import("./comfyui-models").ComfyUiModelSelector>();
+  for (const selector of selectors) {
+    if (!selector || typeof selector.nodeType !== "string" || typeof selector.inputName !== "string" ||
+      !Array.isArray(selector.choices)) continue;
+    byKey.set(selector.nodeType + "\\u0000" + selector.inputName, selector);
+  }
+  const fields: ComfyUiWorkflowModelInput[] = [];
+  for (const [nodeId, rawNode] of Object.entries(workflow)) {
+    if (!isRecord(rawNode) || !isRecord(rawNode.inputs) || typeof rawNode.class_type !== "string") continue;
+    for (const [inputName, value] of Object.entries(rawNode.inputs)) {
+      if (typeof value !== "string") continue;
+      const selector = byKey.get(rawNode.class_type + "\\u0000" + inputName);
+      if (!selector) continue;
+      const choices = [...new Set(selector.choices.filter((choice): choice is string =>
+        typeof choice === "string" && choice.length > 0 && choice.length <= 512
+      ))].slice(0, 500);
+      if (!choices.length) continue;
+      fields.push({
+        nodeId,
+        classType: rawNode.class_type,
+        inputName,
+        kind: selector.kind,
+        value,
+        choices,
+        currentChoiceAvailable: choices.includes(value),
+      });
+    }
+  }
+  return fields.slice(0, 500);
+}
+
+/**
+ * Updates a model selector on a detached workflow copy only when the selected
+ * value is an exact choice advertised for that node/input by the supplied
+ * current catalog. Callers must refresh the catalog before offering choices.
+ */
+export function updateComfyUiWorkflowModelInput(
+  workflow: unknown,
+  nodeId: string,
+  inputName: string,
+  value: string,
+  selectors: readonly import("./comfyui-models").ComfyUiModelSelector[],
+): Record<string, unknown> {
+  if (typeof value !== "string" || !value || value.length > 512) {
+    throw new Error("The selected model must be a non-empty catalog choice.");
+  }
+  const copy = cloneComfyUiWorkflow(workflow);
+  const node = copy[nodeId];
+  if (!isRecord(node) || typeof node.class_type !== "string" || !isRecord(node.inputs) ||
+    typeof node.inputs[inputName] !== "string") {
+    throw new Error("The selected workflow model input does not exist or is not a string selector.");
+  }
+  const selector = selectors.find((candidate) =>
+    candidate.nodeType === node.class_type && candidate.inputName === inputName
+  );
+  if (!selector || !Array.isArray(selector.choices) || !selector.choices.includes(value)) {
+    throw new Error("The selected model is not an advertised choice for this workflow node input.");
+  }
+  node.inputs[inputName] = value;
+  return copy;
+}
