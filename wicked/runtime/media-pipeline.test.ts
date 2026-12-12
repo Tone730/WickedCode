@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createAudioMixPlan, createCaptionSidecarPath, createClipBatchPlan, createGifPlan, createMediaProductionPlan, createShortFormPlan } from "./media-pipeline";
+import { createAudioMixPlan, createAudioWaveformPlan, normalizeWaveformPeaks, createCaptionSidecarPath, createClipBatchPlan, createGifPlan, createMediaProductionPlan, createShortFormPlan } from "./media-pipeline";
 describe("creative media render plans",()=>{
  test("creates vertical short-form output without publishing",()=>{const p=createShortFormPlan({platform:"youtube-shorts",input:"source.mp4",output:"short.mp4",startSeconds:4,durationSeconds:45});expect(p).toMatchObject({aspectRatio:"9:16",width:1080,height:1920,publishRequiresConfirmation:true});expect(p.steps[0].args).toContain("libx264");expect(p.steps[0].args).toContain("loudnorm=I=-16:TP=-1.5:LRA=11");});
  test("supports caption burn-in",()=>{const p=createShortFormPlan({platform:"tiktok",input:"source.mp4",output:"short.mp4",startSeconds:0,durationSeconds:30,subtitles:"captions.srt",burnSubtitles:true});expect(p.steps[0].args.join(" ")).toContain("subtitles=captions.srt");});
@@ -52,5 +52,19 @@ describe("combined media production plan",()=>{
  test("rejects duration mismatch and intermediate path collisions",()=>{
   expect(()=>createMediaProductionPlan({audio:{voiceover:"v.wav",output:"mix.m4a",durationSeconds:10},video:{platform:"tiktok",input:"src.mp4",output:"out.mp4",startSeconds:0,durationSeconds:11}})).toThrow(/durations must match/);
   expect(()=>createMediaProductionPlan({audio:{voiceover:"v.wav",output:"mix.m4a",durationSeconds:10},video:{platform:"tiktok",input:"mix.m4a",output:"out.mp4",startSeconds:0,durationSeconds:10}})).toThrow(/distinct/);
+ });
+
+ test("creates a bounded static audio waveform extraction plan",()=>{
+  const plan=createAudioWaveformPlan({input:"voice.wav",output:"waveform.png",width:1600,height:128,color:"22aaff"});
+  expect(plan.args).toContain("showwavespic=s=1600x128:split_channels=0:colors=0x22aaff");
+  expect(plan.args).toContain("-n");
+  expect(()=>createAudioWaveformPlan({input:"voice.wav",output:"waveform.jpg"})).toThrow("png");
+  expect(()=>createAudioWaveformPlan({input:"voice.wav",output:"waveform.png",width:64})).toThrow("dimensions");
+  expect(()=>createAudioWaveformPlan({input:"voice.wav",output:"waveform.png",color:"red"})).toThrow("hexadecimal");
+ });
+ test("reduces normalized peak data into bounded waveform bars",()=>{
+  expect(normalizeWaveformPeaks([0.1,0.2,0.8,0.4],8)).toEqual([0.1,0.2,0.8,0.4]);
+  expect(()=>normalizeWaveformPeaks([],32)).toThrow("non-empty");
+  expect(()=>normalizeWaveformPeaks([1.2],32)).toThrow("normalized magnitudes");
  });
 });
