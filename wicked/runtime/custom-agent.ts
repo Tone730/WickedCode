@@ -107,6 +107,6 @@ export function resolveCustomAgentPermission(
   if (typeof rule === "string") return rule;
   const match = Object.entries(rule)
     .filter(([pattern]) => matchesPermissionPattern(pattern, resource))
-    .sort(([a], [b]) => (b.replace(/\\*/g, "").length - a.replace(/\\*/g, "").length))[0];
+    .sort(([a], [b]) => b.split("*").join("").length - a.split("*").join("").length)[0];
   return match?.[1] ?? "ask";
 }
