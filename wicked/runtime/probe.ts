@@ -75,9 +75,11 @@ function parseWindowsAdapters(value: string): Array<{ name: string; vendor: GpuV
   }
 }
 
-async function checkEndpoint(url: string): Promise<boolean> {
+export type EndpointFetch = (url: string, init?: RequestInit) => Promise<Response>;
+
+async function checkEndpoint(url: string, fetcher: EndpointFetch): Promise<boolean> {
   try {
-    const response = await fetch(url, { signal: AbortSignal.timeout(1200) })
+    const response = await fetcher(url, { signal: AbortSignal.timeout(1200) })
     return response.ok
   } catch {
     return false
