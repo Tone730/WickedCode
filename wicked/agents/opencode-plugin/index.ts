@@ -1,4 +1,4 @@
-import { Plugin } from "@opencode/plugin";
+import type { Plugin as OpenCodePlugin } from "@opencode/plugin";
 import { Effect, Schema } from "effect";
 import { resolve } from "node:path";
 import { realpath } from "node:fs/promises";
@@ -13,6 +13,11 @@ import {
 import { resolveAgentRoles } from "./agent-roles";
 import { discoverLocalModels } from "../../runtime/discovery";
 import { pullOllamaModel, type OllamaPullProgress } from "../../runtime/ollama-pull";
+
+// The pinned SDK defines Plugin.define as an identity helper; keep the server bundle self-contained.
+function definePlugin<T extends OpenCodePlugin.Plugin>(plugin: T): T {
+  return plugin;
+}
 import { evaluateCommand, type CommandRequest } from "../../operator/command-policy";
 
 const STORAGE_KEY = "agent-model-assignments";
@@ -24,7 +29,7 @@ function readConfig(value: unknown): RouterOptions | undefined {
   return agentRoles ? { agentRoles } : undefined;
 }
 
-export default Plugin.define({
+export default definePlugin({
   id: "wicked.agent-router",
   async setup(ctx) {
     const config = readConfig(ctx.options);
