@@ -28,3 +28,17 @@ The server plugin persists assignments through OpenCode's plugin storage API. Th
 ## Release gate
 
 CI verifies the pinned SDK typecheck and produces both bundles. A desktop release is not considered integrated until the package is installed by the desktop build, the Model Hub page is visible, an assignment survives app restart, and a mapped agent session demonstrates the selected model in a live integration test. The current CI build does not claim that desktop smoke test.
+
+## Stage into the pinned OpenCode workspace
+
+After building the bundles, run this from the Wicked Code repository root:
+
+```sh
+bun run wicked/plugin/stage.ts
+cd upstream/opencode
+bun install
+```
+
+The staging script copies the built package into OpenCode's existing `packages/plugins/*` workspace glob and adds `wicked-code` as a local workspace dependency. It does not edit the upstream Git submodule commit; these are generated working-tree changes for a Wicked Code build. CI stages the package and verifies that Bun resolves the package entry.
+
+Then merge the plugin entry from `opencode.example.json` into the configuration used by the desktop sidecar. Keep the `agentRoles` mapping explicit and verify each ID against the running server's agent list.
