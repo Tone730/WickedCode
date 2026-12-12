@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { access, copyFile, mkdir, realpath, readdir, stat } from "node:fs/promises";
 import { constants } from "node:fs";
-import { delimiter, basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { delimiter, basename, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { randomUUID } from "node:crypto";
 import { dialog } from "electron";
 import { Schema } from "effect";
@@ -118,10 +118,9 @@ export const operatorMain: Plugin.MainSetup = (ctx) => {
   const provider = ctx.provide(OperatorIpc, {
     state,
     chooseWorkspace: async () => {
-      const result = await dialog.showOpenDialog(ctx.windows.focused(), {
-        title: "Choose Wicked Code workspace",
-        properties: ["openDirectory", "createDirectory"],
-      });
+      const parent = ctx.windows.focused();
+      const options = { title: "Choose Wicked Code workspace", properties: ["openDirectory", "createDirectory"] as const };
+      const result = parent ? await dialog.showOpenDialog(parent, options) : await dialog.showOpenDialog(options);
       if (result.canceled || !result.filePaths[0]) return workspace.value;
       const root = await realpath(result.filePaths[0]);
       const info = await stat(root);
@@ -143,10 +142,9 @@ export const operatorMain: Plugin.MainSetup = (ctx) => {
     attachFiles: async () => {
       if (!workspace.value) throw new Error("Choose a workspace first.");
       const root = await realpath(workspace.value);
-      const result = await dialog.showOpenDialog(ctx.windows.focused(), {
-        title: "Attach files to Wicked Code workspace",
-        properties: ["openFile", "multiSelections"],
-      });
+      const parent = ctx.windows.focused();
+      const options = { title: "Attach files to Wicked Code workspace", properties: ["openFile", "multiSelections"] as const };
+      const result = parent ? await dialog.showOpenDialog(parent, options) : await dialog.showOpenDialog(options);
       if (result.canceled) return [];
       if (result.filePaths.length > 30) throw new Error("Attach up to 30 files at a time.");
       const directory = join(root, ".wicked", "attachments");
