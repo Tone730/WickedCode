@@ -7,7 +7,7 @@ import { readProviderModels, type ModelOption } from "./inventory";
 import { AgentRouterRpc } from "./rpc-contract";
 import { createMediaProjectPlan, createMediaTimeline, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, type MediaTimelineTrack, type MediaTrackKind } from "../runtime/media-project";
 import { OperatorIpc } from "./operator-ipc";
-import { listComfyUiWorkflowEditableInputs, updateComfyUiWorkflowInput } from "../runtime/comfyui-workflow";
+import { listComfyUiWorkflowEditableInputs, listComfyUiWorkflowModelInputs, updateComfyUiWorkflowInput, updateComfyUiWorkflowModelInput } from "../runtime/comfyui-workflow";
 
 type Role = "orchestrator" | "planner" | "coder" | "reviewer" | "debugger" | "researcher" | "tester" | "documentation" | "game-developer" | "roblox-luau" | "fivem" | "game-security";
 type Assignment = { primary: ModelOption & { baseUrl?: string }; fallback?: ModelOption & { baseUrl?: string }; temperature?: number; maxOutputTokens?: number };
@@ -155,6 +155,11 @@ export function ModelHubPage(props: {
   const [comfyUiWorkflowPromptId, setComfyUiWorkflowPromptId] = createSignal("");
   const comfyUiEditableFields = createMemo(() => {
     try { return listComfyUiWorkflowEditableInputs(JSON.parse(comfyUiWorkflowSource())); }
+    catch { return []; }
+  });
+  const comfyUiModelFields = createMemo(() => {
+    if (!comfyUiCatalog()?.available) return [];
+    try { return listComfyUiWorkflowModelInputs(JSON.parse(comfyUiWorkflowSource()), comfyUiCatalog()?.selectors ?? []); }
     catch { return []; }
   });
   const [mediaTitle, setMediaTitle] = createSignal("New short-form project");
@@ -371,6 +376,18 @@ export function ModelHubPage(props: {
       setComfyUiWorkflowMessage("Workflow edited. Inspect it again before submission.");
     } catch (cause) {
       setComfyUiWorkflowMessage(cause instanceof Error ? cause.message : "Could not update this workflow input.");
+    }
+  };
+  const updateComfyUiWorkflowModel = (nodeId: string, inputName: string, value: string) => {
+    try {
+      const current = JSON.parse(comfyUiWorkflowSource()) as Record<string, unknown>;
+      const updated = updateComfyUiWorkflowModelInput(current, nodeId, inputName, value, comfyUiCatalog()?.selectors ?? []);
+      setComfyUiWorkflowSource(JSON.stringify(updated, null, 2));
+      setComfyUiWorkflowReport(undefined);
+      setComfyUiWorkflowPromptId("");
+      setComfyUiWorkflowMessage("Model selection changed. Inspect the workflow again before submission.");
+    } catch (cause) {
+      setComfyUiWorkflowMessage(cause instanceof Error ? cause.message : "Could not update this model selection.");
     }
   };
   const submitComfyUiWorkflow = async () => {
@@ -938,6 +955,20 @@ export function ModelHubPage(props: {
               <div class="wicked-media-form-grid">
                 <For each={comfyUiEditableFields()}>{(field) => <label>{field.classType} · node {field.nodeId} · {field.inputName}
                   <input type={field.kind === "text" ? "text" : "number"} step={field.kind === "integer" ? "1" : "any"} value={String(field.value)} onChange={(event) => updateComfyUiWorkflowField(field.nodeId, field.inputName, field.kind, event.currentTarget.value)} />
+                </label>}</For>
+              </div>
+            </div>
+          </Show>
+          <Show when={comfyUiModelFields().length > 0}>
+            <div class="wicked-media-track">
+              <div class="wicked-media-output-heading"><strong>Installed model selections</strong><span>{comfyUiModelFields().length} catalog-backed inputs</span></div>
+              <p>Choices are matched to the exact workflow node type and input using the latest loaded local ComfyUI catalog. A current value missing from the catalog is shown as stale; only advertised choices can be selected.</p>
+              <div class="wicked-media-form-grid">
+                <For each={comfyUiModelFields()}>{(field) => <label>{field.classType} · node {field.nodeId} · {field.inputName}
+                  <select value={field.currentChoiceAvailable ? field.value : ""} onChange={(event) => updateComfyUiWorkflowModel(field.nodeId, field.inputName, event.currentTarget.value)}>
+                    <option value="">{field.currentChoiceAvailable ? "Choose a model…" : "Current model unavailable · choose replacement"}</option>
+                    <For each={field.choices}>{(choice) => <option value={choice}>{choice}</option>}</For>
+                  </select>
                 </label>}</For>
               </div>
             </div>
