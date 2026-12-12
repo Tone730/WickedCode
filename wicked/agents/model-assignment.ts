@@ -18,7 +18,7 @@ export interface AgentModelAssignment {
 }
 export type AgentModelAssignments = Partial<Record<AgentRole, AgentModelAssignment>>
 
-const roles: readonly AgentRole[] = ["orchestrator", "planner", "coder", "reviewer", "debugger", "researcher", "tester", "documentation"]
+const roles: readonly AgentRole[] = ["orchestrator", "planner", "coder", "reviewer", "debugger", "researcher", "tester", "documentation", "game-developer", "roblox-luau", "fivem", "game-security"]
 
 export function validateModelReference(reference: ModelReference): string[] {
   const errors: string[] = []
