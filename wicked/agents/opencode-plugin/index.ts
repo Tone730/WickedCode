@@ -30,6 +30,7 @@ import { searchHuggingFaceModels as searchHuggingFaceModelCatalog } from "../../
 import { GAME_MODEL_CANDIDATES } from "../../runtime/model-profiles";
 import { detectDeveloperTools } from "../../runtime/tool-detection";
 import { createDeveloperToolSetupPlan } from "../../runtime/tool-setup-plan";
+import { createGifPlan, createShortFormPlan } from "../../runtime/media-pipeline";
 
 const STORAGE_KEY = "agent-model-assignments";
 const ROBLOX_MCP_STORAGE_KEY = "roblox-studio-mcp-enabled";
@@ -505,6 +506,64 @@ export default definePlugin({
           } catch (error) {
             const message = error instanceof Error ? error.message : "Command failed.";
             return { content: "Wicked Operator command failed: " + message };
+          }
+        },
+      });
+      editor.add({
+        name: "wicked_media_plan",
+        description: "Create a validated local FFmpeg render plan for an animated GIF or a 9:16 YouTube Shorts/TikTok export. This tool only prepares argv steps; execute each step separately through wicked_operator so OpenCode can request approval. It never uploads or publishes.",
+        input: Schema.Struct({
+          action: Schema.Literals(["gif", "short-form"]),
+          input: Schema.String,
+          output: Schema.String,
+          palettePath: Schema.optional(Schema.String),
+          platform: Schema.optional(Schema.Literals(["youtube-shorts", "tiktok"])),
+          startSeconds: Schema.optional(Schema.Number),
+          durationSeconds: Schema.Number,
+          width: Schema.optional(Schema.Number),
+          fps: Schema.optional(Schema.Number),
+          subtitles: Schema.optional(Schema.String),
+          burnSubtitles: Schema.optional(Schema.Boolean),
+          normalizeAudio: Schema.optional(Schema.Boolean),
+        }),
+        execute: async (input) => {
+          try {
+            const steps = input.action === "gif"
+              ? input.palettePath
+                ? createGifPlan(input.input, input.output, input.palettePath, {
+                    startSeconds: input.startSeconds,
+                    durationSeconds: input.durationSeconds,
+                    width: input.width,
+                    fps: input.fps,
+                  })
+                : (() => { throw new Error("GIF planning requires a separate palettePath output."); })()
+              : input.platform
+                ? createShortFormPlan({
+                    platform: input.platform,
+                    input: input.input,
+                    output: input.output,
+                    startSeconds: input.startSeconds ?? 0,
+                    durationSeconds: input.durationSeconds,
+                    subtitles: input.subtitles,
+                    burnSubtitles: input.burnSubtitles,
+                    normalizeAudio: input.normalizeAudio,
+                  }).steps
+                : (() => { throw new Error("Short-form planning requires platform: youtube-shorts or tiktok."); })();
+            return {
+              content: JSON.stringify({
+                status: "plan-ready",
+                note: "Run these steps individually through wicked_operator; review the exact paths and approve any overwrite or processing command.",
+                steps: steps.map((step) => ({
+                  id: step.id,
+                  executable: step.executable,
+                  args: step.args,
+                  purpose: step.purpose,
+                  output: step.output,
+                })),
+              }),
+            };
+          } catch (error) {
+            return { content: "Wicked media planner: " + (error instanceof Error ? error.message : "Could not create the media plan.") };
           }
         },
       });
