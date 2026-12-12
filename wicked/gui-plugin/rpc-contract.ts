@@ -390,6 +390,37 @@ export const AgentRouterRpc = {
       input: { type: "object", additionalProperties: false, properties: {} },
       output: Document,
     },
+    listCustomAgents: {
+      input: { type: "object", additionalProperties: false, properties: {
+        mode: { type: "string", enum: ["primary", "subagent", "all"] },
+        includeDisabled: { type: "boolean" },
+      } },
+      output: { type: "object", additionalProperties: false, properties: {
+        agents: { type: "array", items: { type: "object", additionalProperties: true } },
+      }, required: ["agents"] },
+    },
+    saveCustomAgent: {
+      input: { type: "object", additionalProperties: false, properties: {
+        profile: { type: "object", additionalProperties: true },
+      }, required: ["profile"] },
+      output: { type: "object", additionalProperties: false, properties: {
+        saved: { type: "boolean" }, profile: { type: "object", additionalProperties: true },
+      }, required: ["saved", "profile"] },
+    },
+    removeCustomAgent: {
+      input: { type: "object", additionalProperties: false, properties: {
+        name: { type: "string", minLength: 1, maxLength: 48 },
+      }, required: ["name"] },
+      output: { type: "object", additionalProperties: false, properties: { removed: { type: "boolean" } }, required: ["removed"] },
+    },
+    setCustomAgentDisabled: {
+      input: { type: "object", additionalProperties: false, properties: {
+        name: { type: "string", minLength: 1, maxLength: 48 }, disabled: { type: "boolean" },
+      }, required: ["name", "disabled"] },
+      output: { type: "object", additionalProperties: false, properties: {
+        saved: { type: "boolean" }, profile: { type: "object", additionalProperties: true },
+      }, required: ["saved", "profile"] },
+    },
     setAssignments: {
       input: Document,
       output: {
