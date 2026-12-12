@@ -1369,6 +1369,7 @@ export function ModelHubPage(props: {
                       <Show when={track.kind === "audio" && mediaWaveformImage() && mediaWaveformSelectedClip()?.id === clip.id}><img class="wicked-media-waveform-lane-image" src={mediaWaveformImage()} alt="" aria-hidden="true" /></Show>
                       <span>{clip.id}</span>
                     </div>}</For>
+                    <div class="wicked-media-visual-playhead" style={{ left: (Math.min(Number(mediaDuration()), Math.max(0, mediaPlayhead())) / Math.max(0.1, Number(mediaDuration())) * 100) + "%" }} aria-hidden="true" />
                   </div>
                 </div>}</For>
               </div></div>
