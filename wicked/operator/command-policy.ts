@@ -6,6 +6,8 @@ export interface CommandRequest {
   args: string[];
   cwd: string;
   workspaceRoot: string;
+  /** Defaults to workspace-only. Unrestricted removes only the project-root boundary. */
+  workspaceScope?: "workspace" | "unrestricted";
   purpose: string;
 }
 
@@ -59,9 +61,10 @@ export function evaluateCommand(request: CommandRequest): CommandDecision {
   if (!request.executable || !request.purpose.trim()) return blocked("Executable and a human-readable purpose are required.");
   if (executable !== request.executable) return blocked("Use a reviewed executable name, not an arbitrary executable path.");
   if (BLOCKED_EXECUTABLES.has(executable)) return blocked("Shell wrappers and privileged/system-control executables are blocked.");
-  if (!inside(request.workspaceRoot, request.cwd)) return blocked("Working directory must remain inside the selected workspace.");
+  const workspaceOnly = request.workspaceScope !== "unrestricted";
+  if (workspaceOnly && !inside(request.workspaceRoot, request.cwd)) return blocked("Working directory must remain inside the selected workspace.");
 
-  if (request.args.some((arg) => /(^|[\\/])\.\.([\\/]|$)/.test(arg))) {
+  if (workspaceOnly && request.args.some((arg) => /(^|[\\/])\.\.([\\/]|$)/.test(arg))) {
     return blocked("Parent-directory traversal in arguments is not permitted.", "destructive");
   }
   if (request.args.some((arg) => SHELL_META.test(arg))) return blocked("Shell chaining, redirection, and command substitution are not accepted in argv.");
@@ -73,7 +76,7 @@ export function evaluateCommand(request: CommandRequest): CommandDecision {
     const equals = arg.startsWith("--") ? arg.indexOf("=") : -1;
     return equals > 0 ? [arg, arg.slice(equals + 1)] : [arg];
   });
-  if (pathArguments.some((arg) => absolutePath(arg) && !inside(request.workspaceRoot, arg))) {
+  if (workspaceOnly && pathArguments.some((arg) => absolutePath(arg) && !inside(request.workspaceRoot, arg))) {
     return blocked("Absolute file paths must remain inside the selected workspace.");
   }
   if (BLOCKED_FILE_MUTATIONS.has(executable)) {
