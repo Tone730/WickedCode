@@ -1,4 +1,4 @@
-import { Rpc } from "@opencode/schema/rpc";
+import type { Rpc } from "@opencode/schema/rpc";
 
 const ModelReference = {
   type: "object",
@@ -46,7 +46,7 @@ const Document = {
 } as const;
 
 /** Server-owned persistence bridge shared by the GUI and server plugin halves. */
-export const AgentRouterRpc = Rpc.define({
+export const AgentRouterRpc = {
   id: "wicked.agent-router",
   methods: {
     getAssignments: {
@@ -64,4 +64,4 @@ export const AgentRouterRpc = Rpc.define({
     },
   },
   events: {},
-});
+} satisfies Rpc.PortableDefinition;
