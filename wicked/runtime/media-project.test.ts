@@ -1,5 +1,31 @@
 import { describe, expect, test } from "bun:test";
-import { parseMediaQualityReport, createMediaProjectPlan, createMediaTimeline, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, snapMediaTimelineClipStart, moveMediaTimelineSelection, createMediaTimelineRenderPlan, createMediaQualityCheckPlan } from "./media-project";
+import { parseMediaQualityReport, createMediaProjectPlan, createMediaTimeline, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, snapMediaTimelineClipStart, moveMediaTimelineSelection, rippleDeleteMediaTimelineClip, createMediaTimelineRenderPlan, createMediaQualityCheckPlan } from "./media-project";
+
+describe("timeline ripple delete", () => {
+  const tracks = [
+    { id: "video-1", kind: "video" as const, clips: [
+      { id: "v1", source: "intro.mp4", startSeconds: 0, sourceOffsetSeconds: 0, durationSeconds: 3 },
+      { id: "v2", source: "later.mp4", startSeconds: 8, sourceOffsetSeconds: 0, durationSeconds: 2 },
+    ] },
+    { id: "audio-1", kind: "audio" as const, clips: [
+      { id: "a1", source: "music.wav", startSeconds: 8, sourceOffsetSeconds: 0, durationSeconds: 2 },
+    ] },
+  ];
+  test("removes the target interval and shifts later clips across tracks", () => {
+    const next = rippleDeleteMediaTimelineClip(20, tracks, "video-1", "v1");
+    expect(next[0].clips.map((clip) => [clip.id, clip.startSeconds])).toEqual([["v2", 5]]);
+    expect(next[1].clips[0].startSeconds).toBe(5);
+  });
+  test("rejects ripple deletion that would cut through another clip", () => {
+    const overlapping = [{ id: "audio-1", kind: "audio" as const, clips: [
+      { id: "a1", source: "voice.wav", startSeconds: 1, sourceOffsetSeconds: 0, durationSeconds: 4 },
+    ] }, ...tracks];
+    expect(() => rippleDeleteMediaTimelineClip(20, overlapping, "video-1", "v1")).toThrow("overlapping clips");
+  });
+  test("rejects unknown target clips", () => {
+    expect(() => rippleDeleteMediaTimelineClip(20, tracks, "video-1", "missing")).toThrow("not found");
+  });
+});
 
 describe("timeline group movement", () => {
   const tracks = [
