@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   resolveCustomAgentPermission,
   validateCustomAgentProfile,
+  resolveCustomAgentModel,
   type WickedCustomAgentProfile,
 } from "./custom-agent";
 
@@ -58,4 +59,26 @@ describe("custom specialist agent profiles", () => {
   test("does not treat profile permissions as grants for unknown tools", () => {
     expect(resolveCustomAgentPermission(base, "filesystem-root-delete")).toBe("ask");
   });
+
+  test("routes only to an available model on the active provider and matching mode", () => {
+    const profile = { ...base, mode: "subagent" as const, model: { provider: "ollama", modelId: "qwen-coder" } };
+    const inventory = [
+      { providerID: "ollama", id: "qwen-coder", enabled: true },
+      { providerID: "ollama", id: "offline-model", enabled: false },
+      { providerID: "openai", id: "gpt-coder", enabled: true },
+    ];
+    expect(resolveCustomAgentModel(profile, "subagent", { providerID: "ollama", id: "llama3" }, inventory))
+      .toEqual({ providerID: "ollama", id: "qwen-coder" });
+    expect(resolveCustomAgentModel(profile, "primary", { providerID: "ollama", id: "llama3" }, inventory)).toBeUndefined();
+    expect(resolveCustomAgentModel(profile, "subagent", { providerID: "openai", id: "gpt-4" }, inventory)).toBeUndefined();
+    expect(resolveCustomAgentModel({ ...profile, model: { provider: "ollama", modelId: "offline-model" } }, "subagent", { providerID: "ollama", id: "llama3" }, inventory)).toBeUndefined();
+  });
+
+  test("all-mode profiles can route both agent kinds", () => {
+    const profile = { ...base, mode: "all" as const, model: { provider: "ollama", modelId: "qwen-coder" } };
+    const inventory = [{ providerID: "ollama", id: "qwen-coder" }];
+    expect(resolveCustomAgentModel(profile, "primary", { providerID: "ollama", id: "llama3" }, inventory)?.id).toBe("qwen-coder");
+    expect(resolveCustomAgentModel(profile, "subagent", { providerID: "ollama", id: "llama3" }, inventory)?.id).toBe("qwen-coder");
+  });
+
 });
