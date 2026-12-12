@@ -1786,7 +1786,7 @@ export function ModelHubPage(props: {
           <label><span>Specialist instructions</span><textarea rows="5" value={customAgentPrompt()} onInput={(event) => setCustomAgentPrompt(event.currentTarget.value)} placeholder="Describe the specialist's responsibilities and working approach..." maxLength={12000} /></label>
           <label><span>Tool permission preferences (JSON)</span><textarea rows="4" value={customAgentPermissions()} onInput={(event) => setCustomAgentPermissions(event.currentTarget.value)} /></label>
           <div class="wicked-hub-tool-actions">
-            <ctx.ui.Button variant="primary" busy={customAgentBusy()} disabled={customAgentBusy()} onClick={() => void saveCustomAgent()}>{customAgentEditing() ? "Save changes" : "Create agent"}</ctx.ui.Button>
+            <ctx.ui.Button variant="submit" busy={customAgentBusy()} disabled={customAgentBusy()} onClick={() => void saveCustomAgent()}>{customAgentEditing() ? "Save changes" : "Create agent"}</ctx.ui.Button>
             <ctx.ui.Button variant="ghost" disabled={customAgentBusy()} onClick={resetCustomAgentEditor}>Clear editor</ctx.ui.Button>
             <ctx.ui.Button variant="ghost" disabled={customAgentBusy()} onClick={() => void syncCustomAgents()}>Refresh</ctx.ui.Button>
           </div>
