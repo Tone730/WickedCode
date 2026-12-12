@@ -5,7 +5,7 @@ import { readProviderModels, type ModelOption } from "./inventory";
 import { AgentRouterRpc } from "./rpc-contract";
 import { OperatorPanel } from "./operator-panel";
 
-type Role = "orchestrator" | "planner" | "coder" | "reviewer" | "debugger" | "researcher" | "tester" | "documentation";
+type Role = "orchestrator" | "planner" | "coder" | "reviewer" | "debugger" | "researcher" | "tester" | "documentation" | "game-developer" | "roblox-luau" | "fivem" | "game-security";
 type Assignment = { primary: ModelOption & { baseUrl?: string }; fallback?: ModelOption & { baseUrl?: string }; temperature?: number; maxOutputTokens?: number };
 type LocalRuntimeModel = {
   id: string;
@@ -34,6 +34,10 @@ export const ROLES: readonly { id: Role; agentId: string; title: string; descrip
   { id: "researcher", agentId: "explore", title: "Researcher", description: "Researches APIs, libraries, and technical options." },
   { id: "tester", agentId: "tester", title: "Tester", description: "Creates and runs tests." },
   { id: "documentation", agentId: "documentation", title: "Documentation", description: "Writes and maintains project documentation." },
+  { id: "game-developer", agentId: "game-developer", title: "Game Developer", description: "Builds gameplay systems, game loops, physics, and project tooling." },
+  { id: "roblox-luau", agentId: "roblox-luau", title: "Roblox / Luau", description: "Specializes in Roblox Studio, Luau, Rojo, Studio plugins, and private-place tests." },
+  { id: "fivem", agentId: "fivem", title: "FiveM / Cfx.re", description: "Specializes in Lua resources, fxmanifest, NUI, ACE, OneSync, and private-server workflows." },
+  { id: "game-security", agentId: "game-security", title: "Game Security", description: "Focuses on server authority, anti-cheat defense, telemetry, and authorized testing." },
 ];
 
 export function ModelHubPage(props: {
