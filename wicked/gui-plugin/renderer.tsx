@@ -820,7 +820,7 @@ export function ModelHubPage(props: {
               <div><strong>{stage.id.replaceAll("-", " ")}</strong><p>{stage.purpose}</p><span>{stage.service} · approval required</span></div>
             </li>}</For></ol>
             <section class="wicked-media-timeline-editor" aria-label="Editable multitrack timeline">
-              <div class="wicked-media-output-heading"><strong>Multitrack editor</strong><span>{mediaTimelinePreview().timeline ? mediaTimelinePreview().timeline.tracks.reduce((count, track) => count + track.clips.length, 0) + " clips" : "Review required"}</span></div>
+              <div class="wicked-media-output-heading"><strong>Multitrack editor</strong><span>{mediaTimelinePreview().timeline?.tracks.reduce((count, track) => count + track.clips.length, 0) ?? "Review required"}</span></div>
               <p class="wicked-media-notice">Arrange clip timing and source paths across independent video, audio, and caption tracks. This is an editable timeline plan; preview playback and rendering are not wired yet.</p>
               <div class="wicked-media-options">
                 <button type="button" onClick={() => addMediaTrack("video")}>+ Video track</button>
