@@ -702,7 +702,7 @@ export default definePlugin({
         }),
         execute: async (input) => {
           try {
-            return { content: JSON.stringify({ status: "approval-required", note: "Review source files, output path, framing, and audio mix before executing this FFmpeg command through Wicked Operator. Caption tracks are not rendered yet.", ...createMediaTimelineRenderPlan(input.durationSeconds, input.tracks, input.outputPath) }) };
+            return { content: JSON.stringify({ status: "approval-required", note: "Review source files, output path, framing, and audio mix before executing this FFmpeg command through Wicked Operator. One full-length SRT caption track is muxed as selectable MP4 subtitles; partial and VTT tracks are rejected.", ...createMediaTimelineRenderPlan(input.durationSeconds, input.tracks, input.outputPath) }) };
           } catch (error) {
             return { content: "Wicked media export planner: " + (error instanceof Error ? error.message : "Could not compile the render plan.") };
           }
