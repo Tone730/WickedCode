@@ -25,7 +25,6 @@ const gui = await Bun.build({
   target: "bun",
   format: "cjs",
   external: ["@opencode/plugin/gui", "effect", "solid-js"],
-  alias: { "@opencode/schema/rpc": join(workspace, "packages/schema/src/rpc.ts") },
 });
 if (!gui.success) {
   for (const log of gui.logs) console.error(log);
