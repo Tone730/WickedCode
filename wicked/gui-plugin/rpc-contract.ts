@@ -302,6 +302,21 @@ const DeveloperToolDetectionResult = {
   required: ["id", "name", "category", "status", "note"],
 } as const;
 
+const DeveloperToolSetupPlan = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    toolId: { type: "string" },
+    toolName: { type: "string" },
+    platform: { type: "string", enum: ["win32", "darwin", "linux", "unknown"] },
+    status: { type: "string", enum: ["supported", "manual"] },
+    summary: { type: "string" },
+    commands: { type: "array", items: { type: "object", additionalProperties: false, properties: { executable: { type: "string" }, args: { type: "array", items: { type: "string" } }, purpose: { type: "string" }, phase: { type: "string", enum: ["inspect", "install"] } }, required: ["executable", "args", "purpose", "phase"] } },
+    approvalRequired: { type: "boolean" },
+  },
+  required: ["toolId", "toolName", "platform", "status", "summary", "commands", "approvalRequired"],
+} as const;
+
 const Document = {
   type: "object",
   additionalProperties: false,
@@ -341,6 +356,10 @@ export const AgentRouterRpc = {
     detectDeveloperTools: {
       input: { type: "object", additionalProperties: false, properties: {} },
       output: { type: "object", additionalProperties: false, properties: { tools: { type: "array", items: DeveloperToolDetectionResult } }, required: ["tools"] },
+    },
+    getDeveloperToolSetupPlan: {
+      input: { type: "object", additionalProperties: false, properties: { toolId: { type: "string", minLength: 1, maxLength: 96 } }, required: ["toolId"] },
+      output: DeveloperToolSetupPlan,
     },
     getLocalModels: {
       input: { type: "object", additionalProperties: false, properties: { llamacppPort: { type: "integer", minimum: 1024, maximum: 65535 } } },
