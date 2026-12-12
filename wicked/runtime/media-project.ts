@@ -215,6 +215,28 @@ export function splitMediaTimelineClip(
   return createMediaTimeline(durationSeconds, nextTracks).tracks;
 }
 
+/** Moves a selected set of clips together, preserving their relative timing and enforcing project bounds. */
+export function moveMediaTimelineSelection(
+  durationSeconds: number,
+  tracks: readonly MediaTimelineTrack[],
+  selectedClipIds: readonly string[],
+  deltaSeconds: number,
+): MediaTimelineTrack[] {
+  const timeline = createMediaTimeline(durationSeconds, tracks);
+  if (!Number.isFinite(deltaSeconds)) throw new Error("Group move offset must be finite.");
+  const selected = new Set(selectedClipIds);
+  if (selected.size === 0) return timeline.tracks;
+  const clips = timeline.tracks.flatMap((track) => track.clips.filter((clip) => selected.has(clip.id)));
+  if (clips.length !== selected.size) throw new Error("One or more selected clips were not found.");
+  const minimumDelta = Math.max(...clips.map((clip) => -clip.startSeconds));
+  const maximumDelta = Math.min(...clips.map((clip) => durationSeconds - clip.startSeconds - clip.durationSeconds));
+  const boundedDelta = Math.min(maximumDelta, Math.max(minimumDelta, deltaSeconds));
+  return timeline.tracks.map((track) => ({
+    ...track,
+    clips: track.clips.map((clip) => selected.has(clip.id) ? { ...clip, startSeconds: clip.startSeconds + boundedDelta } : clip),
+  }));
+}
+
 /** Snaps a proposed clip start to the nearest grid, playhead, or other clip edge within a bounded threshold. */
 export function snapMediaTimelineClipStart(
   durationSeconds: number,
