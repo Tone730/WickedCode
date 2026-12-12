@@ -76,7 +76,7 @@ function approved(risk: "write" | "build" | "network", reason: string): CommandD
 export function evaluateCommand(request: CommandRequest): CommandDecision {
   const executable = basename(request.executable);
   if (!request.executable || !request.purpose.trim()) return blocked("Executable and a human-readable purpose are required.");
-  if (executable !== request.executable) return blocked("Use a reviewed executable name, not an arbitrary executable path.");
+  if (/[\\/]/.test(request.executable)) return blocked("Use a reviewed executable name, not an arbitrary executable path.");
   if (BLOCKED_EXECUTABLES.has(executable)) return blocked("Shell wrappers and privileged/system-control executables are blocked.");
   const workspaceOnly = request.workspaceScope !== "unrestricted";
   if (workspaceOnly && !inside(request.workspaceRoot, request.cwd)) return blocked("Working directory must remain inside the selected workspace.");
