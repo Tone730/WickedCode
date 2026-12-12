@@ -5,6 +5,7 @@ import { GAME_MCP_CATALOG } from "../runtime/game-mcp-catalog";
 import { DEVELOPER_TOOL_CATALOG } from "../runtime/tool-catalog";
 import { readProviderModels, type ModelOption } from "./inventory";
 import { AgentRouterRpc } from "./rpc-contract";
+import { createMediaProjectPlan } from "../runtime/media-project";
 import { OperatorIpc } from "./operator-ipc";
 
 type Role = "orchestrator" | "planner" | "coder" | "reviewer" | "debugger" | "researcher" | "tester" | "documentation" | "game-developer" | "roblox-luau" | "fivem" | "game-security";
@@ -133,6 +134,37 @@ export function ModelHubPage(props: {
   const [robloxMcpEnabled, setRobloxMcpEnabled] = createSignal(false);
   const [unrealMcpEnabled, setUnrealMcpEnabled] = createSignal(false);
   const [elevenLabsMcpEnabled, setElevenLabsMcpEnabled] = createSignal(false);
+  const [mediaTitle, setMediaTitle] = createSignal("New short-form project");
+  const [mediaPlatform, setMediaPlatform] = createSignal<"youtube-shorts" | "tiktok">("youtube-shorts");
+  const [mediaDuration, setMediaDuration] = createSignal("45");
+  const [mediaOutput, setMediaOutput] = createSignal("exports/short-form");
+  const [mediaScript, setMediaScript] = createSignal("");
+  const [mediaSource, setMediaSource] = createSignal("assets/source.mp4");
+  const [mediaVoicePath, setMediaVoicePath] = createSignal("stems/voiceover.wav");
+  const [mediaMusicPath, setMediaMusicPath] = createSignal("stems/music.wav");
+  const [mediaCaptionsPath, setMediaCaptionsPath] = createSignal("captions/subtitles.srt");
+  const [mediaSfxPath, setMediaSfxPath] = createSignal("stems/sound-effects.wav");
+  const [mediaVisualPath, setMediaVisualPath] = createSignal("visuals/generated.mp4");
+  const [mediaIncludeVoice, setMediaIncludeVoice] = createSignal(true);
+  const [mediaIncludeCaptions, setMediaIncludeCaptions] = createSignal(true);
+  const [mediaIncludeMusic, setMediaIncludeMusic] = createSignal(true);
+  const [mediaIncludeSfx, setMediaIncludeSfx] = createSignal(false);
+  const [mediaIncludeVisuals, setMediaIncludeVisuals] = createSignal(false);
+  const mediaProjectPreview = createMemo(() => {
+    try {
+      return { plan: createMediaProjectPlan({
+        title: mediaTitle(), platform: mediaPlatform(), outputDirectory: mediaOutput(), durationSeconds: Number(mediaDuration()),
+        script: mediaScript(), sourceVideo: mediaSource(),
+        voiceoverPath: mediaIncludeVoice() ? mediaVoicePath() : undefined,
+        musicPath: mediaIncludeMusic() ? mediaMusicPath() : undefined,
+        captionsPath: mediaIncludeCaptions() ? mediaCaptionsPath() : undefined,
+        soundEffectPaths: mediaIncludeSfx() ? [mediaSfxPath()] : [],
+        visualAssetPaths: mediaIncludeVisuals() ? [mediaVisualPath()] : [],
+        includeVoiceover: mediaIncludeVoice(), includeCaptions: mediaIncludeCaptions(), includeMusic: mediaIncludeMusic(),
+        includeSoundEffects: mediaIncludeSfx(), includeGeneratedVisuals: mediaIncludeVisuals(),
+      }) };
+    } catch (cause) { return { error: cause instanceof Error ? cause.message : "Project settings are invalid." }; }
+  });
   const [unrealMcpPort, setUnrealMcpPort] = createSignal("8000");
   const [mcpBusy, setMcpBusy] = createSignal("");
   const [mcpMessage, setMcpMessage] = createSignal("");
