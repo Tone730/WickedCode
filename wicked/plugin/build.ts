@@ -9,7 +9,7 @@ const server = await Bun.build({
   entrypoints: [join(root, "server.ts")],
   outdir,
   naming: "server.js",
-  target: "bun",
+  target: "node",
   format: "esm",
   external: ["@opencode/plugin", "effect"],
 });
