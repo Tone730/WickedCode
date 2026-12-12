@@ -171,6 +171,10 @@ export function createMediaTimelineRenderPlan(
 ): MediaTimelineRenderStep {
   const timeline = createMediaTimeline(durationSeconds, tracks);
   const output = cleanPath(outputPath, "Timeline render output");
+  const outputKey = output.replace(/\\\\/g, "/").toLowerCase();
+  if (timeline.tracks.some((track) => track.clips.some((clip) => clip.source.replace(/\\\\/g, "/").toLowerCase() === outputKey))) {
+    throw new Error("Timeline render output must differ from every source asset.");
+  }
   if (timeline.tracks.some((track) => track.kind === "caption" && track.clips.length > 0)) {
     throw new Error("Caption-track rendering is not supported yet. Export captions as a separate sidecar until subtitle timing is implemented.");
   }
