@@ -264,7 +264,7 @@ export function ModelHubPage(props: {
       setMediaTimelineMessage("Clip split at its midpoint; source timing and outer fades were preserved.");
     } catch (cause) { setMediaTimelineMessage(cause instanceof Error ? cause.message : "Unable to split this clip."); }
   };
-  const updateMediaClip = (trackId: string, clipId: string, field: "source" | "startSeconds" | "sourceOffsetSeconds" | "durationSeconds" | "gain", value: string) => {
+  const updateMediaClip = (trackId: string, clipId: string, field: "source" | "startSeconds" | "sourceOffsetSeconds" | "durationSeconds" | "gain" | "fadeInSeconds" | "fadeOutSeconds", value: string) => {
     setMediaTracks((tracks) => tracks.map((track) => track.id !== trackId ? track : {
       ...track, clips: track.clips.map((clip) => clip.id !== clipId ? clip : {
         ...clip, [field]: field === "source" ? value : value.trim() === "" ? Number.NaN : Number(value),
