@@ -25,6 +25,15 @@ The GUI sends primary/fallback preferences to the server plugin through the auth
 
 The pinned OpenCode desktop already contains a native Settings → Roles page (`packages/app/src/settings/roles/roles.tsx`) that lets users select a model for built-in and configured subagents, and stores those selections through the server config API. Wicked Code's assignment layer extends that model with explicit role presets, primary/fallback choices, readiness diagnostics, and per-role generation settings. The Wicked GUI plugin now contributes a separate Model Hub Settings page with primary/fallback assignment controls. Its RPC bridge persists preferences in the server plugin namespace and feeds the routing hooks. This source is bundled and validated in CI, but still must be installed into a running Wicked Code desktop build for end-to-end verification.
 
+## Operator filesystem scope
+
+Wicked Operator's reviewed command tool accepts an optional `workspaceScope` value:
+
+- `workspace` (default): the working directory and absolute file arguments must remain inside the selected project.
+- `unrestricted`: removes that project-root boundary for this invocation, allowing explicitly requested work in another folder or an absolute path.
+
+The broader scope is opt-in per call, not a persistent global bypass. It does not enable shell wrappers, arbitrary executables, credential arguments, destructive commands, or privileged/system-control tools. Build, write, and network operations still pass through OpenCode's native permission flow. The host resolves the working directory with `realpath` before policy evaluation.
+
 ## Hook behavior
 
 - Routes only `kind === "primary"` requests.
