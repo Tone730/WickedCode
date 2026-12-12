@@ -42,3 +42,56 @@ describe("project instruction resolver", () => {
     ])).toThrow("Duplicate");
   });
 });
+
+
+import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { discoverProjectInstructions } from "./project-instructions";
+
+describe("project instruction discovery", () => {
+  test("discovers root-to-leaf instructions in deterministic filename order", async () => {
+    const root = await mkdtemp(join(tmpdir(), "wicked-instructions-"));
+    try {
+      await mkdir(join(root, "packages", "app"), { recursive: true });
+      await writeFile(join(root, "WICKED.md"), "Root Wicked");
+      await writeFile(join(root, "AGENTS.md"), "Root agents");
+      await writeFile(join(root, "packages", "AGENTS.md"), "Package agents");
+      await writeFile(join(root, "packages", "app", "WICKED.md"), "App Wicked");
+      const result = await discoverProjectInstructions(root, join(root, "packages", "app"));
+      expect(result.files).toEqual([
+        "AGENTS.md", "WICKED.md", "packages/AGENTS.md", "packages/app/WICKED.md",
+      ]);
+      expect(result.text.indexOf("Root agents")).toBeLessThan(result.text.indexOf("Package agents"));
+      expect(result.text.indexOf("Package agents")).toBeLessThan(result.text.indexOf("App Wicked"));
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  test("rejects a working directory outside the workspace", async () => {
+    const root = await mkdtemp(join(tmpdir(), "wicked-instructions-"));
+    const outside = await mkdtemp(join(tmpdir(), "wicked-outside-"));
+    try {
+      await expect(discoverProjectInstructions(root, outside)).rejects.toThrow("inside the workspace");
+    } finally {
+      await rm(root, { recursive: true, force: true });
+      await rm(outside, { recursive: true, force: true });
+    }
+  });
+
+  test("does not follow instruction symlinks outside the workspace", async () => {
+    const root = await mkdtemp(join(tmpdir(), "wicked-instructions-"));
+    const outside = await mkdtemp(join(tmpdir(), "wicked-outside-"));
+    try {
+      await writeFile(join(outside, "AGENTS.md"), "external instructions");
+      await symlink(join(outside, "AGENTS.md"), join(root, "AGENTS.md"));
+      const result = await discoverProjectInstructions(root);
+      expect(result.files).toEqual([]);
+      expect(result.text).toBe("");
+    } finally {
+      await rm(root, { recursive: true, force: true });
+      await rm(outside, { recursive: true, force: true });
+    }
+  });
+});
