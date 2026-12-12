@@ -50,10 +50,7 @@ function systemPackageCommands(platform: ToolHostPlatform, packageName: string):
     { executable: "brew", args: ["info", packageName], purpose: "Inspect the Homebrew formula and publisher before installation.", phase: "inspect" },
     { executable: "brew", args: ["install", packageName], purpose: "Install the reviewed Homebrew formula.", phase: "install" },
   ];
-  if (platform === "linux") return [
-    { executable: "apt-cache", args: ["policy", packageName], purpose: "Inspect the configured Debian/Ubuntu package candidate.", phase: "inspect" },
-    { executable: "apt", args: ["install", packageName], purpose: "Install the reviewed package using the system package manager.", phase: "install" },
-  ];
+  if (platform === "linux") return [];
   if (platform === "win32") return [
     { executable: "winget", args: ["search", packageName], purpose: "Find the exact package ID and publisher in configured Windows package sources.", phase: "inspect" },
   ];
