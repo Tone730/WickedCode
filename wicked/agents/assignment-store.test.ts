@@ -36,7 +36,7 @@ describe("persistent agent assignment store", () => {
 
   test("rejects invalid assignments before writing", async () => withTempDirectory(async (directory) => {
     await expect(saveAgentAssignments(directory, {
-      coder: { primary: { provider: "unknown", modelId: "bad" } },
+      coder: { primary: { provider: "bad provider", modelId: "bad" } },
     } as unknown as AgentModelAssignments)).rejects.toThrow("Invalid agent assignments");
     expect(await loadAgentAssignments(directory)).toBeUndefined();
   }));
