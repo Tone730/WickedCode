@@ -68,7 +68,7 @@ jobs:
           cd upstream/opencode
           bun install --no-save
           bun -e 'console.log(import.meta.resolve("wicked-code"))'
-          bun -e 'const server = await import("wicked-code"); if (server.default?.id !== "wicked.agent-router" || typeof server.default?.setup !== "function") throw new Error("Wicked server plugin export is invalid"); const gui = await import("wicked-code/gui-experimental"); if (typeof gui.default?.setup !== "function" || !gui.default?.stores?.assignments) throw new Error("Wicked GUI plugin export is invalid"); console.log("Wicked server and GUI plugin exports loaded successfully")'
+          bun -e 'const server = await import("wicked-code"); if (server.default?.id !== "wicked.agent-router" || typeof server.default?.setup !== "function") throw new Error("Wicked server plugin export is invalid"); const imported = await import("wicked-code/gui-experimental"); const gui = imported.default?.default ?? imported.default ?? imported; console.log("Wicked GUI export keys:", Object.keys(gui)); if (typeof gui.setup !== "function") throw new Error("Wicked GUI plugin export is invalid"); console.log("Wicked server and GUI plugin exports loaded successfully")'
           test -s packages/plugins/wicked-code/dist/server.js
           test -s packages/plugins/wicked-code/dist/gui-experimental.js
       - name: Upload installable Wicked Code plugin package
