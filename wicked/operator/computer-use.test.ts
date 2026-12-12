@@ -6,6 +6,7 @@ function fixture(grant: boolean, confirm = true) {
   const host: ComputerUseHost = {
     captureScreen: async () => "screen",
     accessibilityTree: async () => "tree",
+    classify: async (action) => ({ requiresConfirmation: action.kind === "click" && action.x === 99, reason: "This control may publish or delete data." }),
     perform: async (action) => { calls.push(action.kind); return action.kind; },
     stop: async () => { calls.push("stop"); },
   };
@@ -36,6 +37,12 @@ describe("permissioned computer-use controller", () => {
     const accepted = fixture(true, true);
     await accepted.controller.start();
     expect((await accepted.controller.execute({ kind: "open-url", url: "file:///etc/passwd" })).status).toBe("denied");
+  });
+
+  test("asks for extra confirmation when the accessibility adapter marks a control sensitive", async () => {
+    const state = fixture(true, false);
+    await state.controller.start();
+    expect((await state.controller.execute({ kind: "click", x: 99, y: 10 })).status).toBe("denied");
   });
 
   test("emergency stop disables the session and input control", async () => {
