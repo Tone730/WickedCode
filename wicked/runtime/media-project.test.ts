@@ -1,5 +1,30 @@
 import { describe, expect, test } from "bun:test";
-import { parseMediaQualityReport, createMediaProjectPlan, createMediaTimeline, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, snapMediaTimelineClipStart, createMediaTimelineRenderPlan, createMediaQualityCheckPlan } from "./media-project";
+import { parseMediaQualityReport, createMediaProjectPlan, createMediaTimeline, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, snapMediaTimelineClipStart, moveMediaTimelineSelection, createMediaTimelineRenderPlan, createMediaQualityCheckPlan } from "./media-project";
+
+describe("timeline group movement", () => {
+  const tracks = [
+    { id: "video-1", kind: "video" as const, clips: [
+      { id: "v1", source: "one.mp4", startSeconds: 2, sourceOffsetSeconds: 0, durationSeconds: 3 },
+      { id: "v2", source: "two.mp4", startSeconds: 8, sourceOffsetSeconds: 0, durationSeconds: 2 },
+    ] },
+    { id: "audio-1", kind: "audio" as const, clips: [
+      { id: "a1", source: "voice.wav", startSeconds: 4, sourceOffsetSeconds: 0, durationSeconds: 2 },
+    ] },
+  ];
+  test("moves selected clips together and preserves their spacing", () => {
+    const moved = moveMediaTimelineSelection(20, tracks, ["v1", "a1"], 1.5);
+    expect(moved[0].clips[0].startSeconds).toBe(3.5);
+    expect(moved[1].clips[0].startSeconds).toBe(5.5);
+    expect(moved[0].clips[1].startSeconds).toBe(8);
+  });
+  test("clamps group movement to project bounds and validates selection", () => {
+    const moved = moveMediaTimelineSelection(20, tracks, ["v1", "v2"], 99);
+    expect(moved[0].clips[0].startSeconds).toBe(17);
+    expect(moved[0].clips[1].startSeconds).toBe(18);
+    expect(() => moveMediaTimelineSelection(20, tracks, ["missing"], 1)).toThrow("not found");
+    expect(() => moveMediaTimelineSelection(20, tracks, ["v1"], Number.NaN)).toThrow("finite");
+  });
+});
 
 describe("timeline clip snapping", () => {
   const tracks = [
