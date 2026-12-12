@@ -32,3 +32,21 @@ export function createGifPlan(input:string,output:string,palettePath:string,opti
  ];
 }
 export function createCaptionSidecarPath(videoPath:string):string { const path=safePath(videoPath,"Video"),dot=path.lastIndexOf("."); return (dot>path.lastIndexOf("/")&&dot>path.lastIndexOf("\\")?path.slice(0,dot):path)+".srt"; }
+
+
+export type ClipRange = { id: string; startSeconds: number; durationSeconds: number; output: string };
+/** Produces a reviewable batch of vertical clips from AI/user-selected time ranges. */
+export function createClipBatchPlan(input: string, clips: readonly ClipRange[], platform: ShortFormPlatform): MediaJobStep[] {
+ const source = safePath(input, "Input");
+ if (clips.length < 1 || clips.length > 20) throw new Error("Clip batches must contain between 1 and 20 clips.");
+ const ids = new Set<string>(), outputs = new Set<string>();
+ return clips.map((clip) => {
+  if (!/^[a-zA-Z0-9_-]{1,48}$/.test(clip.id) || ids.has(clip.id)) throw new Error("Clip IDs must be unique and contain only letters, numbers, underscores, or hyphens.");
+  ids.add(clip.id);
+  const output = safePath(clip.output, "Clip output");
+  if (output === source || outputs.has(output)) throw new Error("Clip output paths must be unique and different from the source.");
+  outputs.add(output);
+  const plan = createShortFormPlan({ platform, input: source, output, startSeconds: clip.startSeconds, durationSeconds: clip.durationSeconds });
+  return { ...plan.steps[0], id: "clip-" + clip.id, purpose: "Render reviewed clip " + clip.id + " as a vertical short-form video." };
+ });
+}
