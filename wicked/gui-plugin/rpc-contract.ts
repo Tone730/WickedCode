@@ -112,7 +112,7 @@ const GameModelCandidate = {
   type: "object",
   additionalProperties: false,
   properties: {
-    domain: { type: "string", enum: ["roblox-luau", "fivem"] },
+    domain: { type: "string", enum: ["roblox-luau", "fivem", "general-abliterated"] },
     repository: { type: "string" },
     baseModel: { type: "string" },
     license: { type: "string" },
