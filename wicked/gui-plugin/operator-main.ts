@@ -1,4 +1,5 @@
-import { spawn } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
+import { homedir } from "node:os";
 import { access, copyFile, mkdir, realpath, readdir, stat } from "node:fs/promises";
 import { constants } from "node:fs";
 import { delimiter, basename, isAbsolute, join, relative, resolve, sep } from "node:path";
@@ -8,6 +9,23 @@ import type { Plugin } from "@opencode/plugin/gui";
 import { OperatorIpc } from "./operator-ipc";
 import { classifyIncomingFile } from "../runtime/file-intake";
 import { evaluateCommand, type CommandRequest } from "../operator/command-policy";
+
+let llamaServerProcess: ChildProcess | undefined;
+let llamaServerState = { running: false, port: 8080, modelId: "", executable: "", log: "" };
+
+function configuredModelDirectory(): string {
+  const custom = process.env.WICKED_MODEL_DIR?.trim();
+  if (custom) return resolve(custom);
+  const explicit = process.env.OPENCODE_CONFIG_DIR?.trim();
+  const xdg = process.env.XDG_CONFIG_HOME?.trim();
+  const appData = process.env.APPDATA?.trim();
+  const config = explicit ? resolve(explicit) : xdg ? resolve(xdg, "opencode") : appData ? resolve(appData, "opencode") : resolve(homedir(), ".config", "opencode");
+  return join(config, "models");
+}
+
+function appendLlamaLog(chunk: Buffer): void {
+  llamaServerState = { ...llamaServerState, log: (llamaServerState.log + chunk.toString("utf8")).slice(-48_000) };
+}
 
 const WorkspaceState = Schema.String;
 const AuditState = Schema.Array(Schema.Struct({
@@ -179,6 +197,113 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       ctx.log.write("info", "Files attached to Wicked workspace", { count: attached.length });
       return attached;
     },
+    listInstalledModels: async () => {
+      const directory = configuredModelDirectory();
+      await mkdir(directory, { recursive: true });
+      const root = await realpath(directory);
+      const entries = await readdir(root, { withFileTypes: true });
+      const models = [];
+      for (const entry of entries) {
+        if (!entry.isFile() || !entry.name.toLowerCase().endsWith(".gguf")) continue;
+        const path = await realpath(join(root, entry.name));
+        if (!within(root, path)) continue;
+        const info = await stat(path);
+        if (!info.isFile() || info.size <= 0) continue;
+        models.push({ id: entry.name, path, sizeBytes: info.size });
+      }
+      return models.sort((a, b) => a.id.localeCompare(b.id));
+    },
+    getLlamaServerState: async () => ({ ...llamaServerState }),
+    startLlamaServer: async (input, caller) => {
+      if (llamaServerProcess && llamaServerProcess.exitCode === null && !llamaServerProcess.killed) {
+        throw new Error("A Wicked-managed llama.cpp server is already running. Stop it before starting another.");
+      }
+      const { modelId, port, contextSize, gpuLayers } = input;
+      if (basename(modelId) !== modelId || !modelId.toLowerCase().endsWith(".gguf")) throw new Error("Select a GGUF file from the Wicked model directory.");
+      if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error("llama.cpp port must be between 1024 and 65535.");
+      if (!Number.isInteger(contextSize) || contextSize < 512 || contextSize > 32768) throw new Error("Context size must be between 512 and 32768 tokens.");
+      if (!Number.isInteger(gpuLayers) || gpuLayers < 0 || gpuLayers > 999) throw new Error("GPU layers must be between 0 and 999.");
+      const directory = configuredModelDirectory();
+      await mkdir(directory, { recursive: true });
+      const root = await realpath(directory);
+      const modelPath = await realpath(join(root, modelId));
+      if (!within(root, modelPath)) throw new Error("Model file escaped the Wicked model directory.");
+      const modelInfo = await stat(modelPath);
+      if (!modelInfo.isFile() || modelInfo.size <= 0) throw new Error("Selected model file is not a valid non-empty file.");
+      const existing = await fetch("http://127.0.0.1:" + port + "/health", { signal: AbortSignal.timeout(600) }).catch(() => undefined);
+      if (existing) throw new Error("Port " + port + " already has a local service. Choose another port or stop that service.");
+      const workspaceRoot = workspace.value ? await realpath(workspace.value) : root;
+      const executable = await resolveTool("llama-server", workspaceRoot);
+      if (within(root, executable)) throw new Error("llama-server executable cannot be loaded from the model directory.");
+      const parent = ctx.windows.focused();
+      const detail = [
+        "Executable: " + executable,
+        "Model: " + modelPath,
+        "Size: " + modelInfo.size + " bytes",
+        "Bind address: 127.0.0.1",
+        "Port: " + port,
+        "Context: " + contextSize,
+        "GPU layers: " + gpuLayers + (gpuLayers === 0 ? " (CPU)" : ""),
+        "This starts a local inference server and does not expose it to the network.",
+      ].join("\n");
+      const confirmation = parent
+        ? await dialog.showMessageBox(parent, { type: "warning", title: "Start local llama.cpp server?", message: "Wicked Code will run llama-server with the selected GGUF model.", detail, buttons: ["Start server", "Cancel"], defaultId: 1, cancelId: 1, noLink: true })
+        : await dialog.showMessageBox({ type: "warning", title: "Start local llama.cpp server?", message: "Wicked Code will run llama-server with the selected GGUF model.", detail, buttons: ["Start server", "Cancel"], defaultId: 1, cancelId: 1, noLink: true });
+      if (confirmation.response !== 0) throw new Error("User declined to start llama.cpp.");
+      if (caller.signal.aborted) throw new Error("Start request was cancelled.");
+      const child = spawn(executable, ["-m", modelPath, "--host", "127.0.0.1", "--port", String(port), "-c", String(contextSize), "-ngl", String(gpuLayers), "--jinja"], {
+        cwd: root,
+        env: envForTools(),
+        shell: false,
+        windowsHide: true,
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      llamaServerProcess = child;
+      llamaServerState = { running: false, port, modelId, executable, log: "" };
+      child.stdout.on("data", appendLlamaLog);
+      child.stderr.on("data", appendLlamaLog);
+      child.on("exit", (code, signal) => {
+        llamaServerState = { ...llamaServerState, running: false, log: (llamaServerState.log + "\nllama-server exited: " + String(code ?? signal)).slice(-48_000) };
+        if (llamaServerProcess === child) llamaServerProcess = undefined;
+        provider.changed();
+      });
+      await new Promise<void>((resolvePromise, reject) => {
+        child.once("spawn", () => resolvePromise());
+        child.once("error", reject);
+      });
+      const deadline = Date.now() + 45_000;
+      let ready = false;
+      while (Date.now() < deadline && !caller.signal.aborted && child.exitCode === null) {
+        const response = await fetch("http://127.0.0.1:" + port + "/health", { signal: AbortSignal.timeout(1200) }).catch(() => undefined);
+        if (response?.ok) { ready = true; break; }
+        await new Promise((resolvePromise) => setTimeout(resolvePromise, 500));
+      }
+      if (!ready) {
+        child.kill();
+        llamaServerState = { ...llamaServerState, running: false, log: (llamaServerState.log + "\nServer did not become healthy within 45 seconds.").slice(-48_000) };
+        throw new Error(caller.signal.aborted ? "Start request was cancelled." : "llama-server did not become healthy. Check the server log and GPU backend build.");
+      }
+      llamaServerState = { ...llamaServerState, running: true };
+      provider.changed();
+      ctx.log.write("info", "Wicked local llama.cpp server started", { modelId, port, gpuLayers });
+      return { ...llamaServerState };
+    },
+    stopLlamaServer: async () => {
+      const child = llamaServerProcess;
+      if (child && child.exitCode === null && !child.killed) {
+        child.kill();
+        await new Promise<void>((resolvePromise) => {
+          if (child.exitCode !== null) return resolvePromise();
+          const timer = setTimeout(() => { child.kill(); resolvePromise(); }, 5000);
+          child.once("exit", () => { clearTimeout(timer); resolvePromise(); });
+        });
+      }
+      llamaServerProcess = undefined;
+      llamaServerState = { ...llamaServerState, running: false, log: (llamaServerState.log + "\nStopped by Wicked Operator.").slice(-48_000) };
+      provider.changed();
+      ctx.log.write("info", "Wicked local llama.cpp server stopped", { port: llamaServerState.port });
+      return { ...llamaServerState };
+    },
     runCommand: async (input, caller) => {
       if (!workspace.value) throw new Error("Choose a workspace first.");
       const root = await realpath(workspace.value);
@@ -227,5 +352,5 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
     },
   });
 
-  return () => provider.dispose();
+  return () => {\n    llamaServerProcess?.kill();\n    llamaServerProcess = undefined;\n    provider.dispose();\n  };
 };
