@@ -10,6 +10,7 @@ This directory contains Wicked Code-owned runtime planning and model-management 
 - `model-catalog.ts` and `model-profiles.ts`: source-neutral model families and specialized discovery profiles for Roblox/Luau, FiveM, Unity/Unreal/UEFN, game security, and community-abliterated models. No unverified fine-tune or download URL is treated as trusted.
 - `recommendations.ts`: combines hardware planning and artifact metadata; unknown artifact metadata stays unknown.
 - `discovery.ts`: read-only Ollama and LM Studio local model discovery through fixed loopback endpoints.
+- `game-mcp-catalog.ts`: verified official Roblox Studio, Unreal/UEFN, Unity editor MCP integration paths plus community FiveM options and their permission/security caveats.
 - `game-workflows.ts`: project toolchains and file patterns for Roblox, FiveM, Unity, Unreal, Godot, CS2/Source 2 Workshop, Fortnite/UEFN, sports, racing, shooters, multiplayer, and defensive anti-cheat research.
 - `file-intake.ts`: extension/MIME-based universal attachment classification; unknown binaries remain opaque, archives are quarantined, and extraction/size/path rules are explicit.
 - `model-hub.ts`: provider-neutral Model Hub rows and filters for catalog families and discovered installs; unknown task/capability/readiness metadata remains unknown.
