@@ -433,6 +433,18 @@ export const AgentRouterRpc = {
       input: { type: "object", additionalProperties: false, properties: {} },
       output: { type: "object", additionalProperties: false, properties: { enabled: { type: "boolean" }, serverUrl: { type: "string" } }, required: ["enabled", "serverUrl"] },
     },
+    submitComfyUiWorkflow: {
+      input: {
+        type: "object", additionalProperties: false,
+        properties: { source: { type: "string", minLength: 2, maxLength: 5000000 }, approved: { type: "boolean", const: true } },
+        required: ["source", "approved"],
+      },
+      output: {
+        type: "object", additionalProperties: false,
+        properties: { submitted: { type: "boolean", const: true }, promptId: { type: "string", minLength: 1, maxLength: 200 } },
+        required: ["submitted", "promptId"],
+      },
+    },
     inspectComfyUiWorkflow: {
       input: { type: "object", additionalProperties: false, properties: { source: { type: "string", minLength: 2, maxLength: 5000000 } }, required: ["source"] },
       output: {
