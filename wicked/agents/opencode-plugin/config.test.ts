@@ -28,7 +28,7 @@ describe("OpenCode plugin option bridge", () => {
 
   test("rejects invalid role names and malformed assignments", () => {
     const result = buildOpenCodePluginOptions(
-      { coder: { primary: { provider: "invalid", modelId: "x" } } } as unknown as AgentModelAssignments,
+      { coder: { primary: { provider: "invalid provider", modelId: "x" } } } as unknown as AgentModelAssignments,
       { build: "coder" },
     );
     expect(result.ok).toBe(false);
