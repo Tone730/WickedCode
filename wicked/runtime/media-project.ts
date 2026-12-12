@@ -110,7 +110,7 @@ export type MediaTimelineClip = {
 export type MediaTimelineTrack = {
   id: string;
   kind: MediaTrackKind;
-  clips: MediaTimelineClip[];
+  clips: readonly MediaTimelineClip[];
 };
 export type MediaTimeline = {
   durationSeconds: number;
