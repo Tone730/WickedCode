@@ -44,7 +44,7 @@ describe("project instruction resolver", () => {
 });
 
 
-import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { discoverProjectInstructions } from "./project-instructions";
