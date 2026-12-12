@@ -125,6 +125,27 @@ const RobloxMcpResult = {
   required: ["enabled", "message"],
 } as const;
 
+const UnrealMcpToggle = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    enabled: { type: "boolean" },
+    port: { type: "integer", minimum: 1024, maximum: 65535 },
+  },
+  required: ["enabled", "port"],
+} as const;
+
+const UnrealMcpResult = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    enabled: { type: "boolean" },
+    port: { type: "integer", minimum: 1024, maximum: 65535 },
+    message: { type: "string" },
+  },
+  required: ["enabled", "port", "message"],
+} as const;
+
 const Document = {
   type: "object",
   additionalProperties: false,
