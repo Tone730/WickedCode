@@ -25,7 +25,7 @@ function definePlugin<T extends OpenCodePlugin.Plugin>(plugin: T): T {
   return plugin;
 }
 import { evaluateCommand, type CommandRequest } from "../../operator/command-policy";
-import { searchHuggingFaceModels as searchHuggingFaceModelCatalog } from "../../runtime/model-discovery";
+import { listHuggingFaceArtifacts, searchHuggingFaceModels as searchHuggingFaceModelCatalog } from "../../runtime/model-discovery";
 import { GAME_MODEL_CANDIDATES } from "../../runtime/model-profiles";
 
 const STORAGE_KEY = "agent-model-assignments";
@@ -186,6 +186,10 @@ export default definePlugin({
             })),
           })),
         };
+      },
+      listHuggingFaceArtifacts: async (input: unknown, context) => {
+        const value = input as { repository: string };
+        return { artifacts: await listHuggingFaceArtifacts(value.repository, { signal: context.signal }) };
       },
       getGameModelCandidates: async () => ({ candidates: GAME_MODEL_CANDIDATES.map((candidate) => ({ ...candidate, quantizations: candidate.quantizations.map((quantization) => ({ ...quantization })), notes: [...candidate.notes] })) }),
       searchHuggingFaceModels: async (input: unknown, context) => {
