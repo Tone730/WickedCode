@@ -28,7 +28,7 @@ type OllamaProgress = { status: string; progress: number | null; total?: number;
 type ModelCandidate = { id: string; downloads: number; likes: number; pipelineTag?: string; license?: string; tags: string[]; lastModified?: string; modelCardUrl: string; gated: boolean };
 type HuggingFaceArtifact = { repository: string; revision: string; filename: string; sizeBytes: number; sha256: string; license?: string };
 type ModelDownloadProgress = { jobId: string; modelId: string; status: string; bytesReceived: number; expectedBytes?: number; progress: number | null };
-type InstalledModel = { id: string; path: string; sizeBytes: number };
+type InstalledModel = { id: string; displayName: string; path: string; sizeBytes: number };
 type LlamaServerState = { running: boolean; port: number; modelId: string; executable: string; log: string };
 type GameModelCandidate = {
   domain: "roblox-luau" | "fivem" | "general-abliterated";
@@ -563,7 +563,7 @@ export function ModelHubPage(props: {
               <span>Installed GGUF model</span>
               <select value={selectedGguf()} onChange={(event) => setSelectedGguf(event.currentTarget.value)}>
                 <option value="">Select downloaded model</option>
-                <For each={installedModels()}>{(model) => <option value={model.id}>{model.id} · {formatBytes(model.sizeBytes)}</option>}</For>
+                <For each={installedModels()}>{(model) => <option value={model.id}>{model.displayName} · {formatBytes(model.sizeBytes)}</option>}</For>
               </select>
             </label>
             <label><span>Loopback port</span><input type="number" min="1024" max="65535" value={llamaPort()} onInput={(event) => setLlamaPort(event.currentTarget.value)} /></label>
