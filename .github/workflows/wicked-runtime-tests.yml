@@ -73,6 +73,9 @@ jobs:
           cd upstream/opencode
           bun install --frozen-lockfile
           (cd ../../wicked/plugin && bun install)
+          mkdir -p ../../wicked/node_modules
+          ln -sfn ../plugin/node_modules/effect ../../wicked/node_modules/effect
+          test -s ../../wicked/node_modules/effect/package.json
           mkdir -p packages/gui-plugins/src/wicked-model-hub
           cp ../../wicked/gui-plugin/* packages/gui-plugins/src/wicked-model-hub/
           mkdir -p packages/gui-plugins/src/runtime packages/gui-plugins/src/operator
