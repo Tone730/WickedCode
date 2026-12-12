@@ -67,6 +67,10 @@ For the pinned OpenCode revision, the router uses these exact agent IDs:
 | `debugger` | debugger |
 | `tester` | tester |
 | `documentation` | documentation |
+| `game-developer` | game-developer |
+| `roblox-luau` | roblox-luau |
+| `fivem` | fivem |
+| `game-security` | game-security |
 
 The eight custom profiles are installed under `agents/wicked-code/` and declare stable IDs in their frontmatter. The router uses these defaults even when the plugin is auto-discovered without options. An explicit `agentRoles` plugin option can override or extend them; unknown or malformed mappings disable routing instead of being guessed.
 
