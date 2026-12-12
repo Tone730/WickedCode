@@ -38,6 +38,72 @@ const Assignments = {
   },
 } as const;
 
+const RuntimeModel = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    id: { type: "string" },
+    runtime: { type: "string", enum: ["ollama", "lmstudio"] },
+    displayName: { type: "string" },
+    sizeBytes: { type: "number", minimum: 0 },
+    quantization: { type: "string" },
+    contextLength: { type: "number", minimum: 0 },
+    loaded: { type: "boolean" },
+    capabilities: { type: "array", items: { type: "string" } },
+  },
+  required: ["id", "runtime", "displayName", "loaded", "capabilities"],
+} as const;
+
+const Runtime = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    runtime: { type: "string", enum: ["ollama", "lmstudio"] },
+    available: { type: "boolean" },
+    error: { type: "string" },
+    models: { type: "array", items: RuntimeModel },
+  },
+  required: ["runtime", "available", "models"],
+} as const;
+
+const LocalRuntimes = {
+  type: "object",
+  additionalProperties: false,
+  properties: { runtimes: { type: "array", items: Runtime } },
+  required: ["runtimes"],
+} as const;
+
+const OllamaProgress = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    status: { type: "string" },
+    digest: { type: "string" },
+    total: { type: "number", minimum: 0 },
+    completed: { type: "number", minimum: 0 },
+    progress: { anyOf: [{ type: "number", minimum: 0, maximum: 100 }, { type: "null" }] },
+  },
+  required: ["status", "progress"],
+} as const;
+
+const OllamaPull = {
+  type: "object",
+  additionalProperties: false,
+  properties: { model: { type: "string", minLength: 1, maxLength: 256 } },
+  required: ["model"],
+} as const;
+
+const OllamaPullResult = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    model: { type: "string" },
+    digest: { type: "string" },
+    totalBytes: { type: "number", minimum: 0 },
+  },
+  required: ["model"],
+} as const;
+
 const Document = {
   type: "object",
   additionalProperties: false,
@@ -62,6 +128,16 @@ export const AgentRouterRpc = {
         required: ["saved"],
       },
     },
+    getLocalModels: {
+      input: { type: "object", additionalProperties: false, properties: {} },
+      output: LocalRuntimes,
+    },
+    pullOllama: {
+      input: OllamaPull,
+      output: OllamaPullResult,
+    },
   },
-  events: {},
+  events: {
+    ollamaProgress: { schema: OllamaProgress },
+  },
 } satisfies Rpc.PortableDefinition;
