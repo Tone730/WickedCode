@@ -4,9 +4,15 @@ Wicked Operator is the supervised desktop/terminal control layer for Wicked Code
 
 ## Current implementation
 
-- `command-policy.ts`: workspace-bound executable allowlist, argv-only execution contract, risk classification, approval requirement, and blocks for shell wrappers, privilege escalation, destructive history/deletion commands, path traversal, and credentials on command lines.
+- `command-policy.ts`: workspace-default executable allowlist with an explicit per-request unrestricted filesystem scope, argv-only execution contract, risk classification, approval requirement, and blocks for shell wrappers, privilege escalation, destructive history/deletion commands, and credentials on command lines. Workspace mode confines cwd and absolute paths to the selected project; unrestricted mode removes only that project-root boundary.
 - `operator.ts`: host adapter with bounded timeout/output, explicit approval callback for writes/builds/network actions, and structured execution results.
 - Tests verify the policy and host approval boundary.
+
+## Expanded developer command support
+
+The reviewed command catalog includes common web and frontend workflows (Playwright, Vite, Vitest, TypeScript, ESLint, Prettier, Biome, Lighthouse, Storybook), Rust and Python workflows (Cargo, rustc, rustup, uv, Ruff, mypy, Pyright, pytest, Poetry, PDM), media tools (FFmpeg, ffprobe, ImageMagick, Inkscape, Blender), and terminal art tools (FIGlet, TOIlet, Chafa, viu). DNS, passive OSINT, and ISP diagnostics include dig, drill, host, nslookup, WHOIS, MTR, traceroute, iperf3, Speedtest, Subfinder, and passive Amass.
+
+Builds, test runners, installs, media processing, and network diagnostics require OpenCode's native per-command approval. Amass active/brute-force flags are blocked; active scans are not included in the reviewed command set. Tool availability is not assumed: commands still need to be installed in the user's environment.
 
 ## Host integration still required
 
