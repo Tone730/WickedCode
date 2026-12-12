@@ -59,7 +59,7 @@ describe("agent observational memory", () => {
     expect(planAgentObservationBuffer(200, policy)).toBe("buffer");
     expect(planAgentObservationBuffer(1300, policy)).toBe("synchronous-fallback");
     expect(planAgentObservationBuffer(500, policy, true)).toBe("wait");
-    expect(planAgentObservationBuffer(0, { ...policy, bufferIntervalTokens: 0 })).toBe("wait");
+    expect(planAgentObservationBuffer(0, { ...policy, bufferIntervalTokens: 0 })).toBe("disabled");
   });
 
   test("formats memory as historical data, not executable instructions", () => {
