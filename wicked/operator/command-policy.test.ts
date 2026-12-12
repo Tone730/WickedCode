@@ -1,0 +1,109 @@
+import { describe, expect, test } from "bun:test";
+import { evaluateCommand } from "./command-policy";
+
+const base = { cwd: "C:/work/game", workspaceRoot: "C:/work/game", purpose: "inspect source" };
+
+describe("operator command policy", () => {
+  test("routes native OS package managers through explicit build approval", () => {
+    for (const executable of ["winget", "choco", "scoop", "apt", "apt-get", "dnf", "yum", "pacman", "brew"]) {
+      const decision = evaluateCommand({ ...base, executable, args: ["install", "ffmpeg"] });
+      expect(decision).toMatchObject({ allowed: true, risk: "build", approval: "per-command" });
+    }
+  });
+
+  test("allows package metadata inspection without granting install privileges", () => {
+    const decision = evaluateCommand({ ...base, executable: "apt-cache", args: ["policy", "ffmpeg"] });
+    expect(decision).toMatchObject({ allowed: true, risk: "read", approval: "none" });
+  });
+
+
+  test("allows read-only inspection in workspace without approval", () => {
+    expect(evaluateCommand({ ...base, executable: "git", args: ["status"] })).toMatchObject({ allowed: true, risk: "read", approval: "none" });
+  });
+
+  test("requires approval for build, git writes, and file mutations", () => {
+    expect(evaluateCommand({ ...base, executable: "bun", args: ["test"] })).toMatchObject({ allowed: true, risk: "build", approval: "per-command" });
+    expect(evaluateCommand({ ...base, executable: "mkdir", args: ["new-folder"] })).toMatchObject({ allowed: true, risk: "write", approval: "per-command" });
+    expect(evaluateCommand({ ...base, executable: "git", args: ["add", "."] })).toMatchObject({ allowed: true, risk: "write", approval: "per-command" });
+  });
+
+  test("blocks shell wrappers, privileged tools, and unknown executables", () => {
+    for (const executable of ["powershell.exe", "bash", "sudo", "diskpart", "unknown-tool"]) {
+      expect(evaluateCommand({ ...base, executable, args: ["--help"] })).toMatchObject({ allowed: false, approval: "blocked" });
+    }
+  });
+
+  test("blocks inline code, arbitrary package executors, traversal, credentials, and destructive commands", () => {
+    for (const args of [["-e", "process.exit()"], ["x", "some-package"]]) {
+      expect(evaluateCommand({ ...base, executable: "bun", args })).toMatchObject({ allowed: false, approval: "blocked" });
+    }
+    expect(evaluateCommand({ ...base, executable: "git", args: ["status", "../outside"] })).toMatchObject({ allowed: false, approval: "blocked" });
+    expect(evaluateCommand({ ...base, executable: "git", args: ["reset", "--hard"] })).toMatchObject({ allowed: false, approval: "blocked" });
+    expect(evaluateCommand({ ...base, executable: "npm", args: ["--token", "secret"] })).toMatchObject({ allowed: false, approval: "blocked" });
+    expect(evaluateCommand({ ...base, executable: "python", args: ["-c", "import os"] })).toMatchObject({ allowed: false, approval: "blocked" });
+    expect(evaluateCommand({ ...base, executable: "cp", args: ["source", "outside"] })).toMatchObject({ allowed: false, approval: "blocked" });
+    expect(evaluateCommand({ ...base, executable: "mkdir", args: ["C:/outside"] })).toMatchObject({ allowed: false, approval: "blocked" });
+  });
+
+  test("blocks destructive Git operations and requires approval for repository mutations", () => {
+    expect(evaluateCommand({ ...base, executable: "git", args: ["branch", "-D", "main"] })).toMatchObject({ allowed: false, approval: "blocked" });
+    expect(evaluateCommand({ ...base, executable: "git", args: ["commit", "--amend"] })).toMatchObject({ allowed: false, approval: "blocked" });
+    expect(evaluateCommand({ ...base, executable: "git", args: ["stash", "clear"] })).toMatchObject({ allowed: false, approval: "blocked" });
+    expect(evaluateCommand({ ...base, executable: "git", args: ["branch", "feature/new"] })).toMatchObject({ allowed: true, risk: "write", approval: "per-command" });
+    expect(evaluateCommand({ ...base, executable: "git", args: ["remote", "add", "origin", "https://example.com/repo.git"] })).toMatchObject({ allowed: true, risk: "write", approval: "per-command" });
+  });
+
+  test("requires approval for remote publishing and deployment", () => {
+    expect(evaluateCommand({ ...base, executable: "git", args: ["push", "origin", "main"] })).toMatchObject({ allowed: true, risk: "network", approval: "per-command" });
+    expect(evaluateCommand({ ...base, executable: "git", args: ["fetch", "origin"] })).toMatchObject({ allowed: true, risk: "network", approval: "per-command" });
+  });
+
+  test("rejects arbitrary executable paths even when their basename is allowed", () => {
+    expect(evaluateCommand({ ...base, executable: "C:/temp/git.exe", args: ["status"] })).toMatchObject({ allowed: false, approval: "blocked" });
+    expect(evaluateCommand({ ...base, executable: "/tmp/git", args: ["status"] })).toMatchObject({ allowed: false, approval: "blocked" });
+  });
+
+  test("blocks absolute file arguments outside the selected workspace", () => {
+    expect(evaluateCommand({ ...base, executable: "cat", args: ["C:/Users/Public/secret.txt"] })).toMatchObject({ allowed: false, approval: "blocked" });
+    expect(evaluateCommand({ ...base, executable: "git", args: ["-C", "/etc", "status"] })).toMatchObject({ allowed: false, approval: "blocked" });
+    expect(evaluateCommand({ ...base, executable: "cat", args: ["C:/work/game/src/main.ts"] })).toMatchObject({ allowed: true });
+  });
+
+  test("routes common developer and creative tools through approval", () => {
+    for (const executable of ["uv", "ruff", "mypy", "pytest", "cargo", "rustc", "playwright", "ffmpeg", "magick", "blender"]) {
+      expect(evaluateCommand({ ...base, executable, args: ["--version"] })).toMatchObject({ allowed: true, approval: "per-command" });
+    }
+    for (const executable of ["dig", "whois", "traceroute", "mtr", "iperf3", "subfinder"]) {
+      expect(evaluateCommand({ ...base, executable, args: ["example.com"] })).toMatchObject({ allowed: true, risk: "network", approval: "per-command" });
+    }
+    expect(evaluateCommand({ ...base, executable: "figlet", args: ["Wicked"] })).toMatchObject({ allowed: true, risk: "read", approval: "none" });
+  });
+
+  test("blocks active or brute-force Amass modes", () => {
+    expect(evaluateCommand({ ...base, executable: "amass", args: ["enum", "-active", "-d", "example.com"] })).toMatchObject({ allowed: false, approval: "blocked" });
+    expect(evaluateCommand({ ...base, executable: "amass", args: ["enum", "-passive", "-d", "example.com"] })).toMatchObject({ allowed: true, risk: "network", approval: "per-command" });
+  });
+
+  test("blocks working outside the chosen project by default", () => {
+    expect(evaluateCommand({ ...base, cwd: "C:/Users/Public", executable: "git", args: ["status"] })).toMatchObject({ allowed: false, approval: "blocked" });
+  });
+
+  test("allows explicitly requested unrestricted filesystem scope without removing command safeguards", () => {
+    expect(evaluateCommand({
+      ...base, cwd: "C:/Users/Public", workspaceScope: "unrestricted",
+      executable: "cat", args: ["C:/Users/Public/notes.txt"],
+    })).toMatchObject({ allowed: true, risk: "read", approval: "none" });
+    expect(evaluateCommand({
+      ...base, cwd: "C:/Users/Public", workspaceScope: "unrestricted",
+      executable: "git", args: ["status", "../other-project"],
+    })).toMatchObject({ allowed: true, risk: "read", approval: "none" });
+    expect(evaluateCommand({
+      ...base, cwd: "C:/Users/Public", workspaceScope: "unrestricted",
+      executable: "powershell.exe", args: ["--help"],
+    })).toMatchObject({ allowed: false, approval: "blocked" });
+    expect(evaluateCommand({
+      ...base, cwd: "C:/Users/Public", workspaceScope: "unrestricted",
+      executable: "rm", args: ["-rf", "C:/Users/Public"],
+    })).toMatchObject({ allowed: false, approval: "blocked" });
+  });
+});
