@@ -10,10 +10,10 @@ const digest = createHash("sha256").update(bytes).digest("hex")
 const descriptor = {
   source: "trusted-catalog",
   modelId: "publisher/model/7b-q4",
-  url: "https://models.example.test/artifact.gguf",
+  url: "https://huggingface.co/publisher/model/resolve/main/artifact.gguf",
   expectedBytes: bytes.byteLength,
   sha256: digest,
-  allowedHosts: ["models.example.test"],
+  allowedHosts: ["huggingface.co", "cdn-lfs.huggingface.co", "cas-bridge.xethub.hf.co"],
 }
 const directories: string[] = []
 
@@ -70,7 +70,21 @@ describe("model artifact downloader", () => {
       storageDirectory: directory,
       descriptor,
       fetcher: async () => new Response(null, { status: 302, headers: { location: "https://evil.example/file" } }),
-    })).rejects.toThrow()
+    })).rejects.toThrow("escaped Wicked Code");
+    let hop = 0;
+    const redirected = await downloadModelArtifact({
+      storageDirectory: await storage(),
+      descriptor,
+      fetcher: async (url, init) => {
+        expect(init.redirect).toBe("manual");
+        hop++;
+        if (hop === 1) return new Response(null, { status: 302, headers: { location: "https://cdn-lfs.huggingface.co/artifact.gguf" } });
+        expect(url).toContain("cdn-lfs.huggingface.co");
+        return new Response(bytes, { status: 200, headers: { "content-length": String(bytes.byteLength) } });
+      },
+    });
+    expect(redirected.sha256).toBe(digest);
+    expect(hop).toBe(2)
     expect(await readdir(directory)).toEqual([])
   })
 
