@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { parseMediaQualityReport, createMediaProjectPlan, createMediaTimeline, createMediaTimelineRenderPlan, createMediaQualityCheckPlan } from "./media-project";
+import { parseMediaQualityReport, createMediaProjectPlan, createMediaTimeline, splitMediaTimelineClip, createMediaTimelineRenderPlan, createMediaQualityCheckPlan } from "./media-project";
 
 describe("AI media project planner", () => {
   test("creates an editable ElevenLabs-to-FFmpeg production workflow", () => {
@@ -170,5 +170,27 @@ describe("multitrack FFmpeg export planner", () => {
   test("rejects missing video and source overwrite", () => {
     expect(() => createMediaTimelineRenderPlan(10, [{ id: "audio", kind: "audio", clips: [{ id: "a", source: "a.wav", startSeconds: 0, sourceOffsetSeconds: 0, durationSeconds: 5 }] }], "out.mp4")).toThrow("at least one video");
     expect(() => createMediaTimelineRenderPlan(10, [{ id: "video", kind: "video", clips: [{ id: "v", source: "v.mp4", startSeconds: 0, sourceOffsetSeconds: 0, durationSeconds: 5 }] }], "v.mp4")).toThrow("must differ");
+  });
+});
+
+
+describe("media timeline clip splitting", () => {
+  test("splits a video clip while preserving source continuity and outer fades", () => {
+    const tracks = splitMediaTimelineClip(20, [{ id: "video", kind: "video", clips: [
+      { id: "scene", source: "scene.mp4", startSeconds: 2, sourceOffsetSeconds: 4, durationSeconds: 8, fadeInSeconds: 1, fadeOutSeconds: 2 },
+    ] }], "video", "scene");
+    expect(tracks[0].clips).toEqual([
+      { id: "scene", source: "scene.mp4", startSeconds: 2, sourceOffsetSeconds: 4, durationSeconds: 4, fadeInSeconds: 1, fadeOutSeconds: undefined },
+      { id: "scene-split", source: "scene.mp4", startSeconds: 6, sourceOffsetSeconds: 8, durationSeconds: 4, fadeInSeconds: undefined, fadeOutSeconds: 2 },
+    ]);
+  });
+
+  test("rejects missing clips, caption clips, and generated ID collisions", () => {
+    expect(() => splitMediaTimelineClip(10, [{ id: "video", kind: "video", clips: [] }], "video", "missing")).toThrow("not found");
+    expect(() => splitMediaTimelineClip(10, [{ id: "captions", kind: "caption", clips: [{ id: "srt", source: "captions.srt", startSeconds: 0, sourceOffsetSeconds: 0, durationSeconds: 10 }] }], "captions", "srt")).toThrow("cannot be split");
+    expect(() => splitMediaTimelineClip(10, [{ id: "video", kind: "video", clips: [
+      { id: "scene", source: "scene.mp4", startSeconds: 0, sourceOffsetSeconds: 0, durationSeconds: 4 },
+      { id: "scene-split", source: "other.mp4", startSeconds: 4, sourceOffsetSeconds: 0, durationSeconds: 4 },
+    ] }], "video", "scene")).toThrow("generated ID");
   });
 });
