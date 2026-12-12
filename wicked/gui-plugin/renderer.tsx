@@ -6,7 +6,7 @@ import { readProviderModels, type ModelOption } from "./inventory";
 import { AgentRouterRpc } from "./rpc-contract";
 
 type Role = "orchestrator" | "planner" | "coder" | "reviewer" | "debugger" | "researcher" | "tester" | "documentation";
-type Assignment = { primary: ModelOption; fallback?: ModelOption };
+type Assignment = { primary: ModelOption & { baseUrl?: string }; fallback?: ModelOption & { baseUrl?: string }; temperature?: number; maxOutputTokens?: number };
 
 const ROLES: readonly { id: Role; title: string; description: string }[] = [
   { id: "orchestrator", title: "Orchestrator", description: "Coordinates work and delegates tasks." },
