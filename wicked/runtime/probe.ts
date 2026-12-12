@@ -91,10 +91,12 @@ export async function probeHardware(
     totalMemoryBytes?: number
     cpuModel?: string
     runner?: CommandRunner
+    fetcher?: EndpointFetch
   } = {},
 ): Promise<HardwareProbeReport> {
   const platform = options.platform ?? process.platform
   const runner = options.runner ?? runCommand
+  const fetcher = options.fetcher ?? fetch
   const diagnostics: HardwareProbeReport["diagnostics"] = []
   const totalMemoryGiB = Number(
     (((options.totalMemoryBytes ?? os.totalmem()) / 1024 ** 3)).toFixed(1),
@@ -180,16 +182,19 @@ export async function probeHardware(
     }
   }
 
-  const [ollama, lmstudio] = await Promise.all([
-    checkEndpoint("http://127.0.0.1:11434/api/tags"),
-    checkEndpoint("http://127.0.0.1:1234/v1/models"),
+  const [ollama, lmstudio, llamacpp] = await Promise.all([
+    checkEndpoint("http://127.0.0.1:11434/api/tags", fetcher),
+    checkEndpoint("http://127.0.0.1:1234/v1/models", fetcher),
+    checkEndpoint("http://127.0.0.1:8080/v1/models", fetcher),
   ])
   diagnostics.push({ probe: "Ollama API", ok: ollama, detail: ollama ? "Responding" : "Not detected" })
   diagnostics.push({ probe: "LM Studio API", ok: lmstudio, detail: lmstudio ? "Responding" : "Not detected" })
+  diagnostics.push({ probe: "llama.cpp server API", ok: llamacpp, detail: llamacpp ? "Responding" : "Not detected" })
 
   const servers: NonNullable<HardwareSnapshot["localServers"]> = []
   if (ollama) servers.push("ollama")
   if (lmstudio) servers.push("lmstudio")
+  if (llamacpp) servers.push("llamacpp")
 
   return {
     snapshot: {
