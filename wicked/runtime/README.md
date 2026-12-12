@@ -145,3 +145,8 @@ Timeline clips now support validated clip-relative keyframe data for video opaci
 ## Project instruction files
 
 The agent runtime includes a storage- and filesystem-agnostic resolver for workspace instruction files named `AGENTS.md` and `WICKED.md`. The host adapter must discover and read files inside the selected workspace, then supply them from broadest to most-specific scope. The resolver rejects absolute paths, traversal segments, unsupported names, duplicate paths, more than 16 files, files over 8,000 characters, and combined content over 24,000 characters. It labels the resulting text as workspace guidance and explicitly prevents project files from overriding higher-priority system, developer, host, or safety requirements. This is the tested merge/validation layer; recursive filesystem discovery and injection into the live OpenCode prompt hook remain integration work.
+
+
+## Parallel agent scheduling
+
+Multi-agent dispatch plans can be converted into deterministic execution waves with `scheduleMultiAgentTasks`. The scheduler validates task IDs, role/stage values, dependency references, duplicate dependencies, cycles, and a bounded concurrency limit (1–8). Independent specialists can share a wave; review and validation tasks wait until their declared dependencies complete. This is a scheduling primitive, not an agent launcher: the host must still preflight model availability/capabilities and enforce native tool permissions before running each task.
