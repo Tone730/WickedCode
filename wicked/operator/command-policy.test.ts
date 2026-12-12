@@ -34,6 +34,45 @@ describe("operator command policy", () => {
       .toMatchObject({ allowed: true, risk: "build", approval: "per-command" });
   });
 
+  test("developer mode permits project scripts and module execution with approval", () => {
+    for (const [executable, args] of [
+      ["node", ["scripts/build.mjs"]],
+      ["python", ["tools/generate.py"]],
+      ["python3", ["-m", "pytest"]],
+    ] as const) {
+      expect(evaluateCommand({ ...base, executable, args: [...args], policyMode: "flexible" }))
+        .toMatchObject({ allowed: true, risk: "build", approval: "per-command" });
+      expect(evaluateCommand({ ...base, executable, args: [...args], policyMode: "guarded" }))
+        .toMatchObject({ allowed: false, approval: "blocked" });
+    }
+  });
+
+  test("developer mode permits package execution and publishing only with approval", () => {
+    for (const [executable, args] of [
+      ["npm", ["exec", "--", "vite", "build"]],
+      ["bun", ["x", "some-tool"]],
+      ["pnpm", ["dlx", "create-vite"]],
+      ["npm", ["publish"]],
+    ] as const) {
+      expect(evaluateCommand({ ...base, executable, args: [...args], policyMode: "flexible" }))
+        .toMatchObject({ allowed: true, risk: "build", approval: "per-command" });
+      expect(evaluateCommand({ ...base, executable, args: [...args], policyMode: "guarded" }))
+        .toMatchObject({ allowed: false, approval: "blocked" });
+    }
+  });
+
+  test("developer mode still rejects inline interpreter code and credential configuration", () => {
+    for (const [executable, args] of [
+      ["node", ["-e", "process.exit(0)"]],
+      ["python", ["-c", "print('hello')"]],
+      ["npm", ["config", "set", "registry", "https://example.com"]],
+      ["npm", ["login"]],
+    ] as const) {
+      expect(evaluateCommand({ ...base, executable, args: [...args], policyMode: "flexible" }))
+        .toMatchObject({ allowed: false, approval: "blocked" });
+    }
+  });
+
   test("flexible mode does not disable hard blocks", () => {
     for (const executable of ["powershell.exe", "bash", "sudo", "diskpart"]) {
       expect(evaluateCommand({ ...base, executable, args: ["--help"], policyMode: "flexible" }))
