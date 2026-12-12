@@ -359,6 +359,20 @@ export function ModelHubPage(props: {
     }
   };
 
+  const updateComfyUiWorkflowField = (nodeId: string, inputName: string, kind: "text" | "integer" | "number", rawValue: string) => {
+    try {
+      if (kind !== "text" && !rawValue.trim()) throw new Error("Enter a numeric value before applying the change.");
+      const current = JSON.parse(comfyUiWorkflowSource()) as Record<string, unknown>;
+      const value = kind === "text" ? rawValue : Number(rawValue);
+      const updated = updateComfyUiWorkflowInput(current, nodeId, inputName, value);
+      setComfyUiWorkflowSource(JSON.stringify(updated, null, 2));
+      setComfyUiWorkflowReport(undefined);
+      setComfyUiWorkflowPromptId("");
+      setComfyUiWorkflowMessage("Workflow edited. Inspect it again before submission.");
+    } catch (cause) {
+      setComfyUiWorkflowMessage(cause instanceof Error ? cause.message : "Could not update this workflow input.");
+    }
+  };
   const submitComfyUiWorkflow = async () => {
     if (comfyUiWorkflowSubmitBusy() || !comfyUiWorkflowReport()?.canSubmit) return;
     const approved = window.confirm("Submit this inspected workflow to your local ComfyUI instance now? This starts generation and may consume compute resources.");
