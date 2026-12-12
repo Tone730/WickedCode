@@ -22,6 +22,7 @@ This directory contains Wicked Code-owned runtime planning and model-management 
 - `../agents/model-hub-controller.ts`: desktop-host controller for reading, assigning, and clearing role models; serializes mutations, persists through the validated assignment store, and recalculates readiness from live capabilities.
 - `../agents/assignment-store.ts`: atomically persists validated role assignments in the app data directory using a fixed filename, restrictive file permissions, and temporary-file replacement; model IDs never become paths.
 - `../agents/opencode-routing.ts`: adapts assignments to OpenCode's pinned `experimental.model.resolve` contract, enforces same-provider routing, and applies explicit generation overrides.
+- `../agents/opencode-inventory.ts`: projects OpenCode's live model list into Wicked provider inventory and capability resolvers; unknown metadata remains unknown, disabled models stay unavailable, and nonstandard provider IDs require explicit aliases.
 - `../agents/opencode-plugin/`: OpenCode plugin entrypoint for live session routing; its `config.ts` bridge converts validated Model Hub assignments plus explicit OpenCode agent IDs into plugin options. The plugin package still needs to be packaged into the desktop distribution.
 
 ## Download safety contract
@@ -43,6 +44,6 @@ The 12 GB VRAM / 16 GB RAM target receives conservative starter limits. These ar
 1. Add provider catalog resolvers that supply trusted artifact descriptors and verified license/revision metadata.
 2. Add LM Studio integration only against a documented, version-verified API; keep manual import as a fallback.
 3. Wire capability-aware assignments into the actual OpenCode agent/session configuration.
-4. Connect the desktop Model Hub UI to the controller and provide live provider capability resolvers.
+4. Connect the desktop Model Hub UI to the controller, pass its live OpenCode model list through the inventory adapter, and refresh readiness when that inventory changes.
 5. Surface discovery, readiness, install state, and assignment controls in the desktop Model Hub.
 6. Extend CI to cover the desktop/upstream integration once the pinned upstream submodule is checked out in the workflow.
