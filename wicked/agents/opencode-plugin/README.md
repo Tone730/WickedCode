@@ -36,6 +36,8 @@ The broader scope is opt-in per call, not a persistent global bypass. It does no
 
 ## Hook behavior
 
+- The live `context` hook discovers `AGENTS.md` and `WICKED.md` from the canonical project root to the active working directory and appends them as a tagged system instruction part. It re-reads files for each context build, avoids duplicate insertion, and logs a warning rather than breaking a request if discovery fails.
+- Project instruction text is explicitly marked as lower-priority workspace guidance. It cannot override system, developer, host, or safety requirements.
 - Routes only `kind === "primary"` requests.
 - Reads the live model inventory before making a routing decision.
 - Requires explicit tool-calling support for a candidate.
@@ -47,5 +49,5 @@ The broader scope is opt-in per call, not a persistent global bypass. It does no
 ## Packaging status
 
 The entrypoint is committed as a Wicked Code product-layer plugin, but is not yet installed into the upstream desktop application.
-The desktop packaging step must make this directory available to OpenCode's plugin loader and include the `@opencode/plugin` runtime dependency.
+The desktop packaging step must make this directory available to OpenCode's plugin loader and include the `@opencode/plugin` runtime dependency. The context-hook integration is type-checked by the repository CI, but still requires end-to-end verification in a running desktop session.
 The pinned upstream source remains an unmodified Git submodule.
