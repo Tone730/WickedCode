@@ -434,12 +434,13 @@ export default definePlugin({
     const operatorToolRegistration = await ctx.tool.transform((editor) => {
       editor.add({
         name: "wicked_operator",
-        description: "Run a reviewed project command for Wicked Code. Provide an executable and argv array, never shell syntax. Read-only inspection is allowed in the current project; builds, writes, installs, and network operations pass through OpenCode's normal nested bash permission checks. Commands outside the project, shell wrappers, inline code, credential arguments, and destructive operations are blocked.",
+        description: "Run a reviewed command for Wicked Code. Provide an executable and argv array, never shell syntax. workspaceScope defaults to workspace; explicitly set it to unrestricted only when the user requests access outside the project folder. Unrestricted removes the project-root boundary for this invocation, not command-risk checks or OpenCode's native approvals. Builds, writes, installs, and network operations pass through OpenCode's normal nested bash permission checks. Shell wrappers, inline code, credential arguments, and destructive operations remain blocked.",
         input: Schema.Struct({
           executable: Schema.String,
           args: Schema.Array(Schema.String),
           cwd: Schema.optional(Schema.String),
           purpose: Schema.String,
+          workspaceScope: Schema.optional(Schema.Literal("workspace", "unrestricted")),
         }),
         execute: async (input, call) => {
           const root = await realpath(ctx.location.directory);
@@ -449,6 +450,7 @@ export default definePlugin({
             args: [...input.args],
             cwd,
             workspaceRoot: root,
+            workspaceScope: input.workspaceScope ?? "workspace",
             purpose: input.purpose,
           };
           const decision = evaluateCommand(request);
