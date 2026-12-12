@@ -130,7 +130,7 @@ function ModelHubPage(props: {
           </Show>
         </div>
       </ctx.ui.SettingsSection>
-      <ctx.ui.SettingsSection title="Agent model assignments" footer="Assignments are stored in OpenCode's plugin settings. These preferences do not override OpenCode's tool permissions or confirm model capability support.">
+      <ctx.ui.SettingsSection title="Agent model assignments" footer="Assignments are persisted by the server plugin. OpenCode's current model-resolve hook only switches within the active provider, so cross-provider assignments are saved but will not route yet. Capability support is not inferred, and tool permissions remain unchanged.">
         <For each={ROLES}>
           {(role) => {
             const assignment = () => saved.value?.[role.id] as Assignment | undefined;
