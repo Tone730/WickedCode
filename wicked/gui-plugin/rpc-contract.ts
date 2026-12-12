@@ -433,6 +433,24 @@ export const AgentRouterRpc = {
       input: { type: "object", additionalProperties: false, properties: {} },
       output: { type: "object", additionalProperties: false, properties: { enabled: { type: "boolean" }, serverUrl: { type: "string" } }, required: ["enabled", "serverUrl"] },
     },
+    inspectComfyUiWorkflow: {
+      input: { type: "object", additionalProperties: false, properties: { source: { type: "string", minLength: 2, maxLength: 5000000 } }, required: ["source"] },
+      output: {
+        type: "object", additionalProperties: false,
+        properties: {
+          available: { type: "boolean" }, message: { type: "string" },
+          nodeCount: { type: "integer", minimum: 1 }, classTypes: { type: "array", items: { type: "string" } },
+          missingNodeTypes: { type: "array", items: { type: "string" } },
+          outputs: { type: "array", items: { type: "object", additionalProperties: false, properties: {
+            nodeId: { type: "string" }, classType: { type: "string" }, displayName: { type: "string" },
+            mediaKind: { type: "string", enum: ["image", "video", "animated", "unknown"] },
+          }, required: ["nodeId", "classType", "displayName", "mediaKind"] } },
+          mediaKinds: { type: "array", items: { type: "string", enum: ["image", "video", "animated"] } },
+          canSubmit: { type: "boolean" }, warnings: { type: "array", items: { type: "string" } },
+        },
+        required: ["available", "message", "nodeCount", "classTypes", "missingNodeTypes", "outputs", "mediaKinds", "canSubmit", "warnings"],
+      },
+    },
     getComfyUiCatalog: {
       input: { type: "object", additionalProperties: false, properties: {} },
       output: {
