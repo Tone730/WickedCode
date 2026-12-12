@@ -123,7 +123,7 @@ describe("media quality-check planner", () => {
 });
 
 describe("multitrack FFmpeg export planner", () => {
-  test("builds an argv-only vertical render with staggered video and mixed audio", async () => {
+  test("builds an argv-only vertical render with staggered video and mixed audio", () => {
     const plan = createMediaTimelineRenderPlan(20, [
       { id: "video-main", kind: "video", clips: [{ id: "intro", source: "clips/intro.mp4", startSeconds: 0, sourceOffsetSeconds: 1, durationSeconds: 8 }] },
       { id: "video-overlay", kind: "video", clips: [{ id: "overlay", source: "clips/overlay.mp4", startSeconds: 4, sourceOffsetSeconds: 0, durationSeconds: 5 }] },
@@ -152,6 +152,10 @@ describe("multitrack FFmpeg export planner", () => {
     expect(() => createMediaTimelineRenderPlan(10, [
       { id: "video", kind: "video", clips: [{ id: "v", source: "v.mp4", startSeconds: 0, sourceOffsetSeconds: 0, durationSeconds: 10 }] },
     ], "out.mov")).toThrow("must use the .mp4 extension");
+  });
+
+  test("requires an MP4 output extension", () => {
+    expect(() => createMediaTimelineRenderPlan(10, [{ id: "video", kind: "video", clips: [{ id: "v", source: "v.mp4", startSeconds: 0, sourceOffsetSeconds: 0, durationSeconds: 10 }] }], "out.mov")).toThrow(".mp4 extension");
   });
 
   test("rejects partial or non-SRT caption tracks", () => {
