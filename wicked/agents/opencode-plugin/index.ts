@@ -111,6 +111,7 @@ export default Plugin.define({
           })),
         };
       },
+      getRobloxStudioMcp: async () => ({ enabled: await ctx.storage.get(ROBLOX_MCP_STORAGE_KEY) === true }),
       setRobloxStudioMcp: async (input: unknown) => configureRobloxStudioMcp((input as { enabled: boolean }).enabled),
       pullOllama: async (input, context) => pullOllamaModel({
         model: (input as { model: string }).model,
