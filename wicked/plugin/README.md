@@ -2,12 +2,12 @@
 
 This package is the installable boundary for the Wicked Agent Router and Wicked Model Hub GUI. Its exports follow the pinned OpenCode plugin loader contract:
 
-- `.` — server/TUI-side agent router entry.
-- `./gui-experimental` — CommonJS GUI bundle. Its default export is `Plugin.define({ ...declarations, setup })`, which OpenCode evaluates in the desktop window and contributes the Model Hub Settings page.
+- `.` — server agent-router entry.
+- `./gui-experimental` — CommonJS GUI bundle. Its default export contributes the Wicked Model Hub Settings page.
 
 ## Build
 
-Build from a checkout with the pinned OpenCode workspace dependencies installed:
+From the Wicked Code repository root:
 
 ```sh
 cd upstream/opencode
@@ -15,30 +15,61 @@ bun install --frozen-lockfile
 bun run ../../wicked/plugin/build.ts
 ```
 
-The build emits `wicked/plugin/dist/server.js` and `wicked/plugin/dist/gui-experimental.js`. The generated `dist` directory is intentionally not committed; release packaging should build it against the exact pinned SDK and distribute this package with its peer runtime dependency available.
+The build emits `wicked/plugin/dist/server.js` and `wicked/plugin/dist/gui-experimental.js`. The generated `dist` directory is not committed; build it against the exact pinned SDK.
 
-The GUI bundle externalizes OpenCode's GUI SDK, Effect, and Solid runtime for the host-provided module resolver. It includes the Wicked renderer and CSS contribution. The GUI page uses a typed OpenCode RPC contract to persist role preferences in the server plugin storage namespace; live dispatch reads that state. The server plugin still requires an explicit `agentRoles` map in its plugin options. This package does not silently infer agent IDs or override OpenCode permissions.
+## Install
 
-## OpenCode configuration
-
-After the package is installed into the app's plugin resolution environment, add the entry from `opencode.example.json` to the OpenCode configuration. The `agentRoles` map is deliberately explicit: replace the illustrative IDs with the actual IDs returned by the OpenCode agent list. Unmapped agents retain OpenCode's selected model.
-
-The server plugin persists assignments through OpenCode's plugin storage API. The GUI calls the server RPC using the authenticated client; it does not write files into the OpenCode configuration directory or copy credentials. Changes are persisted before becoming visible to routing.
-
-## Release gate
-
-CI verifies the pinned SDK typecheck and produces both bundles. A desktop release is not considered integrated until the package is installed by the desktop build, the Model Hub page is visible, an assignment survives app restart, and a mapped agent session demonstrates the selected model in a live integration test. The current CI build does not claim that desktop smoke test.
-
-## Stage into the pinned OpenCode workspace
-
-After building the bundles, run this from the Wicked Code repository root:
+OpenCode's supported local-plugin discovery scans the global config directory's `plugins/` folder and the project `.opencode/plugins/` folder. The staging script installs into that layout, not OpenCode's internal workspace:
 
 ```sh
+# Development: uses upstream/opencode/.opencode as the config root.
 bun run wicked/plugin/stage.ts
-cd upstream/opencode
-bun install
+
+# Install for the current user (pass the OpenCode global config directory).
+bun run wicked/plugin/stage.ts --config-dir "$HOME/.config/opencode"
 ```
 
-The staging script copies the built package into OpenCode's existing `packages/plugins/*` workspace glob and adds `wicked-code` as a local workspace dependency. It does not edit the upstream Git submodule commit; these are generated working-tree changes for a Wicked Code build. CI stages the package and verifies that Bun resolves the package entry.
+On Windows, run from PowerShell:
 
-Then merge the plugin entry from `opencode.example.json` into the configuration used by the desktop sidecar. Keep the `agentRoles` mapping explicit and verify each ID against the running server's agent list.
+```powershell
+.\scripts\install-windows.ps1
+```
+
+The installer honors `OPENCODE_CONFIG_DIR`, then `XDG_CONFIG_HOME`, and otherwise uses OpenCode's `~/.config/opencode` default. It builds the bundles if needed, then copies the package to `plugins/wicked-code` and the four additional agent profiles to `agents/wicked-code`. It does not modify the user's existing `opencode.json`, provider credentials, permissions, or policies. Restart OpenCode Desktop after installation; its sidecar discovers the server plugin and the desktop host loads its GUI bundle from that server.
+
+Uninstall on Windows:
+
+```powershell
+.\scripts\uninstall-windows.ps1
+```
+
+The uninstaller removes only the two Wicked-owned directories and supports PowerShell's `-WhatIf`/confirmation behavior.
+
+## Agent routing defaults
+
+For the pinned OpenCode revision, the router uses these exact agent IDs:
+
+| OpenCode agent ID | Wicked role |
+| --- | --- |
+| `build` | coder |
+| `plan` | planner |
+| `general` | orchestrator |
+| `explore` | researcher |
+| `reviewer` | reviewer |
+| `debugger` | debugger |
+| `tester` | tester |
+| `documentation` | documentation |
+
+The four custom profiles are installed under `agents/wicked-code/` and declare stable IDs in their frontmatter. The router uses these defaults even when the plugin is auto-discovered without options. An explicit `agentRoles` plugin option can override or extend them; unknown or malformed mappings disable routing instead of being guessed.
+
+## Model Hub and dispatch behavior
+
+The GUI reads the authenticated server's provider inventory and sends assignments through the typed RPC contract. The server plugin validates and persists assignments in OpenCode's plugin storage namespace; the GUI's local store is only a display cache. No credentials are copied into plugin options or storage.
+
+The pinned `experimental.model.resolve` hook can only switch models within the active provider. Cross-provider assignments are retained but will not route until a supported provider-switching integration exists. Capability support is not inferred. OpenCode's permission, approval, and workspace boundaries remain authoritative.
+
+## Validation and release gate
+
+CI verifies the pinned upstream revision, runs Wicked unit tests, typechecks the GUI plugin against the pinned SDK, builds both bundles, stages them into OpenCode's supported config discovery layout, and calls the same `Host.resolve` entrypoint resolver used by OpenCode to load the server and GUI exports.
+
+CI does not run a graphical Windows desktop session or validate real AMD/NVIDIA hardware. A desktop release still needs a Windows smoke test confirming the Settings page appears, assignments survive restart, and a mapped session selects the assigned model when compatible.
