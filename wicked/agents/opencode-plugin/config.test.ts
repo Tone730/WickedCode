@@ -35,6 +35,12 @@ describe("OpenCode plugin option bridge", () => {
     expect(result.errors.some((error) => error.includes("provider"))).toBe(true);
   });
 
+  test("rejects malformed inputs without throwing", () => {
+    const result = buildOpenCodePluginOptions(null as unknown as AgentModelAssignments, { build: "coder" });
+    expect(result.ok).toBe(false);
+    expect(result.errors.length).toBeGreaterThan(0);
+  });
+
   test("does not infer agent roles from names", () => {
     const result = buildOpenCodePluginOptions(assignments, { custom_agent: "coder" });
     expect(result.ok).toBe(true);
