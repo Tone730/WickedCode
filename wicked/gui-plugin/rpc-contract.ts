@@ -277,6 +277,20 @@ const UnrealMcpToggle = {
   required: ["enabled", "port"],
 } as const;
 
+const ElevenLabsMcpToggle = {
+  type: "object",
+  additionalProperties: false,
+  properties: { enabled: { type: "boolean" } },
+  required: ["enabled"],
+} as const;
+
+const ElevenLabsMcpResult = {
+  type: "object",
+  additionalProperties: false,
+  properties: { enabled: { type: "boolean" }, message: { type: "string" }, serverUrl: { type: "string" } },
+  required: ["enabled", "message", "serverUrl"],
+} as const;
+
 const UnrealMcpResult = {
   type: "object",
   additionalProperties: false,
