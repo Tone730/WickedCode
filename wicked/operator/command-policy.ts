@@ -66,7 +66,7 @@ export function evaluateCommand(request: CommandRequest): CommandDecision {
     return { allowed: false, risk: "destructive", approval: "blocked", reason: "Parent-directory traversal in arguments is not permitted." };
   }
   const all = request.args.join(" ");
-  if (request.args.some((arg) => /[;&|<>`\\n\\r]/.test(arg))) {
+  if (request.args.some((arg) => /[;&|<>`\n\r]/.test(arg))) {
     return { allowed: false, risk: "privileged", approval: "blocked", reason: "Command chaining, shell redirection, and command substitution are not accepted in argv." };
   }
   if (/(^|\s)(-rf|--recursive\s+--force|del\s+\/s|rm\s+-|Remove-Item|rmdir\s+\/s|git\s+clean\s+-[a-z]*f|push\s+--force|reset\s+--hard)(\s|$)/i.test(all)) {
