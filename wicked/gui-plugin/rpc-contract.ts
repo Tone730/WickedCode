@@ -108,6 +108,23 @@ const OllamaPullResult = {
   required: ["model"],
 } as const;
 
+const RobloxMcpToggle = {
+  type: "object",
+  additionalProperties: false,
+  properties: { enabled: { type: "boolean" } },
+  required: ["enabled"],
+} as const;
+
+const RobloxMcpResult = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    enabled: { type: "boolean" },
+    message: { type: "string" },
+  },
+  required: ["enabled", "message"],
+} as const;
+
 const Document = {
   type: "object",
   additionalProperties: false,
