@@ -648,7 +648,7 @@ export function ModelHubPage(props: {
       </ctx.ui.SettingsSection>
       <ctx.ui.SettingsSection title="Developer tools and integrations" footer="Detection checks executable names on PATH only. It does not execute tools, install software, or prove version/runtime compatibility. Libraries and GUI applications require manual verification. Network diagnostics and OSINT tools must be used only passively or against systems you own or are authorized to assess.">
         <div class="wicked-hub-tool-actions">
-          <ctx.ui.Button variant="secondary" busy={toolScanBusy()} onClick={() => void refreshDeveloperTools()}>Scan installed tools</ctx.ui.Button>
+          <ctx.ui.Button variant="neutral" busy={toolScanBusy()} onClick={() => void refreshDeveloperTools()}>Scan installed tools</ctx.ui.Button>
           <Show when={toolScanMessage()}><span>{toolScanMessage()}</span></Show>
         </div>
         <div class="wicked-hub-tool-catalog">
