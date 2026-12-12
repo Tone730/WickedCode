@@ -171,14 +171,14 @@ export function createMediaTimelineRenderPlan(
 ): MediaTimelineRenderStep {
   const timeline = createMediaTimeline(durationSeconds, tracks);
   const output = cleanPath(outputPath, "Timeline render output");
-  if (!/\\.mp4$/i.test(output)) throw new Error("Timeline render output must use the .mp4 extension.");
+  if (!/\.mp4$/i.test(output)) throw new Error("Timeline render output must use the .mp4 extension.");
   const outputKey = output.split(String.fromCharCode(92)).join("/").toLowerCase();
   if (timeline.tracks.some((track) => track.clips.some((clip) => clip.source.split(String.fromCharCode(92)).join("/").toLowerCase() === outputKey))) {
     throw new Error("Timeline render output must differ from every source asset.");
   }
   const captionClips = timeline.tracks.flatMap((track) => track.kind === "caption" ? track.clips : []);
   if (captionClips.length > 1) throw new Error("Only one caption sidecar is supported per MP4 export.");
-  if (captionClips.some((clip) => clip.startSeconds !== 0 || clip.sourceOffsetSeconds !== 0 || clip.durationSeconds !== durationSeconds || !/\\.srt$/i.test(clip.source))) {
+  if (captionClips.some((clip) => clip.startSeconds !== 0 || clip.sourceOffsetSeconds !== 0 || clip.durationSeconds !== durationSeconds || !/\.srt$/i.test(clip.source))) {
     throw new Error("Caption export currently requires one full-length SRT track starting at zero, with no source offset.");
   }
   const videoClips = timeline.tracks.flatMap((track) => track.kind === "video" ? track.clips : []);
