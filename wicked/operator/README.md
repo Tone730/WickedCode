@@ -53,3 +53,6 @@ The desktop host must implement `OperatorHost.run` using a process API that acce
 - Creative model catalog includes ComfyUI video workflows, LTX-Video, Wan video models, and Stable Video Diffusion. These are optional external model/tool integrations; availability, model license, and hardware fit must be checked on the target machine.
 - Downloading media with yt-dlp is network-risk and requires native per-command approval. Use only content the user owns or is authorized to archive.
 - Render/export is separate from upload/publishing. The planner never posts, uploads, schedules, or edits a channel account. Any future publishing adapter must use official supported APIs, account authorization, and explicit per-item confirmation. Never claim a post was published unless the platform confirms it.
+
+
+The server plugin exposes this planner as `wicked_media_plan`. It supports GIF palette/render steps, a single vertical short, or a bounded batch of up to 20 timestamped clips. The assistant can propose candidate timestamps after reviewing supplied media; users should review each selection and rendered draft. Each generated FFmpeg step is then submitted separately to `wicked_operator`, preserving the native approval prompt.
