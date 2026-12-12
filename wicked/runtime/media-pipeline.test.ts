@@ -27,7 +27,7 @@ describe("audio stem mixing plan",()=>{
  });
  test("rejects unsafe bounds and path collisions",()=>{
   expect(()=>createAudioMixPlan({voiceover:"same.wav",output:"same.wav",durationSeconds:10})).toThrow(/differ/);
-  expect(()=>createAudioMixPlan({voiceover:"v.wav",output:"out.mp3",durationSeconds:10})).toThrow(/\\.m4a or \\.wav/);
+  expect(()=>createAudioMixPlan({voiceover:"v.wav",output:"out.mp3",durationSeconds:10})).toThrow(/\.m4a or \.wav/);
   expect(()=>createAudioMixPlan({voiceover:"v.wav",output:"out.wav",durationSeconds:181})).toThrow(/duration/);
   expect(()=>createAudioMixPlan({voiceover:"v.wav",output:"out.wav",durationSeconds:10,soundEffects:[{path:"s.wav",startSeconds:10}]})).toThrow(/start time/);
   expect(()=>createAudioMixPlan({voiceover:"v.wav",output:"out.wav",durationSeconds:10,musicGain:3})).toThrow(/gain/);
