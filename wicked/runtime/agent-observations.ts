@@ -204,13 +204,13 @@ export function planAgentObservationBuffer(
 ): "disabled" | "wait" | "buffer" | "synchronous-fallback" {
   const { observationThresholdTokens, bufferIntervalTokens, synchronousFallbackMultiplier } = policy;
   if (![pendingTokens, observationThresholdTokens, bufferIntervalTokens, synchronousFallbackMultiplier].every(Number.isFinite) ||
-      pendingTokens < 0 || observationThresholdTokens < 1 || bufferIntervalTokens < 1 ||
+      pendingTokens < 0 || observationThresholdTokens < 1 || bufferIntervalTokens < 0 ||
       synchronousFallbackMultiplier < 1 || synchronousFallbackMultiplier > 3) {
     throw new RangeError("Observation buffer policy contains invalid thresholds.");
   }
+  if (bufferIntervalTokens === 0) return "disabled";
   if (inFlight) return "wait";
   if (pendingTokens >= observationThresholdTokens * synchronousFallbackMultiplier) return "synchronous-fallback";
-  if (bufferIntervalTokens === 0) return "disabled";
   if (pendingTokens >= bufferIntervalTokens) return "buffer";
   return "wait";
 }
