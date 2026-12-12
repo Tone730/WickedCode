@@ -5,7 +5,8 @@
     "moduleResolution": "Bundler",
     "paths": {
       "@opencode/plugin": ["./../../upstream/opencode/packages/plugin/src/promise/index.ts"],
-      "@opencode/schema/*": ["./../../upstream/opencode/packages/schema/src/*.ts"]
+      "@opencode/schema/*": ["./../../upstream/opencode/packages/schema/src/*.ts"],
+      "effect": ["./../../upstream/opencode/node_modules/effect/dist/dts/index.d.ts"]
     },
     "typeRoots": [
       "./../../upstream/opencode/node_modules/@types",
@@ -18,7 +19,7 @@
     "verbatimModuleSyntax": true,
     "allowImportingTsExtensions": true,
     "resolveJsonModule": true,
-    "lib": ["ES2022", "DOM"]
+    "lib": ["ES2024", "DOM"]
   },
   "include": [
     "server.ts",
