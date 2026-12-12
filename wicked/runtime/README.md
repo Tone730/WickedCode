@@ -140,3 +140,8 @@ Audio waveform support includes a bounded FFmpeg showwavespic extraction plan (P
 
 
 Timeline clips now support validated clip-relative keyframe data for video opacity and audio gain. Keyframes are strictly time-ordered, capped at 100 per property, bounded to the clip duration, and constrained to opacity 0–1 or gain 0–2. The runtime provides linear interpolation with endpoint holding and an immutable helper to replace a clip's automation. Track-kind mismatches are rejected. This establishes the automation model and tested editing primitives; the current FFmpeg render planner and GUI do not yet consume or expose these keyframes.
+
+
+## Project instruction files
+
+The agent runtime includes a storage- and filesystem-agnostic resolver for workspace instruction files named `AGENTS.md` and `WICKED.md`. The host adapter must discover and read files inside the selected workspace, then supply them from broadest to most-specific scope. The resolver rejects absolute paths, traversal segments, unsupported names, duplicate paths, more than 16 files, files over 8,000 characters, and combined content over 24,000 characters. It labels the resulting text as workspace guidance and explicitly prevents project files from overriding higher-priority system, developer, host, or safety requirements. This is the tested merge/validation layer; recursive filesystem discovery and injection into the live OpenCode prompt hook remain integration work.
