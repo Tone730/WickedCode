@@ -212,7 +212,8 @@ describe("media timeline clip splitting", () => {
       { id: "v1", kind: "video", clips: [{ id: "shot", source: "https://media.example/shot.mp4", startSeconds: 2, sourceOffsetSeconds: 4, durationSeconds: 5 }] },
       { id: "a1", kind: "audio", clips: [{ id: "bed", source: "https://media.example/bed.mp3", startSeconds: 0, sourceOffsetSeconds: 1, durationSeconds: 12, gain: 0.5 }] },
       { id: "v2", kind: "video", clips: [{ id: "local", source: "local/clip.mp4", startSeconds: 0, sourceOffsetSeconds: 0, durationSeconds: 12 },
-      { id: "private-url", source: "https://user:secret@media.example/private.mp4", startSeconds: 0, sourceOffsetSeconds: 0, durationSeconds: 12 }] },
+      { id: "private-url", source: "https://user:secret@media.example/private.mp4", startSeconds: 0, sourceOffsetSeconds: 0, durationSeconds: 12 },
+      { id: "unsafe-scheme", source: "javascript:alert(1)", startSeconds: 0, sourceOffsetSeconds: 0, durationSeconds: 12 }] },
     ], 3);
     expect(preview.video.map((clip) => [clip.clipId, clip.sourceTimeSeconds])).toEqual([["shot", 5]]);
     expect(preview.audio.map((clip) => [clip.clipId, clip.sourceTimeSeconds, clip.gain])).toEqual([["bed", 4, 0.5]]);
