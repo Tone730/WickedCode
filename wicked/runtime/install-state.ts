@@ -1,0 +1,136 @@
+/**
+ * Pure model-install state and descriptor validation.
+ *
+ * Actual bytes are downloaded by a provider-specific adapter (for example,
+ * Ollama's pull API). This module deliberately does not fetch arbitrary URLs
+ * or derive filesystem paths from model IDs.
+ */
+
+export type InstallStatus = "queued" | "downloading" | "verifying" | "installed" | "failed" | "cancelled"
+
+export interface ModelDownloadDescriptor {
+  source: string
+  modelId: string
+  url: string
+  expectedBytes?: number
+  sha256?: string
+  license?: string
+  allowedHosts: readonly string[]
+}
+
+export interface InstallRecord {
+  jobId: string
+  source: string
+  modelId: string
+  status: InstallStatus
+  bytesReceived: number
+  expectedBytes?: number
+  progress: number | null
+  createdAt: number
+  updatedAt: number
+  error?: string
+}
+
+const terminal = new Set<InstallStatus>(["installed", "failed", "cancelled"])
+const transitions: Record<InstallStatus, readonly InstallStatus[]> = {
+  queued: ["downloading", "cancelled", "failed"],
+  downloading: ["verifying", "cancelled", "failed"],
+  verifying: ["installed", "failed", "cancelled"],
+  installed: [],
+  failed: ["queued"],
+  cancelled: ["queued"],
+}
+
+export function validateDownloadDescriptor(input: ModelDownloadDescriptor): string[] {
+  const errors: string[] = []
+  if (!input.source.trim()) errors.push("A source identifier is required.")
+  if (!input.modelId.trim()) errors.push("A model identifier is required.")
+  if (input.modelId.length > 256) errors.push("Model identifier is too long.")
+  if (!input.url.trim()) errors.push("A resolved download URL is required.")
+  if (!Array.isArray(input.allowedHosts) || input.allowedHosts.length === 0) {
+    errors.push("At least one trusted download host must be configured.")
+  }
+
+  let parsed: URL | undefined
+  try {
+    parsed = new URL(input.url)
+  } catch {
+    errors.push("Download URL is invalid.")
+  }
+  if (parsed) {
+    if (parsed.protocol !== "https:") errors.push("Downloads must use HTTPS.")
+    if (parsed.username || parsed.password) errors.push("Credentials are not allowed in download URLs.")
+    if (parsed.port && parsed.port !== "443") errors.push("Non-standard download ports are not allowed.")
+    const hosts = input.allowedHosts.map((host) => host.toLowerCase())
+    if (!hosts.includes(parsed.hostname.toLowerCase())) errors.push("Download host is not in the trusted host list.")
+    if (["localhost", "127.0.0.1", "::1"].includes(parsed.hostname.toLowerCase())) {
+      errors.push("Loopback hosts cannot be used as remote model download sources.")
+    }
+  }
+  if (input.expectedBytes !== undefined && (!Number.isSafeInteger(input.expectedBytes) || input.expectedBytes <= 0)) {
+    errors.push("Expected size must be a positive safe integer.")
+  }
+  if (input.sha256 !== undefined && !/^[a-f0-9]{64}$/i.test(input.sha256)) {
+    errors.push("SHA-256 must contain exactly 64 hexadecimal characters.")
+  }
+  return errors
+}
+
+export function createInstallRecord(input: {
+  jobId: string
+  descriptor: ModelDownloadDescriptor
+  now?: number
+}): InstallRecord {
+  const errors = validateDownloadDescriptor(input.descriptor)
+  if (errors.length) throw new Error(errors.join(" "))
+  if (!/^[a-zA-Z0-9_-]{1,96}$/.test(input.jobId)) throw new Error("Invalid install job ID.")
+
+  const now = input.now ?? Date.now()
+  return {
+    jobId: input.jobId,
+    source: input.descriptor.source,
+    modelId: input.descriptor.modelId,
+    status: "queued",
+    bytesReceived: 0,
+    expectedBytes: input.descriptor.expectedBytes,
+    progress: input.descriptor.expectedBytes ? 0 : null,
+    createdAt: now,
+    updatedAt: now,
+  }
+}
+
+export function transitionInstall(
+  record: InstallRecord,
+  next: InstallStatus,
+  options: { now?: number; bytesReceived?: number; error?: string } = {},
+): InstallRecord {
+  if (!transitions[record.status].includes(next)) {
+    throw new Error(`Invalid install transition: ${record.status} -> ${next}`)
+  }
+  const bytes = options.bytesReceived ?? record.bytesReceived
+  if (!Number.isSafeInteger(bytes) || bytes < record.bytesReceived) {
+    throw new Error("Received byte count must be a non-decreasing safe integer.")
+  }
+  if (record.expectedBytes !== undefined && bytes > record.expectedBytes) {
+    throw new Error("Received byte count exceeds the expected artifact size.")
+  }
+  if (next === "failed" && !options.error?.trim()) {
+    throw new Error("A failure reason is required.")
+  }
+
+  const progress = record.expectedBytes
+    ? Math.min(100, Math.floor((bytes / record.expectedBytes) * 100))
+    : null
+  return {
+    ...record,
+    status: next,
+    bytesReceived: bytes,
+    progress: next === "installed" ? 100 : progress,
+    updatedAt: options.now ?? Date.now(),
+    error: next === "failed" ? options.error : undefined,
+  }
+}
+
+export function isTerminalInstallStatus(status: InstallStatus): boolean {
+  return terminal.has(status)
+}
