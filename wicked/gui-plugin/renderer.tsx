@@ -1360,7 +1360,7 @@ export function ModelHubPage(props: {
                 <button type="button" onClick={() => addMediaTrack("caption")}>+ Caption track</button>
               </div>
               <label class="wicked-media-zoom">Timeline zoom · {mediaTimelineZoom().toFixed(2)}×<input aria-label="Timeline zoom" type="range" min="1" max="4" step="0.25" value={mediaTimelineZoom()} onInput={(event) => setMediaTimelineZoom(Number(event.currentTarget.value))} /></label>
-              <div class="wicked-media-visual-scroll"><div class="wicked-media-visual" aria-label="Timeline clip overview" style={{ width: (mediaTimelineZoom() * 100) + "%", minWidth: "100%" }}>
+              <div class="wicked-media-visual-scroll"><div class="wicked-media-visual" aria-label="Timeline clip overview" style={{ width: (mediaTimelineZoom() * 100) + "%", "min-width": "100%" }}>
                 <div class="wicked-media-visual-ruler"><span>0s</span><span>{Math.round(Number(mediaDuration()) / 4)}s</span><span>{Math.round(Number(mediaDuration()) / 2)}s</span><span>{Math.round(Number(mediaDuration()) * 3 / 4)}s</span><span>{mediaDuration()}s</span></div>
                 <For each={mediaTimelinePreview().timeline?.tracks ?? []}>{(track) => <div class="wicked-media-visual-row">
                   <span class="wicked-media-visual-label">{track.kind.toUpperCase()} · {track.id}</span>
