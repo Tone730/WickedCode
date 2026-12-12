@@ -22,6 +22,7 @@ import { evaluateCommand, type CommandRequest } from "../../operator/command-pol
 
 const STORAGE_KEY = "agent-model-assignments";
 const ROBLOX_MCP_STORAGE_KEY = "roblox-studio-mcp-enabled";
+const UNREAL_MCP_STORAGE_KEY = "unreal-mcp-settings";
 type RouterOptions = Pick<OpenCodeAgentRoutingConfig, "agentRoles">;
 
 function readConfig(value: unknown): RouterOptions | undefined {
@@ -47,6 +48,7 @@ export default definePlugin({
       if (!enabled) {
         await ctx.storage.set(ROBLOX_MCP_STORAGE_KEY, false);
         await robloxMcpRegistration?.dispose();
+      await unrealMcpRegistration?.dispose();
         robloxMcpRegistration = undefined;
         await ctx.mcp.reload();
         return { enabled: false, message: "Wicked Roblox Studio MCP connection disabled." };
@@ -82,6 +84,36 @@ export default definePlugin({
         message: "Wicked Roblox Studio MCP configured. Enable 'Studio as MCP server' in Roblox Studio's Assistant > Manage MCP Servers, then check the connection status.",
       };
     };
+    let unrealMcpRegistration: { dispose(): Promise<void> } | undefined;
+    const configureUnrealMcp = async (enabled: boolean, port: number) => {
+      if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error("Unreal MCP port must be an integer between 1024 and 65535.");
+      await unrealMcpRegistration?.dispose();
+      unrealMcpRegistration = undefined;
+      if (enabled) {
+        unrealMcpRegistration = await ctx.mcp.transform((editor) => {
+          editor.set("Wicked_Unreal_UEFN", {
+            type: "remote",
+            url: "http://127.0.0.1:" + port + "/mcp",
+            oauth: false,
+            timeout: { startup: 15_000, execution: 120_000 },
+          });
+        });
+      }
+      await ctx.mcp.reload();
+      await ctx.storage.set(UNREAL_MCP_STORAGE_KEY, { enabled, port });
+      return {
+        enabled,
+        port,
+        message: enabled
+          ? "Wicked Unreal/UEFN MCP points only to 127.0.0.1:" + port + ". Enable Unreal MCP in the editor and keep its listener loopback-only; this experimental endpoint has no authentication."
+          : "Wicked Unreal/UEFN MCP connection disabled.",
+      };
+    };
+    const savedUnreal = await ctx.storage.get(UNREAL_MCP_STORAGE_KEY) as { enabled?: boolean; port?: number } | undefined;
+    if (savedUnreal?.enabled === true) {
+      try { await configureUnrealMcp(true, savedUnreal.port ?? 8000); }
+      catch (error) { console.warn("[wicked.agent-router] Could not restore Unreal MCP connection:", error); }
+    }
     if (await ctx.storage.get(ROBLOX_MCP_STORAGE_KEY) === true) {
       try {
         await configureRobloxStudioMcp(true);
@@ -118,6 +150,14 @@ export default definePlugin({
       },
       getRobloxStudioMcp: async () => ({ enabled: await ctx.storage.get(ROBLOX_MCP_STORAGE_KEY) === true }),
       setRobloxStudioMcp: async (input: unknown) => configureRobloxStudioMcp((input as { enabled: boolean }).enabled),
+      getUnrealMcp: async () => {
+        const saved = await ctx.storage.get(UNREAL_MCP_STORAGE_KEY) as { enabled?: boolean; port?: number } | undefined;
+        return { enabled: saved?.enabled === true, port: saved?.port ?? 8000 };
+      },
+      setUnrealMcp: async (input: unknown) => {
+        const value = input as { enabled: boolean; port: number };
+        return configureUnrealMcp(value.enabled, value.port);
+      },
       pullOllama: async (input, context) => pullOllamaModel({
         model: (input as { model: string }).model,
         signal: context.signal,
