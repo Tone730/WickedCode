@@ -43,7 +43,7 @@ describe("Model Hub view model", () => {
 
   test("keeps readiness unknown when no artifact recommendation exists", () => {
     const family = buildModelHub().find((row) => row.key === "catalog:qwen3-coder-family");
-    expect(family?.readiness).toBeUndefined();
+    expect(family?.readiness).toBe("unknown");
     expect(family?.vision).toBe("unknown");
   });
 });
