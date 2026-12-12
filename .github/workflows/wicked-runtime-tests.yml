@@ -95,6 +95,10 @@ jobs:
           test -s .opencode/plugins/wicked-code/dist/server.js
           test -s .opencode/plugins/wicked-code/dist/gui-experimental.js
           test -s .opencode/agents/wicked-code/reviewer.md
+          test -s .opencode/agents/wicked-code/game-developer.md
+          test -s .opencode/agents/wicked-code/roblox-luau.md
+          test -s .opencode/agents/wicked-code/fivem.md
+          test -s .opencode/agents/wicked-code/game-security.md
           cat > packages/app/.wicked-verify-gui.ts <<'EOF'
           import { readFile } from "node:fs/promises"
           import path from "node:path"
