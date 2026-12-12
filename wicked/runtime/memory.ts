@@ -68,8 +68,8 @@ export function estimateModelMemory(
   if (!Number.isFinite(offload) || offload < 0 || offload > 1) {
     throw new RangeError("gpuOffloadFraction must be between 0 and 1");
   }
-  if (!finitePositive(budget.systemRamGiB) || !Number.isFinite(budget.vramGiB) || budget.vramGiB < 0) {
-    throw new RangeError("Memory budgets must be finite and non-negative (system RAM must be positive)");
+  if (!Number.isFinite(budget.systemRamGiB) || budget.systemRamGiB < 0 || !Number.isFinite(budget.vramGiB) || budget.vramGiB < 0) {
+    throw new RangeError("Memory budgets must be finite and non-negative");
   }
 
   let weightGiB: number | null = null;
