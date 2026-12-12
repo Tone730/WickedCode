@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, onMount, Show, type Component } from "solid-js";
+import { createMemo, createSignal, For, onCleanup, onMount, Show, type Component } from "solid-js";
 import { Command, SettingsPage, Style, type Plugin } from "@opencode/plugin/gui";
 import type definition from "./index";
 import { MODEL_HUB_CSS } from "./style";
@@ -7,6 +7,23 @@ import { AgentRouterRpc } from "./rpc-contract";
 
 type Role = "orchestrator" | "planner" | "coder" | "reviewer" | "debugger" | "researcher" | "tester" | "documentation";
 type Assignment = { primary: ModelOption & { baseUrl?: string }; fallback?: ModelOption & { baseUrl?: string }; temperature?: number; maxOutputTokens?: number };
+type LocalRuntimeModel = {
+  id: string;
+  runtime: "ollama" | "lmstudio";
+  displayName: string;
+  sizeBytes?: number;
+  quantization?: string;
+  contextLength?: number;
+  loaded: boolean;
+  capabilities: string[];
+};
+type LocalRuntime = {
+  runtime: "ollama" | "lmstudio";
+  available: boolean;
+  error?: string;
+  models: LocalRuntimeModel[];
+};
+type OllamaProgress = { status: string; progress: number | null; total?: number; completed?: number };
 
 const ROLES: readonly { id: Role; title: string; description: string }[] = [
   { id: "orchestrator", title: "Orchestrator", description: "Coordinates work and delegates tasks." },
@@ -25,26 +42,76 @@ function ModelHubPage(props: {
 }) {
   const ctx = props.ctx;
   const saved = ctx.stores.assignments;
-  const router = ctx.client.rpc(AgentRouterRpc) as unknown as {
+  const getRouter = () => ctx.client.rpc(AgentRouterRpc) as unknown as {
     getAssignments(input: Record<string, never>): Promise<{ assignments: Record<string, Assignment> }>;
     setAssignments(input: { assignments: Record<string, Assignment> }): Promise<{ saved: boolean }>;
+    getLocalModels(input: Record<string, never>): Promise<{ runtimes: LocalRuntime[] }>;
+    pullOllama(input: { model: string }): Promise<{ model: string; digest?: string; totalBytes?: number }>;
+    events: { on(name: "ollamaProgress", listener: (event: OllamaProgress) => void): () => void };
   };
   const [models, setModels] = createSignal<ModelOption[]>([]);
+  const [localRuntimes, setLocalRuntimes] = createSignal<LocalRuntime[]>([]);
   const [loading, setLoading] = createSignal(false);
+  const [localLoading, setLocalLoading] = createSignal(false);
+  const [pulling, setPulling] = createSignal(false);
+  const [pullModel, setPullModel] = createSignal("qwen2.5-coder:7b");
+  const [pullStatus, setPullStatus] = createSignal("");
   const [error, setError] = createSignal("");
   const [filter, setFilter] = createSignal("");
   onMount(() => {
+    const unsubscribe = getRouter().events.on("ollamaProgress", (event) => {
+      const amount = event.progress === null ? "" : ` ${event.progress}%`;
+      setPullStatus(event.status + amount);
+    });
+    onCleanup(unsubscribe);
     void refresh();
+    void refreshLocalRuntimes();
     void syncAssignments();
   });
 
   const syncAssignments = async () => {
     try {
-      const document = await router.getAssignments({});
+      const document = await getRouter().getAssignments({});
       saved.set(document.assignments as typeof saved.value);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not load saved agent assignments.");
     }
+  };
+
+  const refreshLocalRuntimes = async () => {
+    setLocalLoading(true);
+    try {
+      const result = await getRouter().getLocalModels({});
+      setLocalRuntimes(result.runtimes);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not discover local inference runtimes.");
+    } finally {
+      setLocalLoading(false);
+    }
+  };
+
+  const installOllamaModel = async () => {
+    const model = pullModel().trim();
+    if (!model || pulling()) return;
+    setPulling(true);
+    setPullStatus("Starting Ollama pull…");
+    setError("");
+    try {
+      const result = await getRouter().pullOllama({ model });
+      setPullStatus(`Installed ${result.model}`);
+      await refreshLocalRuntimes();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Ollama model pull failed.");
+      setPullStatus("Pull failed");
+    } finally {
+      setPulling(false);
+    }
+  };
+
+  const formatBytes = (value?: number) => {
+    if (value === undefined || !Number.isFinite(value)) return "Size unknown";
+    if (value >= 1024 ** 3) return (value / 1024 ** 3).toFixed(1) + " GiB";
+    return (value / 1024 ** 2).toFixed(0) + " MiB";
   };
 
   const refresh = async () => {
@@ -103,7 +170,7 @@ function ModelHubPage(props: {
     }
     setError("");
     try {
-      await router.setAssignments({ assignments: next });
+      await getRouter().setAssignments({ assignments: next });
       saved.set(next as typeof saved.value);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not save agent assignments.");
@@ -136,6 +203,32 @@ function ModelHubPage(props: {
             </Show>
           </Show>
         </div>
+      </ctx.ui.SettingsSection>
+      <ctx.ui.SettingsSection title="Local inference" footer="Discovery uses fixed loopback endpoints only. Ollama pulls are user-initiated; LM Studio discovery is read-only until a documented install API is integrated.">
+        <div class="wicked-hub-local-actions">
+          <label>
+            <span>Ollama model name</span>
+            <input value={pullModel()} onInput={(event) => setPullModel(event.currentTarget.value)} placeholder="e.g. qwen2.5-coder:7b" />
+          </label>
+          <ctx.ui.Button variant="primary" busy={pulling()} disabled={!pullModel().trim() || pulling()} onClick={() => void installOllamaModel()}>Pull with Ollama</ctx.ui.Button>
+          <ctx.ui.Button variant="neutral" busy={localLoading()} onClick={() => void refreshLocalRuntimes()}>Refresh runtimes</ctx.ui.Button>
+        </div>
+        <Show when={pullStatus()}><p class="wicked-hub-runtime-status">{pullStatus()}</p></Show>
+        <Show when={!localLoading()} fallback={<p>Checking local runtimes…</p>}>
+          <For each={localRuntimes()}>
+            {(runtime) => (
+              <div class="wicked-hub-runtime">
+                <div class="wicked-hub-role-heading"><strong>{runtime.runtime === "ollama" ? "Ollama" : "LM Studio"}</strong><span>{runtime.available ? "Available" : "Not detected"}</span></div>
+                <Show when={runtime.error}><p>{runtime.error}</p></Show>
+                <Show when={runtime.models.length > 0} fallback={<p>{runtime.available ? "No local models found." : "Start the local runtime, then refresh."}</p>}>
+                  <For each={runtime.models}>
+                    {(model) => <div class="wicked-hub-model"><strong>{model.displayName}</strong><span>{formatBytes(model.sizeBytes)}{model.loaded ? " · Loaded" : ""}</span></div>}
+                  </For>
+                </Show>
+              </div>
+            )}
+          </For>
+        </Show>
       </ctx.ui.SettingsSection>
       <ctx.ui.SettingsSection title="Agent model assignments" footer="Assignments are persisted by the server plugin. OpenCode's current model-resolve hook only switches within the active provider, so cross-provider assignments are saved but will not route yet. Capability support is not inferred, and tool permissions remain unchanged.">
         <For each={ROLES}>
