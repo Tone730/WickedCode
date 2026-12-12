@@ -1,5 +1,5 @@
 import { createMemo, createSignal, For, Show, type Component } from "solid-js";
-import type { AgentRole, ModelProvider, ModelReference } from "./model-assignment";
+import type { AgentModelAssignment, AgentRole, ModelProvider, ModelReference } from "./model-assignment";
 import type { OpenCodeModelHubState } from "./opencode-model-hub";
 import { buildModelHubScreenState } from "./model-hub-view";
 
@@ -64,7 +64,7 @@ export const ModelHubPanel: Component<ModelHubPanelProps> = (props) => {
     const reference = parseKey(value);
     if (!reference) return;
     const current = props.state.assignments.assignments[role];
-    const assignment = current ? structuredClone(current) : { primary: reference };
+    const assignment: AgentModelAssignment = current ? structuredClone(current) : { primary: reference };
     if (slot === "primary") assignment.primary = reference;
     else assignment.fallback = reference;
     if (assignment.fallback &&
