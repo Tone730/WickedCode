@@ -45,8 +45,8 @@ export function classifyIncomingFile(file: IncomingFile): FileIntakeRecord {
   const extension = extname(name).toLowerCase();
   const mimeType = (file.mimeType || "application/octet-stream").toLowerCase();
   const warnings: string[] = [];
-  const accepted = safeName(name) && Number.isSafeInteger(file.sizeBytes) && file.sizeBytes >= 0 && file.sizeBytes <= MAX_FILE_BYTES;
-  if (!safeName(name)) warnings.push("Unsafe file name or path; reject path traversal and absolute paths.");
+  const accepted = safeName(name) && (file.relativePath === undefined || safeName(file.relativePath)) && Number.isSafeInteger(file.sizeBytes) && file.sizeBytes >= 0 && file.sizeBytes <= MAX_FILE_BYTES;
+  if (!safeName(name) || (file.relativePath !== undefined && !safeName(file.relativePath))) warnings.push("Unsafe file name or path; reject path traversal and absolute paths.");
   if (!Number.isSafeInteger(file.sizeBytes) || file.sizeBytes < 0) warnings.push("Invalid file size.");
   if (file.sizeBytes > MAX_FILE_BYTES) warnings.push("File exceeds the 512 MiB per-file intake limit.");
   let kind: FileKind = "binary";
