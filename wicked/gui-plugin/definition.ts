@@ -21,6 +21,10 @@ const AssignmentsSchema = Schema.Struct({
   researcher: Schema.optional(AssignmentSchema),
   tester: Schema.optional(AssignmentSchema),
   documentation: Schema.optional(AssignmentSchema),
+  "game-developer": Schema.optional(AssignmentSchema),
+  "roblox-luau": Schema.optional(AssignmentSchema),
+  fivem: Schema.optional(AssignmentSchema),
+  "game-security": Schema.optional(AssignmentSchema),
 });
 
 export const definition = {
