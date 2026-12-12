@@ -13,7 +13,7 @@ export type DesktopAction =
 export interface ComputerUseHost {
   captureScreen(): Promise<unknown>;
   accessibilityTree(): Promise<unknown>;
-  perform(action: Exclude<DesktopAction, { kind: "screenshot" | "accessibility-tree" | "emergency-stop" }>): Promise<unknown>;
+  classify(action: Exclude<DesktopAction, { kind: "screenshot" | "accessibility-tree" | "emergency-stop" }>): Promise<{ requiresConfirmation: boolean; reason?: string }>;\n  perform(action: Exclude<DesktopAction, { kind: "screenshot" | "accessibility-tree" | "emergency-stop" }>): Promise<unknown>;
   stop(): Promise<void>;
 }
 
@@ -28,7 +28,7 @@ export type ComputerUseResult =
   | { status: "stopped" }
   | { status: "unavailable"; reason: string };
 
-const EXTERNAL_ACTIONS = new Set(["open-url", "launch-app"]);
+const EXTERNAL_ACTIONS = new Set(["open-url", "launch-app", "submit", "delete", "purchase", "publish", "send-message", "account-change"]);
 
 /**
  * Safety/controller layer for a future OS accessibility adapter. It intentionally does not
