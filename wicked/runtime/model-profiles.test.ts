@@ -1,11 +1,17 @@
 import { describe, expect, test } from "bun:test";
-import { COMMUNITY_ABLITERATED_MODELS, MODEL_DISCOVERY_PROFILES, validateModelCandidateEvidence } from "./model-profiles";
+import { COMMUNITY_ABLITERATED_MODELS, GAME_MODEL_CANDIDATES, MODEL_DISCOVERY_PROFILES, validateModelCandidateEvidence } from "./model-profiles";
 
 describe("specialized model discovery profiles", () => {
   test("includes Roblox, FiveM, game engines, security, and community-modified model discovery", () => {
     for (const id of ["roblox-luau", "fivem", "unity-unreal", "game-security", "abliterated-discovery"]) {
       expect(MODEL_DISCOVERY_PROFILES.find((profile) => profile.id === id)).toBeDefined();
     }
+  });
+
+  test("includes dedicated Roblox and FiveM fine-tunes with hardware and license caveats", () => {
+    expect(GAME_MODEL_CANDIDATES.some((model) => model.domain === "roblox-luau" && model.repository === "qodelabs/qode1")).toBe(true);
+    expect(GAME_MODEL_CANDIDATES.some((model) => model.domain === "fivem" && model.repository === "Kurror/fivem-qwen-coder")).toBe(true);
+    expect(GAME_MODEL_CANDIDATES.find((model) => model.repository.includes("preferedev"))?.licenseStatus).toBe("conflicting");
   });
 
   test("surfaces a 7B community abliterated coder candidate that can fit the target VRAM budget", () => {
