@@ -61,16 +61,16 @@ jobs:
           bun run ../../wicked/plugin/build.ts
           test -s ../../wicked/plugin/dist/server.js
           test -s ../../wicked/plugin/dist/gui-experimental.js
-      - name: Stage Wicked Code plugin into the OpenCode workspace
+      - name: Stage Wicked Code plugin into OpenCode config discovery
         shell: bash
         run: |
-          bun run wicked/plugin/stage.ts
+          bun run wicked/plugin/stage.ts --config-dir "$GITHUB_WORKSPACE/upstream/opencode/.opencode"
           cd upstream/opencode
-          bun install --no-save
-          bun -e 'console.log(import.meta.resolve("wicked-code"))'
-          bun -e 'const server = await import("wicked-code"); if (server.default?.id !== "wicked.agent-router" || typeof server.default?.setup !== "function") throw new Error("Wicked server plugin export is invalid"); const imported = await import("wicked-code/gui-experimental"); const gui = imported.default?.default ?? imported.default ?? imported; console.log("Wicked GUI export keys:", Object.keys(gui)); if (typeof gui.setup !== "function") throw new Error("Wicked GUI plugin export is invalid"); console.log("Wicked server and GUI plugin exports loaded successfully")'
-          test -s packages/plugins/wicked-code/dist/server.js
-          test -s packages/plugins/wicked-code/dist/gui-experimental.js
+          test -s .opencode/plugins/wicked-code/package.json
+          test -s .opencode/plugins/wicked-code/dist/server.js
+          test -s .opencode/plugins/wicked-code/dist/gui-experimental.js
+          test -s .opencode/agents/wicked-code/reviewer.md
+          bun -e 'const { Host } = await import("@opencode/plugin/host"); const path = await import("node:path"); const entries = Host.resolve({ directory: path.resolve(".opencode/plugins/wicked-code") }); if (!entries.server?.endsWith("/dist/server.js") || !entries.gui?.endsWith("/dist/gui-experimental.js")) throw new Error("OpenCode did not resolve the Wicked server and GUI entrypoints: " + JSON.stringify(entries)); const server = await import(entries.server); if (server.default?.id !== "wicked.agent-router" || typeof server.default?.setup !== "function") throw new Error("Wicked server plugin export is invalid"); const imported = await import(entries.gui); const gui = imported.default?.default ?? imported.default ?? imported; if (typeof gui.setup !== "function") throw new Error("Wicked GUI plugin export is invalid"); console.log("OpenCode resolved and loaded Wicked server and GUI plugin entrypoints")'
       - name: Upload installable Wicked Code plugin package
         uses: actions/upload-artifact@v4
         with:
