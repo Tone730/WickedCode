@@ -76,6 +76,8 @@ export function launchApprovedAcpAgent(
 
   child.stdout.setEncoding("utf8");
   child.stdout.on("data", (chunk: string) => decode(chunk));
+  // Drain diagnostics without echoing potentially sensitive agent output.
+  child.stderr.on("data", () => undefined);
   child.on("error", (error) => closeListeners.forEach((listener) => listener(error)));
   child.on("close", (code, signal) => {
     const reason = code === 0
