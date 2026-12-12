@@ -56,12 +56,15 @@ The application must detect available hardware and recommend settings rather tha
 - `wicked/runtime/install-store.ts` — atomically persists install records under opaque hashed filenames.
 - `wicked/runtime/install-store.test.ts` — tests record updates, listing, missing records, and corrupt data.
 - `wicked/agents/model-assignment.ts` — per-agent primary/fallback model configuration for planner, coder, reviewer, debugger, researcher, tester, and other roles.
-- `wicked/agents/model-hub-panel.tsx` and `.css` — standalone SolidJS Model Hub panel source and host adapter (not yet mounted in the upstream app).\n- `wicked/gui-plugin/` — OpenCode GUI SDK plugin that contributes a real **Wicked Model Hub** Settings page through `SettingsPage`, reads models from the authenticated server provider API, and persists per-agent primary/fallback preferences in the plugin's durable store. It still needs to be built as the `gui-experimental` bundle and installed alongside the server plugin before it appears in the app.
-- `wicked/agents/model-assignment.test.ts` — tests role-specific routing, fallback selection, and validation.
+- `wicked/agents/model-hub-panel.tsx` and `.css` — standalone SolidJS Model Hub panel source and host adapter (not yet mounted in the upstream app).\n- `wicked/gui-plugin/` — OpenCode GUI SDK plugin that contributes a real **Wicked Model Hub** Settings page, reads provider inventory from the authenticated server client, and sends assignment changes through a typed RPC contract to the server plugin. The GUI store is a display cache; server plugin storage is authoritative.
+- `wicked/agents/opencode-plugin/assignment-rpc.ts` and tests — server-authoritative assignment persistence, validation, and defensive snapshots.
+- `wicked/gui-plugin/rpc-contract.ts` — typed GUI-to-server RPC boundary for live assignment reads/writes.
+- `wicked/agents/model-assignment.test.ts` — tests role-specific routing, fallback selection, broad OpenCode provider IDs, and validation.
+- `wicked/plugin/` — installable server + `gui-experimental` bundle package and reproducible Bun build.
 - `.github/workflows/wicked-runtime-tests.yml` — runs the Wicked Code overlay test suite with Bun on relevant pushes and pull requests.
 - `wicked/runtime/README.md` — runtime and model-management integration contract.
 
-These files are a product overlay beside the pinned upstream submodule; they are not yet wired into the OpenCode app build.
+These files are a product overlay beside the pinned upstream submodule. The Model Hub GUI-to-server assignment bridge and router persistence are implemented and covered by tests; the plugin bundles build in CI. Remaining work is to install the package into the desktop distribution, configure an explicit real agent-ID mapping, and validate end-to-end UI-to-session routing in a running desktop build.
 
 ## Repository layout (target)
 
