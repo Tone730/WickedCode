@@ -93,7 +93,7 @@ function catalogRow(model: LocalModelPreset, recommendation?: ModelRecommendatio
     providers,
     installed: false,
     capabilities: [],
-    readiness: recommendation?.readiness,
+    readiness: recommendation?.readiness ?? "unknown",
     notes: [...model.notes],
     toolCalling: "unknown",
     vision: "unknown",
