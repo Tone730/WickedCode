@@ -113,7 +113,7 @@ export const COMMUNITY_ABLITERATED_MODELS: readonly CommunityAbliteratedModel[] 
 ];
 
 export interface GameModelCandidate {
-  domain: "roblox-luau" | "fivem";
+  domain: "roblox-luau" | "fivem" | "general-abliterated";
   repository: string;
   baseModel: string;
   license: string;
@@ -183,6 +183,33 @@ export const GAME_MODEL_CANDIDATES: readonly GameModelCandidate[] = [
     hardwareFit12GBVRAM: "unverified",
     notes: ["Model card tags FiveM, QBcore, and GTA V; GGUF repository is available.", "Exact quantization and file size must be checked before selecting for the 12 GB GPU."],
     modelCardUrl: "https://huggingface.co/mradermacher/Rooja-GGUF",
+  },
+  {
+    domain: "general-abliterated",
+    repository: "nyan-ame/Qwen2.5-Coder-7B-Instruct-Abliterated-GGUF",
+    baseModel: "Qwen/Qwen2.5-Coder-7B-Instruct",
+    license: "Apache-2.0 (as stated by the community model card; recheck upstream terms)",
+    licenseStatus: "other",
+    quantizations: [
+      { name: "Q4_K_M", approximateSizeGB: 4.68 },
+      { name: "Q5_K_M", approximateSizeGB: 5.44 },
+      { name: "Q6_K", approximateSizeGB: 6.25 },
+      { name: "Q8_0", approximateSizeGB: 8.1 },
+    ],
+    hardwareFit12GBVRAM: "reasonable-candidate",
+    notes: ["The best first general abliterated coding experiment for the 12 GB GPU target.", "Community quantization; verify exact file, model revision, chat template, and license before installation. Tool permissions remain unchanged."],
+    modelCardUrl: "https://huggingface.co/nyan-ame/Qwen2.5-Coder-7B-Instruct-Abliterated-GGUF",
+  },
+  {
+    domain: "general-abliterated",
+    repository: "TobiasLogic/Qwen2.5-Coder-32B-abliterated-GGUF",
+    baseModel: "Qwen/Qwen2.5-Coder-32B-Instruct",
+    license: "Apache-2.0 (as stated by the community model card; recheck upstream terms)",
+    licenseStatus: "other",
+    quantizations: [{ name: "Q4_K_M", approximateSizeGB: 19.9 }],
+    hardwareFit12GBVRAM: "oversized",
+    notes: ["The listed Q4 file is larger than 12 GB VRAM before KV cache; use a remote endpoint or higher-memory machine.", "Benchmark claims are publisher-reported and need independent evaluation."],
+    modelCardUrl: "https://huggingface.co/TobiasLogic/Qwen2.5-Coder-32B-abliterated-GGUF",
   },
   {
     domain: "roblox-luau",
