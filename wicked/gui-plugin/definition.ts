@@ -28,5 +28,8 @@ const AssignmentsSchema = Schema.Struct({
 });
 
 export const definition = {
-  stores: { assignments: Store.global(AssignmentsSchema, {}) },
+  stores: {
+    assignments: Store.global(AssignmentsSchema, {}),
+    backgroundTheme: Store.global(Schema.Literal("cyberpunk", "wicked-fire", "wicked-mono"), "cyberpunk"),
+  },
 };
