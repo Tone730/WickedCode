@@ -30,3 +30,5 @@ The `opensource-ecosystem` agent skill tracks candidate integrations including O
 ## Secure local media preview
 
 The desktop Operator IPC can load a local audio/video clip for the Media Studio preview without exposing a file URL or granting the renderer arbitrary filesystem access. Requests must be relative to the selected workspace, are canonicalized with realpath, and are rejected if they escape the workspace or use unsupported media extensions. Browser preview is capped at 24 MiB per file and returns a MIME-typed data URL over app IPC. Larger media remains available to approved local FFmpeg workflows but is not loaded into renderer memory. This is a bounded convenience preview, not a streaming server.
+
+The local preview bridge also supports PNG images so the Media Studio can load the waveform image after an approved FFmpeg extraction command has been run. PNG previews use the same workspace boundary and 24 MiB cap as local audio/video previews.
