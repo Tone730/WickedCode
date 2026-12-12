@@ -215,6 +215,38 @@ export function splitMediaTimelineClip(
   return createMediaTimeline(durationSeconds, nextTracks).tracks;
 }
 
+/** Removes one clip's timeline interval and shifts later clips on every track left by the same duration. */
+export function rippleDeleteMediaTimelineClip(
+  durationSeconds: number,
+  tracks: readonly MediaTimelineTrack[],
+  trackId: string,
+  clipId: string,
+): MediaTimelineTrack[] {
+  const timeline = createMediaTimeline(durationSeconds, tracks);
+  const targetTrack = timeline.tracks.find((track) => track.id === trackId);
+  if (!targetTrack) throw new Error("Timeline track was not found.");
+  const target = targetTrack.clips.find((clip) => clip.id === clipId);
+  if (!target) throw new Error("Timeline clip was not found.");
+  const cutStart = target.startSeconds;
+  const cutEnd = cutStart + target.durationSeconds;
+  const cutDuration = target.durationSeconds;
+  for (const track of timeline.tracks) {
+    for (const clip of track.clips) {
+      if (clip.id === clipId) continue;
+      const clipEnd = clip.startSeconds + clip.durationSeconds;
+      if (clip.startSeconds < cutEnd && clipEnd > cutStart) {
+        throw new Error("Ripple delete would cut through another clip; split or move overlapping clips first.");
+      }
+    }
+  }
+  const nextTracks = timeline.tracks.map((track) => ({
+    ...track,
+    clips: track.clips.filter((clip) => clip.id !== clipId).map((clip) =>
+      clip.startSeconds >= cutEnd ? { ...clip, startSeconds: clip.startSeconds - cutDuration } : clip),
+  }));
+  return createMediaTimeline(durationSeconds, nextTracks).tracks;
+}
+
 /** Moves a selected set of clips together, preserving their relative timing and enforcing project bounds. */
 export function moveMediaTimelineSelection(
   durationSeconds: number,
