@@ -487,6 +487,20 @@ export default definePlugin({
         const report = inspectComfyUiWorkflow(workflow, catalogPayload as Record<string, unknown>);
         return { ...report, available: true, message: "Workflow parsed and checked against the live local ComfyUI node catalog." };
       },
+      submitComfyUiWorkflow: async (input: unknown) => {
+        const value = input as { source: string; approved: boolean };
+        if (value.approved !== true) throw new Error("Workflow submission requires explicit approval.");
+        const workflow = parseComfyUiWorkflow(value.source);
+        const client = createComfyUiClient();
+        const catalogPayload = await client.getNodeCatalog();
+        const report = inspectComfyUiWorkflow(workflow, catalogPayload as Record<string, unknown>);
+        if (!report.canSubmit) throw new Error("Workflow contains node types that are not installed in local ComfyUI.");
+        const result = await client.submitWorkflow({ approved: true, workflow });
+        if (!result || typeof result !== "object" || typeof (result as { prompt_id?: unknown }).prompt_id !== "string") {
+          throw new Error("ComfyUI did not return a valid prompt ID; check its queue before retrying.");
+        }
+        return { submitted: true, promptId: (result as { prompt_id: string }).prompt_id };
+      },
       getComfyUiStatus: async () => {
         try {
           const client = createComfyUiClient();
