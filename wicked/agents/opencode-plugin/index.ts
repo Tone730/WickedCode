@@ -683,7 +683,7 @@ export default definePlugin({
                 "Purpose: " + input.purpose,
                 decision.approval === "per-command" ? "OpenCode's native shell permission flow was used for this command." : "",
                 content,
-              ].filter(Boolean).join("\\n"),
+              ].filter(Boolean).join("\n"),
               ...(result.metadata ? { metadata: result.metadata } : {}),
             };
           } catch (error) {
