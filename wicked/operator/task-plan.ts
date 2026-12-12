@@ -1,0 +1,46 @@
+export type TaskStepKind = "inspect" | "edit" | "command" | "review" | "report";
+export type TaskStepStatus = "pending" | "running" | "waiting-approval" | "completed" | "failed" | "cancelled";
+
+export interface TaskStep {
+  id: string;
+  kind: TaskStepKind;
+  title: string;
+  status: TaskStepStatus;
+  requiresApproval: boolean;
+  dependsOn: string[];
+  result?: string;
+}
+
+export interface TaskPlan {
+  id: string;
+  goal: string;
+  workspace: string;
+  status: "planned" | "running" | "paused" | "completed" | "failed" | "cancelled";
+  steps: TaskStep[];
+}
+
+export function validateTaskPlan(plan: TaskPlan): string[] {
+  const errors: string[] = [];
+  if (!plan.id.trim() || !plan.goal.trim() || !plan.workspace.trim()) errors.push("Plan ID, goal, and workspace are required.");
+  const ids = new Set<string>();
+  for (const step of plan.steps) {
+    if (!step.id.trim() || ids.has(step.id)) errors.push("Task step IDs must be unique and non-empty.");
+    ids.add(step.id);
+    if (!step.title.trim()) errors.push("Every task step needs a title.");
+    if (step.kind === "command" && !step.requiresApproval) errors.push("Command steps must pass through the operator approval policy.");
+  }
+  for (const step of plan.steps) {
+    for (const dependency of step.dependsOn) {
+      if (!ids.has(dependency) || dependency === step.id) errors.push("Task step dependency is missing or self-referential.");
+    }
+  }
+  return errors;
+}
+
+export function nextRunnableSteps(plan: TaskPlan): TaskStep[] {
+  if (validateTaskPlan(plan).length || plan.status === "cancelled" || plan.status === "completed") return [];
+  const complete = new Set(plan.steps.filter((step) => step.status === "completed").map((step) => step.id));
+  return plan.steps.filter((step) =>
+    step.status === "pending" && step.dependsOn.every((dependency) => complete.has(dependency)),
+  ).map((step) => structuredClone(step));
+}
