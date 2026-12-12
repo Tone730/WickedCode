@@ -254,11 +254,24 @@ export function ModelHubPage(props: {
     const preview = getMediaTimelinePreviewAtTime(Number(mediaDuration()), mediaTracks(), time);
     for (const clip of preview.video) { const element = previewVideoElements[clip.clipId]; if (element) element.currentTime = clip.sourceTimeSeconds; }
     for (const clip of preview.audio) { const element = previewAudioElements[clip.clipId]; if (element) element.currentTime = clip.sourceTimeSeconds; }
+    for (const clip of preview.local) {
+      const cached = mediaLocalPreview()[clip.clipId];
+      if (!cached) continue;
+      const element = cached.mimeType.startsWith("video/") ? previewVideoElements[clip.clipId] : previewAudioElements[clip.clipId];
+      if (element) element.currentTime = clip.sourceTimeSeconds;
+    }
   };
   const playMediaPreview = () => {
     setMediaPreviewPlaying(true);
-    for (const clip of mediaPlayheadPreview().video) { const element = previewVideoElements[clip.clipId]; if (element) void element.play().catch(() => {}); }
-    for (const clip of mediaPlayheadPreview().audio) { const element = previewAudioElements[clip.clipId]; if (element) void element.play().catch(() => {}); }
+    const preview = mediaPlayheadPreview();
+    for (const clip of preview.video) { const element = previewVideoElements[clip.clipId]; if (element) void element.play().catch(() => {}); }
+    for (const clip of preview.audio) { const element = previewAudioElements[clip.clipId]; if (element) void element.play().catch(() => {}); }
+    for (const clip of preview.local) {
+      const cached = mediaLocalPreview()[clip.clipId];
+      if (!cached) continue;
+      const element = cached.mimeType.startsWith("video/") ? previewVideoElements[clip.clipId] : previewAudioElements[clip.clipId];
+      if (element) void element.play().catch(() => {});
+    }
   };
   const pauseMediaPreview = () => {
     setMediaPreviewPlaying(false);
