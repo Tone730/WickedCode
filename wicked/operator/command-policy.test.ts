@@ -27,6 +27,22 @@ describe("operator command policy", () => {
     expect(evaluateCommand({ ...base, executable: "git", args: ["add", "."] })).toMatchObject({ allowed: true, risk: "write", approval: "per-command" });
   });
 
+  test("flexible mode allows an unlisted developer tool only through explicit approval", () => {
+    expect(evaluateCommand({ ...base, executable: "custom-compiler", args: ["--build"], policyMode: "guarded" }))
+      .toMatchObject({ allowed: false, approval: "blocked" });
+    expect(evaluateCommand({ ...base, executable: "custom-compiler", args: ["--build"], policyMode: "flexible" }))
+      .toMatchObject({ allowed: true, risk: "build", approval: "per-command" });
+  });
+
+  test("flexible mode does not disable hard blocks", () => {
+    for (const executable of ["powershell.exe", "bash", "sudo", "diskpart"]) {
+      expect(evaluateCommand({ ...base, executable, args: ["--help"], policyMode: "flexible" }))
+        .toMatchObject({ allowed: false, approval: "blocked" });
+    }
+    expect(evaluateCommand({ ...base, executable: "custom-compiler", args: ["--token", "secret"], policyMode: "flexible" }))
+      .toMatchObject({ allowed: false, approval: "blocked" });
+  });
+
   test("blocks shell wrappers, privileged tools, and unknown executables", () => {
     for (const executable of ["powershell.exe", "bash", "sudo", "diskpart", "unknown-tool"]) {
       expect(evaluateCommand({ ...base, executable, args: ["--help"] })).toMatchObject({ allowed: false, approval: "blocked" });
