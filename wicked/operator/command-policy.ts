@@ -74,9 +74,14 @@ function blocked(reason: string, risk: CommandRisk = "privileged"): CommandDecis
   return { allowed: false, risk, approval: "blocked", reason };
 }
 
-const AUTONOMOUS_BUILD_TOOLS = new Set([
-  "tsc", "eslint", "prettier", "biome", "oxlint", "stylelint",
-  "vitest", "ruff", "mypy", "pyright",
+const TOOL_AUTO_APPROVAL: Readonly<Record<WickedAutonomyLevel, ReadonlySet<string>>> = {
+  paranoid: new Set(),
+  cautious: new Set(["tsc", "eslint"]),
+  balanced: new Set(["tsc", "eslint", "prettier", "biome", "oxlint", "stylelint", "ruff", "mypy", "pyright"]),
+  autonomous: new Set(["tsc", "eslint", "prettier", "biome", "oxlint", "stylelint", "ruff", "mypy", "pyright", "vitest", "pytest"]),
+};
+const EXPLICIT_AUTO_APPROVAL_TOOLS = new Set([
+  "tsc", "eslint", "prettier", "biome", "oxlint", "stylelint", "ruff", "mypy", "pyright", "vitest", "pytest",
 ]);
 
 function approved(
@@ -87,7 +92,7 @@ function approved(
   const executable = basename(request.executable);
   const override = request.toolApprovalOverrides?.[executable];
   if (override === "per-command") return { allowed: true, risk, approval: "per-command", reason: reason + " A per-tool override requires confirmation." };
-  if (override === "none" && risk === "build" && AUTONOMOUS_BUILD_TOOLS.has(executable)) {
+  if (override === "none" && risk === "build" && EXPLICIT_AUTO_APPROVAL_TOOLS.has(executable)) {
     return { allowed: true, risk, approval: "none", reason: reason + " Explicit per-tool auto-approval is enabled." };
   }
   if (request.autonomy === "autonomous" && risk === "build" && AUTONOMOUS_BUILD_TOOLS.has(executable)) {
