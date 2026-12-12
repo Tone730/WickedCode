@@ -3,8 +3,7 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
 const outdir = join(root, "dist");
-const workspace = process.cwd();
-const guiEntry = join(workspace, "packages/gui-plugins/src/wicked-model-hub/bundle.ts");
+const guiEntry = join(root, "../gui-plugin/bundle.ts");
 
 const server = await Bun.build({
   entrypoints: [join(root, "server.ts")],
@@ -13,7 +12,6 @@ const server = await Bun.build({
   target: "bun",
   format: "esm",
   external: ["@opencode/plugin"],
-  alias: { "@opencode/schema/rpc": join(workspace, "packages/schema/src/rpc.ts") },
 });
 if (!server.success) {
   for (const log of server.logs) console.error(log);
