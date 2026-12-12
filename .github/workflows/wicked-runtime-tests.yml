@@ -70,35 +70,51 @@ jobs:
           test -s .opencode/plugins/wicked-code/dist/server.js
           test -s .opencode/plugins/wicked-code/dist/gui-experimental.js
           test -s .opencode/agents/wicked-code/reviewer.md
-          cd packages/app
-          bun -e '
-            import { readFile } from "node:fs/promises";
-            import path from "node:path";
-            const { Host } = await import("@opencode/plugin/host");
-            const { evaluatePluginBundle } = await import("@opencode/plugin/gui/host");
-            const directory = path.resolve("../../.opencode/plugins/wicked-code");
-            const entries = Host.resolve({ directory });
-            if (!entries.server?.endsWith("/dist/server.js") || !entries.gui?.endsWith("/dist/gui-experimental.js")) throw new Error("OpenCode did not resolve Wicked entrypoints: " + JSON.stringify(entries));
-            const modules = new Map(await Promise.all([
-              ["effect", () => import("effect")],
-              ["@opencode/plugin/gui", () => import("@opencode/plugin/gui")],
-              ["@opencode/plugin/gui/main", () => import("@opencode/plugin/gui")],
-              ["@opencode/plugin/gui/file", () => import("@opencode/plugin/gui/file")],
-              ["@opencode/plugin/gui/review", () => import("@opencode/plugin/gui/review")],
-              ["@opencode/plugin/gui/browser", () => import("@opencode/plugin/gui/browser")],
-              ["@opencode/plugin/rpc", () => import("@opencode/plugin/rpc")],
-              ["@opencode/schema/rpc", () => import("@opencode/schema/rpc")],
-              ["@opencode/client", () => import("@opencode/client")],
-              ["@opencode/client/effect", () => import("@opencode/client/effect")],
-              ["@opencode/client/solid", () => import("@opencode/client/solid")],
-              ["solid-js", () => import("solid-js")],
-              ["solid-js/web", () => import("solid-js/web")],
-              ["solid-js/store", () => import("solid-js/store")],
-            ].map(async ([name, load]) => [name, await load()])));
-            const gui = await evaluatePluginBundle(await readFile(entries.gui, "utf8"), { process: "window", require: (name) => { const module = modules.get(name); if (module) return module; throw new Error("Unsupported GUI bundle module: " + name); } });
-            if (typeof gui.setup !== "function") throw new Error("Wicked GUI plugin setup is missing");
-            console.log("OpenCode resolved Wicked server and GUI entrypoints and evaluated the GUI bundle through its host module resolver");
-          '
+          cat > packages/app/.wicked-verify-gui.ts <<'EOF'
+          import { readFile } from "node:fs/promises"
+          import path from "node:path"
+          import { Host } from "@opencode/plugin/host"
+          import { evaluatePluginBundle } from "@opencode/plugin/gui/host"
+
+          const directory = path.resolve(import.meta.dir, "../../.opencode/plugins/wicked-code")
+          const entries = Host.resolve({ directory })
+          if (!entries.server?.endsWith("/dist/server.js") || !entries.gui?.endsWith("/dist/gui-experimental.js")) {
+            throw new Error("OpenCode did not resolve Wicked entrypoints: " + JSON.stringify(entries))
+          }
+
+          const modules = new Map(
+            await Promise.all(
+              [
+                ["effect", () => import("effect")],
+                ["@opencode/plugin/gui", () => import("@opencode/plugin/gui")],
+                ["@opencode/plugin/gui/main", () => import("@opencode/plugin/gui")],
+                ["@opencode/plugin/gui/file", () => import("@opencode/plugin/gui/file")],
+                ["@opencode/plugin/gui/review", () => import("@opencode/plugin/gui/review")],
+                ["@opencode/plugin/gui/browser", () => import("@opencode/plugin/gui/browser")],
+                ["@opencode/plugin/rpc", () => import("@opencode/plugin/rpc")],
+                ["@opencode/schema/rpc", () => import("@opencode/schema/rpc")],
+                ["@opencode/client", () => import("@opencode/client")],
+                ["@opencode/client/effect", () => import("@opencode/client/effect")],
+                ["@opencode/client/solid", () => import("@opencode/client/solid")],
+                ["solid-js", () => import("solid-js")],
+                ["solid-js/web", () => import("solid-js/web")],
+                ["solid-js/store", () => import("solid-js/store")],
+              ].map(async ([name, load]) => [name, await load()]),
+            ),
+          )
+          const gui = await evaluatePluginBundle(await readFile(entries.gui, "utf8"), {
+            process: "window",
+            require: (name) => {
+              const module = modules.get(name)
+              if (module) return module
+              throw new Error("Unsupported GUI bundle module: " + name)
+            },
+          })
+          if (typeof gui.setup !== "function") throw new Error("Wicked GUI plugin setup is missing")
+          console.log("OpenCode resolved Wicked server and GUI entrypoints and evaluated the GUI bundle through its host module resolver")
+          EOF
+          bun run packages/app/.wicked-verify-gui.ts
+          rm packages/app/.wicked-verify-gui.ts
       - name: Upload installable Wicked Code plugin package
         uses: actions/upload-artifact@v4
         with:
