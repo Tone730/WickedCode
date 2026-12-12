@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { cloneComfyUiWorkflow, inspectComfyUiWorkflow, parseComfyUiWorkflow } from "./comfyui-workflow";
+import { cloneComfyUiWorkflow, inspectComfyUiWorkflow, listComfyUiWorkflowEditableInputs, parseComfyUiWorkflow, updateComfyUiWorkflowInput } from "./comfyui-workflow";
 
 describe("ComfyUI API workflow import", () => {
   const workflow = {
@@ -61,5 +61,22 @@ describe("ComfyUI API workflow import", () => {
     expect(copy).toEqual(workflow);
     expect(copy).not.toBe(workflow);
     expect(() => parseComfyUiWorkflow("x".repeat(5_000_001))).toThrow(/5 MB/);
+  });
+
+  test("lists only safe primitive prompt and generation settings", () => {
+    const fields = listComfyUiWorkflowEditableInputs(workflow);
+    expect(fields).toContainEqual({ nodeId: "2", classType: "KSampler", inputName: "seed", kind: "integer", value: 42 });
+    expect(fields.some((field) => field.inputName === "model")).toBe(false);
+    expect(fields.some((field) => field.inputName === "ckpt_name")).toBe(false);
+  });
+
+  test("updates an allowlisted input on a detached workflow copy", () => {
+    const changed = updateComfyUiWorkflowInput(workflow, "2", "seed", 9876);
+    expect((changed["2"] as { inputs: { seed: number } }).inputs.seed).toBe(9876);
+    expect(workflow["2"].inputs.seed).toBe(42);
+    expect(() => updateComfyUiWorkflowInput(workflow, "2", "model", ["1", 0])).toThrow(/not editable/);
+    expect(() => updateComfyUiWorkflowInput(workflow, "2", "steps", 0)).toThrow(/type or range/);
+    expect(() => updateComfyUiWorkflowInput(workflow, "2", "seed", 1.5)).toThrow(/type or range/);
+    expect(() => updateComfyUiWorkflowInput(workflow, "2", "text", "prompt")).toThrow(/does not exist/);
   });
 });
