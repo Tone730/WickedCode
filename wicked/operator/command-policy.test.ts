@@ -125,6 +125,14 @@ describe("operator command policy", () => {
     expect(evaluateCommand({ ...base, executable: "cat", args: ["C:/work/game/src/main.ts"] })).toMatchObject({ allowed: true });
   });
 
+  test("routes short-form editing and transcription tools through approval", () => {
+    for (const executable of ["auto-editor", "whisper", "handbrakecli", "exiftool"]) {
+      expect(evaluateCommand({ ...base, executable, args: ["--version"] })).toMatchObject({ allowed: true, risk: "build", approval: "per-command" });
+    }
+    expect(evaluateCommand({ ...base, executable: "yt-dlp", args: ["--version"] }))
+      .toMatchObject({ allowed: true, risk: "network", approval: "per-command" });
+  });
+
   test("routes common developer and creative tools through approval", () => {
     for (const executable of ["uv", "ruff", "mypy", "pytest", "cargo", "rustc", "playwright", "ffmpeg", "magick", "blender"]) {
       expect(evaluateCommand({ ...base, executable, args: ["--version"] })).toMatchObject({ allowed: true, approval: "per-command" });
