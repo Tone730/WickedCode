@@ -1349,7 +1349,7 @@ export function ModelHubPage(props: {
                     <p class="wicked-media-notice">{Math.round((mediaLocalPreview()[clip.clipId]?.sizeBytes ?? 0) / 1024)} KiB · workspace-scoped local preview</p>
                   </Show>
                 </div>}</For>
-                <p class="wicked-media-notice">Preview only: active video and audio clips are positioned to the same timeline playhead and can be started or paused together. Local paths require a future approved media-serving bridge. This does not render or publish.</p>
+                <p class="wicked-media-notice">Preview only: active video and audio clips are positioned to the same timeline playhead and can be started or paused together. Local clips are loaded only on request through a workspace-scoped IPC bridge; files over 24 MiB remain available to approved FFmpeg workflows but are not loaded into renderer memory. This does not render or publish.</p>
               </div>
               <For each={mediaTracks()}>{(track) => <div class="wicked-media-track">
                 <div class="wicked-media-output-heading"><strong>{track.kind.toUpperCase()} · {track.id}</strong><span>{track.clips.length} clips</span></div>
