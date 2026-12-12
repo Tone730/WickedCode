@@ -1,4 +1,4 @@
-export type LocalRuntime = "ollama" | "lmstudio";
+export type LocalRuntime = "ollama" | "lmstudio" | "llamacpp";
 
 export interface DiscoveredLocalModel {
   id: string;
@@ -27,6 +27,7 @@ export type LocalFetch = (url: string, init?: RequestInit) => Promise<Response>;
 const ENDPOINTS: Record<LocalRuntime, string> = {
   ollama: "http://127.0.0.1:11434/api/tags",
   lmstudio: "http://127.0.0.1:1234/api/v1/models",
+  llamacpp: "http://127.0.0.1:8080/v1/models",
 };
 
 function record(value: unknown): Record<string, unknown> | undefined {
@@ -102,8 +103,32 @@ function parseLmStudio(payload: unknown): DiscoveredLocalModel[] {
   });
 }
 
+function parseLlamaCpp(payload: unknown): DiscoveredLocalModel[] {
+  const root = record(payload);
+  if (!root || !Array.isArray(root.data)) return [];
+  return root.data.flatMap((entry) => {
+    const item = record(entry);
+    const id = text(item?.id);
+    if (!item || !id) return [];
+    const meta = record(item.meta);
+    return [{
+      id,
+      runtime: "llamacpp" as const,
+      displayName: id,
+      ...(number(meta?.n_ctx) !== undefined ? { contextLength: number(meta?.n_ctx) } : {}),
+      // An OpenAI-compatible /v1/models response proves the server exposes this model,
+      // but does not prove tool, vision, or structured-output support.
+      loaded: true,
+      capabilities: [],
+      rawMetadata: { object: item.object, owned_by: item.owned_by, ...(meta ?? {}) },
+    }];
+  });
+}
+
 export function parseRuntimeModels(runtime: LocalRuntime, payload: unknown): DiscoveredLocalModel[] {
-  return runtime === "ollama" ? parseOllama(payload) : parseLmStudio(payload);
+  if (runtime === "ollama") return parseOllama(payload);
+  if (runtime === "lmstudio") return parseLmStudio(payload);
+  return parseLlamaCpp(payload);
 }
 
 /**
@@ -139,5 +164,6 @@ export async function discoverLocalModels(
   return Promise.all([
     discoverRuntimeModels("ollama", options),
     discoverRuntimeModels("lmstudio", options),
+    discoverRuntimeModels("llamacpp", options),
   ]);
 }
