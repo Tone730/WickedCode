@@ -153,3 +153,72 @@ export function createMediaTimeline(durationSeconds: number, tracks: readonly Me
   });
   return { durationSeconds, tracks: normalized };
 }
+
+
+export type MediaTimelineRenderStep = {
+  id: "render-multitrack-timeline";
+  executable: "ffmpeg";
+  args: string[];
+  purpose: string;
+  output: string;
+};
+
+/** Compiles an approved timeline into an argv-only FFmpeg render plan. Caption tracks are rejected until timed subtitle rendering is supported. */
+export function createMediaTimelineRenderPlan(
+  durationSeconds: number,
+  tracks: readonly MediaTimelineTrack[],
+  outputPath: string,
+): MediaTimelineRenderStep {
+  const timeline = createMediaTimeline(durationSeconds, tracks);
+  const output = cleanPath(outputPath, "Timeline render output");
+  if (timeline.tracks.some((track) => track.kind === "caption" && track.clips.length > 0)) {
+    throw new Error("Caption-track rendering is not supported yet. Export captions as a separate sidecar until subtitle timing is implemented.");
+  }
+  const videoClips = timeline.tracks.flatMap((track) => track.kind === "video" ? track.clips : []);
+  const audioClips = timeline.tracks.flatMap((track) => track.kind === "audio" ? track.clips : []);
+  if (videoClips.length === 0) throw new Error("Add at least one video clip before rendering the timeline.");
+  const args = ["-hide_banner", "-n", "-f", "lavfi", "-t", String(durationSeconds), "-i", "color=c=black:s=1080x1920:r=30"];
+  const inputs: Array<{ kind: "video" | "audio"; clip: MediaTimelineClip; index: number }> = [];
+  for (const track of timeline.tracks) {
+    if (track.kind === "caption") continue;
+    for (const clip of track.clips) {
+      args.push("-ss", String(clip.sourceOffsetSeconds), "-t", String(clip.durationSeconds), "-i", clip.source);
+      inputs.push({ kind: track.kind, clip, index: inputs.length + 1 });
+    }
+  }
+  const filters: string[] = ["[0:v]format=yuv420p[base0]"];
+  let currentVideo = "base0";
+  let videoIndex = 0;
+  for (const input of inputs.filter((item) => item.kind === "video")) {
+    const label = "v" + videoIndex;
+    const next = "base" + (videoIndex + 1);
+    const clip = input.clip;
+    filters.push("[" + input.index + ":v]trim=duration=" + clip.durationSeconds + ",setpts=PTS-STARTPTS+" + clip.startSeconds + "/TB,scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=30[" + label + "]");
+    filters.push("[" + currentVideo + "][" + label + "]overlay=eof_action=pass:shortest=0:enable='between(t," + clip.startSeconds + "," + (clip.startSeconds + clip.durationSeconds) + ")'[" + next + "]");
+    currentVideo = next;
+    videoIndex += 1;
+  }
+  filters.push("[" + currentVideo + "]format=yuv420p[vout]");
+  const audioLabels: string[] = [];
+  let audioIndex = 0;
+  for (const input of inputs.filter((item) => item.kind === "audio")) {
+    const label = "a" + audioIndex;
+    const delay = Math.round(input.clip.startSeconds * 1000);
+    const gain = input.clip.gain ?? 1;
+    filters.push("[" + input.index + ":a]atrim=duration=" + input.clip.durationSeconds + ",asetpts=PTS-STARTPTS,adelay=" + delay + "|" + delay + ",volume=" + gain + "[" + label + "]");
+    audioLabels.push("[" + label + "]");
+    audioIndex += 1;
+  }
+  if (audioLabels.length) filters.push(audioLabels.join("") + "amix=inputs=" + audioLabels.length + ":duration=longest:normalize=0,atrim=duration=" + durationSeconds + "[aout]");
+  args.push("-filter_complex", filters.join(";"), "-map", "[vout]");
+  if (audioLabels.length) args.push("-map", "[aout]", "-c:a", "aac", "-b:a", "192k");
+  else args.push("-an");
+  args.push("-t", String(durationSeconds), "-r", "30", "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart", output);
+  return {
+    id: "render-multitrack-timeline",
+    executable: "ffmpeg",
+    args,
+    purpose: "Render the validated multitrack timeline locally as a vertical 1080x1920 H.264 MP4. Review the command and approve execution separately.",
+    output,
+  };
+}
