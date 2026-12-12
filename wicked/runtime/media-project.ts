@@ -215,6 +215,30 @@ export function splitMediaTimelineClip(
   return createMediaTimeline(durationSeconds, nextTracks).tracks;
 }
 
+/** Slips a clip's source window without changing its timeline position or duration. */
+export function slipMediaTimelineClip(
+  durationSeconds: number,
+  tracks: readonly MediaTimelineTrack[],
+  trackId: string,
+  clipId: string,
+  sourceOffsetDeltaSeconds: number,
+): MediaTimelineTrack[] {
+  const timeline = createMediaTimeline(durationSeconds, tracks);
+  if (!Number.isFinite(sourceOffsetDeltaSeconds)) throw new Error("Source slip offset must be finite.");
+  const targetTrack = timeline.tracks.find((track) => track.id === trackId);
+  if (!targetTrack) throw new Error("Timeline track was not found.");
+  if (!targetTrack.clips.some((clip) => clip.id === clipId)) throw new Error("Timeline clip was not found.");
+  return timeline.tracks.map((track) => track.id !== trackId ? track : {
+    ...track,
+    clips: track.clips.map((clip) => {
+      if (clip.id !== clipId) return clip;
+      const nextOffset = clip.sourceOffsetSeconds + sourceOffsetDeltaSeconds;
+      if (nextOffset < 0) throw new Error("Source offset cannot be negative.");
+      return { ...clip, sourceOffsetSeconds: nextOffset };
+    }),
+  });
+}
+
 /** Removes one clip's timeline interval and shifts later clips on every track left by the same duration. */
 export function rippleDeleteMediaTimelineClip(
   durationSeconds: number,
