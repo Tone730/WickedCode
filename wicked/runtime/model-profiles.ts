@@ -28,7 +28,7 @@ export const MODEL_DISCOVERY_PROFILES: readonly ModelDiscoveryProfile[] = [
     title: "Roblox Studio and Luau engineering",
     tasks: ["Luau typing", "Rojo project layouts", "Studio plugin development", "DataStore", "client/server authority", "NPCs and UI", "profiling"],
     searchQueries: ["Qwen coder Luau Roblox Studio", "Luau code instruction fine tune", "Roblox Studio coding assistant model"],
-    recommendedFamilies: ["Qwen Coder", "DeepSeek Coder", "StarCoder2"],
+    recommendedFamilies: ["qodelabs/qode1 (Luau)", "preferedev/Roblox-Coder (license review)", "Qwen Coder", "DeepSeek Coder", "StarCoder2"],
     distribution: ["official-open-weight", "community-finetune", "hosted-api"],
     hardwareNotes: "No dedicated Luau checkpoint is assumed. Prefer a strong code model plus Luau language-server diagnostics and Studio tests over an unverified niche fine-tune.",
     verification: ["test generated Luau in Studio or Luau CLI", "check client/server trust boundaries", "review remote-event validation", "verify Rojo and project version compatibility"],
@@ -38,7 +38,7 @@ export const MODEL_DISCOVERY_PROFILES: readonly ModelDiscoveryProfile[] = [
     title: "FiveM and Cfx.re resource engineering",
     tasks: ["Lua resource scaffolding", "fxmanifest", "NUI", "ACE permissions", "OneSync", "SQL migrations", "server/client event design"],
     searchQueries: ["Qwen coder Lua FiveM resource development", "FiveM Lua code assistant model", "Lua programming instruct GGUF"],
-    recommendedFamilies: ["Qwen Coder", "DeepSeek Coder", "StarCoder2"],
+    recommendedFamilies: ["Kurror/fivem-qwen-coder", "iBossonline/RegesCore-1.0-9B", "mradermacher/Rooja-GGUF", "Qwen Coder", "DeepSeek Coder"],
     distribution: ["official-open-weight", "community-finetune", "hosted-api"],
     hardwareNotes: "No verified FiveM-exclusive checkpoint is assumed; pair a general coding model with FXServer resource templates, linting, and a private test server.",
     verification: ["fxmanifest and dependency versions", "server-side permission checks", "database migration safety", "private-server tests"],
@@ -109,6 +109,91 @@ export const COMMUNITY_ABLITERATED_MODELS: readonly CommunityAbliteratedModel[] 
     hardwareFit12GBVRAM: "oversized",
     notes: ["The listed Q4 artifact is larger than 12 GB VRAM before KV cache; use a remote endpoint or a higher-memory machine.", "Benchmark claims on the model card are publisher-reported and should be independently reproduced."],
     modelCardUrl: "https://huggingface.co/TobiasLogic/Qwen2.5-Coder-32B-abliterated-GGUF",
+  },
+];
+
+export interface GameModelCandidate {
+  domain: "roblox-luau" | "fivem";
+  repository: string;
+  baseModel: string;
+  license: string;
+  licenseStatus: "declared" | "conflicting" | "other";
+  quantizations: Array<{ name: string; approximateSizeGB?: number }>;
+  hardwareFit12GBVRAM: "reasonable-candidate" | "oversized" | "unverified";
+  notes: string[];
+  modelCardUrl: string;
+}
+
+export const GAME_MODEL_CANDIDATES: readonly GameModelCandidate[] = [
+  {
+    domain: "roblox-luau",
+    repository: "qodelabs/qode1",
+    baseModel: "Qwen/Qwen2.5-Coder-7B-Instruct",
+    license: "Apache-2.0",
+    licenseStatus: "declared",
+    quantizations: [{ name: "Q4_K_M", approximateSizeGB: 4.68 }],
+    hardwareFit12GBVRAM: "reasonable-candidate",
+    notes: ["Roblox/Luau-specialized fine-tune with a published GGUF Q4 artifact.", "The model card reports Luau-focused evaluation; independently run Studio/Luau tests before selecting it as a primary agent model."],
+    modelCardUrl: "https://huggingface.co/qodelabs/qode1",
+  },
+  {
+    domain: "roblox-luau",
+    repository: "preferedev/Roblox_Coder_gguf",
+    baseModel: "Qwen/Qwen3.5-4B",
+    license: "MIT in repository metadata; Apache-2.0 in model-card body",
+    licenseStatus: "conflicting",
+    quantizations: [
+      { name: "Q4_K_M", approximateSizeGB: 2.78 },
+      { name: "Q5_K_M", approximateSizeGB: 3.16 },
+      { name: "Q8_0", approximateSizeGB: 4.61 },
+    ],
+    hardwareFit12GBVRAM: "reasonable-candidate",
+    notes: ["Dedicated Roblox Studio/Luau fine-tune; small GGUF sizes are attractive for 12 GB VRAM.", "Do not redistribute or install into a managed catalog until the publisher resolves the conflicting license statements."],
+    modelCardUrl: "https://huggingface.co/preferedev/Roblox_Coder_gguf",
+  },
+  {
+    domain: "fivem",
+    repository: "Kurror/fivem-qwen-coder",
+    baseModel: "unsloth/qwen2.5-coder-7b-instruct-bnb-4bit",
+    license: "Apache-2.0",
+    licenseStatus: "declared",
+    quantizations: [{ name: "Q4_K_M", approximateSizeGB: 4.68 }],
+    hardwareFit12GBVRAM: "reasonable-candidate",
+    notes: ["FiveM-focused Qwen coder GGUF with a listed Q4_K_M artifact.", "Validate QBCore/ESX and current Cfx.re natives in a private FXServer; model-card tags are not proof of runtime correctness."],
+    modelCardUrl: "https://huggingface.co/Kurror/fivem-qwen-coder",
+  },
+  {
+    domain: "fivem",
+    repository: "iBossonline/RegesCore-1.0-9B-GGUF",
+    baseModel: "Ornith-1.0-9B",
+    license: "MIT (as stated by the model card)",
+    licenseStatus: "declared",
+    quantizations: [{ name: "Q4", approximateSizeGB: 5.4 }],
+    hardwareFit12GBVRAM: "reasonable-candidate",
+    notes: ["Game-server and FiveM/RedM runtime focus, including QBCore, ESX, and database/event-loop patterns.", "Publisher describes authorized security research; keep the same project and command permission controls enabled."],
+    modelCardUrl: "https://huggingface.co/iBossonline/RegesCore-1.0-9B-GGUF",
+  },
+  {
+    domain: "fivem",
+    repository: "mradermacher/Rooja-GGUF",
+    baseModel: "Qwen2.5 Coder family",
+    license: "Apache-2.0",
+    licenseStatus: "declared",
+    quantizations: [],
+    hardwareFit12GBVRAM: "unverified",
+    notes: ["Model card tags FiveM, QBcore, and GTA V; GGUF repository is available.", "Exact quantization and file size must be checked before selecting for the 12 GB GPU."],
+    modelCardUrl: "https://huggingface.co/mradermacher/Rooja-GGUF",
+  },
+  {
+    domain: "roblox-luau",
+    repository: "bostonstrong567/Luau-Qwen3-Coder-30B-A3B",
+    baseModel: "huihui-ai/Huihui-Qwen3-Coder-30B-A3B-Instruct-abliterated",
+    license: "Other / verify upstream and fine-tune terms",
+    licenseStatus: "other",
+    quantizations: [],
+    hardwareFit12GBVRAM: "unverified",
+    notes: ["Model card claims 30B total parameters, 3B active, and Luau-specific training.", "Abliterated base and large total weight count make this a research candidate, not a ready 12 GB local install; verify artifact format, license, and memory requirements."],
+    modelCardUrl: "https://huggingface.co/bostonstrong567/Luau-Qwen3-Coder-30B-A3B",
   },
 ];
 
