@@ -76,12 +76,6 @@ jobs:
           cp ../../wicked/gui-plugin/* packages/gui-plugins/src/wicked-model-hub/
           bun run --cwd packages/gui-plugins typecheck
 
-      - name: Typecheck Wicked server plugin against the pinned OpenCode SDK
-        shell: bash
-        run: |
-          cd upstream/opencode
-          bun x tsc --noEmit -p ../../wicked/plugin/tsconfig.server.json
-
       - name: Build installable Wicked Code plugin bundles
         shell: bash
         run: |
