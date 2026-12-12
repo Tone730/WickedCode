@@ -32,5 +32,6 @@ export const definition = {
     assignments: Store.global(AssignmentsSchema, {}),
     backgroundTheme: Store.global(Schema.Struct({ value: Schema.Union([Schema.Literal("cyberpunk"), Schema.Literal("wicked-fire"), Schema.Literal("wicked-mono")]) }), { value: "cyberpunk" }),
     promptLibrary: Store.global(Schema.Struct({ templates: Schema.Array(Schema.Struct({ id: Schema.String, name: Schema.String, category: Schema.Union([Schema.Literal("image"), Schema.Literal("video"), Schema.Literal("audio"), Schema.Literal("voice"), Schema.Literal("editing"), Schema.Literal("general")]), prompt: Schema.String, tags: Schema.Array(Schema.String), favorite: Schema.Boolean, updatedAt: Schema.Number })) }), { templates: [] }),
+    comfyUiWorkflowLibrary: Store.global(Schema.Struct({ workflows: Schema.Array(Schema.Struct({ id: Schema.String, name: Schema.String, source: Schema.String, updatedAt: Schema.Number })) }), { workflows: [] }),
   },
 };
