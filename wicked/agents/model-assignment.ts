@@ -2,7 +2,7 @@
  * Provider-neutral model routing for Wicked Code's specialized agents.
  * Assignments are configuration only; runtime adapters check availability and capabilities before launch.
  */
-export type AgentRole = "orchestrator" | "planner" | "coder" | "reviewer" | "debugger" | "researcher" | "tester" | "documentation"
+export type AgentRole = "orchestrator" | "planner" | "coder" | "reviewer" | "debugger" | "researcher" | "tester" | "documentation" | "game-developer" | "roblox-luau" | "fivem" | "game-security"
 export type ModelProvider = "ollama" | "lmstudio" | "llamacpp" | "openai" | "anthropic" | "openrouter" | "custom" | (string & {})
 
 export interface ModelReference {
