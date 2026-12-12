@@ -52,6 +52,10 @@ export const OperatorIpc = Ipc.define({
       output: Schema.Array(Schema.String),
     },
     attachFiles: { output: Schema.Array(Attachment) },
+    readMediaPreview: {
+      input: Schema.Struct({ path: Schema.String }),
+      output: Schema.Struct({ dataUrl: Schema.String, mimeType: Schema.String, sizeBytes: Schema.Number }),
+    },
     runCommand: { input: CommandRequest, output: CommandResult },
     listInstalledModels: { output: Schema.Array(InstalledModel) },
     getLlamaServerState: { output: LlamaServerState },
