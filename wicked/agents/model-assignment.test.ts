@@ -1,0 +1,42 @@
+import { describe, expect, test } from "bun:test"
+import {
+  resolveAgentModel,
+  validateAgentAssignments,
+  type AgentModelAssignments,
+} from "./model-assignment"
+
+describe("agent model assignments", () => {
+  const assignments: AgentModelAssignments = {
+    coder: {
+      primary: { provider: "ollama", modelId: "qwen2.5-coder:7b" },
+      fallback: { provider: "openrouter", modelId: "qwen-coder" },
+      temperature: 0.2,
+      maxOutputTokens: 4096,
+    },
+    reviewer: {
+      primary: { provider: "anthropic", modelId: "claude-sonnet" },
+    },
+  }
+
+  test("supports different models per role", () => {
+    expect(resolveAgentModel("coder", assignments, () => true)?.modelId).toBe("qwen2.5-coder:7b")
+    expect(resolveAgentModel("reviewer", assignments, () => true)?.provider).toBe("anthropic")
+  })
+
+  test("uses fallback only when primary is unavailable", () => {
+    const selected = resolveAgentModel("coder", assignments, (model) => model.provider === "openrouter")
+    expect(selected?.modelId).toBe("qwen-coder")
+  })
+
+  test("returns undefined when no configured model is available", () => {
+    expect(resolveAgentModel("tester", assignments, () => true)).toBeUndefined()
+    expect(resolveAgentModel("coder", assignments, () => false)).toBeUndefined()
+  })
+
+  test("validates generation settings and model references", () => {
+    expect(validateAgentAssignments(assignments)).toEqual([])
+    expect(validateAgentAssignments({
+      coder: { primary: { provider: "ollama", modelId: "" }, temperature: 3 },
+    })).toHaveLength(2)
+  })
+})
