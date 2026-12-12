@@ -210,7 +210,7 @@ function ModelHubPage(props: {
             <span>Ollama model name</span>
             <input value={pullModel()} onInput={(event) => setPullModel(event.currentTarget.value)} placeholder="e.g. qwen2.5-coder:7b" />
           </label>
-          <ctx.ui.Button variant="primary" busy={pulling()} disabled={!pullModel().trim() || pulling()} onClick={() => void installOllamaModel()}>Pull with Ollama</ctx.ui.Button>
+          <ctx.ui.Button variant="neutral" busy={pulling()} disabled={!pullModel().trim() || pulling()} onClick={() => void installOllamaModel()}>Pull with Ollama</ctx.ui.Button>
           <ctx.ui.Button variant="neutral" busy={localLoading()} onClick={() => void refreshLocalRuntimes()}>Refresh runtimes</ctx.ui.Button>
         </div>
         <Show when={pullStatus()}><p class="wicked-hub-runtime-status">{pullStatus()}</p></Show>
