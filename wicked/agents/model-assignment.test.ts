@@ -39,6 +39,15 @@ describe("agent model assignments", () => {
     })).toEqual([])
   })
 
+  test("accepts dedicated game specialist model roles", () => {
+    expect(validateAgentAssignments({
+      "roblox-luau": { primary: { provider: "ollama", modelId: "qwen-luau" } },
+      fivem: { primary: { provider: "ollama", modelId: "qwen-lua" } },
+      "game-developer": { primary: { provider: "openrouter", modelId: "game-coder" } },
+      "game-security": { primary: { provider: "ollama", modelId: "security-coder" } },
+    })).toEqual([]);
+  });
+
   test("validates generation settings and model references", () => {
     expect(validateAgentAssignments(assignments)).toEqual([])
     expect(validateAgentAssignments({
