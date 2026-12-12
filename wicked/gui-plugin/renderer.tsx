@@ -71,7 +71,7 @@ function ModelHubPage(props: {
     getAssignments(input: Record<string, never>): Promise<{ assignments: Record<string, Assignment> }>;
     setAssignments(input: { assignments: Record<string, Assignment> }): Promise<{ saved: boolean }>;
     getLocalModels(input: Record<string, never>): Promise<{ runtimes: LocalRuntime[] }>;
-    pullOllama(input: { model: string }): Promise<{ model: string; digest?: string; totalBytes?: number }>;
+    pullOllama(input: { model: string }, options?: { signal?: AbortSignal }): Promise<{ model: string; digest?: string; totalBytes?: number }>;
     events: { on(name: "ollamaProgress", listener: (event: { data: OllamaProgress }) => void): () => void };
   };
   const [models, setModels] = createSignal<ModelOption[]>([]);
@@ -82,6 +82,7 @@ function ModelHubPage(props: {
   const [pullModel, setPullModel] = createSignal("qwen2.5-coder:7b");
   const [pullStatus, setPullStatus] = createSignal("");
   const [error, setError] = createSignal("");
+  let activePull: AbortController | undefined;
   const [filter, setFilter] = createSignal("");
   onMount(() => {
     const unsubscribe = getRouter().events.on("ollamaProgress", (event) => {
@@ -120,19 +121,24 @@ function ModelHubPage(props: {
     const model = pullModel().trim();
     if (!model || pulling()) return;
     setPulling(true);
+    activePull = new AbortController();
     setPullStatus("Starting Ollama pull…");
     setError("");
     try {
-      const result = await getRouter().pullOllama({ model });
+      const result = await getRouter().pullOllama({ model }, { signal: activePull.signal });
       setPullStatus(`Installed ${result.model}`);
       await refreshLocalRuntimes();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Ollama model pull failed.");
-      setPullStatus("Pull failed");
+      const cancelled = cause instanceof Error && (cause.name === "AbortError" || /abort|cancel/i.test(cause.message));
+      setError(cancelled ? "" : cause instanceof Error ? cause.message : "Ollama model pull failed.");
+      setPullStatus(cancelled ? "Pull cancelled" : "Pull failed");
     } finally {
+      activePull = undefined;
       setPulling(false);
     }
   };
+
+  const cancelOllamaPull = () => activePull?.abort();
 
   const formatBytes = (value?: number) => {
     if (value === undefined || !Number.isFinite(value)) return "Size unknown";
@@ -238,6 +244,7 @@ function ModelHubPage(props: {
           </label>
           <ctx.ui.Button variant="neutral" busy={pulling()} disabled={!pullModel().trim() || pulling()} onClick={() => void installOllamaModel()}>Pull with Ollama</ctx.ui.Button>
           <ctx.ui.Button variant="neutral" busy={localLoading()} onClick={() => void refreshLocalRuntimes()}>Refresh runtimes</ctx.ui.Button>
+          <ctx.ui.Button variant="ghost" disabled={!pulling()} onClick={cancelOllamaPull}>Cancel pull</ctx.ui.Button>
         </div>
         <Show when={pullStatus()}><p class="wicked-hub-runtime-status">{pullStatus()}</p></Show>
         <Show when={!localLoading()} fallback={<p>Checking local runtimes…</p>}>
