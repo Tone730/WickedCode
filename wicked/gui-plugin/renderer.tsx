@@ -202,15 +202,16 @@ export function ModelHubPage(props: {
     } finally { setModelSearchBusy(false); }
   };
 
-  const inspectHuggingFaceArtifacts = async (candidate: ModelCandidate) => {
-    if (candidate.gated || artifactBusy()) return;
+  const inspectHuggingFaceArtifacts = async (candidate: ModelCandidate | GameModelCandidate) => {
+    const repository = "id" in candidate ? candidate.id : candidate.repository;
+    if (("gated" in candidate && candidate.gated) || artifactBusy()) return;
     setArtifactBusy(true);
-    setArtifactRepository(candidate.id);
+    setArtifactRepository(repository);
     setArtifactCandidates([]);
     setDownloadStatus("");
     setError("");
     try {
-      const result = await getRouter().listHuggingFaceArtifacts({ repository: candidate.id });
+      const result = await getRouter().listHuggingFaceArtifacts({ repository });
       setArtifactCandidates(result.candidates);
       if (!result.candidates.length) setDownloadStatus("No public GGUF files with verified SHA-256 metadata were found in this repository.");
     } catch (cause) {
@@ -387,7 +388,7 @@ export function ModelHubPage(props: {
                 <span>{candidate.quantizations.length ? candidate.quantizations.map((q) => q.name + (q.approximateSizeGB ? " ~" + q.approximateSizeGB + " GB" : "")).join(" · ") : "Quantization size not verified"}</span>
                 <span>{candidate.notes.join(" ")}</span>
                 <a href={candidate.modelCardUrl} target="_blank" rel="noreferrer">Open model card</a>
-                <ctx.ui.Button variant="neutral" busy={artifactLoading() && artifactRepository() === candidate.repository} disabled={!!artifactLoading()} onClick={() => void inspectHuggingFaceArtifacts(candidate.repository)}>Inspect verified GGUF files</ctx.ui.Button>
+                <ctx.ui.Button variant="neutral" busy={artifactBusy() && artifactRepository() === candidate.repository} disabled={artifactBusy()} onClick={() => void inspectHuggingFaceArtifacts(candidate)}>Inspect verified GGUF files</ctx.ui.Button>
               </div>
             )}
           </For>
