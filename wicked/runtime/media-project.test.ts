@@ -8,8 +8,8 @@ describe("timeline clip snapping", () => {
   ];
   test("snaps to nearby grid, playhead, and clip edges", () => {
     expect(snapMediaTimelineClipStart(30, tracks, "video-1", "v1", 5.08)).toBeCloseTo(5.1);
-    expect(snapMediaTimelineClipStart(30, tracks, "video-1", "v1", 7.9, { playheadSeconds: 8 })).toBe(8);
-    expect(snapMediaTimelineClipStart(30, tracks, "video-1", "v1", 7.85, { thresholdSeconds: 0.2 })).toBe(8);
+    expect(snapMediaTimelineClipStart(30, tracks, "video-1", "v1", 7.9, { gridSeconds: 10, playheadSeconds: 8 })).toBe(8);
+    expect(snapMediaTimelineClipStart(30, tracks, "video-1", "v1", 7.85, { gridSeconds: 10, thresholdSeconds: 0.2 })).toBe(8);
   });
   test("keeps starts in range and rejects invalid snap settings", () => {
     expect(snapMediaTimelineClipStart(10, tracks, "video-1", "v1", 99)).toBe(6);
