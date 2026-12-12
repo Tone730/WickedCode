@@ -25,7 +25,10 @@ function ModelHubPage(props: {
 }) {
   const ctx = props.ctx;
   const saved = ctx.stores.assignments;
-  const router = ctx.client.rpc(AgentRouterRpc);
+  const router = ctx.client.rpc(AgentRouterRpc) as unknown as {
+    getAssignments(input: Record<string, never>): Promise<{ assignments: Record<string, Assignment> }>;
+    setAssignments(input: { assignments: Record<string, Assignment> }): Promise<{ saved: boolean }>;
+  };
   const [models, setModels] = createSignal<ModelOption[]>([]);
   const [loading, setLoading] = createSignal(false);
   const [error, setError] = createSignal("");
@@ -37,7 +40,7 @@ function ModelHubPage(props: {
 
   const syncAssignments = async () => {
     try {
-      const document = await router.getAssignments();
+      const document = await router.getAssignments({});
       saved.set(document.assignments as typeof saved.value);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not load saved agent assignments.");
