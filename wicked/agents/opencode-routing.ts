@@ -44,6 +44,7 @@ export interface OpenCodeAgentRoutingConfig {
 const knownRoles: readonly AgentRole[] = [
   "orchestrator", "planner", "coder", "reviewer",
   "debugger", "researcher", "tester", "documentation",
+  "game-developer", "roblox-luau", "fivem", "game-security",
 ];
 
 function roleForAgent(agent: string, mapping: Record<string, AgentRole>): AgentRole | undefined {
