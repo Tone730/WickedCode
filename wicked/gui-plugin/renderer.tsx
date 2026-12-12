@@ -108,10 +108,10 @@ export function ModelHubPage(props: {
       on(name: "modelDownloadProgress", listener: (event: { data: ModelDownloadProgress }) => void): () => void;
     };
   };
-  const [backgroundTheme, setBackgroundThemeState] = createSignal<"cyberpunk" | "wicked-fire" | "wicked-mono">(backgroundThemeStore.value ?? "cyberpunk");
+  const [backgroundTheme, setBackgroundThemeState] = createSignal<"cyberpunk" | "wicked-fire" | "wicked-mono">(backgroundThemeStore.value.value ?? "cyberpunk");
   const selectBackgroundTheme = (theme: "cyberpunk" | "wicked-fire" | "wicked-mono") => {
     setBackgroundThemeState(theme);
-    backgroundThemeStore.set(theme);
+    backgroundThemeStore.set({ value: theme });
   };
   const [models, setModels] = createSignal<ModelOption[]>([]);
   const [toolStatuses, setToolStatuses] = createSignal<ToolStatus[]>([]);
