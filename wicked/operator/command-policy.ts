@@ -70,7 +70,25 @@ function blocked(reason: string, risk: CommandRisk = "privileged"): CommandDecis
   return { allowed: false, risk, approval: "blocked", reason };
 }
 
-function approved(risk: "write" | "build" | "network", reason: string): CommandDecision {
+const AUTONOMOUS_BUILD_TOOLS = new Set([
+  "tsc", "eslint", "prettier", "biome", "oxlint", "stylelint",
+  "vitest", "ruff", "mypy", "pyright",
+]);
+
+function approved(
+  risk: "write" | "build" | "network",
+  reason: string,
+  request: CommandRequest,
+): CommandDecision {
+  const executable = basename(request.executable);
+  const override = request.toolApprovalOverrides?.[executable];
+  if (override === "per-command") return { allowed: true, risk, approval: "per-command", reason: reason + " A per-tool override requires confirmation." };
+  if (override === "none" && risk === "build" && AUTONOMOUS_BUILD_TOOLS.has(executable)) {
+    return { allowed: true, risk, approval: "none", reason: reason + " Explicit per-tool auto-approval is enabled." };
+  }
+  if (request.autonomy === "autonomous" && risk === "build" && AUTONOMOUS_BUILD_TOOLS.has(executable)) {
+    return { allowed: true, risk, approval: "none", reason: reason + " Autonomous profile auto-approves this reviewed build/check tool." };
+  }
   return { allowed: true, risk, approval: "per-command", reason };
 }
 
@@ -127,7 +145,7 @@ export function evaluateCommand(request: CommandRequest): CommandDecision {
       (subcommand === "tag" && remaining.length > 0) ||
       (subcommand === "remote" && ["add", "remove", "rename", "set-url"].includes(second)) ||
       (subcommand === "stash" && ["push", "pop", "apply"].includes(second));
-    if (mutates) return approved("write", "This Git operation changes repository state and requires approval.");
+    if (mutates) return approved("write", "This Git operation changes repository state and requires approval.", request);
     return { allowed: true, risk: "read", approval: "none", reason: "Read-only Git inspection is within the selected workspace." };
   }
 
