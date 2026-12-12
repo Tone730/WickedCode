@@ -17,6 +17,7 @@ This directory contains Wicked Code-owned runtime planning and model-management 
 - `install-store.ts`: atomic, hashed-filename persistence for install records; IDs never become filesystem paths.
 - `../agents/model-assignment.ts`: per-role primary/fallback model routing for specialized agents.
 - `../agents/capability-routing.ts`: runtime capability checks for tool calling, vision, availability, and minimum context before choosing primary or fallback.
+- `../agents/dispatch-plan.ts`: validates persisted assignments and produces a dispatch preflight plan with generation settings only after a compatible live model is selected.
 
 ## Download safety contract
 
