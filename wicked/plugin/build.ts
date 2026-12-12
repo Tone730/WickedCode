@@ -22,7 +22,7 @@ const gui = await Bun.build({
   entrypoints: [guiEntry],
   outdir,
   naming: "gui-experimental.js",
-  target: "bun",
+  target: "node",
   format: "cjs",
   jsx: { runtime: "automatic", importSource: "solid-js" },
   external: ["@opencode/plugin/gui", "effect", "solid-js", "electron"],
