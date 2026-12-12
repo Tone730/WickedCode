@@ -13,6 +13,10 @@ describe("default OpenCode agent role mapping", () => {
       debugger: "debugger",
       tester: "tester",
       documentation: "documentation",
+      "game-developer": "game-developer",
+      "roblox-luau": "roblox-luau",
+      fivem: "fivem",
+      "game-security": "game-security",
     });
   });
 
