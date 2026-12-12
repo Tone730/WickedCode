@@ -1,6 +1,6 @@
 # Wicked Code agent profiles
 
-These eight project/global agent files complement OpenCode's pinned built-ins:
+These 22 project/global agent files complement OpenCode's pinned built-ins:
 
 | Agent ID | Wicked role | Purpose |
 | --- | --- | --- |
@@ -16,7 +16,21 @@ These eight project/global agent files complement OpenCode's pinned built-ins:
 | `roblox-luau` | roblox-luau | Roblox Studio, Luau, Rojo, networking, and private-place tests |
 | `fivem` | fivem | FiveM resources, NUI, ACE permissions, OneSync, and private-server workflows |
 | `game-security` | game-security | Defensive anti-cheat design, telemetry, and authorized research |
+| `web-development` | coder | Full-stack web apps, APIs, accessibility, and deployment |
+| `frontend-ui` | coder | Design systems, responsive UI, and accessibility |
+| `nui-imgui` | coder | FiveM NUI, Dear ImGui, ImPlot, and ImGuizmo |
+| `gui-development` | coder | Cross-platform desktop and native GUI development |
+| `rust-development` | coder | Cargo, async Rust, native libraries, and performance |
+| `python-development` | coder | Python apps, APIs, automation, and data tooling |
+| `dns-networking` | researcher | DNS records, delegation, DNSSEC, and diagnostics |
+| `osint-research` | researcher | Passive public-source research and evidence reporting |
+| `isp-diagnostics` | researcher | ISP routing, latency, throughput, and outage triage |
+| `image-creation` | coder | Raster/vector editing and generative image pipelines |
+| `video-production` | coder | FFmpeg, editing workflows, captions, and export |
+| `ascii-art` | coder | ASCII/ANSI art, terminal banners, and text UIs |
+| `web-tools` | tester | Playwright, Storybook, Lighthouse, and API testing |
+| `media-pipeline` | coder | Blender, FFmpeg, and batch creative workflows |
 
-The profile IDs are declared explicitly in Markdown frontmatter. OpenCode discovers them from the global or project `agents/` directory. The eight shipped profiles are staged under `agents/wicked-code/` to avoid overwriting similarly named user-owned files elsewhere. Their explicit `name` frontmatter preserves the stable IDs in the router map.
+The profile IDs are declared explicitly in Markdown frontmatter. OpenCode discovers them from the global or project `agents/` directory. The 22 shipped profiles are staged under `agents/wicked-code/` to avoid overwriting similarly named user-owned files elsewhere. Their explicit `name` frontmatter preserves the stable IDs in the router map.
 
 The server plugin defaults to these exact IDs for the pinned OpenCode revision. An explicit `agentRoles` option can override or extend the defaults. If OpenCode changes its built-in IDs in a future upstream update, update the mapping and its tests alongside the pin.
