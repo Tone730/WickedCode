@@ -33,6 +33,14 @@ Wicked Code is a local-first AI development workspace built on the OpenCode ecos
 
 The application must detect available hardware and recommend settings rather than assuming every model fits in VRAM. Context size, batch size, KV-cache precision, and GPU offload should be tunable, with safe conservative defaults.
 
+## Current Wicked Code-owned implementation
+
+- `wicked/runtime/profile.ts` — hardware-aware local inference planning using confirmed runtime backend probes.
+- `wicked/runtime/profile.test.ts` — tests for NVIDIA CUDA, AMD Vulkan, CPU fallback, and low-memory defaults.
+- `wicked/runtime/README.md` — runtime planner assumptions and next integration steps.
+
+These files are a product overlay beside the pinned upstream submodule; they are not yet wired into the OpenCode app build.
+
 ## Repository layout (target)
 
 - `packages/` — shared application and agent packages
