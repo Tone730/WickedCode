@@ -231,11 +231,21 @@ export function ModelHubPage(props: {
   const [mediaTimelineMessage, setMediaTimelineMessage] = createSignal("");
   const [mediaPlayhead, setMediaPlayhead] = createSignal(0);
   const [mediaPreviewPlaying, setMediaPreviewPlaying] = createSignal(false);
+  const [mediaLocalPreview, setMediaLocalPreview] = createSignal<Record<string, { dataUrl: string; mimeType: string; sizeBytes: number }>>({});
+  const loadLocalMediaPreview = async (clip: { clipId: string; source: string }) => {
+    try {
+      const result = await operator.readMediaPreview({ path: clip.source }, { signal: ctx.signal });
+      setMediaLocalPreview((current) => ({ ...current, [clip.clipId]: result }));
+      setMediaTimelineMessage("Local preview loaded (" + Math.round(result.sizeBytes / 1024) + " KiB).");
+    } catch (cause) {
+      setMediaTimelineMessage(cause instanceof Error ? cause.message : "Could not load local media preview.");
+    }
+  };
   const previewVideoElements: Record<string, HTMLVideoElement> = {};
   const previewAudioElements: Record<string, HTMLAudioElement> = {};
   const mediaPlayheadPreview = createMemo(() => {
     try { return getMediaTimelinePreviewAtTime(Number(mediaDuration()), mediaTracks(), Math.min(Number(mediaDuration()), Math.max(0, mediaPlayhead()))); }
-    catch { return { timeSeconds: 0, video: [], audio: [] }; }
+    catch { return { timeSeconds: 0, video: [], audio: [], local: [] }; }
   });
   const seekMediaPreview = (value: string) => {
     const time = Number(value);
@@ -1326,10 +1336,19 @@ export function ModelHubPage(props: {
               <div class="wicked-media-preview-panel">
                 <div class="wicked-media-output-heading"><strong>Timeline preview monitor</strong><span>{mediaPlayhead().toFixed(1)}s / {mediaDuration()}s</span></div>
                 <label>Playhead <input aria-label="Timeline preview position" type="range" min="0" max={mediaDuration()} step="0.1" value={Math.min(Number(mediaDuration()), mediaPlayhead())} onInput={(event) => seekMediaPreview(event.currentTarget.value)} /></label>
-                <div class="wicked-media-options"><button type="button" onClick={playMediaPreview} disabled={mediaPlayheadPreview().video.length + mediaPlayheadPreview().audio.length === 0}>Play active clips together</button><button type="button" onClick={pauseMediaPreview}>Pause all</button><button type="button" onClick={() => seekMediaPreview("0")}>Return to start</button></div>
-                <Show when={mediaPlayheadPreview().video.length === 0 && mediaPlayheadPreview().audio.length === 0}><p class="wicked-media-notice">No browser-previewable clips at this position. Use absolute HTTP(S) media URLs; local filesystem paths are intentionally not exposed to the browser preview.</p></Show>
+                <div class="wicked-media-options"><button type="button" onClick={playMediaPreview} disabled={mediaPlayheadPreview().video.length + mediaPlayheadPreview().audio.length + mediaPlayheadPreview().local.filter((clip) => !!mediaLocalPreview()[clip.clipId]).length === 0}>Play active clips together</button><button type="button" onClick={pauseMediaPreview}>Pause all</button><button type="button" onClick={() => seekMediaPreview("0")}>Return to start</button></div>
+                <Show when={mediaPlayheadPreview().video.length === 0 && mediaPlayheadPreview().audio.length === 0 && mediaPlayheadPreview().local.length === 0}><p class="wicked-media-notice">No browser-previewable clips at this position. Use absolute HTTP(S) media URLs; local filesystem paths are intentionally not exposed to the browser preview.</p></Show>
                 <For each={mediaPlayheadPreview().video}>{(clip) => <div class="wicked-media-preview-item"><strong>{clip.trackId} · {clip.clipId}</strong><video ref={(element) => { previewVideoElements[clip.clipId] = element; }} src={clip.source} controls preload="metadata" onLoadedMetadata={(event) => preparePreviewElement(event.currentTarget, clip)} onTimeUpdate={(event) => updatePreviewPlayhead(clip, event.currentTarget.currentTime, "video")} /></div>}</For>
                 <For each={mediaPlayheadPreview().audio}>{(clip) => <div class="wicked-media-preview-item"><strong>{clip.trackId} · {clip.clipId}</strong><audio ref={(element) => { previewAudioElements[clip.clipId] = element; }} src={clip.source} controls preload="metadata" onLoadedMetadata={(event) => preparePreviewElement(event.currentTarget, clip)} onTimeUpdate={(event) => updatePreviewPlayhead(clip, event.currentTarget.currentTime, "audio")} /></div>}</For>
+                <For each={mediaPlayheadPreview().local}>{(clip) => <div class="wicked-media-preview-item">
+                  <strong>{clip.trackId} · {clip.clipId} · Local file</strong>
+                  <Show when={mediaLocalPreview()[clip.clipId]} fallback={<button type="button" onClick={() => void loadLocalMediaPreview(clip)}>Load local preview</button>}>
+                    <Show when={mediaLocalPreview()[clip.clipId]?.mimeType.startsWith("video/")} fallback={<audio ref={(element) => { if (element) previewAudioElements[clip.clipId] = element; }} src={mediaLocalPreview()[clip.clipId]?.dataUrl} controls preload="metadata" onLoadedMetadata={(event) => preparePreviewElement(event.currentTarget, clip)} onTimeUpdate={(event) => updatePreviewPlayhead(clip, event.currentTarget.currentTime, "audio")} />}>
+                      <video ref={(element) => { if (element) previewVideoElements[clip.clipId] = element; }} src={mediaLocalPreview()[clip.clipId]?.dataUrl} controls preload="metadata" onLoadedMetadata={(event) => preparePreviewElement(event.currentTarget, clip)} onTimeUpdate={(event) => updatePreviewPlayhead(clip, event.currentTarget.currentTime, "video")} />
+                    </Show>
+                    <p class="wicked-media-notice">{Math.round((mediaLocalPreview()[clip.clipId]?.sizeBytes ?? 0) / 1024)} KiB · workspace-scoped local preview</p>
+                  </Show>
+                </div>}</For>
                 <p class="wicked-media-notice">Preview only: active video and audio clips are positioned to the same timeline playhead and can be started or paused together. Local paths require a future approved media-serving bridge. This does not render or publish.</p>
               </div>
               <For each={mediaTracks()}>{(track) => <div class="wicked-media-track">
