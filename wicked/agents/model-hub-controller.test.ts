@@ -61,7 +61,7 @@ describe("Model Hub controller", () => {
     const controller = createModelHubController(directory, available);
     await controller.assign("coder", { primary: { provider: "ollama", modelId: "valid" } });
     await expect(controller.assign("coder", {
-      primary: { provider: "not-a-provider", modelId: "invalid" },
+      primary: { provider: "bad provider", modelId: "invalid" },
     } as never)).rejects.toThrow("Invalid agent assignment");
     expect((await controller.read()).assignments.coder?.primary.modelId).toBe("valid");
   }));
