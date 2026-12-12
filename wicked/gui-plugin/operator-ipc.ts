@@ -26,6 +26,18 @@ const Attachment = Schema.Struct({
   warnings: Schema.Array(Schema.String),
 });
 
+const InstalledModel = Schema.Struct({
+  id: Schema.String,
+  path: Schema.String,
+  sizeBytes: Schema.Number,
+});
+const LlamaServerState = Schema.Struct({
+  running: Schema.Boolean,
+  port: Schema.Number,
+  modelId: Schema.String,
+  executable: Schema.String,
+  log: Schema.String,
+});
 export const OperatorIpc = Ipc.define({
   id: "wicked.agent-router.operator",
   state: Schema.Struct({
@@ -40,5 +52,12 @@ export const OperatorIpc = Ipc.define({
     },
     attachFiles: { output: Schema.Array(Attachment) },
     runCommand: { input: CommandRequest, output: CommandResult },
+    listInstalledModels: { output: Schema.Array(InstalledModel) },
+    getLlamaServerState: { output: LlamaServerState },
+    startLlamaServer: {
+      input: Schema.Struct({ modelId: Schema.String, port: Schema.Number, contextSize: Schema.Number, gpuLayers: Schema.Number }),
+      output: LlamaServerState,
+    },
+    stopLlamaServer: { output: LlamaServerState },
   },
 });
