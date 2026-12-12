@@ -75,7 +75,7 @@ export function validateDownloadDescriptor(input: ModelDownloadDescriptor): stri
     if (parsed.protocol !== "https:") errors.push("Downloads must use HTTPS.")
     if (parsed.username || parsed.password) errors.push("Credentials are not allowed in download URLs.")
     if (parsed.port && parsed.port !== "443") errors.push("Non-standard download ports are not allowed.")
-    const hosts = allowedHosts.map((host) => host.toLowerCase())
+    const hosts = allowedHosts.filter((host): host is string => typeof host === "string").map((host) => host.toLowerCase())
     if (!hosts.includes(parsed.hostname.toLowerCase())) errors.push("Download host is not in the trusted host list.")
     if (!TRUSTED_MODEL_DOWNLOAD_HOSTS.has(parsed.hostname.toLowerCase())) errors.push("Download host is not in Wicked Code's trusted model-source registry.")
     if (["localhost", "127.0.0.1", "::1"].includes(parsed.hostname.toLowerCase())) {
