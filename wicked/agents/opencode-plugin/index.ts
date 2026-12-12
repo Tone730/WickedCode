@@ -20,6 +20,7 @@ function definePlugin<T extends OpenCodePlugin.Plugin>(plugin: T): T {
 }
 import { evaluateCommand, type CommandRequest } from "../../operator/command-policy";
 import { searchHuggingFaceModels as searchHuggingFaceModelCatalog } from "../../runtime/model-discovery";
+import { GAME_MODEL_CANDIDATES } from "../../runtime/model-profiles";
 
 const STORAGE_KEY = "agent-model-assignments";
 const ROBLOX_MCP_STORAGE_KEY = "roblox-studio-mcp-enabled";
@@ -160,6 +161,7 @@ export default definePlugin({
           })),
         };
       },
+      getGameModelCandidates: async () => ({ candidates: GAME_MODEL_CANDIDATES }),
       searchHuggingFaceModels: async (input: unknown, context) => {
         const value = input as { query: string; limit?: number };
         return { candidates: await searchHuggingFaceModelCatalog(value.query, { limit: value.limit, signal: context.signal }) };
