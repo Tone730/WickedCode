@@ -130,3 +130,74 @@ export function cloneComfyUiWorkflow(workflow: unknown): Record<string, unknown>
   if (serialized.length > MAX_WORKFLOW_CHARS) throw new Error("Workflow exceeds the 5 MB character limit.");
   return JSON.parse(serialized) as Record<string, unknown>;
 }
+
+export type ComfyUiWorkflowEditableInput = {
+  nodeId: string;
+  classType: string;
+  inputName: "text" | "width" | "height" | "steps" | "seed" | "cfg" | "denoise" | "batch_size";
+  kind: "text" | "integer" | "number";
+  value: string | number;
+};
+
+const EDITABLE_INPUT_RULES = {
+  text: { kind: "text", maxLength: 10_000 },
+  width: { kind: "integer", min: 64, max: 8192 },
+  height: { kind: "integer", min: 64, max: 8192 },
+  steps: { kind: "integer", min: 1, max: 150 },
+  seed: { kind: "integer", min: 0, max: Number.MAX_SAFE_INTEGER },
+  cfg: { kind: "number", min: 0, max: 30 },
+  denoise: { kind: "number", min: 0, max: 1 },
+  batch_size: { kind: "integer", min: 1, max: 64 },
+} as const;
+
+function isEditableValue(inputName: keyof typeof EDITABLE_INPUT_RULES, value: unknown): value is string | number {
+  const rule = EDITABLE_INPUT_RULES[inputName];
+  if (rule.kind === "text") return typeof value === "string" && value.length <= rule.maxLength;
+  if (typeof value !== "number" || !Number.isFinite(value) || value < rule.min || value > rule.max) return false;
+  return rule.kind !== "integer" || Number.isInteger(value);
+}
+
+/** Lists only existing, primitive prompt and generation settings from a conservative allowlist. */
+export function listComfyUiWorkflowEditableInputs(workflow: unknown): ComfyUiWorkflowEditableInput[] {
+  if (!isRecord(workflow)) return [];
+  const fields: ComfyUiWorkflowEditableInput[] = [];
+  for (const [nodeId, rawNode] of Object.entries(workflow)) {
+    if (!isRecord(rawNode) || !isRecord(rawNode.inputs) || typeof rawNode.class_type !== "string") continue;
+    for (const [inputName, value] of Object.entries(rawNode.inputs)) {
+      if (!Object.prototype.hasOwnProperty.call(EDITABLE_INPUT_RULES, inputName)) continue;
+      const key = inputName as keyof typeof EDITABLE_INPUT_RULES;
+      if (!isEditableValue(key, value)) continue;
+      fields.push({
+        nodeId,
+        classType: rawNode.class_type,
+        inputName: key,
+        kind: EDITABLE_INPUT_RULES[key].kind,
+        value,
+      });
+    }
+  }
+  return fields.slice(0, 500);
+}
+
+/** Updates one existing allowlisted scalar input on a detached copy; links and unknown fields cannot be edited. */
+export function updateComfyUiWorkflowInput(
+  workflow: unknown,
+  nodeId: string,
+  inputName: string,
+  value: unknown,
+): Record<string, unknown> {
+  const copy = cloneComfyUiWorkflow(workflow);
+  if (!Object.prototype.hasOwnProperty.call(EDITABLE_INPUT_RULES, inputName)) {
+    throw new Error("This workflow input is not editable in the safe editor.");
+  }
+  const node = copy[nodeId];
+  if (!isRecord(node) || !isRecord(node.inputs) || !Object.prototype.hasOwnProperty.call(node.inputs, inputName)) {
+    throw new Error("The selected workflow node or input does not exist.");
+  }
+  const key = inputName as keyof typeof EDITABLE_INPUT_RULES;
+  if (!isEditableValue(key, value)) {
+    throw new Error("The edited workflow value is outside the supported type or range.");
+  }
+  node.inputs[inputName] = value;
+  return copy;
+}
