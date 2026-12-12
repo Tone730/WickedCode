@@ -13,9 +13,11 @@ Wicked Operator is the supervised desktop/terminal control layer for Wicked Code
 Wicked Model Hub exposes two persistent Operator modes:
 
 - **Guarded** (default): only reviewed executables are accepted.
-- **Flexible**: unlisted, non-shell developer executables can be attempted, but every such command still requires OpenCode's native per-command approval. This is intended to reduce false refusals for custom compilers, SDK tools, build utilities, and project-specific CLIs.
+- **Developer mode** (stored as `flexible` for compatibility): unlisted, non-shell developer executables can be attempted rather than rejected by the allowlist. Every such command still requires OpenCode's native per-command approval. This reduces false refusals for custom compilers, SDK tools, build utilities, and project-specific CLIs.
 
-Flexible mode is not a global security-off switch. Shell wrappers, inline command execution, credential arguments, privileged system-control tools, and destructive operations remain hard-blocked. Workspace containment remains enabled unless a user explicitly requests the existing per-invocation unrestricted workspace scope; that scope still does not bypass command-risk checks or native approvals. OpenCode's own permission settings remain authoritative. The setting is stored in plugin storage and defaults back to guarded if unset.
+Developer mode is a user-controlled reduction in Operator friction, not a global safety-off switch. It governs command eligibility only; it does not alter model/provider content policies or guarantee that a model will comply with every request. Shell wrappers, inline command execution, credential arguments, privileged system-control tools, and destructive operations remain hard-blocked. Workspace containment remains enabled unless a user explicitly requests the existing per-invocation unrestricted workspace scope; that scope still does not bypass command-risk checks or native approvals. OpenCode's own permission settings remain authoritative. The setting is stored in plugin storage and defaults back to guarded if unset.
+
+Users can switch back to Guarded at any time. The UI describes which restrictions remain active so that enabling Developer mode is an informed choice rather than a misleading promise to disable all protections.
 
 ## Expanded developer command support
 
