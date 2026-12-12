@@ -1,5 +1,5 @@
 import { accessSync, constants } from "node:fs";
-import { join } from "node:path";
+import { join, win32 } from "node:path";
 import { DEVELOPER_TOOL_CATALOG, type DeveloperTool } from "./tool-catalog";
 
 export type ToolDetectionStatus = "available" | "missing" | "manual";
@@ -33,6 +33,7 @@ export function detectDeveloperTools(options: ToolDetectionOptions = {}): ToolDe
   });
   const mode = platform === "win32" ? constants.F_OK : constants.X_OK;
   const directories = pathValue.split(platform === "win32" ? ";" : ":").filter(Boolean);
+  const joinPath = platform === "win32" ? win32.join : join;
 
   function resolveCommand(command: string): string | undefined {
     const candidates = platform === "win32" && !/\.[a-z0-9]+$/i.test(command)
@@ -40,7 +41,7 @@ export function detectDeveloperTools(options: ToolDetectionOptions = {}): ToolDe
       : [command];
     for (const directory of directories) {
       for (const candidate of candidates) {
-        const fullPath = join(directory, candidate);
+        const fullPath = joinPath(directory, candidate);
         if (canAccess(fullPath, mode)) return candidate;
       }
     }
