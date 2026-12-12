@@ -193,8 +193,11 @@ const HuggingFaceArtifactDownload = {
   properties: {
     repository: { type: "string", minLength: 3, maxLength: 192 },
     filename: { type: "string", minLength: 1, maxLength: 512 },
+    revision: { type: "string", pattern: "^[a-f0-9]{40}$" },
+    sha256: { type: "string", pattern: "^[a-f0-9]{64}$" },
+    sizeBytes: { type: "integer", minimum: 1 },
   },
-  required: ["repository", "filename"],
+  required: ["repository", "filename", "revision", "sha256", "sizeBytes"],
 } as const;
 
 const HuggingFaceArtifactDownloadResult = {
