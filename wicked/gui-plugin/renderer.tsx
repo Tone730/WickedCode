@@ -141,6 +141,8 @@ export function ModelHubPage(props: {
     });
     void refresh();
     void refreshLocalRuntimes();
+    void refreshInstalledModels();
+    void refreshLlamaServerState();
     void syncAssignments();
     void syncEditorMcp();
   });
