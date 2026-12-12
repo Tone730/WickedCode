@@ -75,6 +75,44 @@ describe("OpenCode routing adapter", () => {
     expect(result.routed).toBe(false);
   });
 
+
+  test("routes all game specialist roles and applies their generation overrides", () => {
+    const specialistRoles = ["game-developer", "roblox-luau", "fivem", "game-security"] as const;
+    const specialistConfig: OpenCodeAgentRoutingConfig = {
+      agentRoles: Object.fromEntries(specialistRoles.map((role) => [role, role])),
+      assignments: Object.fromEntries(specialistRoles.map((role) => [role, {
+        primary: { provider: "ollama", modelId: role },
+        temperature: 0.2,
+        maxOutputTokens: 2048,
+      }])),
+    };
+    const specialistModels: OpenCodeModelRecord[] = specialistRoles.map((role) => ({
+      providerID: "ollama",
+      id: role,
+      capabilities: { tools: true },
+      limit: { context: 8192 },
+    }));
+
+    for (const role of specialistRoles) {
+      const result = resolveOpenCodeAgentRoute({
+        agent: role,
+        current: { providerID: "ollama", id: "default" },
+        config: specialistConfig,
+        models: specialistModels,
+      });
+      expect(result).toMatchObject({
+        routed: true,
+        role,
+        model: { providerID: "ollama", id: role },
+        selectedFrom: "primary",
+      });
+      expect(openCodeGenerationOptions(role, specialistConfig)).toEqual({
+        temperature: 0.2,
+        maxTokens: 2048,
+      });
+    }
+  });
+
   test("applies only configured generation overrides", () => {
     expect(openCodeGenerationOptions("build", config)).toEqual({
       temperature: 0.15,
