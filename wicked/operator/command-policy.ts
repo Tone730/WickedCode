@@ -108,7 +108,7 @@ export function evaluateCommand(request: CommandRequest): CommandDecision {
 
   if (PACKAGE_MANAGERS.has(executable)) {
     const subcommand = request.args[0]?.toLowerCase() ?? "";
-    if (["exec", "x", "dlx", "create", "link", "publish", "login", "logout", "config"].includes(subcommand)) {
+    if (["exec", "x", "dlx", "create", "link", "publish", "login", "logout", "config", "-e", "--eval", "-c", "--command"].includes(subcommand)) {
       return blocked("Package-manager command can execute unreviewed code or alter global credentials/configuration.");
     }
     if (SAFE_INSPECT_ARGS.has(subcommand)) return { allowed: true, risk: "read", approval: "none", reason: "Version/help inspection is read-only." };
