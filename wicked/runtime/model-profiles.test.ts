@@ -1,11 +1,18 @@
 import { describe, expect, test } from "bun:test";
-import { MODEL_DISCOVERY_PROFILES, validateModelCandidateEvidence } from "./model-profiles";
+import { COMMUNITY_ABLITERATED_MODELS, MODEL_DISCOVERY_PROFILES, validateModelCandidateEvidence } from "./model-profiles";
 
 describe("specialized model discovery profiles", () => {
   test("includes Roblox, FiveM, game engines, security, and community-modified model discovery", () => {
     for (const id of ["roblox-luau", "fivem", "unity-unreal", "game-security", "abliterated-discovery"]) {
       expect(MODEL_DISCOVERY_PROFILES.find((profile) => profile.id === id)).toBeDefined();
     }
+  });
+
+  test("surfaces a 7B community abliterated coder candidate that can fit the target VRAM budget", () => {
+    const candidate = COMMUNITY_ABLITERATED_MODELS.find((model) => model.hardwareFit12GBVRAM === "reasonable-candidate");
+    expect(candidate?.repository).toContain("Qwen2.5-Coder-7B");
+    expect(candidate?.quantizations.find((quant) => quant.name === "Q4_K_M")?.approximateSizeGB).toBeLessThan(5);
+    expect(COMMUNITY_ABLITERATED_MODELS.find((model) => model.repository.includes("32B"))?.hardwareFit12GBVRAM).toBe("oversized");
   });
 
   test("does not accept unverified or unpinned model candidates", () => {
