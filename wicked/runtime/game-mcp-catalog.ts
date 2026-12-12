@@ -37,14 +37,23 @@ export const GAME_MCP_CATALOG: readonly GameMcpIntegration[] = [
   },
   {
     id: "unity-editor",
-    name: "Unity Editor MCP",
+    name: "Unity CLI MCP",
     publisher: "official",
     transport: "stdio",
-    platforms: ["Windows", "macOS", "Linux"],
-    capabilities: ["scene hierarchy and GameObject inspection", "C# script editing", "console diagnostics", "editor actions and build context"],
-    setup: ["Use Unity 6 or later and install the official AI Assistant package.", "Start the Unity MCP bridge from Project Settings > AI > Unity MCP.", "Review and accept the pending client connection inside Unity.", "Configure the relay executable path for the current operating system."],
-    security: ["The Unity AI/MCP integration is beta and may require Unity Cloud and an eligible trial/subscription.", "Unity shows a pending connection approval; accept only the local Wicked Code client you intend to use."],
+    platforms: ["windows", "macos", "linux"],
+    capabilities: ["editor state", "scene and asset inspection", "editor commands", "builds", "tests"],
     autoConfigure: false,
+    setup: [
+      "Install the official Unity CLI and authenticate as required by Unity.",
+      "Run `unity pipeline install` to install the Unity Pipeline package.",
+      "Use the Unity CLI's `unity mcp` mode as a local stdio server; follow Unity's current CLI reference for project-path options and client configuration.",
+      "Use Unity 6.0 LTS or later when driving a running Editor through the Pipeline package.",
+    ],
+    security: [
+      "The CLI MCP server is local and accepts connections on localhost only.",
+      "Unity has deprecated the MCP server bundled in the in-Editor AI Assistant package; use the Unity CLI replacement.",
+      "Review editor commands and build/test operations before approval.",
+    ],
   },
   {
     id: "fivem-private-server",
