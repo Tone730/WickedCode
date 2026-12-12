@@ -13,6 +13,10 @@ export interface CommandRequest {
   purpose: string;
   /** Flexible mode permits unlisted developer tools only with host approval. */
   policyMode?: "guarded" | "flexible";
+  /** Optional Ollie-inspired autonomy profile; hard blocks are never overridden. */
+  autonomy?: WickedAutonomyLevel;
+  /** Exact executable-name overrides; only eligible low-risk tools may be auto-approved. */
+  toolApprovalOverrides?: Readonly<Record<string, ToolApprovalOverride>>;
 }
 
 export interface CommandDecision {
