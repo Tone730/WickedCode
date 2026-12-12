@@ -57,7 +57,8 @@ function capabilityState(capabilities: string[], names: string[]): "yes" | "no" 
 }
 
 function installedRow(model: DiscoveredLocalModel): ModelHubRow {
-  const tasks: ModelTask[] = model.capabilities.includes("tools") ? ["coding", "instruct"] : ["general"];
+  // Runtime capability metadata does not establish the model's training/task specialization.
+  const tasks: ModelTask[] = [];
   return {
     key: `installed:${model.runtime}:${model.id}`,
     kind: "installed",
