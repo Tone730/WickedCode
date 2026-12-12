@@ -18,8 +18,23 @@ export interface CommandDecision {
   reason: string;
 }
 
-const READ_COMMANDS = new Set(["rg", "grep", "find", "ls", "dir", "cat", "type", "head", "tail", "wc", "file", "stat", "pwd", "where", "which"]);
-const BUILD_COMMANDS = new Set(["bun", "node", "python", "python3", "pytest", "cargo", "go", "dotnet", "npm", "pnpm", "yarn", "cmake", "make", "ninja", "msbuild"]);
+const READ_COMMANDS = new Set([
+  "rg", "grep", "find", "ls", "dir", "cat", "type", "head", "tail", "wc", "file", "stat",
+  "pwd", "where", "which", "figlet", "toilet", "chafa", "viu",
+]);
+const NETWORK_COMMANDS = new Set([
+  "dig", "drill", "host", "nslookup", "whois", "curl", "wget", "ping", "ping.exe",
+  "traceroute", "tracert", "mtr", "iperf3", "speedtest", "subfinder", "amass",
+]);
+const BUILD_COMMANDS = new Set([
+  "bun", "node", "python", "python3", "pytest", "cargo", "rustc", "rustup",
+  "go", "dotnet", "npm", "pnpm", "yarn", "cmake", "make", "ninja", "msbuild",
+  "uv", "ruff", "mypy", "pyright", "black", "isort", "tox", "nox", "poetry", "pdm", "pip",
+  "playwright", "vitest", "vite", "tsc", "eslint", "prettier", "biome", "oxlint",
+  "stylelint", "lighthouse", "storybook", "astro", "next", "wrangler",
+  "ffmpeg", "ffprobe", "magick", "convert", "inkscape", "blender",
+  "gimp", "krita", "kdenlive",
+]);
 const PACKAGE_MANAGERS = new Set(["bun", "npm", "pnpm", "yarn"]);
 const WRITE_COMMANDS = new Set(["mkdir", "touch"]);
 const BLOCKED_FILE_MUTATIONS = new Set(["cp", "copy", "mv", "move", "ren", "rename", "robocopy"]);
@@ -79,6 +94,9 @@ export function evaluateCommand(request: CommandRequest): CommandDecision {
   if (workspaceOnly && pathArguments.some((arg) => absolutePath(arg) && !inside(request.workspaceRoot, arg))) {
     return blocked("Absolute file paths must remain inside the selected workspace.");
   }
+  if (executable === "amass" && request.args.some((arg) => ["-active", "-brute", "-w", "--brute"].includes(arg.toLowerCase()))) {
+    return blocked("Active or brute-force Amass enumeration is disabled; use passive public-source mode only.", "network");
+  }
   if (BLOCKED_FILE_MUTATIONS.has(executable)) {
     return blocked("Direct copy/move/rename commands are disabled until destination-path containment can be verified.", "destructive");
   }
@@ -124,7 +142,8 @@ export function evaluateCommand(request: CommandRequest): CommandDecision {
     return blocked("Direct script interpreters and inline code are disabled; use a reviewed project build or test command.");
   }
 
-  if (BUILD_COMMANDS.has(executable)) return approved("build", "Build, test, install, or package commands require explicit approval.");
+  if (NETWORK_COMMANDS.has(executable)) return approved("network", "DNS, OSINT, ISP, and other network diagnostics require explicit approval and an authorized target.");
+  if (BUILD_COMMANDS.has(executable)) return approved("build", "Build, test, install, media processing, and package commands require explicit approval.");
 
   if (WRITE_COMMANDS.has(executable)) {
     if (request.args.some((arg) => !arg.startsWith("-") && absolutePath(arg))) {
