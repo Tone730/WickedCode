@@ -79,12 +79,18 @@ describe("OpenCode routing adapter", () => {
   test("routes all game specialist roles and applies their generation overrides", () => {
     const specialistRoles = ["game-developer", "roblox-luau", "fivem", "game-security"] as const;
     const specialistConfig: OpenCodeAgentRoutingConfig = {
-      agentRoles: Object.fromEntries(specialistRoles.map((role) => [role, role])),
-      assignments: Object.fromEntries(specialistRoles.map((role) => [role, {
-        primary: { provider: "ollama", modelId: role },
-        temperature: 0.2,
-        maxOutputTokens: 2048,
-      }])),
+      agentRoles: {
+        "game-developer": "game-developer",
+        "roblox-luau": "roblox-luau",
+        fivem: "fivem",
+        "game-security": "game-security",
+      },
+      assignments: {
+        "game-developer": { primary: { provider: "ollama", modelId: "game-developer" }, temperature: 0.2, maxOutputTokens: 2048 },
+        "roblox-luau": { primary: { provider: "ollama", modelId: "roblox-luau" }, temperature: 0.2, maxOutputTokens: 2048 },
+        fivem: { primary: { provider: "ollama", modelId: "fivem" }, temperature: 0.2, maxOutputTokens: 2048 },
+        "game-security": { primary: { provider: "ollama", modelId: "game-security" }, temperature: 0.2, maxOutputTokens: 2048 },
+      },
     };
     const specialistModels: OpenCodeModelRecord[] = specialistRoles.map((role) => ({
       providerID: "ollama",
