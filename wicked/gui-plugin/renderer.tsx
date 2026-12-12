@@ -387,6 +387,7 @@ export function ModelHubPage(props: {
                 <span>{candidate.quantizations.length ? candidate.quantizations.map((q) => q.name + (q.approximateSizeGB ? " ~" + q.approximateSizeGB + " GB" : "")).join(" · ") : "Quantization size not verified"}</span>
                 <span>{candidate.notes.join(" ")}</span>
                 <a href={candidate.modelCardUrl} target="_blank" rel="noreferrer">Open model card</a>
+                <ctx.ui.Button variant="neutral" busy={artifactLoading() && artifactRepository() === candidate.repository} disabled={!!artifactLoading()} onClick={() => void inspectHuggingFaceArtifacts(candidate.repository)}>Inspect verified GGUF files</ctx.ui.Button>
               </div>
             )}
           </For>
