@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, Show, type Component } from "solid-js";
+import { createMemo, createSignal, For, onMount, Show, type Component } from "solid-js";
 import { Command, SettingsPage, type Plugin } from "@opencode/plugin/gui";
 import type definition from "./index";
 import "./model-hub.css";
@@ -47,7 +47,7 @@ function ModelHubPage(props: {
   const [loading, setLoading] = createSignal(false);
   const [error, setError] = createSignal("");
   const [filter, setFilter] = createSignal("");
-  const [selectedServer, setSelectedServer] = createSignal("");
+  const [selectedServer, setSelectedServer] = createSignal("");\n\n  onMount(() => void refresh());
 
   const servers = createMemo(() => ctx.servers.list().map((id) => ctx.servers.get(id)).filter((item) => item));
   const server = createMemo(() => {
@@ -131,7 +131,7 @@ function ModelHubPage(props: {
         <div class="wicked-hub-toolbar">
           <label>
             <span>Server</span>
-            <select value={selectedServer() || server()?.id || ""} onChange={(event) => { setSelectedServer(event.currentTarget.value); }}>
+            <select value={selectedServer() || server()?.id || ""} onChange={(event) => { setSelectedServer(event.currentTarget.value); void refresh(); }}>
               <For each={servers()}>{(item) => <option value={item!.id}>{item!.name}</option>}</For>
             </select>
           </label>
