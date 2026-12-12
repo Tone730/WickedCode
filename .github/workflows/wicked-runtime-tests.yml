@@ -74,6 +74,9 @@ jobs:
           bun install --frozen-lockfile
           mkdir -p packages/gui-plugins/src/wicked-model-hub
           cp ../../wicked/gui-plugin/* packages/gui-plugins/src/wicked-model-hub/
+          mkdir -p packages/gui-plugins/src/runtime packages/gui-plugins/src/operator
+          cp ../../wicked/runtime/file-intake.ts packages/gui-plugins/src/runtime/file-intake.ts
+          cp ../../wicked/operator/command-policy.ts packages/gui-plugins/src/operator/command-policy.ts
           bun run --cwd packages/gui-plugins typecheck
 
       - name: Build installable Wicked Code plugin bundles
