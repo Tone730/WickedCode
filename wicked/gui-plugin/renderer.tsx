@@ -25,6 +25,8 @@ type LocalRuntime = {
 };
 type OllamaProgress = { status: string; progress: number | null; total?: number; completed?: number };
 type ModelCandidate = { id: string; downloads: number; likes: number; pipelineTag?: string; license?: string; tags: string[]; lastModified?: string; modelCardUrl: string; gated: boolean };
+type McpResult = { enabled: boolean; message?: string };
+type UnrealMcpResult = { enabled: boolean; port: number; message?: string };
 
 export const ROLES: readonly { id: Role; agentId: string; title: string; description: string }[] = [
   { id: "orchestrator", agentId: "general", title: "Orchestrator", description: "Coordinates work and delegates tasks." },
@@ -52,6 +54,10 @@ export function ModelHubPage(props: {
     setAssignments(input: { assignments: Record<string, Assignment> }): Promise<{ saved: boolean }>;
     getLocalModels(input: Record<string, never>): Promise<{ runtimes: LocalRuntime[] }>;
     searchHuggingFaceModels(input: { query: string; limit?: number }): Promise<{ candidates: ModelCandidate[] }>;
+    getRobloxStudioMcp(input: Record<string, never>): Promise<McpResult>;
+    setRobloxStudioMcp(input: { enabled: boolean }): Promise<McpResult>;
+    getUnrealMcp(input: Record<string, never>): Promise<UnrealMcpResult>;
+    setUnrealMcp(input: { enabled: boolean; port: number }): Promise<UnrealMcpResult>;
     pullOllama(input: { model: string }, options?: { signal?: AbortSignal }): Promise<{ model: string; digest?: string; totalBytes?: number }>;
     events: { on(name: "ollamaProgress", listener: (event: { data: OllamaProgress }) => void): () => void };
   };
@@ -60,6 +66,11 @@ export function ModelHubPage(props: {
   const [modelSearchQuery, setModelSearchQuery] = createSignal("abliterated coder");
   const [modelCandidates, setModelCandidates] = createSignal<ModelCandidate[]>([]);
   const [modelSearchBusy, setModelSearchBusy] = createSignal(false);
+  const [robloxMcpEnabled, setRobloxMcpEnabled] = createSignal(false);
+  const [unrealMcpEnabled, setUnrealMcpEnabled] = createSignal(false);
+  const [unrealMcpPort, setUnrealMcpPort] = createSignal("8000");
+  const [mcpBusy, setMcpBusy] = createSignal("");
+  const [mcpMessage, setMcpMessage] = createSignal("");
   const [loading, setLoading] = createSignal(false);
   const [localLoading, setLocalLoading] = createSignal(false);
   const [pulling, setPulling] = createSignal(false);
@@ -78,6 +89,7 @@ export function ModelHubPage(props: {
     void refresh();
     void refreshLocalRuntimes();
     void syncAssignments();
+    void syncEditorMcp();
   });
 
   const syncAssignments = async () => {
@@ -86,6 +98,55 @@ export function ModelHubPage(props: {
       saved.set(document.assignments as typeof saved.value);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not load saved agent assignments.");
+    }
+  };
+
+  const syncEditorMcp = async () => {
+    try {
+      const [roblox, unreal] = await Promise.all([
+        getRouter().getRobloxStudioMcp({}),
+        getRouter().getUnrealMcp({}),
+      ]);
+      setRobloxMcpEnabled(roblox.enabled);
+      setUnrealMcpEnabled(unreal.enabled);
+      setUnrealMcpPort(String(unreal.port));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not read game-editor MCP settings.");
+    }
+  };
+
+  const toggleRobloxMcp = async () => {
+    if (mcpBusy()) return;
+    setMcpBusy("roblox");
+    setMcpMessage("");
+    try {
+      const result = await getRouter().setRobloxStudioMcp({ enabled: !robloxMcpEnabled() });
+      setRobloxMcpEnabled(result.enabled);
+      setMcpMessage(result.message ?? "Roblox Studio MCP settings updated.");
+    } catch (cause) {
+      setMcpMessage(cause instanceof Error ? cause.message : "Could not update Roblox Studio MCP.");
+    } finally {
+      setMcpBusy("");
+    }
+  };
+
+  const toggleUnrealMcp = async () => {
+    if (mcpBusy()) return;
+    const port = Number(unrealMcpPort());
+    if (!Number.isInteger(port) || port < 1024 || port > 65535) {
+      setMcpMessage("Use a loopback MCP port between 1024 and 65535.");
+      return;
+    }
+    setMcpBusy("unreal");
+    setMcpMessage("");
+    try {
+      const result = await getRouter().setUnrealMcp({ enabled: !unrealMcpEnabled(), port });
+      setUnrealMcpEnabled(result.enabled);
+      setMcpMessage(result.message ?? "Unreal MCP settings updated.");
+    } catch (cause) {
+      setMcpMessage(cause instanceof Error ? cause.message : "Could not update Unreal MCP.");
+    } finally {
+      setMcpBusy("");
     }
   };
 
@@ -282,6 +343,27 @@ export function ModelHubPage(props: {
             )}
           </For>
         </Show>
+      </ctx.ui.SettingsSection>
+      <ctx.ui.SettingsSection title="Game editor integrations" footer="Roblox Studio MCP uses the editor's official local launcher and still requires enabling the MCP server inside Studio. Unreal MCP is an unauthenticated experimental loopback endpoint; never expose it on a network interface.">
+        <div class="wicked-hub-mcp-row">
+          <div>
+            <strong>Roblox Studio MCP</strong>
+            <p>{robloxMcpEnabled() ? "Launcher registered" : "Not registered"}</p>
+          </div>
+          <ctx.ui.Button variant="neutral" busy={mcpBusy() === "roblox"} disabled={!!mcpBusy()} onClick={() => void toggleRobloxMcp()}>{robloxMcpEnabled() ? "Disable" : "Enable"}</ctx.ui.Button>
+        </div>
+        <div class="wicked-hub-mcp-row">
+          <div>
+            <strong>Unreal / UEFN MCP</strong>
+            <p>{unrealMcpEnabled() ? "Loopback endpoint registered" : "Not registered"}</p>
+          </div>
+          <label class="wicked-hub-mcp-port">
+            <span>Local port</span>
+            <input type="number" min="1024" max="65535" value={unrealMcpPort()} onInput={(event) => setUnrealMcpPort(event.currentTarget.value)} />
+          </label>
+          <ctx.ui.Button variant="neutral" busy={mcpBusy() === "unreal"} disabled={!!mcpBusy()} onClick={() => void toggleUnrealMcp()}>{unrealMcpEnabled() ? "Disable" : "Enable"}</ctx.ui.Button>
+        </div>
+        <Show when={mcpMessage()}><p class="wicked-hub-runtime-status">{mcpMessage()}</p></Show>
       </ctx.ui.SettingsSection>
       <ctx.ui.SettingsSection title="Agent model assignments" footer="Assignments are persisted by the server plugin. OpenCode's current model-resolve hook only switches within the active provider, so cross-provider assignments are saved but will not route yet. Capability support is not inferred, and tool permissions remain unchanged.">
         <For each={ROLES}>
