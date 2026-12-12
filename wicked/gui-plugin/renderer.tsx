@@ -1,9 +1,34 @@
 import { createMemo, createSignal, For, onCleanup, onMount, Show, type Component } from "solid-js";
-import { Command, SettingsPage, Style, type Plugin } from "@opencode/plugin/gui";
-import type definition from "./index";
+import { Schema } from "effect";
+import { Command, SettingsPage, Store, Style, type Plugin } from "@opencode/plugin/gui";
 import { MODEL_HUB_CSS } from "./style";
 import { readProviderModels, type ModelOption } from "./inventory";
 import { AgentRouterRpc } from "./rpc-contract";
+
+const ModelReference = Schema.Struct({
+  provider: Schema.String,
+  modelId: Schema.String,
+  baseUrl: Schema.optional(Schema.String),
+});
+const AssignmentSchema = Schema.Struct({
+  primary: ModelReference,
+  fallback: Schema.optional(ModelReference),
+  temperature: Schema.optional(Schema.Number),
+  maxOutputTokens: Schema.optional(Schema.Number),
+});
+const AssignmentsSchema = Schema.Struct({
+  orchestrator: Schema.optional(AssignmentSchema),
+  planner: Schema.optional(AssignmentSchema),
+  coder: Schema.optional(AssignmentSchema),
+  reviewer: Schema.optional(AssignmentSchema),
+  debugger: Schema.optional(AssignmentSchema),
+  researcher: Schema.optional(AssignmentSchema),
+  tester: Schema.optional(AssignmentSchema),
+  documentation: Schema.optional(AssignmentSchema),
+});
+const definition = {
+  stores: { assignments: Store.global(AssignmentsSchema, {}) },
+};
 
 type Role = "orchestrator" | "planner" | "coder" | "reviewer" | "debugger" | "researcher" | "tester" | "documentation";
 type Assignment = { primary: ModelOption & { baseUrl?: string }; fallback?: ModelOption & { baseUrl?: string }; temperature?: number; maxOutputTokens?: number };
@@ -282,4 +307,4 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
   }));
 };
 
-export default setup;
+export default Plugin.define({ ...definition, setup });
