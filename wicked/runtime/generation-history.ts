@@ -99,3 +99,52 @@ export function createGenerationHistory(initial: readonly GenerationRecord[] = [
     get size(): number { return records.size; },
   };
 }
+
+import type { ComfyUiJob } from "./comfyui-jobs";
+
+/**
+ * Converts a normalized ComfyUI job when it has a known state and at least one supported output.
+ * ComfyUI's history response does not provide a reliable creation timestamp or prompt text here,
+ * so callers supply the observation time and optional prompt explicitly.
+ */
+export function generationRecordFromComfyUiJob(
+  job: ComfyUiJob,
+  observedAt: number,
+  prompt = "ComfyUI generation " + job.promptId,
+): GenerationRecord | undefined {
+  if (!Number.isSafeInteger(observedAt) || observedAt < 0) throw new Error("Observation timestamp is invalid.");
+  const state: GenerationState | undefined =
+    job.state === "pending" ? "queued" :
+    job.state === "running" ? "running" :
+    job.state === "completed" ? "completed" :
+    job.state === "failed" ? "failed" : undefined;
+  if (!state) return undefined;
+  const mediaKinds = job.outputs.map((item) => item.mediaKind);
+  const kind: GenerationKind | undefined =
+    mediaKinds.includes("video") ? "video" :
+    mediaKinds.includes("animated") ? "gif" :
+    mediaKinds.includes("audio") ? "audio" :
+    mediaKinds.includes("image") ? "image" : undefined;
+  if (!kind) return undefined;
+  const artifacts: GenerationArtifact[] = job.outputs
+    .filter((item) => item.mediaKind !== "unknown")
+    .map((item, index) => ({
+      id: job.promptId + "-artifact-" + index,
+      kind: item.mediaKind === "animated" ? "gif" : item.mediaKind,
+      label: item.filename,
+      uri: item.viewPath,
+    }));
+  if (!artifacts.length) return undefined;
+  return normalizeRecord({
+    id: "comfyui-" + job.promptId,
+    kind,
+    state,
+    prompt,
+    createdAt: observedAt,
+    updatedAt: observedAt,
+    provider: "ComfyUI",
+    workflowId: job.promptId,
+    ...(job.statusMessage && state === "failed" ? { error: job.statusMessage } : {}),
+    artifacts,
+  });
+}
