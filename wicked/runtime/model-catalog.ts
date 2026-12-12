@@ -54,7 +54,6 @@ export const LOCAL_MODEL_CATALOG: readonly LocalModelPreset[] = [
     family: "starcoder",
     tasks: ["coding"],
     quantizations: ["Q4_K_M", "Q5_K_M", "Q8_0"],
-    parametersBillions: 7,
     sources: ["ollama", "lm-studio", "llama.cpp"],
     description: "Code-focused completion and generation model family.",
     notes: ["The family includes multiple parameter sizes; the listed parameter count is not universal."],
