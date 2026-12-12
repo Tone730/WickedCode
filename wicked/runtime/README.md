@@ -111,3 +111,6 @@ Timeline editing now supports explicit split positions: enter an absolute timeli
 
 
 The timeline preview monitor resolves active clips at a selected playhead and positions their media elements at the matching source offsets. Browser preview is intentionally limited to absolute HTTP(S) media URLs without embedded credentials; local filesystem paths are not exposed directly to the renderer. Active video and audio elements can be started or paused together. This is an audition monitor, not a frame-accurate compositing engine; transitions and final mix should be verified in the approved local render.
+
+
+The preview monitor now keeps its play state while the playhead advances. As clips become active at later timeline positions, newly mounted browser media elements seek to their source-relative offsets and join playback. This improves clip-boundary continuity for supported remote media, but browser scheduling is not frame-accurate and simultaneous media can drift; use the FFmpeg render for final synchronization.
