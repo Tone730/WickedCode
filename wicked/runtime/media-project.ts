@@ -9,8 +9,8 @@ export type MediaProjectOptions = {
   sourceVideo?: string;
   voiceoverPath?: string;
   musicPath?: string;
-  soundEffectPaths?: string[];
-  visualAssetPaths?: string[];
+  soundEffectPaths?: readonly string[];
+  visualAssetPaths?: readonly string[];
   captionsPath?: string;
   includeVoiceover?: boolean;
   includeCaptions?: boolean;
