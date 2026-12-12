@@ -49,6 +49,8 @@ The application must detect available hardware and recommend settings rather tha
 - `wicked/runtime/discovery.test.ts` — covers both response formats, malformed entries, offline servers, and loopback-only endpoint selection.
 - `wicked/runtime/install-state.ts` — validates trusted HTTPS model descriptors and tracks queued, downloading, verifying, installed, failed, and cancelled states with progress and retry rules.
 - `wicked/runtime/install-state.test.ts` — tests host allowlisting, progress, retries, and complete-artifact verification.
+- `wicked/runtime/download.ts` — streams resolved HTTPS model artifacts into opaque, non-overwriting storage paths and verifies expected size and SHA-256 before publication.
+- `wicked/runtime/download.test.ts` — tests download integrity, cancellation, partial-file cleanup, and overwrite prevention.
 - `wicked/agents/model-assignment.ts` — per-agent primary/fallback model configuration for planner, coder, reviewer, debugger, researcher, tester, and other roles.
 - `wicked/agents/model-assignment.test.ts` — tests role-specific routing, fallback selection, and validation.
 - `.github/workflows/wicked-runtime-tests.yml` — runs the Wicked Code overlay test suite with Bun on relevant pushes and pull requests.
@@ -76,7 +78,8 @@ The exact layout will follow the upstream OpenCode revision selected for the ini
 - [ ] Add hardware detection and AMD/NVIDIA backend selection.
 - [x] Add a source-neutral model-family catalog and hardware-aware memory assessment (not yet wired into the UI or download flow).
 - [x] Add read-only local model discovery for Ollama and LM Studio.
-- [x] Add provider-neutral install state, progress, retry, and trusted-descriptor validation (provider download adapters and persistent storage remain pending).
+- [x] Add provider-neutral install state, progress, retry, and trusted-descriptor validation.
+- [x] Add verified HTTPS artifact downloading with cancellation, integrity checks, and safe file publication (provider catalog resolution and persistent install records remain pending).
 - [x] Add per-agent primary/fallback model assignment configuration (not yet wired into the upstream agent UI/session runtime).
 - [ ] Add approval-aware orchestration and project memory.
 - [ ] Add Windows build, smoke tests, and release workflow.
