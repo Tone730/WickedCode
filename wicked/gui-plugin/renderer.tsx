@@ -775,7 +775,8 @@ export function ModelHubPage(props: {
           </div>
           <Show when={mediaProjectPreview().error}><p class="wicked-media-validation" role="alert">{mediaProjectPreview().error}</p></Show>
           <Show when={mediaProjectPreview().plan}>{(preview) => <>
-            <div class="wicked-media-output-heading"><strong>Production timeline</strong><span>{preview().stages.length} stages · {preview().resolution} · {preview().aspectRatio}</span></div>
+            <div class="wicked-media-output-heading"><strong>Production timeline</strong><span>{preview().stages.length} stages · {preview().resolution} · {preview().aspectRatio} · {preview().frameRate} fps</span></div>
+            <p class="wicked-media-notice">Export profile: {preview().container.toUpperCase()} · {preview().videoCodec.toUpperCase()} video · {preview().audioCodec.toUpperCase()} audio. Review platform-specific limits before export.</p>
             <ol class="wicked-media-timeline"><For each={preview().stages}>{(stage, index) => <li>
               <span class="wicked-media-stage-number">{String(index() + 1).padStart(2, "0")}</span>
               <div><strong>{stage.id.replaceAll("-", " ")}</strong><p>{stage.purpose}</p><span>{stage.service} · approval required</span></div>
