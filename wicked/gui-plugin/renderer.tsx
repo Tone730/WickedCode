@@ -68,7 +68,7 @@ export function ModelHubPage(props: {
     getLocalModels(input: Record<string, never>): Promise<{ runtimes: LocalRuntime[] }>;
     searchHuggingFaceModels(input: { query: string; limit?: number }): Promise<{ candidates: ModelCandidate[] }>;
     listHuggingFaceArtifacts(input: { repository: string }): Promise<{ candidates: HuggingFaceArtifact[] }>;
-    downloadHuggingFaceArtifact(input: { repository: string; filename: string }, options?: { signal?: AbortSignal }): Promise<{ jobId: string; modelId: string; filename: string; bytesReceived: number; sha256: string; path: string }>;
+    downloadHuggingFaceArtifact(input: { repository: string; filename: string; revision: string; sha256: string; sizeBytes: number }, options?: { signal?: AbortSignal }): Promise<{ jobId: string; modelId: string; filename: string; bytesReceived: number; sha256: string; path: string }>;
     getGameModelCandidates(input: Record<string, never>): Promise<{ candidates: GameModelCandidate[] }>;
     getRobloxStudioMcp(input: Record<string, never>): Promise<McpResult>;
     setRobloxStudioMcp(input: { enabled: boolean }): Promise<McpResult>;
@@ -228,7 +228,7 @@ export function ModelHubPage(props: {
     activeModelDownload = new AbortController();
     try {
       const result = await getRouter().downloadHuggingFaceArtifact(
-        { repository: artifact.repository, filename: artifact.filename },
+        { repository: artifact.repository, filename: artifact.filename, revision: artifact.revision, sha256: artifact.sha256, sizeBytes: artifact.sizeBytes },
         { signal: activeModelDownload.signal },
       );
       setDownloadStatus(`Verified and installed ${result.filename} · ${formatBytes(result.bytesReceived)} · SHA-256 ${result.sha256.slice(0, 12)}… · ${result.path}`);
