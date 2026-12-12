@@ -47,6 +47,7 @@ type OperatorPolicyMode = "guarded" | "flexible";
 type ToolSetupPlan = { toolId: string; toolName: string; platform: "win32" | "darwin" | "linux" | "unknown"; status: "supported" | "manual"; summary: string; commands: Array<{ executable: string; args: string[]; purpose: string; phase: "inspect" | "install" }>; approvalRequired: boolean };
 type McpResult = { enabled: boolean; message?: string };
 type UnrealMcpResult = { enabled: boolean; port: number; message?: string };
+type ElevenLabsMcpResult = { enabled: boolean; serverUrl?: string; message?: string };
 
 export const ROLES: readonly { id: Role; agentId: string; title: string; description: string }[] = [
   { id: "orchestrator", agentId: "general", title: "Orchestrator", description: "Coordinates work and delegates tasks." },
@@ -88,6 +89,8 @@ export function ModelHubPage(props: {
     getRobloxStudioMcp(input: Record<string, never>): Promise<McpResult>;
     setRobloxStudioMcp(input: { enabled: boolean }): Promise<McpResult>;
     getUnrealMcp(input: Record<string, never>): Promise<UnrealMcpResult>;
+    getElevenLabsMcp(input: Record<string, never>): Promise<ElevenLabsMcpResult>;
+    setElevenLabsMcp(input: { enabled: boolean }): Promise<ElevenLabsMcpResult>;
     setUnrealMcp(input: { enabled: boolean; port: number }): Promise<UnrealMcpResult>;
     pullOllama(input: { model: string }, options?: { signal?: AbortSignal }): Promise<{ model: string; digest?: string; totalBytes?: number }>;
     events: {
@@ -129,6 +132,7 @@ export function ModelHubPage(props: {
   const [modelSearchBusy, setModelSearchBusy] = createSignal(false);
   const [robloxMcpEnabled, setRobloxMcpEnabled] = createSignal(false);
   const [unrealMcpEnabled, setUnrealMcpEnabled] = createSignal(false);
+  const [elevenLabsMcpEnabled, setElevenLabsMcpEnabled] = createSignal(false);
   const [unrealMcpPort, setUnrealMcpPort] = createSignal("8000");
   const [mcpBusy, setMcpBusy] = createSignal("");
   const [mcpMessage, setMcpMessage] = createSignal("");
@@ -231,6 +235,21 @@ export function ModelHubPage(props: {
       setMcpMessage(result.message ?? "Roblox Studio MCP settings updated.");
     } catch (cause) {
       setMcpMessage(cause instanceof Error ? cause.message : "Could not update Roblox Studio MCP.");
+    } finally {
+      setMcpBusy("");
+    }
+  };
+
+  const toggleElevenLabsMcp = async () => {
+    if (mcpBusy()) return;
+    setMcpBusy("elevenlabs");
+    setMcpMessage("");
+    try {
+      const result = await getRouter().setElevenLabsMcp({ enabled: !elevenLabsMcpEnabled() });
+      setElevenLabsMcpEnabled(result.enabled);
+      setMcpMessage(result.message ?? "ElevenLabs MCP settings updated.");
+    } catch (cause) {
+      setMcpMessage(cause instanceof Error ? cause.message : "Could not update ElevenLabs MCP.");
     } finally {
       setMcpBusy("");
     }
@@ -679,6 +698,18 @@ export function ModelHubPage(props: {
           <Show when={llamaServerState().log}><pre class="wicked-hub-runtime-log">{llamaServerState().log}</pre></Show>
           <p class="wicked-hub-runtime-status">The provider is registered in OpenCode automatically after startup. Tool calling is intentionally disabled until a model-specific tool-call probe passes; use another tool-capable provider for autonomous agent actions in the meantime.</p>
         </div>
+      </ctx.ui.SettingsSection>
+      <ctx.ui.SettingsSection title="AI creative media integrations" footer="ElevenLabs is a hosted service. Enabling it registers the official remote MCP endpoint; complete OAuth in the connection flow. Usage and generation may consume your ElevenLabs plan credits.">
+        <div class="wicked-hub-mcp-row">
+          <div>
+            <strong>ElevenLabs Creative MCP</strong>
+            <p>{elevenLabsMcpEnabled() ? "Connected configuration · OAuth sign-in may be required" : "Not connected"}</p>
+            <p>Voiceovers · Scribe transcription · dubbing · music · sound effects · image/video generation · Studio</p>
+          </div>
+          <ctx.ui.Button variant="neutral" busy={mcpBusy() === "elevenlabs"} disabled={!!mcpBusy()} onClick={() => void toggleElevenLabsMcp()}>{elevenLabsMcpEnabled() ? "Disconnect" : "Connect ElevenLabs"}</ctx.ui.Button>
+        </div>
+        <Show when={mcpMessage()}><p class="wicked-hub-runtime-status">{mcpMessage()}</p></Show>
+        <p class="wicked-hub-runtime-status">Official endpoint: https://api.elevenlabs.io/v1/mcp · Access is scoped to your ElevenLabs workspace and can be revoked there.</p>
       </ctx.ui.SettingsSection>
       <ctx.ui.SettingsSection title="Game editor integrations" footer="Roblox Studio MCP uses the editor's official local launcher and still requires enabling the MCP server inside Studio. Unreal MCP is an unauthenticated experimental loopback endpoint; never expose it on a network interface.">
         <div class="wicked-hub-mcp-row">
