@@ -40,6 +40,12 @@ describe("AI media project planner", () => {
     expect(() => createMediaProjectPlan({ title: "Missing music", platform: "tiktok", outputDirectory: "out", durationSeconds: 20, includeMusic: true })).toThrow("music output path");
   });
 
+  test("requires source media and destinations for optional generation stages", () => {
+    expect(() => createMediaProjectPlan({ title: "No caption source", platform: "tiktok", outputDirectory: "out", durationSeconds: 20, captionsPath: "captions.srt", includeCaptions: true })).toThrow("source video or voiceover");
+    expect(() => createMediaProjectPlan({ title: "No SFX output", platform: "tiktok", outputDirectory: "out", durationSeconds: 20, includeSoundEffects: true })).toThrow("sound-effect output path");
+    expect(() => createMediaProjectPlan({ title: "No visual output", platform: "tiktok", outputDirectory: "out", durationSeconds: 20, includeGeneratedVisuals: true })).toThrow("visual-asset output path");
+  });
+
   test("rejects duplicate paths, invalid duration, and excessive assets", () => {
     expect(() => createMediaProjectPlan({ title: "Collision", platform: "tiktok", outputDirectory: "out", durationSeconds: 20, sourceVideo: "same.mp4", voiceoverPath: "same.mp4" })).toThrow("must be unique");
     expect(() => createMediaProjectPlan({ title: "Too long", platform: "tiktok", outputDirectory: "out", durationSeconds: 181 })).toThrow("between 1 and 180");
