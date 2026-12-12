@@ -826,11 +826,17 @@ export default definePlugin({
     await ctx.session.hook("context", async (event) => {
       // OpenCode supplies the active directory and canonical project root for this plugin scope.
       // Workspace instruction files are re-read for each request so edits take effect immediately.
-      const projectInstructions = await discoverProjectInstructions(
-        ctx.location.project.directory,
-        ctx.location.directory,
-      );
-      if (projectInstructions.text && !event.system.some((part) =>
+      let projectInstructions;
+      try {
+        projectInstructions = await discoverProjectInstructions(
+          ctx.location.project.directory,
+          ctx.location.directory,
+        );
+      } catch (error) {
+        console.warn("[wicked.agent-router] Could not load workspace instructions:", error);
+        projectInstructions = undefined;
+      }
+      if (projectInstructions?.text && !event.system.some((part) =>
         part.type === "text" && part.metadata?.wickedProjectInstructions === true
       )) {
         event.system.push({
