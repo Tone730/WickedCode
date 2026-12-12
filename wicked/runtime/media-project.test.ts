@@ -215,6 +215,6 @@ describe("media timeline clip splitting", () => {
     ], 3);
     expect(preview.video.map((clip) => [clip.clipId, clip.sourceTimeSeconds])).toEqual([["shot", 5]]);
     expect(preview.audio.map((clip) => [clip.clipId, clip.sourceTimeSeconds, clip.gain])).toEqual([["bed", 4, 0.5]]);
-    expect(() => getMediaTimelinePreviewAtTime(12, [], 13)).toThrow("within the timeline");
+    expect(() => getMediaTimelinePreviewAtTime(12, [{ id: "v", kind: "video", clips: [] }], 13)).toThrow("within the timeline");
   });
 });
