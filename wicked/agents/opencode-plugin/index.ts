@@ -88,7 +88,7 @@ export default Plugin.define({
         config: routing,
         models: models as unknown as readonly OpenCodeModelRecord[],
       });
-      if (result.routed && result.model) event.model = result.model;
+      if (result.routed && result.model) event.model = result.model as typeof event.model;
     });
 
     await ctx.session.hook("context", (event) => {
