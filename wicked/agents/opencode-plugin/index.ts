@@ -29,6 +29,7 @@ import { evaluateCommand, type CommandRequest } from "../../operator/command-pol
 import { searchHuggingFaceModels as searchHuggingFaceModelCatalog } from "../../runtime/model-discovery";
 import { GAME_MODEL_CANDIDATES } from "../../runtime/model-profiles";
 import { detectDeveloperTools } from "../../runtime/tool-detection";
+import { createDeveloperToolSetupPlan } from "../../runtime/tool-setup-plan";
 
 const STORAGE_KEY = "agent-model-assignments";
 const ROBLOX_MCP_STORAGE_KEY = "roblox-studio-mcp-enabled";
@@ -169,6 +170,7 @@ export default definePlugin({
     const registration = await ctx.rpc.register(AgentRouterRpc, {
       getAssignments: async () => ({ assignments: assignmentState.read() }),
       detectDeveloperTools: async () => ({ tools: detectDeveloperTools() }),
+      getDeveloperToolSetupPlan: async (input) => createDeveloperToolSetupPlan(input.toolId),
       setAssignments: async (input: unknown) => {
         await assignmentState.replace((input as { assignments: unknown }).assignments);
         return { saved: true };
