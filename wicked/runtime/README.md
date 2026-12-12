@@ -62,5 +62,5 @@ The 12 GB VRAM / 16 GB RAM target receives conservative starter limits. These ar
 7. Design a provider-switching adapter for roles whose assigned model belongs to a different provider; the pinned `experimental.model.resolve` hook currently limits switching to the active provider.
 5. Add provider catalog resolvers that supply trusted artifact descriptors and verified license/revision metadata.
 6. Add LM Studio integration only against a documented, version-verified API; keep manual import as a fallback.
-7. Add durable install-job history and verified provider-catalog artifact descriptors; the current Ollama pull is provider-native and LM Studio discovery remains read-only.
+7. Add durable install-job history and verified provider-catalog artifact descriptors; the current Ollama pull is provider-native and LM Studio and llama.cpp discovery remain read-only; llama.cpp server currently uses its default loopback port and does not infer model capabilities.
 8. Add Windows desktop smoke tests and packaging validation, including AMD and NVIDIA hardware-specific runtime checks.
