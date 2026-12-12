@@ -34,6 +34,7 @@ import { createClipBatchPlan, createGifPlan, createShortFormPlan } from "../../r
 import { createMediaProjectPlan, createMediaTimeline, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, parseMediaQualityReport } from "../../runtime/media-project";
 import { createComfyUiClient } from "../../runtime/comfyui";
 import { parseComfyUiHistory, parseComfyUiQueue } from "../../runtime/comfyui-jobs";
+import { parseComfyUiModelCatalog } from "../../runtime/comfyui-models";
 
 const STORAGE_KEY = "agent-model-assignments";
 const ROBLOX_MCP_STORAGE_KEY = "roblox-studio-mcp-enabled";
@@ -469,6 +470,15 @@ export default definePlugin({
         serverUrl: ELEVENLABS_MCP_SERVER_URL,
       }),
       setElevenLabsMcp: async (input: unknown) => configureElevenLabsMcp((input as { enabled: boolean }).enabled),
+      getComfyUiCatalog: async () => {
+        try {
+          const payload = await createComfyUiClient().getNodeCatalog();
+          const catalog = parseComfyUiModelCatalog(payload);
+          return { available: true, message: "Read model choices from local ComfyUI metadata. No models were downloaded or changed.", ...catalog };
+        } catch {
+          return { available: false, message: "Could not read the local ComfyUI model catalog. Start ComfyUI at http://127.0.0.1:8188 and refresh.", nodeTypeCount: 0, truncated: false, warnings: [], selectors: [] };
+        }
+      },
       getComfyUiStatus: async () => {
         try {
           const client = createComfyUiClient();
