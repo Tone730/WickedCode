@@ -433,6 +433,24 @@ export const AgentRouterRpc = {
       input: { type: "object", additionalProperties: false, properties: {} },
       output: { type: "object", additionalProperties: false, properties: { enabled: { type: "boolean" }, serverUrl: { type: "string" } }, required: ["enabled", "serverUrl"] },
     },
+    getComfyUiCatalog: {
+      input: { type: "object", additionalProperties: false, properties: {} },
+      output: {
+        type: "object", additionalProperties: false,
+        properties: {
+          available: { type: "boolean" }, message: { type: "string" }, nodeTypeCount: { type: "integer", minimum: 0 },
+          truncated: { type: "boolean" }, warnings: { type: "array", items: { type: "string" } },
+          selectors: { type: "array", items: {
+            type: "object", additionalProperties: false,
+            properties: {
+              nodeType: { type: "string" }, nodeName: { type: "string" }, inputName: { type: "string" },
+              kind: { type: "string", enum: ["checkpoint", "lora", "vae", "controlnet", "upscaler", "embedding", "clip", "unet", "other"] },
+              choices: { type: "array", items: { type: "string" } },
+            }, required: ["nodeType", "nodeName", "inputName", "kind", "choices"],
+          } },
+        }, required: ["available", "message", "nodeTypeCount", "truncated", "warnings", "selectors"],
+      },
+    },
     getComfyUiStatus: {
       input: { type: "object", additionalProperties: false, properties: {} },
       output: {
