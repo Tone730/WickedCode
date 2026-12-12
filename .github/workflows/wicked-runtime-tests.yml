@@ -152,6 +152,7 @@ jobs:
           }
           console.log("OpenCode host loader evaluated Wicked GUI setup and main entries successfully")
           EOF
+          bun run packages/app/.wicked-verify-gui.ts
           rm packages/app/.wicked-verify-gui.ts
       - name: Upload installable Wicked Code plugin package
         uses: actions/upload-artifact@v4
