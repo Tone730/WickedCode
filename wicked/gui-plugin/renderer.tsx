@@ -9,7 +9,7 @@ type Role = "orchestrator" | "planner" | "coder" | "reviewer" | "debugger" | "re
 type Assignment = { primary: ModelOption & { baseUrl?: string }; fallback?: ModelOption & { baseUrl?: string }; temperature?: number; maxOutputTokens?: number };
 type LocalRuntimeModel = {
   id: string;
-  runtime: "ollama" | "lmstudio";
+  runtime: "ollama" | "lmstudio" | "llamacpp";
   displayName: string;
   sizeBytes?: number;
   quantization?: string;
@@ -450,7 +450,7 @@ export function ModelHubPage(props: {
           <For each={localRuntimes()}>
             {(runtime) => (
               <div class="wicked-hub-runtime">
-                <div class="wicked-hub-role-heading"><strong>{runtime.runtime === "ollama" ? "Ollama" : "LM Studio"}</strong><span>{runtime.available ? "Available" : "Not detected"}</span></div>
+                <div class="wicked-hub-role-heading"><strong>{runtime.runtime === "ollama" ? "Ollama" : runtime.runtime === "lmstudio" ? "LM Studio" : "llama.cpp server"}</strong><span>{runtime.available ? "Available" : "Not detected"}</span></div>
                 <Show when={runtime.error}><p>{runtime.error}</p></Show>
                 <Show when={runtime.models.length > 0} fallback={<p>{runtime.available ? "No local models found." : "Start the local runtime, then refresh."}</p>}>
                   <For each={runtime.models}>
