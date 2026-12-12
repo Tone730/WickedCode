@@ -35,7 +35,7 @@ On Windows, run from PowerShell:
 .\scripts\install-windows.ps1
 ```
 
-The installer honors `OPENCODE_CONFIG_DIR`, then `XDG_CONFIG_HOME`, and otherwise uses OpenCode's `~/.config/opencode` default. It builds the bundles if needed, then copies the package to `plugins/wicked-code` and the eight additional agent profiles to `agents/wicked-code`. It does not modify the user's existing `opencode.json`, provider credentials, permissions, or policies. Restart OpenCode Desktop after installation; its sidecar discovers the server plugin and the desktop host loads its GUI bundle from that server.
+The installer honors `OPENCODE_CONFIG_DIR`, then `XDG_CONFIG_HOME`, and otherwise uses OpenCode's `~/.config/opencode` default. It builds the bundles if needed, then copies the package to `plugins/wicked-code` and the 22 additional agent profiles to `agents/wicked-code`. It does not modify the user's existing `opencode.json`, provider credentials, permissions, or policies. Restart OpenCode Desktop after installation; its sidecar discovers the server plugin and the desktop host loads its GUI bundle from that server.
 
 Uninstall on Windows:
 
@@ -78,7 +78,7 @@ For the pinned OpenCode revision, the router uses these exact agent IDs:
 | `fivem` | fivem |
 | `game-security` | game-security |
 
-The eight custom profiles are installed under `agents/wicked-code/` and declare stable IDs in their frontmatter. The router uses these defaults even when the plugin is auto-discovered without options. An explicit `agentRoles` plugin option can override or extend them; unknown or malformed mappings disable routing instead of being guessed.
+The 22 custom profiles are installed under `agents/wicked-code/` and declare stable IDs in their frontmatter. The router uses these defaults even when the plugin is auto-discovered without options. An explicit `agentRoles` plugin option can override or extend them; unknown or malformed mappings disable routing instead of being guessed.
 
 ## Model Hub and dispatch behavior
 
@@ -95,3 +95,12 @@ The pinned `experimental.model.resolve` hook can only switch models within the a
 CI verifies the pinned upstream revision, runs Wicked unit tests, typechecks the GUI plugin against the pinned SDK, builds both bundles, stages them into OpenCode's supported config discovery layout, and calls the same `Host.resolve` entrypoint resolver used by OpenCode to load the server and GUI exports.
 
 CI does not run a graphical Windows desktop session, contact local Ollama/LM Studio services, or validate real AMD/NVIDIA hardware. A desktop release still needs a Windows smoke test confirming the Settings page appears, assignments survive restart, and a mapped session selects the assigned model when compatible.
+
+
+## Expanded developer skills and tool catalog
+
+Wicked Code ships specialist profiles for full-stack web development, frontend/UI systems, FiveM NUI and Dear ImGui, desktop GUI engineering, Rust, Python, DNS/network diagnostics, passive OSINT, ISP troubleshooting, image creation/editing, video production, ASCII/ANSI art, browser testing, and creative-media pipelines. Profiles are installed as OpenCode agent definitions and mapped to the existing coder, researcher, or tester model role; users can still override those mappings and model assignments.
+
+The curated tool catalog lives in `wicked/runtime/tool-catalog.ts` and currently covers browser testing (Playwright, Storybook, axe-core, Lighthouse), UI/desktop libraries (Dear ImGui, ImPlot, ImGuizmo, Tauri, Qt), DNS and ISP diagnostics (dig, nslookup, WHOIS/RDAP, MTR, traceroute, iperf3, Speedtest), passive OSINT (Subfinder, passive Amass, certificate-transparency and RDAP lookups), creative tools (GIMP, Krita, Inkscape, ComfyUI, ImageMagick, FFmpeg, Kdenlive, Blender), ASCII tooling (FIGlet, TOIlet, Chafa, viu), and Rust/Python quality tools (rustfmt, Clippy, cargo-nextest, cargo-audit, uv, Ruff, mypy, pytest).
+
+The catalog is advisory and capability metadata, not an installer or a claim that each tool is present. A future tool manager can detect local installations and offer explicit, version-pinned setup. Network and OSINT workflows are passive by default; active throughput tests and diagnostics must target systems the user owns or is authorized to test. Creative workflows preserve source files and respect model/media licenses.
