@@ -5,10 +5,16 @@ on:
     branches: [develop, main]
     paths:
       - "wicked/**"
+      - "upstream/opencode"
+      - ".gitmodules"
+      - "docs/upstream-integration.md"
       - ".github/workflows/wicked-runtime-tests.yml"
   pull_request:
     paths:
       - "wicked/**"
+      - "upstream/opencode"
+      - ".gitmodules"
+      - "docs/upstream-integration.md"
       - ".github/workflows/wicked-runtime-tests.yml"
   workflow_dispatch:
 
@@ -19,8 +25,20 @@ jobs:
   runtime-tests:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out repository
+      - name: Check out repository and pinned upstream
         uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Verify pinned OpenCode revision
+        shell: bash
+        run: |
+          expected="07a1a43eb8454276548cb488ce31b852154319b6"
+          actual="$(git -C upstream/opencode rev-parse HEAD)"
+          if [[ "$actual" != "$expected" ]]; then
+            echo "::error::OpenCode submodule revision mismatch: expected $expected, got $actual"
+            exit 1
+          fi
+          test -f upstream/opencode/package.json
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
         with:
