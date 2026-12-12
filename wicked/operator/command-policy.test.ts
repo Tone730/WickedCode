@@ -180,4 +180,45 @@ describe("operator command policy", () => {
       executable: "rm", args: ["-rf", "C:/Users/Public"],
     })).toMatchObject({ allowed: false, approval: "blocked" });
   });
+  test("autonomous profile auto-approves only reviewed low-risk build/check tools", () => {
+    expect(evaluateCommand({ ...base, executable: "tsc", args: ["--noEmit"], autonomy: "autonomous" }))
+      .toMatchObject({ allowed: true, risk: "build", approval: "none" });
+    expect(evaluateCommand({ ...base, executable: "eslint", args: ["src"], autonomy: "autonomous" }))
+      .toMatchObject({ allowed: true, risk: "build", approval: "none" });
+    expect(evaluateCommand({ ...base, executable: "npm", args: ["install"], autonomy: "autonomous" }))
+      .toMatchObject({ allowed: true, risk: "build", approval: "per-command" });
+    expect(evaluateCommand({ ...base, executable: "ffmpeg", args: ["-version"], autonomy: "autonomous" }))
+      .toMatchObject({ allowed: true, risk: "build", approval: "per-command" });
+  });
+
+  test("per-tool overrides can require approval or opt in eligible tools only", () => {
+    expect(evaluateCommand({
+      ...base, executable: "vitest", args: ["run"],
+      toolApprovalOverrides: { vitest: "none" },
+    })).toMatchObject({ allowed: true, risk: "build", approval: "none" });
+    expect(evaluateCommand({
+      ...base, executable: "tsc", args: ["--noEmit"], autonomy: "autonomous",
+      toolApprovalOverrides: { tsc: "per-command" },
+    })).toMatchObject({ allowed: true, risk: "build", approval: "per-command" });
+    expect(evaluateCommand({
+      ...base, executable: "npm", args: ["install"],
+      toolApprovalOverrides: { npm: "none" },
+    })).toMatchObject({ allowed: true, risk: "build", approval: "per-command" });
+  });
+
+  test("autonomy never bypasses network, workspace, credential, or hard-block rules", () => {
+    expect(evaluateCommand({
+      ...base, executable: "curl", args: ["https://example.com"], autonomy: "autonomous",
+    })).toMatchObject({ allowed: true, risk: "network", approval: "per-command" });
+    expect(evaluateCommand({
+      ...base, executable: "powershell.exe", args: ["--help"], autonomy: "autonomous",
+    })).toMatchObject({ allowed: false, approval: "blocked" });
+    expect(evaluateCommand({
+      ...base, executable: "tsc", args: ["--noEmit", "--token", "secret"], autonomy: "autonomous",
+    })).toMatchObject({ allowed: false, approval: "blocked" });
+    expect(evaluateCommand({
+      ...base, cwd: "C:/outside", executable: "tsc", args: ["--noEmit"], autonomy: "autonomous",
+    })).toMatchObject({ allowed: false, approval: "blocked" });
+  });
+
 });
