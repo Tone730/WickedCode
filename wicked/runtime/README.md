@@ -5,6 +5,7 @@ This directory contains Wicked Code-owned runtime planning and model-management 
 ## Current modules
 
 - `comfyui.ts`: validates localhost/loopback ComfyUI origins and provides a timeout-bounded API client for system stats, node catalog, queue, and history. Workflow submission uses the documented `/prompt` payload and requires an explicit approval flag; redirects are rejected and requests stay on fixed local endpoints.
+- `comfyui-workflow.ts`: imports bounded ComfyUI API-format JSON, validates node IDs and node structure, compares required node classes with live `/object_info` metadata, and reports recognized image/video/animated outputs before queue submission. UI-editor graph exports are rejected with a clear format message; no imported workflow is executed during inspection.
 
 - `profile.ts`: deterministic planning from explicit hardware and backend probe results.
 - `probe.ts`: host/GPU and local Ollama/LM Studio discovery. Detected accelerator tooling is only a candidate until inference initialization succeeds.
