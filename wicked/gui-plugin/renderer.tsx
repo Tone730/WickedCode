@@ -5,7 +5,7 @@ import { GAME_MCP_CATALOG } from "../runtime/game-mcp-catalog";
 import { DEVELOPER_TOOL_CATALOG } from "../runtime/tool-catalog";
 import { readProviderModels, type ModelOption } from "./inventory";
 import { AgentRouterRpc } from "./rpc-contract";
-import { createMediaProjectPlan, createMediaTimeline, splitMediaTimelineClip, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, type MediaTimelineTrack, type MediaTrackKind } from "../runtime/media-project";
+import { createMediaProjectPlan, createMediaTimeline, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, type MediaTimelineTrack, type MediaTrackKind } from "../runtime/media-project";
 import { OperatorIpc } from "./operator-ipc";
 import { listComfyUiWorkflowEditableInputs, listComfyUiWorkflowModelInputs, updateComfyUiWorkflowInput, updateComfyUiWorkflowModelInput } from "../runtime/comfyui-workflow";
 import { exportComfyUiWorkflowBundle, importComfyUiWorkflowBundle, mergeComfyUiWorkflowPresets } from "../runtime/comfyui-workflow-library";
@@ -228,6 +228,29 @@ export function ModelHubPage(props: {
     { id: "captions-1", kind: "caption", clips: [] },
   ]);
   const [mediaTimelineMessage, setMediaTimelineMessage] = createSignal("");
+  const [mediaPlayhead, setMediaPlayhead] = createSignal(0);
+  const previewVideoElements: Record<string, HTMLVideoElement> = {};
+  const previewAudioElements: Record<string, HTMLAudioElement> = {};
+  const mediaPlayheadPreview = createMemo(() => {
+    try { return getMediaTimelinePreviewAtTime(Number(mediaDuration()), mediaTracks(), Math.min(Number(mediaDuration()), Math.max(0, mediaPlayhead()))); }
+    catch { return { timeSeconds: 0, video: [], audio: [] }; }
+  });
+  const seekMediaPreview = (value: string) => {
+    const time = Number(value);
+    if (!Number.isFinite(time)) return;
+    setMediaPlayhead(time);
+    const preview = getMediaTimelinePreviewAtTime(Number(mediaDuration()), mediaTracks(), time);
+    for (const clip of preview.video) { const element = previewVideoElements[clip.clipId]; if (element) element.currentTime = clip.sourceTimeSeconds; }
+    for (const clip of preview.audio) { const element = previewAudioElements[clip.clipId]; if (element) element.currentTime = clip.sourceTimeSeconds; }
+  };
+  const playMediaPreview = () => {
+    for (const element of Object.values(previewVideoElements)) void element.play().catch(() => {});
+    for (const element of Object.values(previewAudioElements)) void element.play().catch(() => {});
+  };
+  const pauseMediaPreview = () => {
+    for (const element of Object.values(previewVideoElements)) element.pause();
+    for (const element of Object.values(previewAudioElements)) element.pause();
+  };
   const [mediaRenderOutput, setMediaRenderOutput] = createSignal("exports/short-form/final.mp4");
   const mediaRenderPreview = createMemo(() => {
     try { return { plan: createMediaTimelineRenderPlan(Number(mediaDuration()), mediaTracks(), mediaRenderOutput()) }; }
@@ -1260,7 +1283,7 @@ export function ModelHubPage(props: {
             </li>}</For></ol>
             <section class="wicked-media-timeline-editor" aria-label="Editable multitrack timeline">
               <div class="wicked-media-output-heading"><strong>Multitrack editor</strong><span>{mediaTimelinePreview().timeline?.tracks.reduce((count, track) => count + track.clips.length, 0) ?? "Review required"}</span></div>
-              <p class="wicked-media-notice">Arrange clip timing, source offsets, audio gain, and fade-in/fade-out envelopes across independent video, audio, and caption tracks. Fades are included in the generated FFmpeg filter graph. This is an editable timeline plan; full-length SRT tracks can be muxed as selectable MP4 subtitles. Preview playback is not wired yet.</p>
+              <p class="wicked-media-notice">Arrange clip timing, source offsets, audio gain, and fade-in/fade-out envelopes across independent video, audio, and caption tracks. Fades are included in the generated FFmpeg filter graph. This is an editable timeline plan; full-length SRT tracks can be muxed as selectable MP4 subtitles. Use the preview monitor to audition browser-accessible clips at a shared playhead.</p>
               <div class="wicked-media-options">
                 <button type="button" onClick={() => addMediaTrack("video")}>+ Video track</button>
                 <button type="button" onClick={() => addMediaTrack("audio")}>+ Audio track</button>
@@ -1276,6 +1299,15 @@ export function ModelHubPage(props: {
                     </div>}</For>
                   </div>
                 </div>}</For>
+              </div>
+              <div class="wicked-media-preview-panel">
+                <div class="wicked-media-output-heading"><strong>Timeline preview monitor</strong><span>{mediaPlayhead().toFixed(1)}s / {mediaDuration()}s</span></div>
+                <label>Playhead <input aria-label="Timeline preview position" type="range" min="0" max={mediaDuration()} step="0.1" value={Math.min(Number(mediaDuration()), mediaPlayhead())} onInput={(event) => seekMediaPreview(event.currentTarget.value)} /></label>
+                <div class="wicked-media-options"><button type="button" onClick={playMediaPreview} disabled={mediaPlayheadPreview().video.length + mediaPlayheadPreview().audio.length === 0}>Play active clips together</button><button type="button" onClick={pauseMediaPreview}>Pause all</button><button type="button" onClick={() => seekMediaPreview("0")}>Return to start</button></div>
+                <Show when={mediaPlayheadPreview().video.length === 0 && mediaPlayheadPreview().audio.length === 0}><p class="wicked-media-notice">No browser-previewable clips at this position. Use absolute HTTP(S) media URLs; local filesystem paths are intentionally not exposed to the browser preview.</p></Show>
+                <For each={mediaPlayheadPreview().video}>{(clip) => <div class="wicked-media-preview-item"><strong>{clip.trackId} · {clip.clipId}</strong><video ref={(element) => { previewVideoElements[clip.clipId] = element; }} src={clip.source} controls preload="metadata" onLoadedMetadata={(event) => { event.currentTarget.currentTime = clip.sourceTimeSeconds; }} onTimeUpdate={(event) => setMediaPlayhead(Math.min(Number(mediaDuration()), Math.max(0, clip.startSeconds + event.currentTarget.currentTime - clip.sourceOffsetSeconds)))} /></div>}</For>
+                <For each={mediaPlayheadPreview().audio}>{(clip) => <div class="wicked-media-preview-item"><strong>{clip.trackId} · {clip.clipId}</strong><audio ref={(element) => { previewAudioElements[clip.clipId] = element; }} src={clip.source} controls preload="metadata" onLoadedMetadata={(event) => { event.currentTarget.currentTime = clip.sourceTimeSeconds; event.currentTarget.volume = Math.min(1, clip.gain ?? 1); }} /></div>}</For>
+                <p class="wicked-media-notice">Preview only: active video and audio clips are positioned to the same timeline playhead and can be started or paused together. Local paths require a future approved media-serving bridge. This does not render or publish.</p>
               </div>
               <For each={mediaTracks()}>{(track) => <div class="wicked-media-track">
                 <div class="wicked-media-output-heading"><strong>{track.kind.toUpperCase()} · {track.id}</strong><span>{track.clips.length} clips</span></div>
