@@ -1,3 +1,4 @@
+import { Model, Provider } from "@opencode/plugin";
 import type { Plugin as OpenCodePlugin } from "@opencode/plugin";
 import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
@@ -13,7 +14,7 @@ import {
   type OpenCodeModelRecord,
 } from "../opencode-routing";
 import { resolveAgentRoles } from "./agent-roles";
-import { discoverLocalModels } from "../../runtime/discovery";
+import { discoverLocalModels, parseRuntimeModels } from "../../runtime/discovery";
 import { pullOllamaModel, type OllamaPullProgress } from "../../runtime/ollama-pull";
 import { listHuggingFaceArtifacts, resolveHuggingFaceArtifact } from "../../runtime/huggingface-artifacts";
 import { downloadModelArtifact } from "../../runtime/download";
@@ -31,6 +32,8 @@ import { GAME_MODEL_CANDIDATES } from "../../runtime/model-profiles";
 const STORAGE_KEY = "agent-model-assignments";
 const ROBLOX_MCP_STORAGE_KEY = "roblox-studio-mcp-enabled";
 const UNREAL_MCP_STORAGE_KEY = "unreal-mcp-settings";
+const LLAMACPP_PORT_STORAGE_KEY = "llamacpp-provider-port";
+const LLAMACPP_PROVIDER_ID = "wicked-llamacpp";
 type RouterOptions = Pick<OpenCodeAgentRoutingConfig, "agentRoles">;
 
 type ModelDownloadProgressEvent = {
@@ -167,8 +170,56 @@ export default definePlugin({
         await assignmentState.replace((input as { assignments: unknown }).assignments);
         return { saved: true };
       },
+      connectLlamaCppProvider: async (input: unknown, context) => {
+        const value = input as { port: number; modelId: string; contextLength: number };
+        if (!Number.isInteger(value.port) || value.port < 1024 || value.port > 65535) throw new Error("llama.cpp port is invalid.");
+        if (!value.modelId.trim() || value.modelId.length > 256) throw new Error("llama.cpp model ID is invalid.");
+        const response = await fetch("http://127.0.0.1:" + value.port + "/v1/models", { signal: context.signal });
+        if (!response.ok) throw new Error("llama.cpp model endpoint returned HTTP " + response.status + ".");
+        const discovered = parseRuntimeModels("llamacpp", await response.json());
+        if (!discovered.some((model) => model.id === value.modelId)) throw new Error("Selected model was not returned by the local llama.cpp server.");
+        const providerId = Provider.ID.make(LLAMACPP_PROVIDER_ID);
+        const modelId = Model.ID.make(value.modelId);
+        const base = Model.Info.default(providerId, modelId);
+        const model = {
+          ...base,
+          name: value.modelId,
+          capabilities: { tools: false, input: ["text"], output: ["text"], temperature: true },
+          limit: { context: Math.max(512, Math.min(value.contextLength, 32768)), output: 4096 },
+        };
+        await ctx.provider.transform((editor) => {
+          const existing = editor.get(providerId);
+          if (existing && existing.provider.name !== "Wicked llama.cpp") {
+            throw new Error("Provider ID wicked-llamacpp is already owned by another provider.");
+          }
+          if (existing) editor.remove(providerId);
+          editor.add({
+            info: {
+              id: providerId,
+              name: "Wicked llama.cpp",
+              activation: "enabled",
+              package: "aisdk:@ai-sdk/openai-compatible",
+              settings: { baseURL: "http://127.0.0.1:" + value.port + "/v1" },
+            },
+            models: [model],
+          });
+        });
+        await ctx.storage.set(LLAMACPP_PORT_STORAGE_KEY, value.port);
+        await ctx.provider.reload();
+        return { providerId: LLAMACPP_PROVIDER_ID, modelId: value.modelId, toolsSupported: false };
+      },
+      disconnectLlamaCppProvider: async () => {
+        const providerId = Provider.ID.make(LLAMACPP_PROVIDER_ID);
+        await ctx.provider.transform((editor) => {
+          const existing = editor.get(providerId);
+          if (existing?.provider.name === "Wicked llama.cpp") editor.remove(providerId);
+        });
+        await ctx.storage.remove(LLAMACPP_PORT_STORAGE_KEY);
+        await ctx.provider.reload();
+        return { disconnected: true };
+      },
       getLocalModels: async () => {
-        const runtimes = await discoverLocalModels();
+        const storedPort = await ctx.storage.get(LLAMACPP_PORT_STORAGE_KEY);\n        const runtimes = await discoverLocalModels({ llamacppPort: typeof storedPort === "number" ? storedPort : undefined });
         return {
           runtimes: runtimes.map((runtime) => ({
             runtime: runtime.runtime,
