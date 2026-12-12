@@ -57,7 +57,9 @@ The 12 GB VRAM / 16 GB RAM target receives conservative starter limits. These ar
 1. Run the Windows installer against a real OpenCode config directory and confirm the desktop sidecar discovers the plugin and all eight custom agents.
 2. Run a desktop integration test: open Model Hub, assign a primary/fallback, restart the app, and verify the saved assignment remains.
 3. Run a live session test confirming each mapped agent selects the configured model when it is available and tool-capable.
-4. Design a provider-switching adapter for roles whose assigned model belongs to a different provider; the pinned `experimental.model.resolve` hook currently limits switching to the active provider.
+5. Add a supported OS accessibility/Computer Use adapter with screenshot, UI tree, keyboard/mouse, visible control indicator, and emergency stop; the current Operator controls workspaces, files, commands, and editor MCP, not arbitrary global desktop input.
+6. Add deeper document/media extraction adapters for PDFs, Office files, CAD/game assets, audio, and video while retaining opaque originals.
+7. Design a provider-switching adapter for roles whose assigned model belongs to a different provider; the pinned `experimental.model.resolve` hook currently limits switching to the active provider.
 5. Add provider catalog resolvers that supply trusted artifact descriptors and verified license/revision metadata.
 6. Add LM Studio integration only against a documented, version-verified API; keep manual import as a fallback.
 7. Add durable install-job history and verified provider-catalog artifact descriptors; the current Ollama pull is provider-native and LM Studio discovery remains read-only.
