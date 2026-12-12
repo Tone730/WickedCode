@@ -655,6 +655,32 @@ export default definePlugin({
           }
         },
       });
+      editor.add({
+        name: "wicked_media_timeline_plan",
+        description: "Validate and normalize an editable multitrack video, audio, and caption timeline. Returns a sorted timeline model only; does not render, alter assets, or publish.",
+        input: Schema.Struct({
+          durationSeconds: Schema.Number,
+          tracks: Schema.Array(Schema.Struct({
+            id: Schema.String,
+            kind: Schema.Literals(["video", "audio", "caption"]),
+            clips: Schema.Array(Schema.Struct({
+              id: Schema.String,
+              source: Schema.String,
+              startSeconds: Schema.Number,
+              sourceOffsetSeconds: Schema.Number,
+              durationSeconds: Schema.Number,
+              gain: Schema.optional(Schema.Number),
+            })),
+          })),
+        }),
+        execute: async (input) => {
+          try {
+            return { content: JSON.stringify({ status: "timeline-ready", note: "Review clip order, timing, source rights, and audio levels before rendering.", ...createMediaTimeline(input.durationSeconds, input.tracks) }) };
+          } catch (error) {
+            return { content: "Wicked media timeline: " + (error instanceof Error ? error.message : "Could not validate the timeline.") };
+          }
+        },
+      });
     });
 
     await ctx.session.hook("experimental.model.resolve", async (event) => {
