@@ -12,14 +12,18 @@ This directory contains Wicked Code-owned runtime planning and model-management 
 - `discovery.ts`: read-only Ollama and LM Studio local model discovery through fixed loopback endpoints.
 - `install-state.ts`: provider-neutral install state machine, progress tracking, retry handling, and strict descriptor validation.
 - `download.ts`: streamed HTTPS artifact downloader with exact-host validation, redirect rejection, cancellation, size/SHA-256 verification, opaque filenames, and no-overwrite publication.
-- `ollama-pull.ts`: native fixed-loopback Ollama `/api/pull` adapter with streamed progress and cancellation.
+- `ollama-pull.ts`: native fixed-loopback Ollama `/api/pull` adapter with streamed status/progress parsing and cancellation.
 - `install-store.ts`: atomic, hashed-filename persistence for install records; IDs never become filesystem paths.
-- `ollama-pull.ts`: native Ollama `/api/pull` adapter with streamed status/progress parsing; Ollama owns its model storage.
 - `../agents/model-assignment.ts`: per-role primary/fallback model routing for specialized agents.
+- `../agents/capability-routing.ts`: runtime capability checks for tool calling, vision, availability, and minimum context before choosing primary or fallback.
 
 ## Download safety contract
 
 A download adapter must receive a resolved descriptor from a trusted provider/catalog, use HTTPS, enforce the configured exact-host allowlist, stream into a temporary artifact, support cancellation, verify a supplied SHA-256 and expected size, then atomically finalize. Never derive filesystem paths from model IDs. Ollama installs should use its native pull API; do not assume undocumented LM Studio download endpoints.
+
+## Agent routing contract
+
+Assignments are preferences, not proof of runtime readiness. Before dispatch, query live provider metadata and call the capability router. It selects the primary only when it is available and meets the role's tool, vision, and context requirements; otherwise it checks the configured fallback. If neither qualifies, the caller must report the diagnostics and avoid silently dispatching to an incompatible model.
 
 ## Important compatibility rule
 
@@ -31,6 +35,6 @@ The 12 GB VRAM / 16 GB RAM target receives conservative starter limits. These ar
 
 1. Add provider catalog resolvers that supply trusted artifact descriptors and verified license/revision metadata.
 2. Add LM Studio integration only against a documented, version-verified API; keep manual import as a fallback.
-3. Wire agent assignments into the actual agent/session configuration and validate model capabilities before launch.
+3. Wire capability-aware assignments into the actual OpenCode agent/session configuration.
 4. Surface discovery, readiness, install state, and assignment controls in Model Hub.
-5. Run the new Bun test workflow and fix any failures before treating the overlay as validated.
+5. Extend CI to cover the desktop/upstream integration once the pinned upstream submodule is checked out in the workflow.
