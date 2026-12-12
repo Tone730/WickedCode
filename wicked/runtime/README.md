@@ -19,6 +19,7 @@ This directory contains Wicked Code-owned runtime planning and model-management 
 - `../agents/capability-routing.ts`: runtime capability checks for tool calling, vision, availability, and minimum context before choosing primary or fallback.
 - `../agents/dispatch-plan.ts`: validates persisted assignments and produces a dispatch preflight plan with generation settings only after a compatible live model is selected.
 - `../agents/model-hub-assignments.ts`: exposes all specialized agent roles to the Model Hub with primary/fallback selections, live readiness, and diagnostics; it never labels configured-but-unavailable models as ready.
+- `../agents/model-hub-controller.ts`: desktop-host controller for reading, assigning, and clearing role models; serializes mutations, persists through the validated assignment store, and recalculates readiness from live capabilities.
 - `../agents/assignment-store.ts`: atomically persists validated role assignments in the app data directory using a fixed filename, restrictive file permissions, and temporary-file replacement; model IDs never become paths.
 - `../agents/opencode-routing.ts`: adapts assignments to OpenCode's pinned `experimental.model.resolve` contract, enforces same-provider routing, and applies explicit generation overrides.
 - `../agents/opencode-plugin/`: OpenCode plugin entrypoint for live session routing; its `config.ts` bridge converts validated Model Hub assignments plus explicit OpenCode agent IDs into plugin options. The plugin package still needs to be packaged into the desktop distribution.
@@ -42,5 +43,6 @@ The 12 GB VRAM / 16 GB RAM target receives conservative starter limits. These ar
 1. Add provider catalog resolvers that supply trusted artifact descriptors and verified license/revision metadata.
 2. Add LM Studio integration only against a documented, version-verified API; keep manual import as a fallback.
 3. Wire capability-aware assignments into the actual OpenCode agent/session configuration.
-4. Surface discovery, readiness, install state, and assignment controls in Model Hub.
-5. Extend CI to cover the desktop/upstream integration once the pinned upstream submodule is checked out in the workflow.
+4. Connect the desktop Model Hub UI to the controller and provide live provider capability resolvers.
+5. Surface discovery, readiness, install state, and assignment controls in the desktop Model Hub.
+6. Extend CI to cover the desktop/upstream integration once the pinned upstream submodule is checked out in the workflow.
