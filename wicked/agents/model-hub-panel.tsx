@@ -17,6 +17,10 @@ const ROLE_LABELS: Record<AgentRole, string> = {
   researcher: "Researcher",
   tester: "Tester",
   documentation: "Documentation",
+  "game-developer": "Game Developer",
+  "roblox-luau": "Roblox / Luau",
+  fivem: "FiveM / Cfx.re",
+  "game-security": "Game Security",
 };
 
 export interface ModelHubPanelProps {
