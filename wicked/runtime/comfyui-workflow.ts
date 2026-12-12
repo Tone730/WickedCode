@@ -46,7 +46,7 @@ export function parseComfyUiWorkflow(source: string): Record<string, unknown> {
   if (source.length > MAX_WORKFLOW_CHARS) throw new Error("Workflow import exceeds the 5 MB character limit.");
   let parsed: unknown;
   try { parsed = JSON.parse(source); } catch { throw new Error("Workflow import must be valid JSON."); }
-  if (!isRecord(parsed)) throw new Error("Workflow must be a ComfyUI API-format object keyed by node ID; UI-editor exports are not accepted.");
+  if (!isRecord(parsed) || Array.isArray(parsed.nodes) || Array.isArray(parsed.links)) throw new Error("Workflow must be a ComfyUI API-format object keyed by node ID; UI-editor exports are not accepted.");
   return parsed;
 }
 
@@ -125,8 +125,7 @@ export function inspectComfyUiWorkflow(
 
 /** Returns a detached JSON copy suitable for review; it does not mutate the imported object. */
 export function cloneComfyUiWorkflow(workflow: unknown): Record<string, unknown> {
-  const report = inspectComfyUiWorkflow(workflow);
-  void report;
+  inspectComfyUiWorkflow(workflow);
   const serialized = JSON.stringify(workflow);
   if (serialized.length > MAX_WORKFLOW_CHARS) throw new Error("Workflow exceeds the 5 MB character limit.");
   return JSON.parse(serialized) as Record<string, unknown>;
