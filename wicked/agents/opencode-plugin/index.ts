@@ -446,7 +446,7 @@ export default definePlugin({
           const cwd = await realpath(resolve(root, input.cwd ?? "."));
           const request: CommandRequest = {
             executable: input.executable,
-            args: input.args,
+            args: [...input.args],
             cwd,
             workspaceRoot: root,
             purpose: input.purpose,
