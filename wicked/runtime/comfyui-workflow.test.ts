@@ -49,6 +49,15 @@ describe("ComfyUI API workflow import", () => {
     expect(report.warnings).toContain("At least one recognized output node has an unknown media type.");
   });
 
+  test("recognizes audio save nodes as audio outputs", () => {
+    const report = inspectComfyUiWorkflow({
+      "1": { class_type: "SaveAudio", inputs: {} },
+      "2": { class_type: "AudioSave", inputs: {} },
+    });
+    expect(report.outputs.map((output) => output.mediaKind)).toEqual(["audio", "audio"]);
+    expect(report.mediaKinds).toEqual(["audio"]);
+  });
+
   test("rejects malformed node maps and unsafe node structures", () => {
     expect(() => inspectComfyUiWorkflow([])).toThrow(/API-format/);
     expect(() => inspectComfyUiWorkflow({})).toThrow(/at least one node/);
