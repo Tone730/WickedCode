@@ -26,7 +26,7 @@ type LocalRuntime = {
 type OllamaProgress = { status: string; progress: number | null; total?: number; completed?: number };
 type ModelCandidate = { id: string; downloads: number; likes: number; pipelineTag?: string; license?: string; tags: string[]; lastModified?: string; modelCardUrl: string; gated: boolean };
 type GameModelCandidate = {
-  domain: "roblox-luau" | "fivem";
+  domain: "roblox-luau" | "fivem" | "general-abliterated";
   repository: string;
   baseModel: string;
   license: string;
@@ -308,12 +308,12 @@ export function ModelHubPage(props: {
           </Show>
         </div>
       </ctx.ui.SettingsSection>
-      <ctx.ui.SettingsSection title="Roblox and FiveM model shortlist" footer="These are published community model cards, not pre-approved downloads. Check the exact artifact, revision, chat template, license, and tool-call compatibility. License conflicts are explicitly flagged.">
+      <ctx.ui.SettingsSection title="Game and abliterated model shortlist" footer="These are published community model cards, not pre-approved downloads. Check the exact artifact, revision, chat template, license, and tool-call compatibility. License conflicts are explicitly flagged.">
         <div class="wicked-hub-model-results">
           <For each={gameModelCandidates()}>
             {(candidate) => (
               <div class="wicked-hub-model-result">
-                <strong>{candidate.domain === "roblox-luau" ? "Roblox / Luau" : "FiveM / Cfx.re"} · {candidate.repository}</strong>
+                <strong>{candidate.domain === "roblox-luau" ? "Roblox / Luau" : candidate.domain === "fivem" ? "FiveM / Cfx.re" : "Abliterated coding"} · {candidate.repository}</strong>
                 <span>Base: {candidate.baseModel}</span>
                 <span>License: {candidate.license} · {candidate.licenseStatus === "conflicting" ? "Needs license review" : candidate.licenseStatus === "other" ? "Verify terms" : "Declared"}</span>
                 <span>12 GB VRAM: {candidate.hardwareFit12GBVRAM.replaceAll("-", " ")}</span>
