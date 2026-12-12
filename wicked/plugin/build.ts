@@ -1,4 +1,4 @@
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
@@ -13,6 +13,7 @@ const server = await Bun.build({
   target: "bun",
   format: "esm",
   external: ["@opencode/plugin"],
+  alias: { "@opencode/schema/rpc": join(workspace, "packages/schema/src/rpc.ts") },
 });
 if (!server.success) {
   for (const log of server.logs) console.error(log);
@@ -26,6 +27,7 @@ const gui = await Bun.build({
   target: "bun",
   format: "cjs",
   external: ["@opencode/plugin/gui", "effect", "solid-js"],
+  alias: { "@opencode/schema/rpc": join(workspace, "packages/schema/src/rpc.ts") },
 });
 if (!gui.success) {
   for (const log of gui.logs) console.error(log);
