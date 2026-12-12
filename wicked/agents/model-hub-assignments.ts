@@ -16,6 +16,7 @@ import type {
 export const WICKED_AGENT_ROLES: readonly AgentRole[] = [
   "orchestrator", "planner", "coder", "reviewer",
   "debugger", "researcher", "tester", "documentation",
+  "game-developer", "roblox-luau", "fivem", "game-security",
 ];
 
 export interface AgentAssignmentOverviewRow {
