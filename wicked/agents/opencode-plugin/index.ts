@@ -196,10 +196,10 @@ export default definePlugin({
           if (existing) editor.remove(providerId);
           editor.add({
             info: {
-              id: providerId,
+              ...Provider.Info.empty(providerId),
               name: "Wicked llama.cpp",
               activation: "enabled",
-              package: "aisdk:@ai-sdk/openai-compatible",
+              package: "@opencode/ai/providers/openai-compatible",
               settings: { baseURL: "http://127.0.0.1:" + value.port + "/v1" },
             },
             models: [model],
