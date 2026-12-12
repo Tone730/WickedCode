@@ -20,3 +20,13 @@ bun run ../../wicked/plugin/build.ts
 The build emits `wicked/plugin/dist/server.js` and `wicked/plugin/dist/gui-experimental.js`. The generated `dist` directory is intentionally not committed; release packaging should build it against the exact pinned SDK and distribute this package with its peer runtime dependency available.
 
 The GUI bundle externalizes OpenCode's GUI SDK, Effect, and Solid runtime for the host-provided module resolver. It includes the Wicked renderer and CSS contribution. The GUI page uses a typed OpenCode RPC contract to persist role preferences in the server plugin storage namespace; live dispatch reads that state. The server plugin still requires an explicit `agentRoles` map in its plugin options. This package does not silently infer agent IDs or override OpenCode permissions.
+
+## OpenCode configuration
+
+After the package is installed into the app's plugin resolution environment, add the entry from `opencode.example.json` to the OpenCode configuration. The `agentRoles` map is deliberately explicit: replace the illustrative IDs with the actual IDs returned by the OpenCode agent list. Unmapped agents retain OpenCode's selected model.
+
+The server plugin persists assignments through OpenCode's plugin storage API. The GUI calls the server RPC using the authenticated client; it does not write files into the OpenCode configuration directory or copy credentials. Changes are persisted before becoming visible to routing.
+
+## Release gate
+
+CI verifies the pinned SDK typecheck and produces both bundles. A desktop release is not considered integrated until the package is installed by the desktop build, the Model Hub page is visible, an assignment survives app restart, and a mapped agent session demonstrates the selected model in a live integration test. The current CI build does not claim that desktop smoke test.
