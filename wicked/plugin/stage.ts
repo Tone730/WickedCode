@@ -1,34 +1,47 @@
-import { cp, mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { cp, mkdir, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const pluginRoot = fileURLToPath(new URL(".", import.meta.url));
 const repositoryRoot = resolve(pluginRoot, "../..");
 const upstreamRoot = join(repositoryRoot, "upstream", "opencode");
-const destination = join(upstreamRoot, "packages", "plugins", "wicked-code");
-const packageManifest = join(pluginRoot, "package.json");
 const dist = join(pluginRoot, "dist");
+
+function configDirectory() {
+  const args = process.argv.slice(2);
+  const index = args.indexOf("--config-dir");
+  if (index !== -1) {
+    const value = args[index + 1];
+    if (!value || value.startsWith("--")) throw new Error("--config-dir requires a directory path");
+    return resolve(value);
+  }
+  // Development default: the pinned OpenCode checkout discovers .opencode/plugins
+  // and .opencode/agents when launched from its repository root.
+  return join(upstreamRoot, ".opencode");
+}
+
+const configRoot = configDirectory();
+const pluginDestination = join(configRoot, "plugins", "wicked-code");
+const agentDestination = join(configRoot, "agents", "wicked-code");
 
 for (const file of ["server.js", "gui-experimental.js"]) {
   const path = join(dist, file);
   const info = await stat(path).catch(() => undefined);
   if (!info?.isFile() || info.size === 0) throw new Error(`Missing built Wicked plugin entry: ${path}`);
 }
+for (const file of ["reviewer.md", "debugger.md", "tester.md", "documentation.md"]) {
+  const path = join(pluginRoot, "agents", file);
+  const info = await stat(path).catch(() => undefined);
+  if (!info?.isFile() || info.size === 0) throw new Error(`Missing Wicked agent profile: ${path}`);
+}
 
-await mkdir(destination, { recursive: true });
-await cp(packageManifest, join(destination, "package.json"));
-await cp(join(pluginRoot, "README.md"), join(destination, "README.md"));
-await cp(dist, join(destination, "dist"), { recursive: true, force: true });
+await mkdir(pluginDestination, { recursive: true });
+await mkdir(agentDestination, { recursive: true });
+await cp(join(pluginRoot, "package.json"), join(pluginDestination, "package.json"));
+await cp(join(pluginRoot, "README.md"), join(pluginDestination, "README.md"));
+await cp(dist, join(pluginDestination, "dist"), { recursive: true, force: true });
+await cp(join(pluginRoot, "agents"), agentDestination, { recursive: true, force: true });
 
-// The pinned OpenCode workspace already includes packages/plugins/*; add the local
-// workspace package as a root dependency so the server's package resolver can find it.
-const rootManifestPath = join(upstreamRoot, "package.json");
-const rootManifest = JSON.parse(await readFile(rootManifestPath, "utf8")) as {
-  dependencies?: Record<string, string>;
-};
-rootManifest.dependencies ??= {};
-rootManifest.dependencies["wicked-code"] = "workspace:*";
-await writeFile(rootManifestPath, JSON.stringify(rootManifest, null, 2) + "\n", "utf8");
-
-console.log("Staged Wicked Code plugin at packages/plugins/wicked-code.");
-console.log("Run bun install in upstream/opencode before launching the desktop app.");
+console.log(`Staged Wicked Code plugin at ${pluginDestination}`);
+console.log(`Staged Wicked Code agent profiles at ${agentDestination}`);
+console.log("OpenCode discovers both from its configured global or project config directory.");
