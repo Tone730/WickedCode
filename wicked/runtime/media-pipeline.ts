@@ -128,3 +128,40 @@ export function createMediaProductionPlan(request: MediaProductionRequest): Medi
  const video = createShortFormPlan({ ...request.video, audioTrack: audio.output });
  return { platform: video.platform, steps: [audio, ...video.steps], publishRequiresConfirmation: true };
 }
+
+export type AudioWaveformRequest = {
+ input: string;
+ output: string;
+ width?: number;
+ height?: number;
+ color?: string;
+};
+
+/** Creates an argv-only FFmpeg waveform image extraction plan; it does not execute FFmpeg. */
+export function createAudioWaveformPlan(request: AudioWaveformRequest): MediaJobStep {
+ const input=safePath(request.input,"Waveform input"), output=safePath(request.output,"Waveform output");
+ if(input===output) throw new Error("Waveform input and output paths must differ.");
+ if(!/\.png$/i.test(output)) throw new Error("Waveform output must use the .png extension.");
+ const width=request.width??1200, height=request.height??180, color=request.color??"00d1b2";
+ if(!Number.isInteger(width)||width<128||width>4096||!Number.isInteger(height)||height<32||height>512) throw new Error("Waveform dimensions must be 128–4096 pixels wide and 32–512 pixels high.");
+ if(!/^[0-9a-fA-F]{6}$/.test(color)) throw new Error("Waveform color must be a six-digit hexadecimal RGB value.");
+ return {
+  id:"extract-audio-waveform", executable:"ffmpeg",
+  args:["-hide_banner","-n","-i",input,"-filter_complex","showwavespic=s="+width+"x"+height+":split_channels=0:colors=0x"+color,"-frames:v","1",output],
+  purpose:"Extract a static waveform image from the selected audio source for timeline visualization.",
+  output,
+ };
+}
+
+/** Reduces decoded peak magnitudes to a bounded bar series suitable for an audio-lane overlay. */
+export function normalizeWaveformPeaks(peaks: readonly number[], maxBars = 160): number[] {
+ if(!Number.isInteger(maxBars)||maxBars<8||maxBars>512) throw new Error("Waveform bar count must be between 8 and 512.");
+ if(peaks.length===0||peaks.length>100_000||peaks.some((peak)=>!Number.isFinite(peak)||peak<0||peak>1)) throw new Error("Waveform peaks must be a non-empty list of normalized magnitudes.");
+ const bars=Math.min(maxBars,peaks.length), result:number[]=[];
+ for(let i=0;i<bars;i++){
+  const start=Math.floor(i*peaks.length/bars), end=Math.max(start+1,Math.floor((i+1)*peaks.length/bars));
+  let peak=0; for(let j=start;j<end;j++) peak=Math.max(peak,peaks[j]);
+  result.push(Math.round(peak*1000)/1000);
+ }
+ return result;
+}
