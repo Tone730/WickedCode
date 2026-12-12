@@ -26,8 +26,8 @@ This directory contains Wicked Code-owned runtime planning and model-management 
 - `../agents/opencode-model-hub.ts`: composes the inventory adapter and persistent Model Hub controller; the desktop host can refresh from `ctx.model.list()` and immediately recalculate role readiness without recreating the controller.
 - `../agents/model-hub-view.ts`: creates a UI-ready projection with searchable/provider-filtered candidates, role cards, readiness counts, and explicit unknown/disabled capability labels.
 - `../agents/model-hub-actions.ts`: prepares validated primary/fallback selection changes from the latest enabled inventory and preserves role generation settings.
-- `../gui-plugin/`: OpenCode GUI SDK plugin that contributes a SettingsPage, queries the authenticated server provider inventory, and calls the server plugin through `rpc-contract.ts`; its durable GUI store is only a display cache.
-- `../agents/opencode-plugin/`: OpenCode server plugin for live session routing; `assignment-rpc.ts` validates and persists Model Hub state in OpenCode plugin storage, and the route hooks read that state. `agent-roles.ts` maps the pinned OpenCode built-ins plus the four shipped Wicked profiles by exact ID; custom mappings can override defaults.
+- `../gui-plugin/`: OpenCode GUI SDK plugin that contributes the Model Hub SettingsPage, queries the authenticated provider inventory, discovers local Ollama/LM Studio models through the server plugin RPC, and exposes user-initiated Ollama pulls with streamed progress. Its durable GUI store is only a display cache; assignment persistence is server-owned.
+- `../agents/opencode-plugin/`: OpenCode server plugin for live session routing; `assignment-rpc.ts` validates and persists Model Hub state in OpenCode plugin storage, and the route hooks read that state. Its RPC also exposes fixed-loopback local-runtime discovery and Ollama pull progress/cancellation. `agent-roles.ts` maps the pinned OpenCode built-ins plus the four shipped Wicked profiles by exact ID; custom mappings can override defaults.
 - `../plugin/agents/`: reviewer, debugger, tester, and documentation profiles, installed into the OpenCode global or project agent discovery directory.
 - `../../scripts/install-windows.ps1` and `uninstall-windows.ps1`: install/remove the server + GUI plugin and Wicked profiles in the user's OpenCode config directory without rewriting existing settings.
 
@@ -53,5 +53,5 @@ The 12 GB VRAM / 16 GB RAM target receives conservative starter limits. These ar
 4. Design a provider-switching adapter for roles whose assigned model belongs to a different provider; the pinned `experimental.model.resolve` hook currently limits switching to the active provider.
 5. Add provider catalog resolvers that supply trusted artifact descriptors and verified license/revision metadata.
 6. Add LM Studio integration only against a documented, version-verified API; keep manual import as a fallback.
-7. Surface discovery and install state alongside the Model Hub assignment experience.
+7. Add durable install-job history and verified provider-catalog artifact descriptors; the current Ollama pull is provider-native and LM Studio discovery remains read-only.
 8. Add Windows desktop smoke tests and packaging validation, including AMD and NVIDIA hardware-specific runtime checks.
