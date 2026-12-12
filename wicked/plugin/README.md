@@ -19,7 +19,7 @@ The build emits `wicked/plugin/dist/server.js` and `wicked/plugin/dist/gui-exper
 
 ## Install
 
-OpenCode's supported local-plugin discovery scans the global config directory's `plugins/` folder and the project `.opencode/plugins/` folder. The staging script installs into that layout, not OpenCode's internal workspace:
+OpenCode's supported local-plugin discovery scans the global config directory's `plugins/` folder and the project `.opencode/plugins/` folder. The staging script installs into that layout, not OpenCode's internal workspace. It also installs the exact Effect runtime version required by the server plugin into the plugin's own `node_modules`; the GUI bundle continues to use OpenCode's shared GUI modules:
 
 ```sh
 # Development: uses upstream/opencode/.opencode as the config root.
@@ -72,7 +72,7 @@ The eight custom profiles are installed under `agents/wicked-code/` and declare 
 
 ## Model Hub and dispatch behavior
 
-The server plugin registers a model-callable `wicked_operator` tool. It accepts an executable plus an argv array, validates project boundaries and command risk, then delegates through OpenCode's native bash tool so the normal permission checks still apply. The GUI also provides a native Electron workspace/file picker and a command panel with per-command confirmation.\n\nThe GUI reads the authenticated server's provider inventory and sends assignments through the typed RPC contract. The server plugin validates and persists assignments in OpenCode's plugin storage namespace; the GUI's local store is only a display cache. It also discovers Ollama and LM Studio models through fixed loopback endpoints and supports user-initiated Ollama pulls with progress events and RPC cancellation. LM Studio installation remains read-only until a documented API is integrated. No credentials are copied into plugin options or storage.
+The server plugin registers a model-callable `wicked_operator` tool. It accepts an executable plus an argv array, validates project boundaries and command risk, then delegates through OpenCode's native bash tool so the normal permission checks still apply. The GUI also provides a native Electron workspace/file picker and a command panel with per-command confirmation.\n\nThe GUI reads the authenticated server's provider inventory and sends assignments through the typed RPC contract. It also exposes separate Roblox Studio and Unreal Editor MCP lifecycle toggles; each toggle registers or disposes only its own MCP integration. The server plugin validates and persists assignments in OpenCode's plugin storage namespace; the GUI's local store is only a display cache. It also discovers Ollama and LM Studio models through fixed loopback endpoints and supports user-initiated Ollama pulls with progress events and RPC cancellation. LM Studio installation remains read-only until a documented API is integrated. No credentials are copied into plugin options or storage.
 
 The pinned `experimental.model.resolve` hook can only switch models within the active provider. Cross-provider assignments are retained but will not route until a supported provider-switching integration exists. Capability support is not inferred. OpenCode's permission, approval, and workspace boundaries remain authoritative.
 
