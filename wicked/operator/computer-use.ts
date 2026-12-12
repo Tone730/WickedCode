@@ -55,19 +55,57 @@ export function createComputerUseController(host: ComputerUseHost, permissions: 
       return { active, screenRead, accessibilityRead, inputControl, externalActions };
     },
 
-    async start(): Promise<ComputerUseResult> {
+    async start(requestedScopes: DesktopScope[] = ["screen-read"]): Promise<ComputerUseResult> {
       active = false;
       screenRead = false;
       accessibilityRead = false;
       inputControl = false;
       externalActions = false;
-      screenRead = await permissions.request("screen-read", "Allow Wicked Code to capture the desktop when you request it.");
-      if (!screenRead) return { status: "denied", reason: "Screen capture permission was not granted." };
-      accessibilityRead = await permissions.request("accessibility-read", "Allow Wicked Code to inspect accessible window and control labels.");
-      inputControl = await permissions.request("input-control", "Allow Wicked Code to click, type, and control applications.");
-      externalActions = await permissions.request("external-actions", "Allow Wicked Code to open applications and URLs.");
+      const uniqueScopes = [...new Set(requestedScopes)];
+      if (uniqueScopes.length === 0) return { status: "denied", reason: "Choose at least one desktop permission to start a session." };
+      const prompts: Record<DesktopScope, string> = {
+        "screen-read": "Allow Wicked Code to capture the desktop when you request it.",
+        "accessibility-read": "Allow Wicked Code to inspect accessible window and control labels.",
+        "input-control": "Allow Wicked Code to click, type, and control applications.",
+        "external-actions": "Allow Wicked Code to open applications, URLs, and perform external actions after confirmation.",
+      };
+      for (const scope of uniqueScopes) {
+        const granted = await permissions.request(scope, prompts[scope]);
+        if (scope === "screen-read") screenRead = granted;
+        if (scope === "accessibility-read") accessibilityRead = granted;
+        if (scope === "input-control") inputControl = granted;
+        if (scope === "external-actions") externalActions = granted;
+      }
+      active = screenRead || accessibilityRead || inputControl || externalActions;
+      if (!active) return { status: "denied", reason: "No desktop permissions were granted." };
+      return { status: "completed", result: { ...this.state } };
+    },
+
+    async grant(scope: DesktopScope): Promise<ComputerUseResult> {
+      const prompts: Record<DesktopScope, string> = {
+        "screen-read": "Allow Wicked Code to capture the desktop when you request it.",
+        "accessibility-read": "Allow Wicked Code to inspect accessible window and control labels.",
+        "input-control": "Allow Wicked Code to click, type, and control applications.",
+        "external-actions": "Allow Wicked Code to open applications, URLs, and perform external actions after confirmation.",
+      };
+      if (!await permissions.request(scope, prompts[scope])) {
+        return { status: "denied", reason: "The requested desktop permission was not granted." };
+      }
+      if (scope === "screen-read") screenRead = true;
+      if (scope === "accessibility-read") accessibilityRead = true;
+      if (scope === "input-control") inputControl = true;
+      if (scope === "external-actions") externalActions = true;
       active = true;
-      return { status: "completed" };
+      return { status: "completed", result: { ...this.state } };
+    },
+
+    async revoke(scope: DesktopScope): Promise<void> {
+      if (scope === "screen-read") screenRead = false;
+      if (scope === "accessibility-read") accessibilityRead = false;
+      if (scope === "input-control") inputControl = false;
+      if (scope === "external-actions") externalActions = false;
+      active = screenRead || accessibilityRead || inputControl || externalActions;
+      if (!active) await host.stop();
     },
 
     async execute(action: DesktopAction): Promise<ComputerUseResult> {
