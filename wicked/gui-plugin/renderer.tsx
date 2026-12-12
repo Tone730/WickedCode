@@ -4,6 +4,7 @@ import type { definition } from "./definition";
 import { GAME_MCP_CATALOG } from "../runtime/game-mcp-catalog";
 import { readProviderModels, type ModelOption } from "./inventory";
 import { AgentRouterRpc } from "./rpc-contract";
+import { OperatorIpc } from "./operator-ipc";
 
 type Role = "orchestrator" | "planner" | "coder" | "reviewer" | "debugger" | "researcher" | "tester" | "documentation" | "game-developer" | "roblox-luau" | "fivem" | "game-security";
 type Assignment = { primary: ModelOption & { baseUrl?: string }; fallback?: ModelOption & { baseUrl?: string }; temperature?: number; maxOutputTokens?: number };
@@ -27,6 +28,8 @@ type OllamaProgress = { status: string; progress: number | null; total?: number;
 type ModelCandidate = { id: string; downloads: number; likes: number; pipelineTag?: string; license?: string; tags: string[]; lastModified?: string; modelCardUrl: string; gated: boolean };
 type HuggingFaceArtifact = { repository: string; revision: string; filename: string; sizeBytes: number; sha256: string; license?: string };
 type ModelDownloadProgress = { jobId: string; modelId: string; status: string; bytesReceived: number; expectedBytes?: number; progress: number | null };
+type InstalledModel = { id: string; path: string; sizeBytes: number };
+type LlamaServerState = { running: boolean; port: number; modelId: string; executable: string; log: string };
 type GameModelCandidate = {
   domain: "roblox-luau" | "fivem" | "general-abliterated";
   repository: string;
@@ -62,10 +65,13 @@ export function ModelHubPage(props: {
 }) {
   const ctx = props.ctx;
   const saved = ctx.stores.assignments;
+  const operator = ctx.main(OperatorIpc);
   const getRouter = () => ctx.client.rpc(AgentRouterRpc) as unknown as {
     getAssignments(input: Record<string, never>): Promise<{ assignments: Record<string, Assignment> }>;
     setAssignments(input: { assignments: Record<string, Assignment> }): Promise<{ saved: boolean }>;
-    getLocalModels(input: Record<string, never>): Promise<{ runtimes: LocalRuntime[] }>;
+    getLocalModels(input: { llamacppPort?: number }): Promise<{ runtimes: LocalRuntime[] }>;
+    connectLlamaCppProvider(input: { port: number; modelId: string; contextLength: number }): Promise<{ providerId: string; modelId: string; toolsSupported: boolean }>;
+    disconnectLlamaCppProvider(input: Record<string, never>): Promise<{ disconnected: boolean }>;
     searchHuggingFaceModels(input: { query: string; limit?: number }): Promise<{ candidates: ModelCandidate[] }>;
     listHuggingFaceArtifacts(input: { repository: string }): Promise<{ candidates: HuggingFaceArtifact[] }>;
     downloadHuggingFaceArtifact(input: { repository: string; filename: string; revision: string; sha256: string; sizeBytes: number }, options?: { signal?: AbortSignal }): Promise<{ jobId: string; modelId: string; filename: string; bytesReceived: number; sha256: string; path: string }>;
@@ -82,6 +88,14 @@ export function ModelHubPage(props: {
   };
   const [models, setModels] = createSignal<ModelOption[]>([]);
   const [localRuntimes, setLocalRuntimes] = createSignal<LocalRuntime[]>([]);
+  const [installedModels, setInstalledModels] = createSignal<InstalledModel[]>([]);
+  const [selectedGguf, setSelectedGguf] = createSignal("");
+  const [llamaPort, setLlamaPort] = createSignal("8080");
+  const [llamaContext, setLlamaContext] = createSignal("4096");
+  const [llamaGpuLayers, setLlamaGpuLayers] = createSignal("99");
+  const [llamaServerState, setLlamaServerState] = createSignal<LlamaServerState>({ running: false, port: 8080, modelId: "", executable: "", log: "" });
+  const [llamaBusy, setLlamaBusy] = createSignal(false);
+  const [llamaMessage, setLlamaMessage] = createSignal("");
   const [modelSearchQuery, setModelSearchQuery] = createSignal("abliterated coder");
   const [modelCandidates, setModelCandidates] = createSignal<ModelCandidate[]>([]);
   const [artifactRepository, setArtifactRepository] = createSignal("");
@@ -245,16 +259,77 @@ export function ModelHubPage(props: {
 
   const cancelModelDownload = () => activeModelDownload?.abort();
 
-  const refreshLocalRuntimes = async () => {
+  const refreshLocalRuntimes = async (llamacppPort?: number) => {
     setLocalLoading(true);
     try {
-      const result = await getRouter().getLocalModels({});
+      const result = await getRouter().getLocalModels(llamacppPort ? { llamacppPort } : {});
       setLocalRuntimes(result.runtimes);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not discover local inference runtimes.");
     } finally {
       setLocalLoading(false);
     }
+  };
+
+  const refreshInstalledModels = async () => {
+    try {
+      const files = await operator.listInstalledModels({ signal: ctx.signal });
+      setInstalledModels(files);
+      if (!selectedGguf() && files.length) setSelectedGguf(files[0].id);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not list installed GGUF models.");
+    }
+  };
+
+  const refreshLlamaServerState = async () => {
+    try {
+      const state = await operator.getLlamaServerState({ signal: ctx.signal });
+      setLlamaServerState(state);
+      setLlamaPort(String(state.port));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not read llama.cpp server state.");
+    }
+  };
+
+  const startLlamaServer = async () => {
+    const port = Number(llamaPort());
+    const contextSize = Number(llamaContext());
+    const gpuLayers = Number(llamaGpuLayers());
+    if (!selectedGguf()) { setError("Select a downloaded GGUF model first."); return; }
+    setLlamaBusy(true);
+    setError("");
+    setLlamaMessage("Starting llama.cpp and waiting for its local health endpoint…");
+    try {
+      const state = await operator.startLlamaServer({ modelId: selectedGguf(), port, contextSize, gpuLayers }, { signal: ctx.signal });
+      setLlamaServerState(state);
+      const inventory = await getRouter().getLocalModels({ llamacppPort: port });
+      const local = inventory.runtimes.find((runtime) => runtime.runtime === "llamacpp");
+      const model = local?.models.find((entry) => entry.id === state.modelId || entry.id.includes(selectedGguf())) ?? local?.models[0];
+      if (!local?.available || !model) throw new Error("llama.cpp started, but its OpenAI-compatible model inventory could not be read.");
+      const connected = await getRouter().connectLlamaCppProvider({ port, modelId: model.id, contextLength: model.contextLength ?? contextSize });
+      setLlamaMessage("Running " + connected.modelId + " as OpenCode provider " + connected.providerId + ". Tool calling remains disabled until a separate capability test passes.");
+      await refresh();
+      await refreshLocalRuntimes(port);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not start local llama.cpp.");
+      setLlamaMessage("llama.cpp start or provider registration failed.");
+      await refreshLlamaServerState();
+    } finally { setLlamaBusy(false); }
+  };
+
+  const stopLlamaServer = async () => {
+    setLlamaBusy(true);
+    setError("");
+    try {
+      const state = await operator.stopLlamaServer({ signal: ctx.signal });
+      await getRouter().disconnectLlamaCppProvider({});
+      setLlamaServerState(state);
+      setLlamaMessage("Local llama.cpp server stopped and provider removed.");
+      await refresh();
+      await refreshLocalRuntimes();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not stop llama.cpp.");
+    } finally { setLlamaBusy(false); }
   };
 
   const installOllamaModel = async () => {
