@@ -213,13 +213,15 @@ export function ModelHubPage(props: {
 
   const syncEditorMcp = async () => {
     try {
-      const [roblox, unreal] = await Promise.all([
+      const [roblox, unreal, elevenLabs] = await Promise.all([
         getRouter().getRobloxStudioMcp({}),
         getRouter().getUnrealMcp({}),
+        getRouter().getElevenLabsMcp({}),
       ]);
       setRobloxMcpEnabled(roblox.enabled);
       setUnrealMcpEnabled(unreal.enabled);
       setUnrealMcpPort(String(unreal.port));
+      setElevenLabsMcpEnabled(elevenLabs.enabled);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not read game-editor MCP settings.");
     }
