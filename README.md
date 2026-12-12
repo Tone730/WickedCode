@@ -55,7 +55,7 @@ The application must detect available hardware and recommend settings rather tha
 - `wicked/runtime/ollama-pull.test.ts` — tests request shape, streamed progress, invalid model IDs, and failure handling.
 - `wicked/runtime/install-store.ts` — atomically persists install records under opaque hashed filenames.
 - `wicked/runtime/install-store.test.ts` — tests record updates, listing, missing records, and corrupt data.
-- `wicked/agents/model-assignment.ts` — per-agent primary/fallback model configuration for planner, coder, reviewer, debugger, researcher, tester, and other roles.
+- `wicked/agents/model-assignment.ts` — per-agent primary/fallback model configuration for planner, coder, reviewer, debugger, researcher, tester, and other roles.\n- `wicked/agents/model-hub-panel.tsx` and `.css` — SolidJS cyberpunk/glass desktop Model Hub panel source, with searchable inventory, provider filtering, agent primary/fallback selectors, readiness diagnostics, and responsive layout (host packaging/integration still pending).
 - `wicked/agents/model-assignment.test.ts` — tests role-specific routing, fallback selection, and validation.
 - `.github/workflows/wicked-runtime-tests.yml` — runs the Wicked Code overlay test suite with Bun on relevant pushes and pull requests.
 - `wicked/runtime/README.md` — runtime and model-management integration contract.
