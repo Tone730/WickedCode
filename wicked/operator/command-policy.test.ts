@@ -135,6 +135,15 @@ describe("operator command policy", () => {
     expect(evaluateCommand({ ...base, executable: "figlet", args: ["Wicked"] })).toMatchObject({ allowed: true, risk: "read", approval: "none" });
   });
 
+  test("routes expanded web, DNS, OSINT, and packet-diagnostic tools through approval", () => {
+    for (const executable of ["cypress", "deno", "biome", "electron", "HandBrakeCLI", "exiftool", "ascii-image-converter", "boxes"]) {
+      expect(evaluateCommand({ ...base, executable, args: ["--version"] })).toMatchObject({ allowed: true, approval: "per-command" });
+    }
+    for (const executable of ["doggo", "kdig", "dnsx", "tcpdump", "tshark", "theHarvester", "sherlock"]) {
+      expect(evaluateCommand({ ...base, executable, args: ["--help"] })).toMatchObject({ allowed: true, risk: "network", approval: "per-command" });
+    }
+  });
+
   test("blocks active or brute-force Amass modes", () => {
     expect(evaluateCommand({ ...base, executable: "amass", args: ["enum", "-active", "-d", "example.com"] })).toMatchObject({ allowed: false, approval: "blocked" });
     expect(evaluateCommand({ ...base, executable: "amass", args: ["enum", "-passive", "-d", "example.com"] })).toMatchObject({ allowed: true, risk: "network", approval: "per-command" });
