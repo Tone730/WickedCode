@@ -533,16 +533,17 @@ export function ModelHubPage(props: {
       description="Discover connected models and assign specialized models to Wicked Code agents."
       actions={<ctx.ui.Button variant="neutral" busy={loading()} onClick={() => void refresh()}>Refresh models</ctx.ui.Button>}
     >
-      <ctx.ui.SettingsSection title="Developer mode and safety controls" footer="Developer mode reduces false refusals for unfamiliar development tools. It changes Wicked Operator command eligibility only; it cannot disable model/provider content policies, OpenCode permissions, or non-disableable safety checks. Mutating, build, install, and network actions still require explicit native approval.">
+      <ctx.ui.SettingsSection title="Developer mode and safety controls" footer="This setting governs local tool execution, not what you may ask the model. Wicked Operator does not scan, classify, or log natural-language prompts. Developer mode reduces arbitrary allowlist refusals; OpenCode and model-provider permissions or policies remain separate.">
         <div class="wicked-hub-policy">
-          <label for="wicked-operator-policy">Command policy</label>
+          <label for="wicked-operator-policy">Tool execution mode</label>
           <select id="wicked-operator-policy" value={operatorPolicyMode()} disabled={operatorPolicyBusy()} onChange={(event) => void saveOperatorPolicyMode(event.currentTarget.value as OperatorPolicyMode)}>
-            <option value="guarded">Guarded — reviewed commands only</option>
-            <option value="flexible">Developer mode — fewer tool refusals; approve unlisted tools</option>
+            <option value="guarded">Guarded — reviewed tools only</option>
+            <option value="flexible">Developer mode — allow unlisted tools with approval</option>
           </select>
           <p>{operatorPolicyMode() === "flexible"
-            ? "Developer mode is enabled. Unknown non-shell developer tools can be attempted instead of being rejected by the allowlist. Each command still requires native approval. Workspace boundaries, credential checks, and hard blocks remain active. This does not override model/provider content restrictions."
-            : "Guarded mode is enabled. Only commands in the reviewed allowlist can run. Choose Developer mode to reduce false refusals for custom compilers, SDKs, build tools, and project CLIs."}</p>
+            ? "Developer mode is enabled. Unlisted non-shell executables are no longer rejected solely because they are absent from Wicked Code's reviewed tool list. OpenCode's native permission flow still controls execution. Workspace scope, credential handling, and hard blocks remain separate controls. This setting does not inspect your prompts or override model/provider policies."
+            : "Guarded mode is enabled. Only reviewed executables can run through Wicked Operator. Choose Developer mode to avoid allowlist-only refusals for custom compilers, SDKs, build tools, and project-specific CLIs."}</p>
+          <p>Prompt privacy: this command setting evaluates structured tool calls only. It does not monitor, score, or retain your natural-language requests. Chat history and provider data handling are governed by the app and model provider settings.</p>
           <Show when={operatorPolicyMessage()}><span role="status">{operatorPolicyMessage()}</span></Show>
         </div>
       </ctx.ui.SettingsSection>
