@@ -5,7 +5,7 @@ import { GAME_MCP_CATALOG } from "../runtime/game-mcp-catalog";
 import { DEVELOPER_TOOL_CATALOG } from "../runtime/tool-catalog";
 import { readProviderModels, type ModelOption } from "./inventory";
 import { AgentRouterRpc } from "./rpc-contract";
-import { createMediaProjectPlan, createMediaTimeline, createMediaTimelineRenderPlan, type MediaTimelineTrack, type MediaTrackKind } from "../runtime/media-project";
+import { createMediaProjectPlan, createMediaTimeline, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, type MediaTimelineTrack, type MediaTrackKind } from "../runtime/media-project";
 import { OperatorIpc } from "./operator-ipc";
 
 type Role = "orchestrator" | "planner" | "coder" | "reviewer" | "debugger" | "researcher" | "tester" | "documentation" | "game-developer" | "roblox-luau" | "fivem" | "game-security";
@@ -175,6 +175,10 @@ export function ModelHubPage(props: {
   const mediaRenderPreview = createMemo(() => {
     try { return { plan: createMediaTimelineRenderPlan(Number(mediaDuration()), mediaTracks(), mediaRenderOutput()) }; }
     catch (cause) { return { error: cause instanceof Error ? cause.message : "Render plan is not ready." }; }
+  });
+  const mediaQualityCheckPreview = createMemo(() => {
+    try { return { plan: createMediaQualityCheckPlan(mediaRenderOutput()) }; }
+    catch (cause) { return { error: cause instanceof Error ? cause.message : "Quality-check plan is not ready." }; }
   });
   const mediaTimelinePreview = createMemo(() => {
     try { return { timeline: createMediaTimeline(Number(mediaDuration()), mediaTracks()) }; }
@@ -855,6 +859,7 @@ export function ModelHubPage(props: {
                 <label>MP4 output path<input value={mediaRenderOutput()} onInput={(event) => setMediaRenderOutput(event.currentTarget.value)} /></label>
                 <Show when={mediaRenderPreview().error}><p class="wicked-media-validation" role="alert">{mediaRenderPreview().error}</p></Show>
                 <Show when={mediaRenderPreview().plan}><pre class="wicked-hub-runtime-log">{mediaRenderPreview().plan?.args.map((arg) => JSON.stringify(arg)).join(" ")}</pre><p class="wicked-media-notice">Command preview only. Review the source paths and output, then explicitly approve execution through Wicked Operator. This screen does not launch FFmpeg.</p></Show>
+              <Show when={mediaQualityCheckPreview().plan}><p class="wicked-media-notice">After rendering, inspect the output with this read-only FFprobe command:</p><pre class="wicked-hub-runtime-log">{mediaQualityCheckPreview().plan?.args.map((arg) => JSON.stringify(arg)).join(" ")}</pre></Show>
               </div>
               <Show when={mediaTimelineMessage()}><p class="wicked-media-notice">{mediaTimelineMessage()}</p></Show>
             </section>
