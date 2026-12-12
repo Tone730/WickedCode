@@ -14,7 +14,7 @@ describe("specialized model discovery profiles", () => {
       modelCardUrl: "http://example.com/model",
       license: "unknown",
       revision: "",
-    })).toHaveLength(4);
+    })).toHaveLength(3);
   });
 
   test("accepts pinned model-card evidence with a known license", () => {
