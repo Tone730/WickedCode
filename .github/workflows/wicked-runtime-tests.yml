@@ -61,6 +61,8 @@ jobs:
             exit 1
           fi
           test -f upstream/opencode/package.json
+          test -f wicked/runtime/llama-server.ts
+          test -f wicked/runtime/llama-server.test.ts
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
         with:
