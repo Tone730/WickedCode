@@ -3,6 +3,7 @@ import { Command, SettingsPage, Style, type Plugin } from "@opencode/plugin/gui"
 import type definition from "./index";
 import { MODEL_HUB_CSS } from "./style";
 import { readProviderModels, type ModelOption } from "./inventory";
+import { AgentRouterRpc } from "./rpc-contract";
 
 type Role = "orchestrator" | "planner" | "coder" | "reviewer" | "debugger" | "researcher" | "tester" | "documentation";
 type Assignment = { primary: ModelOption; fallback?: ModelOption };
@@ -24,32 +25,31 @@ function ModelHubPage(props: {
 }) {
   const ctx = props.ctx;
   const saved = ctx.stores.assignments;
+  const router = ctx.client.rpc(AgentRouterRpc);
   const [models, setModels] = createSignal<ModelOption[]>([]);
   const [loading, setLoading] = createSignal(false);
   const [error, setError] = createSignal("");
   const [filter, setFilter] = createSignal("");
-  const [selectedServer, setSelectedServer] = createSignal("");
-
-  onMount(() => void refresh());
-
-  const servers = createMemo(() => ctx.servers.list().map((id) => ctx.servers.get(id)).filter((item) => item));
-  const server = createMemo(() => {
-    const list = servers();
-    return list.find((item) => item?.id === selectedServer()) ?? list.find((item) => item?.builtin) ?? list[0];
+  onMount(() => {
+    void refresh();
+    void syncAssignments();
   });
 
-  const refresh = async () => {
-    const active = server();
-    if (!active) {
-      setModels([]);
-      setError("No connected OpenCode server is available.");
-      return;
+  const syncAssignments = async () => {
+    try {
+      const document = await router.getAssignments();
+      saved.set(document.assignments as typeof saved.value);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not load saved agent assignments.");
     }
+  };
+
+  const refresh = async () => {
     setLoading(true);
     setError("");
     try {
       // The authenticated server ref is supplied by OpenCode; credentials never enter plugin storage.
-      const client = active.client as unknown as { provider: { list(): Promise<unknown> } };
+      const client = ctx.client as unknown as { provider: { list(): Promise<unknown> } };
       const response = await client.provider.list();
       const payload = response && typeof response === "object" && "data" in response
         ? (response as { data: unknown }).data
@@ -77,31 +77,31 @@ function ModelHubPage(props: {
     return found ? { ...found } : undefined;
   };
 
-  const save = (role: Role, slot: "primary" | "fallback", value: string) => {
+  const save = async (role: Role, slot: "primary" | "fallback", value: string) => {
     const reference = parse(value);
-    const current = saved.value?.[role] as Assignment | undefined;
-    if (!value && slot === "primary") {
-      saved.update((draft) => { delete draft[role]; });
-      return;
-    }
-    if (!value && slot === "fallback") {
-      if (!current) return;
-      saved.update((draft) => {
-        const assignment = draft[role] as Assignment | undefined;
-        if (assignment) delete assignment.fallback;
-      });
-      return;
-    }
-    if (!reference) return;
-    const next: Assignment = current ? structuredClone(current) : { primary: reference };
-    if (slot === "primary") next.primary = reference;
-    else next.fallback = reference;
-    if (next.fallback && key(next.primary) === key(next.fallback)) {
-      setError("Primary and fallback must be different models.");
-      return;
+    const next = structuredClone(saved.value ?? {}) as Record<string, Assignment>;
+    const current = next[role];
+    if (!value && slot === "primary") delete next[role];
+    else if (!value && slot === "fallback") {
+      if (current) delete current.fallback;
+    } else {
+      if (!reference) return;
+      const assignment: Assignment = current ? structuredClone(current) : { primary: reference };
+      if (slot === "primary") assignment.primary = reference;
+      else assignment.fallback = reference;
+      if (assignment.fallback && key(assignment.primary) === key(assignment.fallback)) {
+        setError("Primary and fallback must be different models.");
+        return;
+      }
+      next[role] = assignment;
     }
     setError("");
-    saved.update((draft) => { draft[role] = next; });
+    try {
+      await router.setAssignments({ assignments: next });
+      saved.set(next as typeof saved.value);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not save agent assignments.");
+    }
   };
 
   return (
@@ -110,14 +110,8 @@ function ModelHubPage(props: {
       description="Discover connected models and assign specialized models to Wicked Code agents."
       actions={<ctx.ui.Button variant="neutral" busy={loading()} onClick={() => void refresh()}>Refresh models</ctx.ui.Button>}
     >
-      <ctx.ui.SettingsSection title="Model inventory" footer={error() || "Only models reported by the selected connected server are listed. Capability details are not inferred."}>
+      <ctx.ui.SettingsSection title="Model inventory" footer={error() || "Only models reported by the OpenCode server running this plugin are listed. Capability details are not inferred."}>
         <div class="wicked-hub-toolbar">
-          <label>
-            <span>Server</span>
-            <select value={selectedServer() || server()?.id || ""} onChange={(event) => { setSelectedServer(event.currentTarget.value); void refresh(); }}>
-              <For each={servers()}>{(item) => <option value={item!.id}>{item!.name}</option>}</For>
-            </select>
-          </label>
           <label>
             <span>Search models</span>
             <input value={filter()} onInput={(event) => setFilter(event.currentTarget.value)} placeholder="Filter provider or model…" />
