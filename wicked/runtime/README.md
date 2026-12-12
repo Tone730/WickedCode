@@ -10,7 +10,9 @@ This directory contains Wicked Code-owned runtime planning and model-management 
 - `model-catalog.ts`: source-neutral model-family presets; exact revisions, licenses, and artifacts must be resolved by a provider.
 - `recommendations.ts`: combines hardware planning and artifact metadata; unknown artifact metadata stays unknown.
 - `discovery.ts`: read-only Ollama and LM Studio local model discovery through fixed loopback endpoints.
-- `install-state.ts`: provider-neutral install state machine, progress tracking, retry handling, and strict descriptor validation. It does not download files itself.
+- `install-state.ts`: provider-neutral install state machine, progress tracking, retry handling, and strict descriptor validation.
+- `download.ts`: streamed HTTPS artifact downloader with exact-host validation, redirect rejection, cancellation, size/SHA-256 verification, opaque filenames, and no-overwrite publication.
+- `ollama-pull.ts`: native Ollama `/api/pull` adapter with streamed status/progress parsing; Ollama owns its model storage.
 - `../agents/model-assignment.ts`: per-role primary/fallback model routing for specialized agents.
 
 ## Download safety contract
@@ -25,8 +27,8 @@ The 12 GB VRAM / 16 GB RAM target receives conservative starter limits. These ar
 
 ## Next integration steps
 
-1. Implement provider-specific install adapters with streamed progress, cancellation, checksum verification, and atomic file finalization.
-2. Persist install records and model storage metadata.
+1. Add durable install-record persistence and provider catalog resolvers that supply trusted artifact descriptors.
+2. Add LM Studio integration only against a documented, version-verified API; keep manual import as a fallback.
 3. Wire agent assignments into the actual agent/session configuration and validate model capabilities before launch.
 4. Surface discovery, readiness, install state, and assignment controls in Model Hub.
 5. Run the new Bun test workflow and fix any failures before treating the overlay as validated.
