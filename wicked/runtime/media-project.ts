@@ -59,7 +59,7 @@ export function createMediaProjectPlan(options: MediaProjectOptions): MediaProje
   const script = options.script?.trim();
   if (script && script.length > 20_000) throw new Error("Script must be 20,000 characters or fewer.");
   const paths = new Set<string>();
-  const canonicalPath = (value: string) => value.replaceAll("\\\\", "/").replace(/\\/+/g, "/").replace(/\\/$/, "").toLocaleLowerCase("en-US");
+  const canonicalPath = (value: string) => value.replace(/\\/g, "/").replace(/\/+/g, "/").replace(/\/$/, "").toLowerCase();
   const outputKey = canonicalPath(outputDirectory);
   const addPath = (value: string | undefined, label: string): string | undefined => {
     if (value === undefined) return undefined;
