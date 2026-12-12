@@ -50,6 +50,7 @@ type McpResult = { enabled: boolean; message?: string };
 type UnrealMcpResult = { enabled: boolean; port: number; message?: string };
 type ElevenLabsMcpResult = { enabled: boolean; serverUrl?: string; message?: string };
 type ComfyUiDashboard = { available: boolean; message: string; running: number; pending: number; jobs: Array<{ promptId: string; state: "running" | "pending" | "completed" | "failed" | "unknown"; outputs: Array<{ filename: string; mediaKind: "image" | "video" | "animated" | "audio" | "unknown"; viewPath: string }> }> };
+type ComfyUiCatalog = { available: boolean; message: string; nodeTypeCount: number; truncated: boolean; warnings: string[]; selectors: Array<{ nodeType: string; nodeName: string; inputName: string; kind: "checkpoint" | "lora" | "vae" | "controlnet" | "upscaler" | "embedding" | "clip" | "unet" | "other"; choices: string[] }> };
 
 export const ROLES: readonly { id: Role; agentId: string; title: string; description: string }[] = [
   { id: "orchestrator", agentId: "general", title: "Orchestrator", description: "Coordinates work and delegates tasks." },
@@ -93,6 +94,7 @@ export function ModelHubPage(props: {
     getUnrealMcp(input: Record<string, never>): Promise<UnrealMcpResult>;
     getElevenLabsMcp(input: Record<string, never>): Promise<ElevenLabsMcpResult>;
     getComfyUiStatus(input: Record<string, never>): Promise<ComfyUiDashboard>;
+    getComfyUiCatalog(input: Record<string, never>): Promise<ComfyUiCatalog>;
     setElevenLabsMcp(input: { enabled: boolean }): Promise<ElevenLabsMcpResult>;
     setUnrealMcp(input: { enabled: boolean; port: number }): Promise<UnrealMcpResult>;
     pullOllama(input: { model: string }, options?: { signal?: AbortSignal }): Promise<{ model: string; digest?: string; totalBytes?: number }>;
@@ -138,6 +140,9 @@ export function ModelHubPage(props: {
   const [elevenLabsMcpEnabled, setElevenLabsMcpEnabled] = createSignal(false);
   const [comfyUiDashboard, setComfyUiDashboard] = createSignal<ComfyUiDashboard>();
   const [comfyUiBusy, setComfyUiBusy] = createSignal(false);
+  const [comfyUiCatalog, setComfyUiCatalog] = createSignal<ComfyUiCatalog>();
+  const [comfyUiCatalogBusy, setComfyUiCatalogBusy] = createSignal(false);
+  const [comfyUiCatalogKind, setComfyUiCatalogKind] = createSignal("all");
   const [mediaTitle, setMediaTitle] = createSignal("New short-form project");
   const [mediaPlatform, setMediaPlatform] = createSignal<"youtube-shorts" | "tiktok">("youtube-shorts");
   const [mediaDuration, setMediaDuration] = createSignal("45");
@@ -306,6 +311,23 @@ export function ModelHubPage(props: {
       setComfyUiBusy(false);
     }
   };
+
+  const refreshComfyUiCatalog = async () => {
+    if (comfyUiCatalogBusy()) return;
+    setComfyUiCatalogBusy(true);
+    try {
+      setComfyUiCatalog(await getRouter().getComfyUiCatalog({}));
+    } catch (cause) {
+      setComfyUiCatalog({ available: false, message: cause instanceof Error ? cause.message : "Could not read the ComfyUI model catalog.", nodeTypeCount: 0, truncated: false, warnings: [], selectors: [] });
+    } finally {
+      setComfyUiCatalogBusy(false);
+    }
+  };
+
+  const visibleComfyUiSelectors = createMemo(() => {
+    const selectors = comfyUiCatalog()?.selectors ?? [];
+    return selectors.filter((selector) => comfyUiCatalogKind() === "all" || selector.kind === comfyUiCatalogKind());
+  });
 
   const syncEditorMcp = async () => {
     try {
@@ -824,6 +846,26 @@ export function ModelHubPage(props: {
             <Show when={job.outputs.length > 0}><div class="wicked-media-options"><For each={job.outputs}>{(asset) => <a href={"http://127.0.0.1:8188" + asset.viewPath} target="_blank" rel="noopener noreferrer">{asset.mediaKind.toUpperCase()} · {asset.filename}</a>}</For></div></Show>
           </div>}</For></div>
         </Show>
+        <div class="wicked-media-track">
+          <div class="wicked-media-output-heading"><strong>Installed model catalog</strong><span>{comfyUiCatalog()?.selectors.length ?? 0} selectors</span></div>
+          <p>{comfyUiCatalog()?.message ?? "Model choices have not been loaded yet. Refresh to inspect local checkpoints and adapters."}</p>
+          <div class="wicked-media-options">
+            <select value={comfyUiCatalogKind()} onChange={(event) => setComfyUiCatalogKind(event.currentTarget.value)} aria-label="Filter ComfyUI model category">
+              <option value="all">All model categories</option>
+              <option value="checkpoint">Checkpoints</option><option value="lora">LoRAs</option><option value="vae">VAEs</option><option value="controlnet">ControlNets</option><option value="upscaler">Upscalers</option><option value="embedding">Embeddings</option><option value="clip">CLIP</option><option value="unet">UNet</option>
+            </select>
+            <ctx.ui.Button variant="neutral" busy={comfyUiCatalogBusy()} disabled={comfyUiCatalogBusy()} onClick={() => void refreshComfyUiCatalog()}>Refresh model catalog</ctx.ui.Button>
+          </div>
+          <Show when={comfyUiCatalog()?.available}>
+            <p>{comfyUiCatalog()?.nodeTypeCount ?? 0} node types inspected · {visibleComfyUiSelectors().length} matching selectors{comfyUiCatalog()?.truncated ? " · results capped" : ""}</p>
+            <div class="wicked-media-options"><For each={visibleComfyUiSelectors()}>{(selector) => <div class="wicked-media-track">
+              <div class="wicked-media-output-heading"><strong>{selector.nodeName}</strong><span>{selector.kind.toUpperCase()}</span></div>
+              <p>{selector.nodeType} · {selector.inputName}</p>
+              <div class="wicked-media-options"><For each={selector.choices}>{(choice) => <span>{choice}</span>}</For></div>
+            </div>}</For></div>
+            <Show when={comfyUiCatalog()?.warnings.length}><p>{comfyUiCatalog()?.warnings.join(" ")}</p></Show>
+          </Show>
+        </div>
       </ctx.ui.SettingsSection>
       <ctx.ui.SettingsSection title="Media Studio · short-form production" footer="This workspace builds a reviewable project plan only. It does not call ElevenLabs, render files, upload, or publish. Generated assets and FFmpeg renders remain separate approval-gated actions.">
         <div class="wicked-media-studio">
