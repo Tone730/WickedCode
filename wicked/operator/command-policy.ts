@@ -47,6 +47,18 @@ export function evaluateCommand(request: CommandRequest): CommandDecision {
   if (BLOCKED_EXECUTABLES.has(executable)) {
     return { allowed: false, risk: "privileged", approval: "blocked", reason: "Shell wrappers and privileged/system-control executables are not run by the built-in operator." };
   }
+  if (executable === "git") {
+    const subcommand = request.args[0]?.toLowerCase() ?? "";
+    if (!SAFE_GIT_READ.has(subcommand) && !["add", "commit", "checkout", "switch", "restore", "merge", "rebase", "stash", "fetch", "pull", "push"].includes(subcommand)) {
+      return { allowed: false, risk: "privileged", approval: "blocked", reason: "Git subcommand is not in the reviewed operator allowlist." };
+    }
+  }
+  if (["npm", "pnpm", "yarn", "bun"].includes(executable)) {
+    const subcommand = request.args[0]?.toLowerCase() ?? "";
+    if (["exec", "x", "dlx", "dlx", "create", "link", "publish", "login", "logout", "config"].includes(subcommand)) {
+      return { allowed: false, risk: "privileged", approval: "blocked", reason: "Package-manager command can execute unreviewed code or alter global credentials/configuration." };
+    }
+  }
   if (!inside(request.workspaceRoot, request.cwd)) {
     return { allowed: false, risk: "privileged", approval: "blocked", reason: "Working directory must remain inside the selected workspace." };
   }
@@ -81,7 +93,8 @@ export function evaluateCommand(request: CommandRequest): CommandDecision {
   if (BUILD_ARGS.test(all) || BUILD_COMMANDS.has(executable) || ["cargo", "go", "dotnet", "npm", "pnpm", "yarn", "cmake", "make", "ninja", "msbuild"].includes(executable)) {
     return { allowed: true, risk: "build", approval: "per-command", reason: "Build, test, install, or package commands require approval before execution." };
   }
-  if (WRITE_COMMANDS.has(executable) && !["git", "rg", "grep", "find", "ls", "dir", "cat", "type", "head", "tail", "wc", "file", "stat", "pwd", "where", "which"].includes(executable)) {
+  if ((WRITE_COMMANDS.has(executable) && !["rg", "grep", "find", "ls", "dir", "cat", "type", "head", "tail", "wc", "file", "stat", "pwd", "where", "which"].includes(executable)) ||
+      (executable === "git" && !SAFE_GIT_READ.has(request.args[0]?.toLowerCase() ?? ""))) {
     return { allowed: true, risk: "write", approval: "per-command", reason: "This command can change workspace files and requires approval." };
   }
   return { allowed: true, risk: "read", approval: "none", reason: "Read-only command is within the selected workspace." };
