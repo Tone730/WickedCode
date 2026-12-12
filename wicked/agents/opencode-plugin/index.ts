@@ -7,11 +7,7 @@ import {
   type OpenCodeAgentRoutingConfig,
   type OpenCodeModelRecord,
 } from "../opencode-routing";
-import {
-  validateAgentAssignments,
-  type AgentModelAssignments,
-  type AgentRole,
-} from "../model-assignment";
+import type { AgentRole } from "../model-assignment";
 
 const STORAGE_KEY = "agent-model-assignments";
 const roles: readonly AgentRole[] = [
@@ -36,12 +32,6 @@ function readConfig(value: unknown): RouterOptions | undefined {
   return { agentRoles: mapping };
 }
 
-function readAssignments(value: unknown): AgentModelAssignments {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
-  const errors = validateAgentAssignments(value as AgentModelAssignments);
-  return errors.length ? {} : structuredClone(value as AgentModelAssignments);
-}
-
 export default Plugin.define({
   id: "wicked.agent-router",
   async setup(ctx) {
@@ -57,7 +47,7 @@ export default Plugin.define({
     });
     await ctx.rpc.register(AgentRouterRpc, {
       getAssignments: async () => ({ assignments: assignmentState.read() }),
-      setAssignments: async (input) => {
+      setAssignments: async (input: unknown) => {
         await assignmentState.replace((input as { assignments: unknown }).assignments);
         return { saved: true };
       },
