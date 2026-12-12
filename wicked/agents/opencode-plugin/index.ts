@@ -35,6 +35,7 @@ import { createMediaProjectPlan, createMediaTimeline, createMediaTimelineRenderP
 import { createComfyUiClient } from "../../runtime/comfyui";
 import { parseComfyUiHistory, parseComfyUiQueue } from "../../runtime/comfyui-jobs";
 import { parseComfyUiModelCatalog } from "../../runtime/comfyui-models";
+import { inspectComfyUiWorkflow, parseComfyUiWorkflow } from "../../runtime/comfyui-workflow";
 
 const STORAGE_KEY = "agent-model-assignments";
 const ROBLOX_MCP_STORAGE_KEY = "roblox-studio-mcp-enabled";
@@ -478,6 +479,13 @@ export default definePlugin({
         } catch {
           return { available: false, message: "Could not read the local ComfyUI model catalog. Start ComfyUI at http://127.0.0.1:8188 and refresh.", nodeTypeCount: 0, truncated: false, warnings: [], selectors: [] };
         }
+      },
+      inspectComfyUiWorkflow: async (input: unknown) => {
+        const source = (input as { source: string }).source;
+        const workflow = parseComfyUiWorkflow(source);
+        const catalogPayload = await createComfyUiClient().getNodeCatalog();
+        const report = inspectComfyUiWorkflow(workflow, catalogPayload as Record<string, unknown>);
+        return { ...report, available: true, message: "Workflow parsed and checked against the live local ComfyUI node catalog." };
       },
       getComfyUiStatus: async () => {
         try {
