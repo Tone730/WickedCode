@@ -79,7 +79,7 @@ jobs:
           ln -sfn ../plugin/node_modules/effect ../../wicked/node_modules/effect
           test -s ../../wicked/node_modules/effect/package.json
           mkdir -p packages/gui-plugins/src/wicked-model-hub
-          cp ../../wicked/gui-plugin/* packages/gui-plugins/src/wicked-model-hub/
+          cp -R ../../wicked/gui-plugin/* packages/gui-plugins/src/wicked-model-hub/
           mkdir -p packages/gui-plugins/src/runtime packages/gui-plugins/src/operator
           cp ../../wicked/runtime/file-intake.ts packages/gui-plugins/src/runtime/file-intake.ts
           cp ../../wicked/runtime/game-mcp-catalog.ts packages/gui-plugins/src/runtime/game-mcp-catalog.ts
