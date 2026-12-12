@@ -73,6 +73,8 @@ function ModelHubPage(props: {
   });
 
   const key = (model?: ModelOption) => model ? model.provider + "::" + model.modelId : "";
+  let mutationQueue: Promise<void> = Promise.resolve();
+
   const parse = (value: string) => {
     const split = value.indexOf("::");
     if (split < 1) return undefined;
@@ -80,7 +82,8 @@ function ModelHubPage(props: {
     return found ? { ...found } : undefined;
   };
 
-  const save = async (role: Role, slot: "primary" | "fallback", value: string) => {
+  const save = (role: Role, slot: "primary" | "fallback", value: string) => {
+    const perform = async () => {
     const reference = parse(value);
     const next = structuredClone(saved.value ?? {}) as Record<string, Assignment>;
     const current = next[role];
@@ -105,6 +108,10 @@ function ModelHubPage(props: {
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not save agent assignments.");
     }
+    };
+    const queued = mutationQueue.then(perform, perform);
+    mutationQueue = queued.then(() => undefined, () => undefined);
+    return queued;
   };
 
   return (
