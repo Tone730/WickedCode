@@ -62,7 +62,7 @@ const Runtime = {
   type: "object",
   additionalProperties: false,
   properties: {
-    runtime: { type: "string", enum: ["ollama", "lmstudio"] },
+    runtime: { type: "string", enum: ["ollama", "lmstudio", "llamacpp"] },
     available: { type: "boolean" },
     error: { type: "string" },
     models: { type: "array", items: RuntimeModel },
