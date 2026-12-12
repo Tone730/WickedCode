@@ -74,6 +74,9 @@ export function createMediaProjectPlan(options: MediaProjectOptions): MediaProje
   if (options.includeVoiceover && !voiceover) throw new Error("A voiceover output path is required.");
   if (options.includeMusic && !music) throw new Error("A music output path is required.");
   if (options.includeCaptions && !captions) throw new Error("A captions output path is required.");
+  if (options.includeCaptions && !voiceover && !sourceVideo) throw new Error("A source video or voiceover is required when caption generation is enabled.");
+  if (options.includeSoundEffects && soundEffects.length === 0) throw new Error("At least one sound-effect output path is required when sound-effect generation is enabled.");
+  if (options.includeGeneratedVisuals && visuals.length === 0) throw new Error("At least one visual-asset output path is required when visual generation is enabled.");
   const stages: MediaProjectStage[] = [
     { id: "review-script-and-assets", service: "user-review", purpose: "Review script, source rights, voice permissions, and the shot list before generation.", inputs: [ ...(script ? ["approved script"] : []), ...(sourceVideo ? [sourceVideo] : []), ...visuals ], outputs: [], approvalRequired: true },
   ];
