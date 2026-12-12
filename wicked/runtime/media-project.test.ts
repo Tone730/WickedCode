@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createMediaProjectPlan, createMediaTimeline, createMediaTimelineRenderPlan } from "./media-project";
+import { createMediaProjectPlan, createMediaTimeline, createMediaTimelineRenderPlan, createMediaQualityCheckPlan } from "./media-project";
 
 describe("AI media project planner", () => {
   test("creates an editable ElevenLabs-to-FFmpeg production workflow", () => {
@@ -79,6 +79,22 @@ describe("editable media timeline", () => {
 });
 
 
+describe("media quality-check planner", () => {
+  test("builds a read-only FFprobe JSON metadata inspection command", () => {
+    const plan = createMediaQualityCheckPlan("exports/final.mp4");
+    expect(plan.executable).toBe("ffprobe");
+    expect(plan.args).toContain("-show_entries");
+    expect(plan.args).toContain("-of");
+    expect(plan.args).toContain("json");
+    expect(plan.args.at(-1)).toBe("exports/final.mp4");
+    expect(plan.purpose).toContain("read-only");
+  });
+
+  test("rejects an empty or unsafe input path", () => {
+    expect(() => createMediaQualityCheckPlan("  ")).toThrow();
+  });
+});
+
 describe("multitrack FFmpeg export planner", () => {
   test("builds an argv-only vertical render with staggered video and mixed audio", async () => {
     const plan = createMediaTimelineRenderPlan(20, [
@@ -119,7 +135,6 @@ describe("multitrack FFmpeg export planner", () => {
   });
 
   test("rejects missing video and source overwrite", () => {
-    const { createMediaTimelineRenderPlan } = await import("./media-project");
     expect(() => createMediaTimelineRenderPlan(10, [{ id: "audio", kind: "audio", clips: [{ id: "a", source: "a.wav", startSeconds: 0, sourceOffsetSeconds: 0, durationSeconds: 5 }] }], "out.mp4")).toThrow("at least one video");
     expect(() => createMediaTimelineRenderPlan(10, [{ id: "video", kind: "video", clips: [{ id: "v", source: "v.mp4", startSeconds: 0, sourceOffsetSeconds: 0, durationSeconds: 5 }] }], "v.mp4")).toThrow("must differ");
   });
