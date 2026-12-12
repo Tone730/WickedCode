@@ -9,6 +9,8 @@ export interface CommandRequest {
   /** Defaults to workspace-only. Unrestricted removes only the project-root boundary. */
   workspaceScope?: "workspace" | "unrestricted";
   purpose: string;
+  /** Flexible mode permits unlisted developer tools only with host approval. */
+  policyMode?: "guarded" | "flexible";
 }
 
 export interface CommandDecision {
@@ -153,5 +155,6 @@ export function evaluateCommand(request: CommandRequest): CommandDecision {
   }
 
   if (READ_COMMANDS.has(executable)) return { allowed: true, risk: "read", approval: "none", reason: "Read-only command is within the selected workspace." };
+  if (request.policyMode === "flexible") return approved("build", "Flexible mode: this unlisted executable requires explicit host approval before it can run.");
   return blocked("Executable is not in the reviewed command allowlist.");
 }
