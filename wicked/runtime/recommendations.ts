@@ -34,3 +34,31 @@ export function recommendLocalModels(
     return { model, estimate, readiness, backend: plan.backend, contextTokens: plan.contextTokens };
   });
 }
+
+/**
+ * Sorts recommendations by estimated hardware readiness without implying a
+ * coding-quality benchmark. Unknown estimates stay visible, but below models
+ * with concrete fit evidence; oversized candidates remain available at the end.
+ */
+export function rankLocalModelRecommendations(
+  recommendations: readonly ModelRecommendation[],
+): ModelRecommendation[] {
+  const readinessRank: Record<ModelRecommendation["readiness"], number> = {
+    fits: 0,
+    tight: 1,
+    unknown: 2,
+    exceeds: 3,
+  };
+  const confidenceRank: Record<ModelRecommendation["estimate"]["confidence"], number> = {
+    high: 0,
+    medium: 1,
+    low: 2,
+    unknown: 3,
+  };
+  return [...recommendations].sort((a, b) =>
+    readinessRank[a.readiness] - readinessRank[b.readiness] ||
+    confidenceRank[a.estimate.confidence] - confidenceRank[b.estimate.confidence] ||
+    (a.estimate.totalGiB ?? Number.POSITIVE_INFINITY) - (b.estimate.totalGiB ?? Number.POSITIVE_INFINITY) ||
+    a.model.name.localeCompare(b.model.name)
+  );
+}
