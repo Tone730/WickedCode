@@ -1,6 +1,7 @@
 import { createMemo, createSignal, For, Show, type Component } from "solid-js";
 import { Command, SettingsPage, type Plugin } from "@opencode/plugin/gui";
 import type definition from "./index";
+import "./model-hub.css";
 
 type ModelOption = { provider: string; modelId: string };
 type Role = "orchestrator" | "planner" | "coder" | "reviewer" | "debugger" | "researcher" | "tester" | "documentation";
