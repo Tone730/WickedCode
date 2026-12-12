@@ -9,3 +9,19 @@ The renderer is intended to be bundled as the server plugin's `gui-experimental`
 The page reads provider inventory from the authenticated OpenCode client and sends assignment changes through `AgentRouterRpc` to the server plugin. The server validates and persists assignments in its plugin storage namespace; the GUI store is a display cache, not the source of truth. Routing reads the server-owned assignment state for each primary model-resolution request. Model capability/readiness is deliberately not inferred from provider/model names.
 
 The SDK exposes `SettingsPage`, so no edit to upstream `packages/app/src/settings/shell.tsx` or `packages/app/src/settings/navigation.tsx` is required. OpenCode discovers the page contribution and includes it in Settings navigation and search.
+
+
+## Additional model and agent ecosystems
+
+### xAI / Grok
+
+Wicked Model Hub reads the provider/model inventory exposed by OpenCode. When the installed OpenCode version exposes xAI as a provider, configure its credentials through OpenCode's provider settings, refresh the model inventory, and assign an available Grok model to the desired agent roles. Do not add a second API-key store to this plugin.
+
+The new `grok-integration` agent skill documents the xAI API capability families and implementation rules. Text/code, search/tool calling, image, video, and voice are separate provider capabilities; the exact models and tools must be discovered from the connected provider. Cloud requests can incur usage charges.
+
+Official references: https://docs.x.ai/docs/overview and https://grok.com/product/api.
+
+### Open-source project evaluation
+
+The `opensource-ecosystem` agent skill tracks candidate integrations including OpenHands, Goose, AutoGPT, Ollama, llama.cpp, vLLM, SGLang, ComfyUI, Whisper, and Playwright. It prioritizes API/MCP/ACP adapters and checks exact component licenses before code reuse. Listing a project does not mean it has been installed or integrated.
+
