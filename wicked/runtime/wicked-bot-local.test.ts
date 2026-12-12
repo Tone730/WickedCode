@@ -64,4 +64,28 @@ describe("Wicked Bot local inference adapters", () => {
     });
     await expect(adapter.listModels()).rejects.toThrow("model missing");
   });
+  test("streams Ollama NDJSON chunks incrementally", async () => {
+    const fetcher: WickedBotFetch = async (_url, init) => {
+      expect(JSON.parse(String(init?.body))).toMatchObject({ stream: true });
+      const encoder = new TextEncoder();
+      const chunks = [
+        '{"message":{"content":"hello "},"done":false}\n',
+        '{"message":{"content":"world"},"done":true,"prompt_eval_count":8,"eval_count":2}\n',
+      ];
+      return new Response(new ReadableStream({
+        start(controller) {
+          for (const chunk of chunks) controller.enqueue(encoder.encode(chunk));
+          controller.close();
+        },
+      }), { status: 200 });
+    };
+    const adapter = createWickedBotLocalAdapter({ runtime: "ollama", fetcher });
+    const [model] = await adapter.listModels().then((models) => models.length
+      ? models : Promise.resolve([{ id: "qwen", providerId: "wicked-local-ollama", providerKind: "ollama" as const, displayName: "Qwen", capabilities: ["chat"] as const, local: true, available: true }]));
+    const deltas: string[] = [];
+    const result = await adapter.stream!({ model, messages: [{ role: "user", content: "hi" }] }, (delta) => deltas.push(delta));
+    expect(deltas).toEqual(["hello ", "world"]);
+    expect(result).toMatchObject({ content: "hello world", usage: { inputTokens: 8, outputTokens: 2 } });
+  });
+
 });
