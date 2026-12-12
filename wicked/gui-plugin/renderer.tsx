@@ -369,7 +369,7 @@ export function ModelHubPage(props: {
         if (clip.id !== clipId) return clip;
         let nextValue: string | number = field === "source" ? value : value.trim() === "" ? Number.NaN : Number(value);
         if (field === "startSeconds" && mediaSnapEnabled() && typeof nextValue === "number" && Number.isFinite(nextValue)) {
-          nextValue = snapMediaTimelineClipStart(Number(mediaDuration()), tracks, trackId, clipId, nextValue, { gridSeconds: Number(mediaSnapGrid()), thresholdSeconds: Number(mediaSnapThreshold()), playheadSeconds: mediaPlayhead() });
+          nextValue = snapMediaTimelineClipStart(Number(mediaDuration()), tracks, trackId, clipId, nextValue, { gridSeconds: Math.max(0.01, Math.min(10, Number(mediaSnapGrid()) || 0.1)), thresholdSeconds: Math.max(0, Math.min(2, Number(mediaSnapThreshold()) || 0)), playheadSeconds: mediaPlayhead() });
         }
         return { ...clip, [field]: nextValue };
       }),
