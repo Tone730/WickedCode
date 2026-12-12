@@ -35,6 +35,10 @@ const Assignments = {
     researcher: Assignment,
     tester: Assignment,
     documentation: Assignment,
+    "game-developer": Assignment,
+    "roblox-luau": Assignment,
+    fivem: Assignment,
+    "game-security": Assignment,
   },
 } as const;
 
