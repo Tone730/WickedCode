@@ -8,6 +8,16 @@
 
 export type InstallStatus = "queued" | "downloading" | "verifying" | "installed" | "failed" | "cancelled"
 
+export const TRUSTED_MODEL_DOWNLOAD_HOSTS = new Set([
+  "huggingface.co",
+  "hf.co",
+  "cdn-lfs.huggingface.co",
+  "cdn-lfs-us-1.hf.co",
+  "cdn-lfs-eu-1.hf.co",
+  "cdn-lfs-ap-1.hf.co",
+  "cas-bridge.xethub.hf.co",
+]);
+
 export interface ModelDownloadDescriptor {
   source: string
   modelId: string
@@ -49,6 +59,8 @@ export function validateDownloadDescriptor(input: ModelDownloadDescriptor): stri
   if (!input.url.trim()) errors.push("A resolved download URL is required.")
   if (!Array.isArray(input.allowedHosts) || input.allowedHosts.length === 0) {
     errors.push("At least one trusted download host must be configured.")
+  } else if (input.allowedHosts.some((host) => !TRUSTED_MODEL_DOWNLOAD_HOSTS.has(host.toLowerCase()))) {
+    errors.push("Download host allowlist contains a host outside Wicked Code's trusted model-source registry.")
   }
 
   let parsed: URL | undefined
@@ -63,15 +75,16 @@ export function validateDownloadDescriptor(input: ModelDownloadDescriptor): stri
     if (parsed.port && parsed.port !== "443") errors.push("Non-standard download ports are not allowed.")
     const hosts = input.allowedHosts.map((host) => host.toLowerCase())
     if (!hosts.includes(parsed.hostname.toLowerCase())) errors.push("Download host is not in the trusted host list.")
+    if (!TRUSTED_MODEL_DOWNLOAD_HOSTS.has(parsed.hostname.toLowerCase())) errors.push("Download host is not in Wicked Code's trusted model-source registry.")
     if (["localhost", "127.0.0.1", "::1"].includes(parsed.hostname.toLowerCase())) {
       errors.push("Loopback hosts cannot be used as remote model download sources.")
     }
   }
-  if (input.expectedBytes !== undefined && (!Number.isSafeInteger(input.expectedBytes) || input.expectedBytes <= 0)) {
-    errors.push("Expected size must be a positive safe integer.")
+  if (input.expectedBytes === undefined || !Number.isSafeInteger(input.expectedBytes) || input.expectedBytes <= 0) {
+    errors.push("A verified expected artifact size is required.")
   }
-  if (input.sha256 !== undefined && !/^[a-f0-9]{64}$/i.test(input.sha256)) {
-    errors.push("SHA-256 must contain exactly 64 hexadecimal characters.")
+  if (input.sha256 === undefined || !/^[a-f0-9]{64}$/i.test(input.sha256)) {
+    errors.push("A verified SHA-256 is required before installation.")
   }
   return errors
 }
