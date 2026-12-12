@@ -6,7 +6,8 @@ import type { definition } from "./definition";
 type Context = Parameters<Plugin.Setup<typeof definition>>[0];
 
 export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
-  const operator = props.ctx.main(OperatorIpc);
+  const ctx = props.ctx;
+  const operator = ctx.main(OperatorIpc);
   const [workspace, setWorkspace] = createSignal(operator.state()?.workspaceRoot ?? "");
   const [files, setFiles] = createSignal<string[]>([]);
   const [attachments, setAttachments] = createSignal<Array<{ name: string; relativePath: string; kind: string; extraction: string; sizeBytes: number; warnings: string[] }>>([]);
@@ -20,7 +21,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const chooseWorkspace = async () => {
     setError("");
     try {
-      const selected = await operator.chooseWorkspace({ signal: props.ctx.signal });
+      const selected = await operator.chooseWorkspace({ signal: ctx.signal });
       setWorkspace(selected);
       if (selected) await refreshFiles();
     } catch (cause) {
@@ -30,7 +31,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
 
   const refreshFiles = async () => {
     try {
-      setFiles(await operator.listWorkspaceFiles({ path: "." }, { signal: props.ctx.signal }));
+      setFiles(await operator.listWorkspaceFiles({ path: "." }, { signal: ctx.signal }));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not list workspace files.");
     }
@@ -40,7 +41,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     setBusy(true);
     setError("");
     try {
-      const result = await operator.attachFiles({ signal: props.ctx.signal });
+      const result = await operator.attachFiles({ signal: ctx.signal });
       setAttachments((current) => [...current, ...result]);
       await refreshFiles();
     } catch (cause) {
@@ -69,7 +70,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
         args,
         cwd: ".",
         purpose: purpose().trim(),
-      }, { signal: props.ctx.signal });
+      }, { signal: ctx.signal });
       setOutput([
         `Status: ${result.status}`,
         `Risk: ${result.risk} · Approval: ${result.approval}`,
@@ -86,7 +87,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   };
 
   return (
-    <props.ctx.ui.SettingsSection title="Wicked Operator" footer="Read-only inspection can run directly. Builds, edits, installs, and network operations show a native approval prompt. Commands run without a shell and are limited to the selected workspace.">
+    <ctx.ui.SettingsSection title="Wicked Operator" footer="Read-only inspection can run directly. Builds, edits, installs, and network operations show a native approval prompt. Commands run without a shell and are limited to the selected workspace.">
       <div class="wicked-operator-workspace">
         <div><strong>Workspace</strong><p>{workspace() || "No project selected"}</p></div>
         <ctx.ui.Button variant="neutral" onClick={() => void chooseWorkspace()}>Choose workspace</ctx.ui.Button>
@@ -111,6 +112,6 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
       <Show when={error()}><p class="wicked-operator-error">{error()}</p></Show>
       <Show when={output()}><pre class="wicked-operator-output">{output()}</pre></Show>
       <p class="wicked-operator-note">Unknown file formats can be attached as opaque originals. Archives are not extracted or executed automatically. Full document, image, audio, and video understanding depends on the configured parser/model tools.</p>
-    </props.ctx.ui.SettingsSection>
+    </ctx.ui.SettingsSection>
   );
 };
