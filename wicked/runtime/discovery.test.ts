@@ -1,0 +1,61 @@
+import { describe, expect, test } from "bun:test";
+import { discoverLocalModels, discoverRuntimeModels, parseRuntimeModels } from "./discovery";
+
+describe("local model discovery", () => {
+  test("parses Ollama tags and model metadata", () => {
+    const models = parseRuntimeModels("ollama", {
+      models: [{
+        name: "qwen2.5-coder:7b",
+        size: 4_200_000_000,
+        digest: "sha256:abc",
+        capabilities: ["completion", "tools"],
+        details: { family: "qwen2", parameter_size: "7.6B", quantization_level: "Q4_K_M" },
+      }],
+    });
+    expect(models).toHaveLength(1);
+    expect(models[0]).toMatchObject({
+      id: "qwen2.5-coder:7b",
+      runtime: "ollama",
+      sizeBytes: 4_200_000_000,
+      parameterSize: "7.6B",
+      quantization: "Q4_K_M",
+    });
+  });
+
+  test("parses LM Studio model list without assuming every model is loaded", () => {
+    const models = parseRuntimeModels("lmstudio", {
+      data: [
+        { key: "local-model", display_name: "Local Model", type: "llm", max_context_length: 8192, loaded_instances: [{}] },
+        { id: "another-model", type: "llm" },
+      ],
+    });
+    expect(models).toHaveLength(2);
+    expect(models[0]).toMatchObject({ id: "local-model", loaded: true, contextLength: 8192 });
+    expect(models[1]?.loaded).toBe(false);
+  });
+
+  test("queries only runtime-selected loopback endpoints", async () => {
+    const urls: string[] = [];
+    const fetcher = async (url: string) => {
+      urls.push(url);
+      return new Response(JSON.stringify({ models: [] }), { status: 200 });
+    };
+    const results = await discoverLocalModels({ fetcher });
+    expect(urls).toContain("http://127.0.0.1:11434/api/tags");
+    expect(urls).toContain("http://127.0.0.1:1234/api/v1/models");
+    expect(results.every((result) => result.available)).toBe(true);
+  });
+
+  test("reports unavailable runtime cleanly", async () => {
+    const result = await discoverRuntimeModels("ollama", {
+      fetcher: async () => new Response("offline", { status: 503 }),
+    });
+    expect(result.available).toBe(false);
+    expect(result.models).toHaveLength(0);
+    expect(result.error).toContain("503");
+  });
+
+  test("ignores malformed entries", () => {
+    expect(parseRuntimeModels("ollama", { models: [null, {}, { name: 42 }] })).toEqual([]);
+  });
+});
