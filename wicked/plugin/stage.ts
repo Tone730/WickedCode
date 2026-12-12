@@ -42,6 +42,16 @@ await cp(join(pluginRoot, "README.md"), join(pluginDestination, "README.md"));
 await cp(dist, join(pluginDestination, "dist"), { recursive: true, force: true });
 await cp(join(pluginRoot, "agents"), agentDestination, { recursive: true, force: true });
 
+const dependencyInstall = Bun.spawnSync([process.execPath, "install"], {
+  cwd: pluginDestination,
+  stdin: "inherit",
+  stdout: "inherit",
+  stderr: "inherit",
+});
+if (dependencyInstall.exitCode !== 0) {
+  throw new Error("Could not install the pinned Effect runtime required by the Wicked server plugin.");
+}
+
 console.log(`Staged Wicked Code plugin at ${pluginDestination}`);
 console.log(`Staged Wicked Code agent profiles at ${agentDestination}`);
 console.log("OpenCode discovers both from its configured global or project config directory.");
