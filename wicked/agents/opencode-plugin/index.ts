@@ -1,4 +1,7 @@
 import type { Plugin as OpenCodePlugin } from "@opencode/plugin";
+import { randomUUID } from "node:crypto";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { Effect, Schema } from "effect";
 import { resolve } from "node:path";
 import { realpath } from "node:fs/promises";
@@ -13,6 +16,10 @@ import {
 import { resolveAgentRoles } from "./agent-roles";
 import { discoverLocalModels } from "../../runtime/discovery";
 import { pullOllamaModel, type OllamaPullProgress } from "../../runtime/ollama-pull";
+import { listHuggingFaceArtifacts, resolveHuggingFaceArtifact } from "../../runtime/huggingface-artifacts";
+import { downloadModelArtifact } from "../../runtime/download";
+import { createInstallRecord, transitionInstall, isTerminalInstallStatus } from "../../runtime/install-state";
+import { saveInstallRecord } from "../../runtime/install-store";
 
 // The pinned SDK defines Plugin.define as an identity helper; keep the server bundle self-contained.
 function definePlugin<T extends OpenCodePlugin.Plugin>(plugin: T): T {
@@ -26,6 +33,25 @@ const STORAGE_KEY = "agent-model-assignments";
 const ROBLOX_MCP_STORAGE_KEY = "roblox-studio-mcp-enabled";
 const UNREAL_MCP_STORAGE_KEY = "unreal-mcp-settings";
 type RouterOptions = Pick<OpenCodeAgentRoutingConfig, "agentRoles">;
+
+type ModelDownloadProgressEvent = {
+  jobId: string;
+  modelId: string;
+  status: "downloading" | "verifying" | "installed" | "failed" | "cancelled";
+  bytesReceived: number;
+  expectedBytes?: number;
+  progress: number | null;
+};
+
+function opencodeConfigDirectory(): string {
+  const explicit = process.env.OPENCODE_CONFIG_DIR?.trim();
+  if (explicit) return resolve(explicit);
+  const xdg = process.env.XDG_CONFIG_HOME?.trim();
+  if (xdg) return resolve(xdg, "opencode");
+  const appData = process.env.APPDATA?.trim();
+  if (appData) return resolve(appData, "opencode");
+  return resolve(homedir(), ".config", "opencode");
+}
 
 function readConfig(value: unknown): RouterOptions | undefined {
   const agentRoles = resolveAgentRoles(value);
@@ -135,6 +161,7 @@ export default definePlugin({
       }
     }
     let publishProgress: (progress: OllamaPullProgress) => void = () => {};
+    let publishModelDownloadProgress: (progress: ModelDownloadProgressEvent) => void = () => {};
     const registration = await ctx.rpc.register(AgentRouterRpc, {
       getAssignments: async () => ({ assignments: assignmentState.read() }),
       setAssignments: async (input: unknown) => {
@@ -166,6 +193,98 @@ export default definePlugin({
         const value = input as { query: string; limit?: number };
         return { candidates: await searchHuggingFaceModelCatalog(value.query, { limit: value.limit, signal: context.signal }) };
       },
+      listHuggingFaceArtifacts: async (input: unknown, context) => {
+        const value = input as { repository: string };
+        const candidates = await listHuggingFaceArtifacts(value.repository, { signal: context.signal });
+        return { candidates };
+      },
+      downloadHuggingFaceArtifact: async (input: unknown, context) => {
+        const value = input as { repository: string; filename: string };
+        const resolvedArtifact = await resolveHuggingFaceArtifact(value.repository, value.filename, { signal: context.signal });
+        const descriptor = resolvedArtifact.descriptor;
+        const jobId = randomUUID();
+        const stateDirectory = join(opencodeConfigDirectory(), "state", "model-installs");
+        const modelDirectory = resolve(process.env.WICKED_MODEL_DIR?.trim() || join(opencodeConfigDirectory(), "models"));
+        let record = createInstallRecord({ jobId, descriptor });
+        await saveInstallRecord(stateDirectory, record);
+        record = transitionInstall(record, "downloading");
+        await saveInstallRecord(stateDirectory, record);
+        let lastProgress = -1;
+        let pendingProgress = Promise.resolve();
+        try {
+          const downloaded = await downloadModelArtifact({
+            storageDirectory: modelDirectory,
+            descriptor,
+            signal: context.signal,
+            extension: "gguf",
+            onProgress: (progress) => {
+              const percent = progress.progress ?? Math.floor(progress.bytesReceived / (1024 * 1024));
+              if (percent === lastProgress) return;
+              lastProgress = percent;
+              pendingProgress = pendingProgress.then(async () => {
+                record = {
+                  ...record,
+                  bytesReceived: progress.bytesReceived,
+                  ...(progress.expectedBytes !== undefined ? { expectedBytes: progress.expectedBytes } : {}),
+                  progress: progress.progress,
+                  updatedAt: Date.now(),
+                };
+                await saveInstallRecord(stateDirectory, record);
+                publishModelDownloadProgress({
+                  jobId,
+                  modelId: descriptor.modelId,
+                  status: "downloading",
+                  bytesReceived: progress.bytesReceived,
+                  ...(progress.expectedBytes !== undefined ? { expectedBytes: progress.expectedBytes } : {}),
+                  progress: progress.progress,
+                });
+              }).catch((error) => {
+                console.warn("[wicked.agent-router] Could not persist model download progress:", error);
+              });
+            },
+          });
+          await pendingProgress;
+          record = transitionInstall(record, "verifying", { bytesReceived: downloaded.bytesReceived });
+          await saveInstallRecord(stateDirectory, record);
+          publishModelDownloadProgress({
+            jobId, modelId: descriptor.modelId, status: "verifying",
+            bytesReceived: downloaded.bytesReceived, expectedBytes: descriptor.expectedBytes, progress: 100,
+          });
+          record = transitionInstall(record, "installed", { bytesReceived: downloaded.bytesReceived });
+          await saveInstallRecord(stateDirectory, record);
+          publishModelDownloadProgress({
+            jobId, modelId: descriptor.modelId, status: "installed",
+            bytesReceived: downloaded.bytesReceived, expectedBytes: descriptor.expectedBytes, progress: 100,
+          });
+          return {
+            jobId,
+            modelId: descriptor.modelId,
+            filename: resolvedArtifact.candidate.filename,
+            bytesReceived: downloaded.bytesReceived,
+            sha256: downloaded.sha256,
+            path: downloaded.path,
+          };
+        } catch (error) {
+          await pendingProgress;
+          if (!isTerminalInstallStatus(record.status)) {
+            const cancelled = context.signal.aborted || (error instanceof Error && error.name === "AbortError");
+            const detail = error instanceof Error ? error.message : "Model download failed.";
+            record = transitionInstall(record, cancelled ? "cancelled" : "failed", {
+              error: cancelled ? undefined : detail,
+            });
+            await saveInstallRecord(stateDirectory, record);
+            publishModelDownloadProgress({
+              jobId,
+              modelId: descriptor.modelId,
+              status: cancelled ? "cancelled" : "failed",
+              bytesReceived: record.bytesReceived,
+              ...(record.expectedBytes !== undefined ? { expectedBytes: record.expectedBytes } : {}),
+              progress: record.progress,
+            });
+          }
+          throw error;
+        }
+      },
       getRobloxStudioMcp: async () => ({ enabled: await ctx.storage.get(ROBLOX_MCP_STORAGE_KEY) === true }),
       setRobloxStudioMcp: async (input: unknown) => configureRobloxStudioMcp((input as { enabled: boolean }).enabled),
       getUnrealMcp: async () => {
@@ -191,6 +310,12 @@ export default definePlugin({
         ...(progress.completed !== undefined ? { completed: progress.completed } : {}),
       }).catch(() => {
         // A disconnected GUI must not interrupt a provider-owned Ollama pull.
+      });
+    };
+
+    publishModelDownloadProgress = (progress) => {
+      void registration.events.emit("modelDownloadProgress", progress).catch(() => {
+        // A disconnected GUI must not corrupt or interrupt a verified model download.
       });
     };
 
