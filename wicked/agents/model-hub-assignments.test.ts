@@ -30,10 +30,9 @@ describe("Model Hub agent assignment overview", () => {
 
   test("shows unconfigured roles without inventing defaults", () => {
     const overview = buildAgentAssignmentOverview({}, () => undefined);
-    expect(overview.rows.find((row) => row.role === "planner")).toMatchObject({
-      status: "unassigned",
-      selected: undefined,
-    });
+    const planner = overview.rows.find((row) => row.role === "planner");
+    expect(planner?.status).toBe("unassigned");
+    expect(planner?.selected).toBeUndefined();
   });
 
   test("rejects invalid configuration before any live provider lookup", () => {
