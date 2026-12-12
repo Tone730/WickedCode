@@ -64,7 +64,7 @@ The four custom profiles are installed under `agents/wicked-code/` and declare s
 
 ## Model Hub and dispatch behavior
 
-The GUI reads the authenticated server's provider inventory and sends assignments through the typed RPC contract. The server plugin validates and persists assignments in OpenCode's plugin storage namespace; the GUI's local store is only a display cache. No credentials are copied into plugin options or storage.
+The GUI reads the authenticated server's provider inventory and sends assignments through the typed RPC contract. The server plugin validates and persists assignments in OpenCode's plugin storage namespace; the GUI's local store is only a display cache. It also discovers Ollama and LM Studio models through fixed loopback endpoints and supports user-initiated Ollama pulls with progress events and RPC cancellation. LM Studio installation remains read-only until a documented API is integrated. No credentials are copied into plugin options or storage.
 
 The pinned `experimental.model.resolve` hook can only switch models within the active provider. Cross-provider assignments are retained but will not route until a supported provider-switching integration exists. Capability support is not inferred. OpenCode's permission, approval, and workspace boundaries remain authoritative.
 
@@ -72,4 +72,4 @@ The pinned `experimental.model.resolve` hook can only switch models within the a
 
 CI verifies the pinned upstream revision, runs Wicked unit tests, typechecks the GUI plugin against the pinned SDK, builds both bundles, stages them into OpenCode's supported config discovery layout, and calls the same `Host.resolve` entrypoint resolver used by OpenCode to load the server and GUI exports.
 
-CI does not run a graphical Windows desktop session or validate real AMD/NVIDIA hardware. A desktop release still needs a Windows smoke test confirming the Settings page appears, assignments survive restart, and a mapped session selects the assigned model when compatible.
+CI does not run a graphical Windows desktop session, contact local Ollama/LM Studio services, or validate real AMD/NVIDIA hardware. A desktop release still needs a Windows smoke test confirming the Settings page appears, assignments survive restart, and a mapped session selects the assigned model when compatible.
