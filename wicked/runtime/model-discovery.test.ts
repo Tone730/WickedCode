@@ -15,7 +15,7 @@ describe("Hugging Face model discovery", () => {
       return new Response(JSON.stringify([
         { id: "publisher/public-coder", downloads: 100, likes: 10, tags: ["text-generation", "license:apache-2.0", "abliterated"], private: false, gated: false },
         { id: "publisher/private-model", private: true, tags: [] },
-        { id: "bad-entry" },
+        { downloads: 1 },
       ]), { status: 200, headers: { "content-type": "application/json" } });
     }) as typeof fetch;
     try {
