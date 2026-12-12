@@ -215,6 +215,41 @@ export function splitMediaTimelineClip(
   return createMediaTimeline(durationSeconds, nextTracks).tracks;
 }
 
+/** Snaps a proposed clip start to the nearest grid, playhead, or other clip edge within a bounded threshold. */
+export function snapMediaTimelineClipStart(
+  durationSeconds: number,
+  tracks: readonly MediaTimelineTrack[],
+  trackId: string,
+  clipId: string,
+  proposedStartSeconds: number,
+  options: { gridSeconds?: number; thresholdSeconds?: number; playheadSeconds?: number } = {},
+): number {
+  const timeline = createMediaTimeline(durationSeconds, tracks);
+  const track = timeline.tracks.find((item) => item.id === trackId);
+  const clip = track?.clips.find((item) => item.id === clipId);
+  if (!clip) throw new Error("Timeline clip was not found.");
+  if (!Number.isFinite(proposedStartSeconds)) throw new Error("Proposed clip start must be a finite number.");
+  const grid = options.gridSeconds ?? 0.1;
+  const threshold = options.thresholdSeconds ?? 0.2;
+  if (!Number.isFinite(grid) || grid <= 0 || grid > 10 || !Number.isFinite(threshold) || threshold < 0 || threshold > 2) {
+    throw new Error("Timeline snap grid or threshold is outside the supported range.");
+  }
+  const maximum = durationSeconds - clip.durationSeconds;
+  const proposed = Math.min(maximum, Math.max(0, proposedStartSeconds));
+  const candidates = [Math.round(proposed / grid) * grid];
+  if (options.playheadSeconds !== undefined) {
+    if (!Number.isFinite(options.playheadSeconds)) throw new Error("Timeline playhead must be finite.");
+    candidates.push(options.playheadSeconds);
+  }
+  for (const otherTrack of timeline.tracks) for (const other of otherTrack.clips) {
+    if (other.id === clipId) continue;
+    candidates.push(other.startSeconds, other.startSeconds + other.durationSeconds - clip.durationSeconds);
+  }
+  const eligible = candidates.filter((candidate) => Number.isFinite(candidate) && candidate >= 0 && candidate <= maximum && Math.abs(candidate - proposed) <= threshold);
+  if (eligible.length === 0) return proposed;
+  return eligible.reduce((best, candidate) => Math.abs(candidate - proposed) < Math.abs(best - proposed) ? candidate : best);
+}
+
 /** Compiles a validated timeline into an argv-only FFmpeg render plan. Full-length SRT tracks are muxed as selectable MP4 subtitles. */
 export function createMediaTimelineRenderPlan(
   durationSeconds: number,
