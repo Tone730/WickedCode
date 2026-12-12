@@ -115,39 +115,11 @@ jobs:
             throw new Error("OpenCode did not resolve Wicked entrypoints: " + JSON.stringify(entries))
           }
 
-          const modules = new Map(
-            await Promise.all(
-              [
-                ["effect", () => import("effect")],
-                ["@opencode/plugin/gui", () => import("@opencode/plugin/gui")],
-                ["@opencode/plugin/gui/main", () => import("@opencode/plugin/gui")],
-                ["@opencode/plugin/gui/file", () => import("@opencode/plugin/gui/file")],
-                ["@opencode/plugin/gui/review", () => import("@opencode/plugin/gui/review")],
-                ["@opencode/plugin/gui/browser", () => import("@opencode/plugin/gui/browser")],
-                ["@opencode/plugin/rpc", () => import("@opencode/plugin/rpc")],
-                ["@opencode/schema/rpc", () => import("@opencode/schema/rpc")],
-                ["@opencode/client", () => import("@opencode/client")],
-                ["@opencode/client/effect", () => import("@opencode/client/effect")],
-                ["@opencode/client/solid", () => import("@opencode/client/solid")],
-                ["solid-js", () => import("solid-js")],
-                ["solid-js/web", () => import("solid-js/web")],
-                ["solid-js/store", () => import("solid-js/store")],
-              ].map(async ([name, load]) => [name, await load()]),
-            ),
-          )
-          const code = await readFile(fileURLToPath(entries.gui), "utf8")
-          const requireModule = (name) => {
-            const module = modules.get(name)
-            if (module) return module
-            if (mainOnlyModule(name)) return inertModule(name)
-            throw new Error("Unsupported GUI bundle module: " + name)
+          const imported = await import(entries.gui)
+          const gui = imported.default?.default ?? imported.default ?? imported
+          if (typeof gui.setup !== "function" || typeof gui.main !== "function") {
+            throw new Error("Wicked GUI plugin must export both window setup and main-process setup")
           }
-          const rawModule = { exports: {} }
-          new Function("require", "module", "exports", code)(requireModule, rawModule, rawModule.exports)
-          const rawPlugin = rawModule.exports.default ?? rawModule.exports
-          console.log("Wicked GUI raw bundle export:", Object.keys(rawPlugin), "setup:", typeof rawPlugin.setup, "main:", typeof rawPlugin.main)
-          const gui = await evaluatePluginBundle(code, { process: "window", require: requireModule })
-          if (typeof gui.setup !== "function") throw new Error("Wicked GUI plugin setup is missing")
           console.log("OpenCode resolved Wicked server and GUI entrypoints and evaluated the GUI bundle through its host module resolver")
           EOF
           bun run packages/app/.wicked-verify-gui.ts
