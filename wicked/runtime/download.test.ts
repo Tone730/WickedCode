@@ -34,7 +34,7 @@ afterEach(async () => {
 describe("model artifact downloader", () => {
   test("derives stable opaque filenames without exposing model IDs", () => {
     const filename = modelArtifactFilename("huggingface", "owner/model@revision:file.gguf", "gguf");
-    expect(filename).toMatch(/^[a-f0-9]{64}\\.gguf$/);
+    expect(filename).toMatch(/^[a-f0-9]{64}\.gguf$/);
     expect(filename).not.toContain("owner");
     expect(modelArtifactFilename("huggingface", "owner/model@revision:file.gguf", "gguf")).toBe(filename);
     expect(() => modelArtifactFilename("", "model", "gguf")).toThrow();
