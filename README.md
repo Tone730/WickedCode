@@ -37,6 +37,9 @@ The application must detect available hardware and recommend settings rather tha
 
 - `wicked/runtime/profile.ts` — hardware-aware local inference planning using confirmed runtime backend probes.
 - `wicked/runtime/profile.test.ts` — tests for NVIDIA CUDA, AMD Vulkan, CPU fallback, and low-memory defaults.
+- `wicked/runtime/probe.ts` — cross-platform hardware and local-server discovery; accelerator backends remain untrusted candidates until runtime initialization succeeds.
+- `wicked/runtime/probe.test.ts` — tests for NVIDIA VRAM parsing, AMD tooling discovery, and safe CPU fallback.
+- `wicked/runtime/probing.md` — documents probe guarantees and limitations.
 - `wicked/runtime/README.md` — runtime planner assumptions and next integration steps.
 
 These files are a product overlay beside the pinned upstream submodule; they are not yet wired into the OpenCode app build.
