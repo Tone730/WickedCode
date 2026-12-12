@@ -450,6 +450,9 @@ export function ModelHubPage(props: {
   const [customAgentMode, setCustomAgentMode] = createSignal<CustomAgentProfile["mode"]>("subagent");
   const [customAgentPrompt, setCustomAgentPrompt] = createSignal("");
   const [customAgentPermissions, setCustomAgentPermissions] = createSignal("{}");
+  const [customAgentModelProvider, setCustomAgentModelProvider] = createSignal("");
+  const [customAgentModelId, setCustomAgentModelId] = createSignal("");
+  const [customAgentTemperature, setCustomAgentTemperature] = createSignal("");
   const [customAgentMaxIterations, setCustomAgentMaxIterations] = createSignal("20");
   const [customAgentEditing, setCustomAgentEditing] = createSignal("");
   const [customAgentBusy, setCustomAgentBusy] = createSignal(false);
@@ -567,6 +570,9 @@ export function ModelHubPage(props: {
     setCustomAgentMode("subagent");
     setCustomAgentPrompt("");
     setCustomAgentPermissions("{}");
+    setCustomAgentModelProvider("");
+    setCustomAgentModelId("");
+    setCustomAgentTemperature("");
     setCustomAgentMaxIterations("20");
   };
 
@@ -577,6 +583,9 @@ export function ModelHubPage(props: {
     setCustomAgentMode(profile.mode);
     setCustomAgentPrompt(profile.systemPrompt);
     setCustomAgentPermissions(JSON.stringify(profile.permissions, null, 2));
+    setCustomAgentModelProvider(profile.model?.provider ?? "");
+    setCustomAgentModelId(profile.model?.modelId ?? "");
+    setCustomAgentTemperature(profile.temperature === undefined ? "" : String(profile.temperature));
     setCustomAgentMaxIterations(String(profile.maxIterations));
     setCustomAgentMessage("Editing " + profile.name);
   };
@@ -589,6 +598,15 @@ export function ModelHubPage(props: {
       if (!permissions || typeof permissions !== "object" || Array.isArray(permissions)) {
         throw new Error("Permissions must be a JSON object.");
       }
+      const provider = customAgentModelProvider().trim();
+      const modelId = customAgentModelId().trim();
+      if (!!provider !== !!modelId) throw new Error("Enter both model provider and model ID, or leave both blank.");
+      const temperatureText = customAgentTemperature().trim();
+      const temperature = temperatureText ? Number(temperatureText) : undefined;
+      if (temperature !== undefined && (!Number.isFinite(temperature) || temperature < 0 || temperature > 2)) {
+        throw new Error("Temperature must be between 0 and 2.");
+      }
+      const existing = customAgents().find((agent) => agent.name === customAgentEditing());
       const profile: CustomAgentProfile = {
         version: 1,
         name: customAgentName().trim(),
@@ -596,8 +614,10 @@ export function ModelHubPage(props: {
         mode: customAgentMode(),
         systemPrompt: customAgentPrompt(),
         maxIterations: Number(customAgentMaxIterations()),
-        disabled: false,
+        disabled: existing?.disabled ?? false,
         permissions,
+        ...(provider && modelId ? { model: { provider, modelId } } : {}),
+        ...(temperature !== undefined ? { temperature } : {}),
       };
       const result = await getRouter().saveCustomAgent({ profile });
       setCustomAgents((current) => [...current.filter((agent) => agent.name !== result.profile.name), result.profile].sort((a, b) => a.name.localeCompare(b.name)));
@@ -1760,6 +1780,9 @@ export function ModelHubPage(props: {
           <label><span>Description</span><input value={customAgentDescription()} onInput={(event) => setCustomAgentDescription(event.currentTarget.value)} placeholder="Reviews application security and code quality" maxLength={500} /></label>
           <label><span>Availability</span><select value={customAgentMode()} onChange={(event) => setCustomAgentMode(event.currentTarget.value as CustomAgentProfile["mode"])}><option value="subagent">Subagent</option><option value="primary">Primary</option><option value="all">Primary and subagent</option></select></label>
           <label><span>Maximum iterations (1–100)</span><input type="number" min="1" max="100" value={customAgentMaxIterations()} onInput={(event) => setCustomAgentMaxIterations(event.currentTarget.value)} /></label>
+          <label><span>Model provider (optional)</span><input value={customAgentModelProvider()} onInput={(event) => setCustomAgentModelProvider(event.currentTarget.value)} placeholder="ollama" maxLength={64} /></label>
+          <label><span>Model ID (optional)</span><input value={customAgentModelId()} onInput={(event) => setCustomAgentModelId(event.currentTarget.value)} placeholder="qwen2.5-coder:14b" maxLength={256} /></label>
+          <label><span>Temperature (optional, 0–2)</span><input type="number" min="0" max="2" step="0.1" value={customAgentTemperature()} onInput={(event) => setCustomAgentTemperature(event.currentTarget.value)} /></label>
           <label><span>Specialist instructions</span><textarea rows="5" value={customAgentPrompt()} onInput={(event) => setCustomAgentPrompt(event.currentTarget.value)} placeholder="Describe the specialist's responsibilities and working approach..." maxLength={12000} /></label>
           <label><span>Tool permission preferences (JSON)</span><textarea rows="4" value={customAgentPermissions()} onInput={(event) => setCustomAgentPermissions(event.currentTarget.value)} /></label>
           <div class="wicked-hub-tool-actions">
