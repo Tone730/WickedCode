@@ -1,5 +1,45 @@
 import type { AgentRole } from "../model-assignment";
 
+export type WickedWorkMode = "plan" | "build" | "explore";
+export type WickedWorkModeProfile = {
+  id: WickedWorkMode;
+  role: AgentRole;
+  intent: string;
+  mutationPolicy: "read-only" | "native-permission-gated";
+};
+
+/**
+ * Ollie Code-inspired work modes. These map to OpenCode's built-in agent IDs;
+ * this metadata does not override the host's native tool permissions.
+ */
+export const WICKED_WORK_MODES: Readonly<Record<WickedWorkMode, WickedWorkModeProfile>> = {
+  plan: {
+    id: "plan",
+    role: "planner",
+    intent: "Analyze the request, inspect relevant files, and return an implementation plan without changing project files.",
+    mutationPolicy: "read-only",
+  },
+  build: {
+    id: "build",
+    role: "coder",
+    intent: "Implement the approved task, run relevant checks, and report changed files and results.",
+    mutationPolicy: "native-permission-gated",
+  },
+  explore: {
+    id: "explore",
+    role: "researcher",
+    intent: "Read and explain the codebase, trace behavior, and identify relevant files without changing project files.",
+    mutationPolicy: "read-only",
+  },
+};
+
+export function resolveWickedWorkMode(value: unknown): WickedWorkModeProfile | undefined {
+  if (typeof value !== "string" || !(value in WICKED_WORK_MODES)) return undefined;
+  return WICKED_WORK_MODES[value as WickedWorkMode];
+}
+
+import type { AgentRole } from "../model-assignment";
+
 export const DEFAULT_AGENT_ROLES = {
   build: "coder",
   plan: "planner",
