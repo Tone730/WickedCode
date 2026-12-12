@@ -1,4 +1,4 @@
-import { createSignal, For, Show, type Component } from "solid-js";
+import { createSignal, For, onMount, Show, type Component } from "solid-js";
 import type { Plugin } from "@opencode/plugin/gui";
 import { OperatorIpc } from "./operator-ipc";
 import { AgentRouterRpc } from "./rpc-contract";
