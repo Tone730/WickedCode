@@ -9,7 +9,8 @@ export function createShortFormPlan(request: ShortFormRequest): ShortFormPlan {
  const input=safePath(request.input,"Input"), output=safePath(request.output,"Output"), audioTrack=request.audioTrack===undefined?undefined:safePath(request.audioTrack,"Replacement audio track");
  if (!Number.isFinite(request.startSeconds)||request.startSeconds<0) throw new Error("Start time must be a non-negative number.");
  if (!Number.isFinite(request.durationSeconds)||request.durationSeconds<1||request.durationSeconds>180) throw new Error("Short-form clip duration must be between 1 and 180 seconds.");
- if(input===output) throw new Error("Input and output paths must differ.");\n if(audioTrack&&(audioTrack===input||audioTrack===output)) throw new Error("Replacement audio must use a path distinct from the video input and output.");
+ if(input===output) throw new Error("Input and output paths must differ.");
+ if(audioTrack&&(audioTrack===input||audioTrack===output)) throw new Error("Replacement audio must use a path distinct from the video input and output.");
  if(request.platform!=="youtube-shorts"&&request.platform!=="tiktok") throw new Error("Unsupported short-form platform.");
  const filters=["scale=1080:1920:force_original_aspect_ratio=increase","crop=1080:1920","setsar=1"];
  if(request.burnSubtitles&&request.subtitles) filters.push("subtitles="+escapeFilterPath(request.subtitles));
