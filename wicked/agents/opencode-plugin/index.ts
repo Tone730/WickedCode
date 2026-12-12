@@ -16,6 +16,7 @@ import { pullOllamaModel, type OllamaPullProgress } from "../../runtime/ollama-p
 import { evaluateCommand, type CommandRequest } from "../../operator/command-policy";
 
 const STORAGE_KEY = "agent-model-assignments";
+const ROBLOX_MCP_STORAGE_KEY = "roblox-studio-mcp-enabled";
 type RouterOptions = Pick<OpenCodeAgentRoutingConfig, "agentRoles">;
 
 function readConfig(value: unknown): RouterOptions | undefined {
@@ -36,6 +37,53 @@ export default Plugin.define({
       load: () => ctx.storage.get(STORAGE_KEY),
       save: async (value) => ctx.storage.set(STORAGE_KEY, JSON.parse(JSON.stringify(value))),
     });
+    let robloxMcpRegistration: { dispose(): Promise<void> } | undefined;
+    const configureRobloxStudioMcp = async (enabled: boolean) => {
+      if (!enabled) {
+        await ctx.storage.set(ROBLOX_MCP_STORAGE_KEY, false);
+        await robloxMcpRegistration?.dispose();
+        robloxMcpRegistration = undefined;
+        await ctx.mcp.reload();
+        return { enabled: false, message: "Wicked Roblox Studio MCP connection disabled." };
+      }
+      if (process.platform !== "win32" && process.platform !== "darwin") {
+        throw new Error("The official Roblox Studio MCP launcher is currently configured for Windows and macOS only.");
+      }
+      if (!robloxMcpRegistration) {
+        robloxMcpRegistration = await ctx.mcp.transform((editor) => {
+          editor.set("Wicked_Roblox_Studio", process.platform === "win32"
+            ? {
+                type: "local",
+                command: ["cmd.exe", "/c", "%LOCALAPPDATA%\\Roblox\\mcp.bat"],
+                timeout: { startup: 30_000, execution: 120_000 },
+              }
+            : {
+                type: "local",
+                command: ["/Applications/RobloxStudio.app/Contents/MacOS/StudioMCP"],
+                timeout: { startup: 30_000, execution: 120_000 },
+              });
+        });
+      }
+      try {
+        await ctx.mcp.reload();
+        await ctx.storage.set(ROBLOX_MCP_STORAGE_KEY, true);
+      } catch (error) {
+        await robloxMcpRegistration.dispose();
+        robloxMcpRegistration = undefined;
+        throw error;
+      }
+      return {
+        enabled: true,
+        message: "Wicked Roblox Studio MCP configured. Enable 'Studio as MCP server' in Roblox Studio's Assistant > Manage MCP Servers, then check the connection status.",
+      };
+    };
+    if (await ctx.storage.get(ROBLOX_MCP_STORAGE_KEY) === true) {
+      try {
+        await configureRobloxStudioMcp(true);
+      } catch (error) {
+        console.warn("[wicked.agent-router] Could not restore Roblox Studio MCP connection:", error);
+      }
+    }
     let publishProgress: (progress: OllamaPullProgress) => void = () => {};
     const registration = await ctx.rpc.register(AgentRouterRpc, {
       getAssignments: async () => ({ assignments: assignmentState.read() }),
@@ -63,6 +111,7 @@ export default Plugin.define({
           })),
         };
       },
+      setRobloxStudioMcp: async (input: unknown) => configureRobloxStudioMcp((input as { enabled: boolean }).enabled),
       pullOllama: async (input, context) => pullOllamaModel({
         model: (input as { model: string }).model,
         signal: context.signal,
@@ -162,6 +211,7 @@ export default Plugin.define({
     return async () => {
       await operatorToolRegistration.dispose();
       await registration.dispose();
+      await robloxMcpRegistration?.dispose();
     };
   },
 });
