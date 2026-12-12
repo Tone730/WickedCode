@@ -1,6 +1,18 @@
 import { describe, expect, test } from "bun:test";
 import { discoverLocalModels, discoverRuntimeModels, parseRuntimeModels } from "./discovery";
 
+describe("llama.cpp custom port", () => {
+  test("uses a validated loopback port", async () => {
+    let requested = "";
+    const result = await discoverRuntimeModels("llamacpp", {
+      llamacppPort: 9090,
+      fetcher: async (url) => { requested = url; return new Response(JSON.stringify({ data: [{ id: "qwen-local" }] }), { status: 200 }); },
+    });
+    expect(requested).toBe("http://127.0.0.1:9090/v1/models");
+    expect(result.models[0]?.id).toBe("qwen-local");
+  });
+});
+
 describe("local model discovery", () => {
   test("parses Ollama tags and model metadata", () => {
     const models = parseRuntimeModels("ollama", {
