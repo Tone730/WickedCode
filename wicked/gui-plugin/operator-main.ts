@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { homedir } from "node:os";
-import { access, copyFile, mkdir, realpath, readdir, stat } from "node:fs/promises";
+import { access, copyFile, mkdir, realpath, readdir, stat, readFile } from "node:fs/promises";
 import { constants } from "node:fs";
 import { delimiter, basename, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -201,6 +201,33 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       }
       ctx.log.write("info", "Files attached to Wicked workspace", { count: attached.length });
       return attached;
+    },
+    readMediaPreview: async (input) => {
+      if (!workspace.value) throw new Error("Choose a workspace first.");
+      const requested = input.path.trim();
+      if (!requested || requested.includes(String.fromCharCode(0)) || isAbsolute(requested) || requested.split(/[\\/]+/).some((part) => part === "..")) {
+        throw new Error("Media preview accepts only a relative path inside the selected workspace.");
+      }
+      const root = await realpath(workspace.value);
+      const file = await realpath(resolve(root, requested));
+      if (!within(root, file)) throw new Error("Media preview file is outside the selected workspace.");
+      const extension = file.slice(file.lastIndexOf(".")).toLowerCase();
+      const mimeTypes: Record<string, string> = {
+        ".mp4": "video/mp4", ".m4v": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime",
+        ".mp3": "audio/mpeg", ".wav": "audio/wav", ".m4a": "audio/mp4", ".aac": "audio/aac",
+        ".ogg": "audio/ogg", ".opus": "audio/ogg", ".flac": "audio/flac",
+      };
+      const mimeType = mimeTypes[extension];
+      if (!mimeType) throw new Error("Only supported audio and video media files can be previewed.");
+      const info = await stat(file);
+      const maxPreviewBytes = 24 * 1024 * 1024;
+      if (!info.isFile() || info.size <= 0 || info.size > maxPreviewBytes) {
+        throw new Error("Local browser preview requires a non-empty media file of 24 MiB or less.");
+      }
+      const bytes = await readFile(file);
+      if (bytes.byteLength !== info.size || bytes.byteLength > maxPreviewBytes) throw new Error("Media file changed during preview loading or exceeded the size limit.");
+      ctx.log.write("info", "Local media preview loaded", { relativePath: relative(root, file), sizeBytes: bytes.byteLength, mimeType });
+      return { dataUrl: "data:" + mimeType + ";base64," + bytes.toString("base64"), mimeType, sizeBytes: bytes.byteLength };
     },
     listInstalledModels: async () => {
       const directory = configuredModelDirectory();
