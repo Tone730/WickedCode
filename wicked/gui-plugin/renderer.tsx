@@ -393,6 +393,14 @@ export function ModelHubPage(props: {
     setMediaSelectedClipIds([]);
     setMediaTimelineMessage("Selected clips removed from the timeline.");
   };
+  const selectAllMediaClips = () => setMediaSelectedClipIds(mediaTracks().flatMap((track) => track.clips.map((clip) => clip.id)));
+  const alignSelectedMediaClips = (edge: "start" | "end") => {
+    const selected = new Set(mediaSelectedClipIds());
+    const clips = mediaTracks().flatMap((track) => track.clips.filter((clip) => selected.has(clip.id)));
+    if (clips.length === 0) return;
+    const groupEdge = edge === "start" ? Math.min(...clips.map((clip) => clip.startSeconds)) : Math.max(...clips.map((clip) => clip.startSeconds + clip.durationSeconds));
+    moveSelectedMediaClips(mediaPlayhead() - groupEdge);
+  };
   const removeMediaTrack = (trackId: string) => {
     const removedIds = new Set(mediaTracks().find((track) => track.id === trackId)?.clips.map((clip) => clip.id) ?? []);
     setMediaTracks((tracks) => tracks.length <= 1 ? tracks : tracks.filter((track) => track.id !== trackId));
@@ -1386,7 +1394,7 @@ export function ModelHubPage(props: {
                 <button type="button" onClick={() => addMediaTrack("audio")}>+ Audio track</button>
                 <button type="button" onClick={() => addMediaTrack("caption")}>+ Caption track</button>
               </div>
-              <div class="wicked-media-group-tools"><strong>{mediaSelectedClipIds().length} clips selected</strong><button type="button" disabled={mediaSelectedClipIds().length === 0} onClick={() => moveSelectedMediaClips(-1)}>Move −1s</button><button type="button" disabled={mediaSelectedClipIds().length === 0} onClick={() => moveSelectedMediaClips(-0.1)}>Move −0.1s</button><button type="button" disabled={mediaSelectedClipIds().length === 0} onClick={() => moveSelectedMediaClips(0.1)}>Move +0.1s</button><button type="button" disabled={mediaSelectedClipIds().length === 0} onClick={() => moveSelectedMediaClips(1)}>Move +1s</button><button type="button" disabled={mediaSelectedClipIds().length === 0} onClick={removeSelectedMediaClips}>Remove selected</button></div>
+              <div class="wicked-media-group-tools"><strong>{mediaSelectedClipIds().length} clips selected</strong><button type="button" onClick={selectAllMediaClips}>Select all</button><button type="button" onClick={() => setMediaSelectedClipIds([])} disabled={mediaSelectedClipIds().length === 0}>Clear selection</button><button type="button" disabled={mediaSelectedClipIds().length === 0} onClick={() => alignSelectedMediaClips("start")}>Align group start to playhead</button><button type="button" disabled={mediaSelectedClipIds().length === 0} onClick={() => alignSelectedMediaClips("end")}>Align group end to playhead</button><button type="button" disabled={mediaSelectedClipIds().length === 0} onClick={() => moveSelectedMediaClips(-1)}>Move −1s</button><button type="button" disabled={mediaSelectedClipIds().length === 0} onClick={() => moveSelectedMediaClips(-0.1)}>Move −0.1s</button><button type="button" disabled={mediaSelectedClipIds().length === 0} onClick={() => moveSelectedMediaClips(0.1)}>Move +0.1s</button><button type="button" disabled={mediaSelectedClipIds().length === 0} onClick={() => moveSelectedMediaClips(1)}>Move +1s</button><button type="button" disabled={mediaSelectedClipIds().length === 0} onClick={removeSelectedMediaClips}>Remove selected</button></div>
               <div class="wicked-media-snap"><label><input type="checkbox" checked={mediaSnapEnabled()} onChange={(event) => setMediaSnapEnabled(event.currentTarget.checked)} /> Snap clip starts</label><label>Grid (s)<input type="number" min="0.01" max="10" step="0.05" value={mediaSnapGrid()} onInput={(event) => setMediaSnapGrid(event.currentTarget.value)} /></label><label>Snap range (s)<input type="number" min="0" max="2" step="0.05" value={mediaSnapThreshold()} onInput={(event) => setMediaSnapThreshold(event.currentTarget.value)} /></label></div>
               <label class="wicked-media-zoom">Timeline zoom · {mediaTimelineZoom().toFixed(2)}×<input aria-label="Timeline zoom" type="range" min="1" max="4" step="0.25" value={mediaTimelineZoom()} onInput={(event) => setMediaTimelineZoom(Number(event.currentTarget.value))} /></label>
               <div class="wicked-media-visual-scroll"><div class="wicked-media-visual" aria-label="Timeline clip overview" style={{ width: (mediaTimelineZoom() * 100) + "%", "min-width": "100%" }}>
