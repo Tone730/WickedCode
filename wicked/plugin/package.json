@@ -11,12 +11,6 @@
     "dist",
     "package.json"
   ],
-  "scripts": {
-    "build": "bun build.ts"
-  },
-  "peerDependencies": {
-    "solid-js": "*"
-  },
   "dependencies": {
     "effect": "4.1.0"
   }
