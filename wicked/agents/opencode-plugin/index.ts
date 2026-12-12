@@ -199,8 +199,15 @@ export default definePlugin({
         return { candidates };
       },
       downloadHuggingFaceArtifact: async (input: unknown, context) => {
-        const value = input as { repository: string; filename: string };
+        const value = input as { repository: string; filename: string; revision: string; sha256: string; sizeBytes: number };
         const resolvedArtifact = await resolveHuggingFaceArtifact(value.repository, value.filename, { signal: context.signal });
+        if (
+          resolvedArtifact.candidate.revision !== value.revision ||
+          resolvedArtifact.candidate.sha256 !== value.sha256 ||
+          resolvedArtifact.candidate.sizeBytes !== value.sizeBytes
+        ) {
+          throw new Error("The Hugging Face repository changed since inspection. Inspect the artifact again before downloading.");
+        }
         const descriptor = resolvedArtifact.descriptor;
         const jobId = randomUUID();
         const stateDirectory = join(opencodeConfigDirectory(), "state", "model-installs");
