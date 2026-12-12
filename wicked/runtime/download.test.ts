@@ -3,7 +3,7 @@ import { createHash } from "node:crypto"
 import { mkdtemp, readFile, readdir, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { downloadModelArtifact, type ModelFetch } from "./download"
+import { downloadModelArtifact, modelArtifactFilename, type ModelFetch } from "./download"
 
 const bytes = new TextEncoder().encode("sample model artifact")
 const digest = createHash("sha256").update(bytes).digest("hex")
@@ -32,6 +32,14 @@ afterEach(async () => {
 })
 
 describe("model artifact downloader", () => {
+  test("derives stable opaque filenames without exposing model IDs", () => {
+    const filename = modelArtifactFilename("huggingface", "owner/model@revision:file.gguf", "gguf");
+    expect(filename).toMatch(/^[a-f0-9]{64}\\.gguf$/);
+    expect(filename).not.toContain("owner");
+    expect(modelArtifactFilename("huggingface", "owner/model@revision:file.gguf", "gguf")).toBe(filename);
+    expect(() => modelArtifactFilename("", "model", "gguf")).toThrow();
+  });
+
   test("streams, reports progress, verifies checksum, and publishes artifact", async () => {
     const directory = await storage()
     const updates: number[] = []
