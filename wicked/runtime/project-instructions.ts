@@ -89,11 +89,11 @@ export function resolveProjectInstructions(
 
 
 import { readFile, realpath, stat } from "node:fs/promises";
-import { relative, resolve, sep } from "node:path";
+import { isAbsolute, relative, resolve, sep } from "node:path";
 
 function isInsideDirectory(root: string, candidate: string): boolean {
   const path = relative(root, candidate);
-  return path === "" || (!path.startsWith(".." + sep) && path !== ".." && !resolve(path).startsWith(sep));
+  return path === "" || (!isAbsolute(path) && !path.startsWith(".." + sep) && path !== "..");
 }
 
 /**
