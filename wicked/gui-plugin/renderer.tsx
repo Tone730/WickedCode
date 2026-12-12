@@ -533,16 +533,16 @@ export function ModelHubPage(props: {
       description="Discover connected models and assign specialized models to Wicked Code agents."
       actions={<ctx.ui.Button variant="neutral" busy={loading()} onClick={() => void refresh()}>Refresh models</ctx.ui.Button>}
     >
-      <ctx.ui.SettingsSection title="Wicked Operator safety and approval mode" footer="Flexible mode reduces false refusals for unfamiliar development tools. It does not turn off OpenCode permissions or the non-disableable hard blocks. Every flexible-mode command still requires native host approval.">
+      <ctx.ui.SettingsSection title="Developer mode and safety controls" footer="Developer mode reduces false refusals for unfamiliar development tools. It changes Wicked Operator command eligibility only; it cannot disable model/provider content policies, OpenCode permissions, or non-disableable safety checks. Mutating, build, install, and network actions still require explicit native approval.">
         <div class="wicked-hub-policy">
           <label for="wicked-operator-policy">Command policy</label>
           <select id="wicked-operator-policy" value={operatorPolicyMode()} disabled={operatorPolicyBusy()} onChange={(event) => void saveOperatorPolicyMode(event.currentTarget.value as OperatorPolicyMode)}>
             <option value="guarded">Guarded — reviewed commands only</option>
-            <option value="flexible">Flexible — allow unlisted developer tools with approval</option>
+            <option value="flexible">Developer mode — fewer tool refusals; approve unlisted tools</option>
           </select>
           <p>{operatorPolicyMode() === "flexible"
-            ? "Flexible is enabled. Unknown non-shell developer executables may be attempted, but each command still goes through OpenCode's native approval. Workspace boundaries, credential checks, and hard blocks remain active."
-            : "Guarded is enabled. Only commands in the reviewed allowlist can run. This is the more restrictive default."}</p>
+            ? "Developer mode is enabled. Unknown non-shell developer tools can be attempted instead of being rejected by the allowlist. Each command still requires native approval. Workspace boundaries, credential checks, and hard blocks remain active. This does not override model/provider content restrictions."
+            : "Guarded mode is enabled. Only commands in the reviewed allowlist can run. Choose Developer mode to reduce false refusals for custom compilers, SDKs, build tools, and project CLIs."}</p>
           <Show when={operatorPolicyMessage()}><span role="status">{operatorPolicyMessage()}</span></Show>
         </div>
       </ctx.ui.SettingsSection>
