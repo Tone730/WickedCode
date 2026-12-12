@@ -12,6 +12,7 @@ describe("specialized model discovery profiles", () => {
     expect(GAME_MODEL_CANDIDATES.some((model) => model.domain === "roblox-luau" && model.repository === "qodelabs/qode1")).toBe(true);
     expect(GAME_MODEL_CANDIDATES.some((model) => model.domain === "fivem" && model.repository === "Kurror/fivem-qwen-coder")).toBe(true);
     expect(GAME_MODEL_CANDIDATES.find((model) => model.repository.includes("preferedev"))?.licenseStatus).toBe("conflicting");
+    expect(GAME_MODEL_CANDIDATES.find((model) => model.domain === "general-abliterated" && model.hardwareFit12GBVRAM === "reasonable-candidate")?.repository).toContain("Qwen2.5-Coder-7B");
   });
 
   test("surfaces a 7B community abliterated coder candidate that can fit the target VRAM budget", () => {
