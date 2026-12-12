@@ -83,3 +83,8 @@ The Model Hub's **Scan installed tools** action calls `detectDeveloperTools()` i
 ## Reusable media presets
 
 `wicked/runtime/media-presets.ts` provides four detached, editable starting points: YouTube Short, TikTok Story, Product Teaser, and Quick Tutorial. Presets define vertical export dimensions, duration, pacing, caption style, and optional narration/music/sound-effect stages. `customizeMediaPreset()` validates bounded overrides and always returns a fresh value. Presets are planning templates only; they do not call generation providers, render files, or publish content.
+
+
+## Saved prompt library
+
+`wicked/runtime/prompt-library.ts` provides bounded prompt-template collection primitives with categories for image, video, audio, voice, editing, and general prompts. It supports stable IDs, tags, favorites, category and text filtering, detached reads, updates, and deletion. The collection is intentionally storage-agnostic; persistent storage must be provided by the host application rather than hidden process memory.
