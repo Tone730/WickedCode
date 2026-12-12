@@ -1,19 +1,19 @@
 export type ShortFormPlatform = "youtube-shorts" | "tiktok";
 export type MediaJobStep = { id: string; executable: "ffmpeg"; args: string[]; purpose: string; output?: string };
-export type ShortFormRequest = { platform: ShortFormPlatform; input: string; output: string; startSeconds: number; durationSeconds: number; subtitles?: string; burnSubtitles?: boolean; normalizeAudio?: boolean };
+export type ShortFormRequest = { platform: ShortFormPlatform; input: string; output: string; startSeconds: number; durationSeconds: number; subtitles?: string; burnSubtitles?: boolean; normalizeAudio?: boolean; audioTrack?: string };
 export type ShortFormPlan = { platform: ShortFormPlatform; aspectRatio: "9:16"; width: 1080; height: 1920; durationSeconds: number; steps: MediaJobStep[]; publishRequiresConfirmation: true };
 function safePath(value: string, label: string): string { const path = value.trim(); if (!path || path.includes("\0")) throw new Error(label + " must be a non-empty file path."); return path; }
 function escapeFilterPath(value: string): string { const slash = String.fromCharCode(92); let result = ""; for (const character of value.replaceAll(slash, "/")) { if (":,;[]'".includes(character)) result += slash; result += character; } return result; }
 /** Builds an argv-only local render plan. It never uploads or publishes content. */
 export function createShortFormPlan(request: ShortFormRequest): ShortFormPlan {
- const input=safePath(request.input,"Input"), output=safePath(request.output,"Output");
+ const input=safePath(request.input,"Input"), output=safePath(request.output,"Output"), audioTrack=request.audioTrack===undefined?undefined:safePath(request.audioTrack,"Replacement audio track");
  if (!Number.isFinite(request.startSeconds)||request.startSeconds<0) throw new Error("Start time must be a non-negative number.");
  if (!Number.isFinite(request.durationSeconds)||request.durationSeconds<1||request.durationSeconds>180) throw new Error("Short-form clip duration must be between 1 and 180 seconds.");
- if(input===output) throw new Error("Input and output paths must differ.");
+ if(input===output) throw new Error("Input and output paths must differ.");\n if(audioTrack&&(audioTrack===input||audioTrack===output)) throw new Error("Replacement audio must use a path distinct from the video input and output.");
  if(request.platform!=="youtube-shorts"&&request.platform!=="tiktok") throw new Error("Unsupported short-form platform.");
  const filters=["scale=1080:1920:force_original_aspect_ratio=increase","crop=1080:1920","setsar=1"];
  if(request.burnSubtitles&&request.subtitles) filters.push("subtitles="+escapeFilterPath(request.subtitles));
- const args=["-hide_banner","-n","-ss",String(request.startSeconds),"-i",input,"-t",String(request.durationSeconds),"-vf",filters.join(","),"-c:v","libx264","-preset","medium","-crf","20","-pix_fmt","yuv420p","-c:a","aac","-b:a","192k",...(request.normalizeAudio===false?[]:["-af","loudnorm=I=-16:TP=-1.5:LRA=11"]),"-movflags","+faststart",output];
+ const args=["-hide_banner","-n","-ss",String(request.startSeconds),"-i",input,...(audioTrack?["-i",audioTrack]:[]),"-t",String(request.durationSeconds),...(audioTrack?["-map","0:v:0","-map","1:a:0"]:[]),"-vf",filters.join(","),"-c:v","libx264","-preset","medium","-crf","20","-pix_fmt","yuv420p","-c:a","aac","-b:a","192k",...(request.normalizeAudio===false?[]:["-af","loudnorm=I=-16:TP=-1.5:LRA=11"]),"-movflags","+faststart",output];
  return {platform:request.platform,aspectRatio:"9:16",width:1080,height:1920,durationSeconds:request.durationSeconds,steps:[{id:"render-vertical-clip",executable:"ffmpeg",args,purpose:"Render a vertical 9:16 short-form video locally.",output}],publishRequiresConfirmation:true};
 }
 /** Two-pass GIF palette workflow; each step is a separate argv-only FFmpeg invocation. */
@@ -114,4 +114,16 @@ export function createAudioMixPlan(request: AudioMixRequest): MediaJobStep {
  else args.push("-c:a","aac","-b:a","192k");
  args.push("-t",String(request.durationSeconds),output);
  return {id:"mix-audio-stems",executable:"ffmpeg",args,purpose:"Mix narration, optional ducked background music, and timed sound effects into one normalized audio master.",output};
+}
+
+
+export type MediaProductionRequest = { video: ShortFormRequest; audio: AudioMixRequest };
+export type MediaProductionPlan = { platform: ShortFormPlatform; steps: MediaJobStep[]; publishRequiresConfirmation: true };
+/** Combines a voice/music/effects master with the final vertical-video render. */
+export function createMediaProductionPlan(request: MediaProductionRequest): MediaProductionPlan {
+ const audio = createAudioMixPlan(request.audio);
+ if (request.audio.durationSeconds !== request.video.durationSeconds) throw new Error("Audio mix and video render durations must match.");
+ if (audio.output === request.video.input || audio.output === request.video.output) throw new Error("Audio master path must be distinct from video input and output.");
+ const video = createShortFormPlan({ ...request.video, audioTrack: audio.output });
+ return { platform: video.platform, steps: [audio, ...video.steps], publishRequiresConfirmation: true };
 }
