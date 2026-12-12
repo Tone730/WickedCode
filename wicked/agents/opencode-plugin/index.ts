@@ -1,6 +1,7 @@
 import { Plugin } from "@opencode/plugin";
 import { Effect, Schema } from "effect";
 import { resolve } from "node:path";
+import { realpath } from "node:fs/promises";
 import { AgentRouterRpc } from "../../gui-plugin/rpc-contract";
 import { createAgentAssignmentController } from "./assignment-rpc";
 import {
@@ -92,8 +93,8 @@ export default Plugin.define({
           purpose: Schema.String,
         }),
         execute: async (input, call) => {
-          const root = ctx.location.directory;
-          const cwd = resolve(root, input.cwd ?? ".");
+          const root = await realpath(ctx.location.directory);
+          const cwd = await realpath(resolve(root, input.cwd ?? "."));
           const request: CommandRequest = {
             executable: input.executable,
             args: input.args,
