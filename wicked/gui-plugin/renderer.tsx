@@ -8,6 +8,7 @@ import { AgentRouterRpc } from "./rpc-contract";
 import { createMediaProjectPlan, createMediaTimeline, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, type MediaTimelineTrack, type MediaTrackKind } from "../runtime/media-project";
 import { OperatorIpc } from "./operator-ipc";
 import { listComfyUiWorkflowEditableInputs, listComfyUiWorkflowModelInputs, updateComfyUiWorkflowInput, updateComfyUiWorkflowModelInput } from "../runtime/comfyui-workflow";
+import { exportComfyUiWorkflowBundle, importComfyUiWorkflowBundle, mergeComfyUiWorkflowPresets } from "../runtime/comfyui-workflow-library";
 
 type PromptCategory = "image" | "video" | "audio" | "voice" | "editing" | "general";
 type SavedPrompt = { id: string; name: string; category: PromptCategory; prompt: string; tags: readonly string[]; favorite: boolean; updatedAt: number };
@@ -159,6 +160,8 @@ export function ModelHubPage(props: {
   const [comfyUiCatalogKind, setComfyUiCatalogKind] = createSignal("all");
   const [comfyUiWorkflowSource, setComfyUiWorkflowSource] = createSignal("");
   const [comfyUiWorkflowPresetName, setComfyUiWorkflowPresetName] = createSignal("");
+  const [comfyUiWorkflowBundleSource, setComfyUiWorkflowBundleSource] = createSignal("");
+  const [comfyUiWorkflowBundleExport, setComfyUiWorkflowBundleExport] = createSignal("");
   const [comfyUiWorkflowReport, setComfyUiWorkflowReport] = createSignal<ComfyUiWorkflowReport>();
   const [comfyUiWorkflowBusy, setComfyUiWorkflowBusy] = createSignal(false);
   const [comfyUiWorkflowMessage, setComfyUiWorkflowMessage] = createSignal("");
@@ -833,6 +836,23 @@ export function ModelHubPage(props: {
     setComfyUiWorkflowMessage("Workflow preset deleted.");
   };
 
+  const exportComfyUiWorkflowPresets = () => {
+    try {
+      setComfyUiWorkflowBundleExport(exportComfyUiWorkflowBundle(comfyUiWorkflowPresets()));
+      setComfyUiWorkflowMessage("Workflow bundle exported. Copy the JSON below to transfer it to another Wicked Code installation.");
+    } catch (cause) { setComfyUiWorkflowMessage(cause instanceof Error ? cause.message : "Could not export workflow presets."); }
+  };
+  const importComfyUiWorkflowPresets = () => {
+    try {
+      const incoming = importComfyUiWorkflowBundle(comfyUiWorkflowBundleSource());
+      const merged = mergeComfyUiWorkflowPresets(comfyUiWorkflowPresets(), incoming);
+      comfyUiWorkflowLibraryStore.set({ workflows: merged.workflows });
+      setComfyUiWorkflowBundleSource("");
+      setComfyUiWorkflowBundleExport("");
+      setComfyUiWorkflowMessage("Imported " + merged.imported + " workflow preset(s); skipped " + merged.skipped + " ID collision(s). Local presets were not overwritten.");
+    } catch (cause) { setComfyUiWorkflowMessage(cause instanceof Error ? cause.message : "Could not import workflow bundle."); }
+  };
+
   const applyPromptToComfyUiWorkflow = (prompt: string) => {
     try {
       const textTargets = comfyUiEditableFields().filter((field) => field.inputName === "text");
@@ -1133,6 +1153,16 @@ export function ModelHubPage(props: {
             <div class="wicked-media-options">
               <input aria-label="Workflow preset name" maxlength="120" placeholder="Preset name · e.g. Portrait SDXL" value={comfyUiWorkflowPresetName()} onInput={(event) => setComfyUiWorkflowPresetName(event.currentTarget.value)} />
               <ctx.ui.Button variant="neutral" disabled={!comfyUiWorkflowSource().trim() || comfyUiWorkflowPresets().length >= 50} onClick={saveComfyUiWorkflowPreset}>Save current workflow</ctx.ui.Button>
+            </div>
+            <div class="wicked-media-track">
+              <div class="wicked-media-output-heading"><strong>Share workflow presets</strong><span>Versioned JSON bundle · 20 MB max</span></div>
+              <p>Export presets to move them between Wicked Code installations, or import a bundle. Imports are validated and merged; matching IDs are skipped and never overwrite local presets.</p>
+              <div class="wicked-hub-tool-actions"><ctx.ui.Button variant="neutral" onClick={exportComfyUiWorkflowPresets} disabled={!comfyUiWorkflowPresets().length}>Export bundle</ctx.ui.Button></div>
+              <Show when={comfyUiWorkflowBundleExport()}>
+                <label class="wicked-media-wide-field">Exported bundle JSON<textarea rows="6" readonly value={comfyUiWorkflowBundleExport()} /></label>
+              </Show>
+              <label class="wicked-media-wide-field">Import bundle JSON<textarea rows="5" maxlength="20000000" placeholder='Paste a Wicked Code workflow bundle JSON here' value={comfyUiWorkflowBundleSource()} onInput={(event) => setComfyUiWorkflowBundleSource(event.currentTarget.value)} /></label>
+              <ctx.ui.Button variant="neutral" onClick={importComfyUiWorkflowPresets} disabled={!comfyUiWorkflowBundleSource().trim()}>Validate and import bundle</ctx.ui.Button>
             </div>
             <Show when={comfyUiWorkflowPresets().length > 0} fallback={<p>No saved workflow presets yet.</p>}>
               <div class="wicked-media-options"><For each={[...comfyUiWorkflowPresets()].sort((a, b) => b.updatedAt - a.updatedAt)}>{(preset) => <div class="wicked-media-track">
