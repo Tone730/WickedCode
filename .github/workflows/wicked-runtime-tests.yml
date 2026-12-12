@@ -78,6 +78,7 @@ jobs:
           cp ../../wicked/runtime/file-intake.ts packages/gui-plugins/src/runtime/file-intake.ts
           cp ../../wicked/operator/command-policy.ts packages/gui-plugins/src/operator/command-policy.ts
           bun run --cwd packages/gui-plugins typecheck
+          bun x tsc --noEmit -p ../../wicked/plugin/tsconfig.server.json
 
       - name: Build installable Wicked Code plugin bundles
         shell: bash
