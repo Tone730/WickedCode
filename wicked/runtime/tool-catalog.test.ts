@@ -25,7 +25,7 @@ describe("developer tool catalog", () => {
   });
 
   test("includes expanded web, UI, DNS, ISP, OSINT, and media tooling", () => {
-    for (const id of ["cypress", "deno", "biome", "tailwindcss", "radix-ui", "imnodes", "egui", "doggo", "kdig", "dnsx", "theharvester", "sherlock", "tcpdump", "tshark", "wireshark", "darktable", "exiftool", "obs", "handbrake", "ascii-image-converter", "boxes", "auto-editor", "yt-dlp", "whisper", "faster-whisper", "comfyui-video", "ltx-video", "wan-video", "stable-video-diffusion", "shotcut", "losslesscut", "audacity", "elevenlabs-mcp", "elevenlabs-tts", "elevenlabs-scribe", "elevenlabs-dubbing", "elevenlabs-music", "elevenlabs-sound-effects", "elevenlabs-voice-tools", "elevenlabs-image-video", "elevenlabs-studio", "wicked-media-project", "gifsicle", "gifski", "invokeai", "fooocus", "automatic1111", "realesrgan", "upscayl", "rembg"]) {
+    for (const id of ["cypress", "deno", "biome", "tailwindcss", "radix-ui", "imnodes", "egui", "doggo", "kdig", "dnsx", "theharvester", "sherlock", "tcpdump", "tshark", "wireshark", "darktable", "exiftool", "obs", "handbrake", "ascii-image-converter", "boxes", "auto-editor", "yt-dlp", "whisper", "faster-whisper", "comfyui-video", "ltx-video", "wan-video", "stable-video-diffusion", "shotcut", "losslesscut", "audacity", "elevenlabs-mcp", "elevenlabs-tts", "elevenlabs-scribe", "elevenlabs-dubbing", "elevenlabs-music", "elevenlabs-sound-effects", "elevenlabs-voice-tools", "elevenlabs-image-video", "wicked-media-timeline", "elevenlabs-studio", "wicked-media-project", "gifsicle", "gifski", "invokeai", "fooocus", "automatic1111", "realesrgan", "upscayl", "rembg"]) {
       expect(findDeveloperTool(id)).toBeDefined();
     }
     expect(findDeveloperTool("sherlock")?.safeUse).toBe("passive");
