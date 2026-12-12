@@ -25,15 +25,15 @@ type LocalRuntime = {
 };
 type OllamaProgress = { status: string; progress: number | null; total?: number; completed?: number };
 
-export const ROLES: readonly { id: Role; title: string; description: string }[] = [
-  { id: "orchestrator", title: "Orchestrator", description: "Coordinates work and delegates tasks." },
-  { id: "planner", title: "Planner", description: "Breaks requests into implementation steps." },
-  { id: "coder", title: "Coder", description: "Writes and modifies project code." },
-  { id: "reviewer", title: "Reviewer", description: "Reviews changes and identifies risks." },
-  { id: "debugger", title: "Debugger", description: "Investigates failures and regressions." },
-  { id: "researcher", title: "Researcher", description: "Researches APIs, libraries, and technical options." },
-  { id: "tester", title: "Tester", description: "Creates and runs tests." },
-  { id: "documentation", title: "Documentation", description: "Writes and maintains project documentation." },
+export const ROLES: readonly { id: Role; agentId: string; title: string; description: string }[] = [
+  { id: "orchestrator", agentId: "general", title: "Orchestrator", description: "Coordinates work and delegates tasks." },
+  { id: "planner", agentId: "plan", title: "Planner", description: "Breaks requests into implementation steps." },
+  { id: "coder", agentId: "build", title: "Coder", description: "Writes and modifies project code." },
+  { id: "reviewer", agentId: "reviewer", title: "Reviewer", description: "Reviews changes and identifies risks." },
+  { id: "debugger", agentId: "debugger", title: "Debugger", description: "Investigates failures and regressions." },
+  { id: "researcher", agentId: "explore", title: "Researcher", description: "Researches APIs, libraries, and technical options." },
+  { id: "tester", agentId: "tester", title: "Tester", description: "Creates and runs tests." },
+  { id: "documentation", agentId: "documentation", title: "Documentation", description: "Writes and maintains project documentation." },
 ];
 
 export function ModelHubPage(props: {
@@ -246,6 +246,7 @@ export function ModelHubPage(props: {
               <div class="wicked-hub-role">
                 <div class="wicked-hub-role-heading"><strong>{role.title}</strong><span>{assignment() ? "Configured" : "Unassigned"}</span></div>
                 <p>{role.description}</p>
+                <p class="wicked-hub-agent-id">OpenCode agent ID: {role.agentId}</p>
                 <label>
                   <span>Primary model</span>
                   <select value={key(assignment()?.primary)} onChange={(event) => save(role.id, "primary", event.currentTarget.value)}>
