@@ -427,19 +427,29 @@ export function getMediaTimelinePreviewAtTime(
   durationSeconds: number,
   tracks: readonly MediaTimelineTrack[],
   timeSeconds: number,
-): { timeSeconds: number; video: MediaTimelinePreviewClip[]; audio: MediaTimelinePreviewClip[] } {
+): { timeSeconds: number; video: MediaTimelinePreviewClip[]; audio: MediaTimelinePreviewClip[]; local: MediaTimelinePreviewClip[] } {
   const timeline = createMediaTimeline(durationSeconds, tracks);
   if (!Number.isFinite(timeSeconds) || timeSeconds < 0 || timeSeconds > durationSeconds) {
     throw new Error("Preview position must be within the timeline duration.");
   }
   const video: MediaTimelinePreviewClip[] = [];
   const audio: MediaTimelinePreviewClip[] = [];
+  const local: MediaTimelinePreviewClip[] = [];
   for (const track of timeline.tracks) {
     if (track.kind === "caption") continue;
     for (const clip of track.clips) {
       if (timeSeconds < clip.startSeconds || timeSeconds >= clip.startSeconds + clip.durationSeconds) continue;
       let url: URL;
-      try { url = new URL(clip.source); } catch { continue; }
+      try { url = new URL(clip.source); }
+      catch {
+        local.push({
+          trackId: track.id, clipId: clip.id, source: clip.source,
+          startSeconds: clip.startSeconds, sourceOffsetSeconds: clip.sourceOffsetSeconds,
+          sourceTimeSeconds: clip.sourceOffsetSeconds + timeSeconds - clip.startSeconds,
+          ...(clip.gain === undefined ? {} : { gain: clip.gain }),
+        });
+        continue;
+      }
       if ((url.protocol !== "http:" && url.protocol !== "https:") || url.username || url.password) continue;
       const previewClip = {
         trackId: track.id, clipId: clip.id, source: url.toString(),
@@ -450,5 +460,5 @@ export function getMediaTimelinePreviewAtTime(
       (track.kind === "video" ? video : audio).push(previewClip);
     }
   }
-  return { timeSeconds, video, audio };
+  return { timeSeconds, video, audio, local };
 }
