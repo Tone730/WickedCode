@@ -19,6 +19,7 @@ This directory contains Wicked Code-owned runtime planning and model-management 
 - `../agents/capability-routing.ts`: runtime capability checks for tool calling, vision, availability, and minimum context before choosing primary or fallback.
 - `../agents/dispatch-plan.ts`: validates persisted assignments and produces a dispatch preflight plan with generation settings only after a compatible live model is selected.
 - `../agents/model-hub-assignments.ts`: exposes all specialized agent roles to the Model Hub with primary/fallback selections, live readiness, and diagnostics; it never labels configured-but-unavailable models as ready.
+- `../agents/assignment-store.ts`: atomically persists validated role assignments in the app data directory using a fixed filename, restrictive file permissions, and temporary-file replacement; model IDs never become paths.
 - `../agents/opencode-routing.ts`: adapts assignments to OpenCode's pinned `experimental.model.resolve` contract, enforces same-provider routing, and applies explicit generation overrides.
 - `../agents/opencode-plugin/`: OpenCode plugin entrypoint for live session routing; it is a product-layer plugin package and still needs to be packaged into the desktop distribution.
 
