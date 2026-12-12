@@ -205,7 +205,7 @@ function ModelHubPage(props: {
           </Show>
         </div>
       </ctx.ui.SettingsSection>
-      <ctx.ui.SettingsSection title="Local inference" footer="Discovery uses fixed loopback endpoints only. Ollama pulls are user-initiated; LM Studio discovery is read-only until a documented install API is integrated.">
+      <ctx.ui.SettingsSection title="Local inference" footer="Discovery uses fixed loopback endpoints only. Ollama pulls are user-initiated; LM Studio discovery is read-only. A discovered model becomes assignable only after its provider is configured in OpenCode.">
         <div class="wicked-hub-local-actions">
           <label>
             <span>Ollama model name</span>
