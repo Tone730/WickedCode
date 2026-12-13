@@ -54,6 +54,7 @@ const STORAGE_KEY = "agent-model-assignments";
 const GENERATION_HISTORY_STORAGE_KEY = "wicked-generation-history";
 const ROBLOX_MCP_STORAGE_KEY = "roblox-studio-mcp-enabled";
 const UNREAL_MCP_STORAGE_KEY = "unreal-mcp-settings";
+const IDA_MCP_STORAGE_KEY = "ida-pro-mcp-settings";
 const ELEVENLABS_MCP_STORAGE_KEY = "elevenlabs-mcp-enabled";
 const ELEVENLABS_MCP_SERVER_URL = "https://api.elevenlabs.io/v1/mcp";
 const LLAMACPP_PORT_STORAGE_KEY = "llamacpp-provider-port";
@@ -211,6 +212,39 @@ export default definePlugin({
           : "Wicked Unreal/UEFN MCP connection disabled.",
       };
     };
+    let idaMcpRegistration: { dispose(): Promise<void> } | undefined;
+    const configureIdaMcp = async (enabled: boolean, port: number) => {
+      if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error("IDA MCP port must be an integer between 1024 and 65535.");
+      await idaMcpRegistration?.dispose();
+      idaMcpRegistration = undefined;
+      await ctx.storage.set(IDA_MCP_STORAGE_KEY, { enabled: false, port });
+      try {
+        if (enabled) {
+          idaMcpRegistration = await ctx.mcp.transform((editor) => {
+            editor.set("Wicked_IDA_Pro", {
+              type: "remote",
+              url: "http://127.0.0.1:" + port + "/mcp",
+              oauth: false,
+              timeout: { startup: 15_000, execution: 120_000 },
+            });
+          });
+        }
+        await ctx.mcp.reload();
+        await ctx.storage.set(IDA_MCP_STORAGE_KEY, { enabled, port });
+      } catch (error) {
+        await idaMcpRegistration?.dispose();
+        idaMcpRegistration = undefined;
+        await ctx.storage.set(IDA_MCP_STORAGE_KEY, { enabled: false, port });
+        throw error;
+      }
+      return {
+        enabled,
+        port,
+        message: enabled
+          ? "IDA Pro MCP registered at 127.0.0.1:" + port + ". Start the IDA MCP server locally, then review its available tools and permissions."
+          : "IDA Pro MCP connection disabled.",
+      };
+    };
     let elevenLabsMcpRegistration: { dispose(): Promise<void> } | undefined;
     const configureElevenLabsMcp = async (enabled: boolean) => {
       await elevenLabsMcpRegistration?.dispose();
@@ -248,6 +282,14 @@ export default definePlugin({
       catch (error) {
         await ctx.storage.set(ELEVENLABS_MCP_STORAGE_KEY, false);
         console.warn("[wicked.agent-router] Could not restore ElevenLabs MCP:", error);
+      }
+    }
+    const savedIda = await ctx.storage.get(IDA_MCP_STORAGE_KEY) as { enabled?: boolean; port?: number } | undefined;
+    if (savedIda?.enabled === true) {
+      try { await configureIdaMcp(true, savedIda.port ?? 13337); }
+      catch (error) {
+        await ctx.storage.set(IDA_MCP_STORAGE_KEY, { enabled: false, port: savedIda.port ?? 13337 });
+        console.warn("[wicked.agent-router] Could not restore IDA Pro MCP connection:", error);
       }
     }
     const savedUnreal = await ctx.storage.get(UNREAL_MCP_STORAGE_KEY) as { enabled?: boolean; port?: number } | undefined;
@@ -761,6 +803,14 @@ export default definePlugin({
             jobs: generationHistory.list({ limit: 100 }).map(toStatusJob),
           };
         }
+      },
+      getIdaProMcp: async () => {
+        const saved = await ctx.storage.get(IDA_MCP_STORAGE_KEY) as { enabled?: boolean; port?: number } | undefined;
+        return { enabled: saved?.enabled === true, port: saved?.port ?? 13337 };
+      },
+      setIdaProMcp: async (input: unknown) => {
+        const value = input as { enabled: boolean; port: number };
+        return configureIdaMcp(value.enabled, value.port);
       },
       getUnrealMcp: async () => {
         const saved = await ctx.storage.get(UNREAL_MCP_STORAGE_KEY) as { enabled?: boolean; port?: number } | undefined;
