@@ -27,7 +27,7 @@ describe("reusable transcript speaker profiles", () => {
   test("rejects malformed fields, duplicate IDs, and excessive libraries", () => {
     expect(() => createTranscriptSpeakerProfileLibrary([{ id: "x", displayName: "Bad", color: "red" }])).toThrow("six-digit hexadecimal");
     expect(() => createTranscriptSpeakerProfileLibrary([{ id: "x", displayName: "One" }, { id: "x", displayName: "Two" }])).toThrow("unique");
-    expect(() => createTranscriptSpeakerProfileLibrary([{ id: "x", displayName: "Bad\\nName" }])).toThrow("no line breaks");
+    expect(() => createTranscriptSpeakerProfileLibrary([{ id: "x", displayName: "Bad\nName" }])).toThrow("no line breaks");
     expect(() => createTranscriptSpeakerProfileLibrary(Array.from({ length: 201 }, (_, index) => ({ id: String(index), displayName: "Speaker" })))).toThrow("200 profiles");
   });
 
