@@ -866,11 +866,6 @@ export default definePlugin({
       getBinaryScannerStatus: async () => ({ scanners: detectBinaryScannerExecutables() }),
       resolveBinaryScanProfile: async (input: unknown) => resolveBinaryScanProfile((input as { profile: BinaryScanProfileId }).profile),
       importBinaryScannerJson: async (input: unknown) => importBinaryScannerJson((input as { scanner: "yara-x" | "capa" | "detect-it-easy" | "binwalk" }).scanner, (input as { source: string }).source),
-      correlateBinaryScannerEvidence: async (input: unknown) => {
-        const value = input as { findings?: unknown };
-        if (!Array.isArray(value?.findings) || value.findings.length > 400) throw new Error("Provide at most 400 normalized scanner findings.");
-        return { groups: correlateBinaryScannerEvidence(value.findings as Parameters<typeof correlateBinaryScannerEvidence>[0]) };
-      },
       createBinaryAuditPlan: async (input: unknown) => createBinaryAuditPlan(input as Parameters<typeof createBinaryAuditPlan>[0]),
       createBinaryAuditReport: async (input: unknown) => createBinaryAuditReport(input as Parameters<typeof createBinaryAuditReport>[0]),
       setKlipyAppKey: async (input: unknown) => {
