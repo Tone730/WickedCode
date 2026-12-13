@@ -291,3 +291,21 @@ export function formatTranscriptAsPlainText(words: readonly TranscriptWord[], op
   if (!options.includeTimestamps) return ordered.map((word) => word.text).join(" ").trim() + (ordered.length ? "\n" : "");
   return ordered.map((word) => "[" + formatVttTime(word.startSeconds) + "] " + word.text).join("\n") + (ordered.length ? "\n" : "");
 }
+
+
+/** Exports timestamped transcript words as RFC 4180-compatible CSV. */
+export function formatTranscriptAsCsv(words: readonly TranscriptWord[]): string {
+  if (words.length > 100_000) throw new Error("Transcript contains too many word entries.");
+  const ordered = words.map((word) => {
+    if (typeof word.text !== "string" || !word.text.trim() || word.text.length > 500 ||
+      !Number.isFinite(word.startSeconds) || !Number.isFinite(word.endSeconds) ||
+      word.startSeconds < 0 || word.endSeconds <= word.startSeconds) {
+      throw new Error("Transcript words must have non-empty text and positive timestamps.");
+    }
+    return { ...word, text: word.text.replace(/[\\r\\n\\t]+/g, " ").trim() };
+  }).sort((a, b) => a.startSeconds - b.startSeconds);
+  const quote = (value: string) => '"' + value.replace(/"/g, '""') + '"';
+  return ["start_seconds,end_seconds,text", ...ordered.map((word) =>
+    [word.startSeconds.toFixed(3), word.endSeconds.toFixed(3), quote(word.text)].join(","),
+  )].join("\\n") + "\\n";
+}
