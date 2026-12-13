@@ -40,7 +40,7 @@ export function createFasterWhisperCommand(inputPath: string, options: FasterWhi
     "    for word in (segment.words or []):",
     "        if len(words) >= 100000: raise RuntimeError('Transcript exceeds 100000 words')",
     "        words.append({'word': word.word, 'start': word.start, 'end': word.end})",
-    "print(json.dumps({'language': info.language, 'words': words}, ensure_ascii=False))",
+    "print('WICKED_TRANSCRIPT_JSON:' + json.dumps({'language': info.language, 'words': words}, ensure_ascii=False))",
   ].join("\n");
   return {
     executable: options.platform === "win32" ? "python" : "python3",
