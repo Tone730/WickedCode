@@ -125,6 +125,8 @@ export function ModelHubPage(props: {
     getRobloxStudioMcp(input: Record<string, never>): Promise<McpResult>;
     setRobloxStudioMcp(input: { enabled: boolean }): Promise<McpResult>;
     getUnrealMcp(input: Record<string, never>): Promise<UnrealMcpResult>;
+    getIdaProMcp(input: Record<string, never>): Promise<UnrealMcpResult>;
+    setIdaProMcp(input: { enabled: boolean; port: number }): Promise<UnrealMcpResult>;
     getElevenLabsMcp(input: Record<string, never>): Promise<ElevenLabsMcpResult>;
     getComfyUiStatus(input: Record<string, never>): Promise<ComfyUiDashboard>;
     getComfyUiCatalog(input: Record<string, never>): Promise<ComfyUiCatalog>;
@@ -177,6 +179,8 @@ export function ModelHubPage(props: {
   const [modelSearchBusy, setModelSearchBusy] = createSignal(false);
   const [robloxMcpEnabled, setRobloxMcpEnabled] = createSignal(false);
   const [unrealMcpEnabled, setUnrealMcpEnabled] = createSignal(false);
+  const [idaMcpEnabled, setIdaMcpEnabled] = createSignal(false);
+  const [idaMcpPort, setIdaMcpPort] = createSignal("13337");
   const [elevenLabsMcpEnabled, setElevenLabsMcpEnabled] = createSignal(false);
   const [comfyUiDashboard, setComfyUiDashboard] = createSignal<ComfyUiDashboard>();
   const [comfyUiBusy, setComfyUiBusy] = createSignal(false);
@@ -1175,15 +1179,18 @@ export function ModelHubPage(props: {
 
   const syncEditorMcp = async () => {
     try {
-      const [roblox, unreal, elevenLabs] = await Promise.all([
+      const [roblox, unreal, elevenLabs, ida] = await Promise.all([
         getRouter().getRobloxStudioMcp({}),
         getRouter().getUnrealMcp({}),
         getRouter().getElevenLabsMcp({}),
+        getRouter().getIdaProMcp({}),
       ]);
       setRobloxMcpEnabled(roblox.enabled);
       setUnrealMcpEnabled(unreal.enabled);
       setUnrealMcpPort(String(unreal.port));
       setElevenLabsMcpEnabled(elevenLabs.enabled);
+      setIdaMcpEnabled(ida.enabled);
+      setIdaMcpPort(String(ida.port));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not read game-editor MCP settings.");
     }
@@ -1214,6 +1221,26 @@ export function ModelHubPage(props: {
       setMcpMessage(result.message ?? "ElevenLabs MCP settings updated.");
     } catch (cause) {
       setMcpMessage(cause instanceof Error ? cause.message : "Could not update ElevenLabs MCP.");
+    } finally {
+      setMcpBusy("");
+    }
+  };
+
+  const toggleIdaMcp = async () => {
+    if (mcpBusy()) return;
+    const port = Number(idaMcpPort());
+    if (!Number.isInteger(port) || port < 1024 || port > 65535) {
+      setMcpMessage("Use a loopback IDA MCP port between 1024 and 65535.");
+      return;
+    }
+    setMcpBusy("ida");
+    setMcpMessage("");
+    try {
+      const result = await getRouter().setIdaProMcp({ enabled: !idaMcpEnabled(), port });
+      setIdaMcpEnabled(result.enabled);
+      setMcpMessage(result.message ?? "IDA Pro MCP settings updated.");
+    } catch (cause) {
+      setMcpMessage(cause instanceof Error ? cause.message : "Could not update IDA Pro MCP.");
     } finally {
       setMcpBusy("");
     }
@@ -2182,6 +2209,21 @@ export function ModelHubPage(props: {
           </label>
           <ctx.ui.Button variant="neutral" busy={mcpBusy() === "unreal"} disabled={!!mcpBusy()} onClick={() => void toggleUnrealMcp()}>{unrealMcpEnabled() ? "Disable" : "Enable"}</ctx.ui.Button>
         </div>
+        <Show when={mcpMessage()}><p class="wicked-hub-runtime-status">{mcpMessage()}</p></Show>
+      </ctx.ui.SettingsSection>
+      <ctx.ui.SettingsSection title="Binary analysis integrations" footer="IDA Pro MCP is an optional local MCP bridge. Keep the listener bound to loopback; inspect the server’s advertised tools before use. The older SourceForge IDA-Pro-Code archive is documented separately and is not bundled.">
+        <div class="wicked-hub-mcp-row">
+          <div>
+            <strong>IDA Pro MCP</strong>
+            <p>{idaMcpEnabled() ? "Loopback MCP endpoint registered" : "Not registered"}</p>
+          </div>
+          <label class="wicked-hub-mcp-port">
+            <span>Local port</span>
+            <input type="number" min="1024" max="65535" value={idaMcpPort()} onInput={(event) => setIdaMcpPort(event.currentTarget.value)} />
+          </label>
+          <ctx.ui.Button variant="neutral" busy={mcpBusy() === "ida"} disabled={!!mcpBusy()} onClick={() => void toggleIdaMcp()}>{idaMcpEnabled() ? "Disable" : "Enable"}</ctx.ui.Button>
+        </div>
+        <p class="wicked-hub-runtime-status">Default endpoint: http://127.0.0.1:13337/mcp · Requires a separately installed IDA Pro MCP server and a compatible IDA Pro installation.</p>
         <Show when={mcpMessage()}><p class="wicked-hub-runtime-status">{mcpMessage()}</p></Show>
       </ctx.ui.SettingsSection>
       <ctx.ui.SettingsSection title="Game editor MCP catalog" footer="Automatic setup is currently available for Roblox Studio and Unreal/UEFN. Unity CLI and community FiveM integrations remain manual; review their setup and security notes before connecting.">
