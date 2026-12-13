@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { createFasterWhisperCommand } from "./faster-whisper";
+import { evaluateCommand } from "../../operator/command-policy";
 
 describe("Faster-Whisper command builder", () => {
   test("builds a fixed argv invocation for local word timestamps", () => {
@@ -16,6 +17,21 @@ describe("Faster-Whisper command builder", () => {
     const command = createFasterWhisperCommand("C:\\media\\clip.wav", { device: "cuda", computeType: "float16" });
     expect(command.executable).toBe("uv");
     expect(command.args.slice(-2)).toEqual(["float16", "cuda"]);
+  });
+  test("uses the approved build-tool path and requires native command approval", () => {
+    const command = createFasterWhisperCommand("/workspace/clip.mp4");
+    const decision = evaluateCommand({
+      executable: command.executable,
+      args: command.args,
+      cwd: "/workspace",
+      workspaceRoot: "/workspace",
+      workspaceScope: "workspace",
+      purpose: "Run local Faster-Whisper transcription with word timestamps.",
+      policyMode: "guarded",
+      autonomy: "paranoid",
+    });
+    expect(decision.allowed).toBe(true);
+    expect(decision.approval).toBe("per-command");
   });
   test("rejects invalid paths, model IDs, language and compute types", () => {
     expect(() => createFasterWhisperCommand("")).toThrow("path is invalid");
