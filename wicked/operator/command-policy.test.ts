@@ -27,6 +27,13 @@ describe("operator command policy", () => {
     expect(evaluateCommand({ ...base, executable: "git", args: ["add", "."] })).toMatchObject({ allowed: true, risk: "write", approval: "per-command" });
   });
 
+  test("routes local static-analysis scanners through explicit command approval", () => {
+    for (const executable of ["yr", "capa", "diec", "binwalk"]) {
+      expect(evaluateCommand({ ...base, executable, args: ["--json", "sample.bin"], autonomy: "paranoid" }))
+        .toMatchObject({ allowed: true, risk: "build", approval: "per-command" });
+    }
+  });
+
   test("flexible mode allows an unlisted developer tool only through explicit approval", () => {
     expect(evaluateCommand({ ...base, executable: "custom-compiler", args: ["--build"], policyMode: "guarded" }))
       .toMatchObject({ allowed: false, approval: "blocked" });
