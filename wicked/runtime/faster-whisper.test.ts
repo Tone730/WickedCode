@@ -9,6 +9,7 @@ describe("Faster-Whisper command builder", () => {
     expect(command.args.slice(-5)).toEqual(["/workspace/clip.mp4", "base", "en", "int8", "auto"]);
     expect(command.args[1]).toContain("word_timestamps=True");
     expect(command.args[1]).toContain("vad_filter=True");
+    expect(command.args[1]).toContain("WICKED_TRANSCRIPT_JSON:");
   });
   test("selects Windows Python and accepts GPU compute settings", () => {
     const command = createFasterWhisperCommand("C:\\media\\clip.wav", { platform: "win32", device: "cuda", computeType: "float16" });
