@@ -288,7 +288,7 @@ export function formatTranscriptAsPlainText(words: readonly TranscriptWord[], op
     }
     const text = word.text.replace(/[\r\n\t]+/g, " ").trim();
     // Prevent spreadsheet applications from evaluating transcript text as a formula.
-    return { ...word, text: /^[\\s\\uFEFF\\u200B]*[=+@-]/.test(text) ? "'" + text : text };
+    return { ...word, text: /^[=+@-]/.test(text) ? "'" + text : text };
   }).sort((a, b) => a.startSeconds - b.startSeconds);
   if (!options.includeTimestamps) return ordered.map((word) => word.text).join(" ").trim() + (ordered.length ? "\n" : "");
   return ordered.map((word) => "[" + formatVttTime(word.startSeconds) + "] " + word.text).join("\n") + (ordered.length ? "\n" : "");
@@ -306,7 +306,7 @@ export function formatTranscriptAsCsv(words: readonly TranscriptWord[]): string 
     }
     const text = word.text.replace(/[\r\n\t]+/g, " ").trim();
     // Prefix spreadsheet formula markers so exported transcript text stays inert.
-    return { ...word, text: /^[=+@-]/.test(text) ? "'" + text : text };
+    return { ...word, text: /^[\s\uFEFF\u200B]*[=+@-]/.test(text) ? "'" + text : text };
   }).sort((a, b) => a.startSeconds - b.startSeconds);
   const quote = (value: string) => '"' + value.replace(/"/g, '""') + '"';
   return ["start_seconds,end_seconds,text", ...ordered.map((word) =>
