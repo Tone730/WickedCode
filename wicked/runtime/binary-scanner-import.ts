@@ -17,7 +17,7 @@ function safeText(value: unknown, max = 500): string | undefined {
 function parseObject(source: string): Record<string, unknown> {
   if (typeof source !== "string" || source.length > 2_000_000) throw new Error("Scanner output must be valid JSON under 2 MB.");
   let parsed: unknown;
-  try { parsed = JSON.parse(source); } catch { throw new Error("Scanner output must be JSON. Use YARA-X JSON output or capa --json output."); }
+  try { parsed = JSON.parse(source); } catch { throw new Error("Scanner output must be valid JSON. Use YARA-X JSON output or capa --json output."); }
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Scanner output must be a JSON object.");
   return parsed as Record<string, unknown>;
 }
