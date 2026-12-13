@@ -39,6 +39,25 @@ describe("binary audit case library", () => {
     await expect(library.save({ name: "Invalid", plan, notes: ["x".repeat(2001)] })).rejects.toThrow("Case notes are invalid");
   });
 
+  test("round-trips analyst notes and report through versioned JSON", async () => {
+    const library = createBinaryAuditCaseLibrary(memory());
+    const saved = await library.save({ name: "Transfer me", plan, findings: [finding], notes: ["Manual review"], report: "Audit report", now: 10 });
+    const exported = await library.exportCase(saved.id);
+    expect(JSON.parse(exported).schemaVersion).toBe(1);
+    const imported = await library.importCase(exported);
+    expect(imported.id).not.toBe(saved.id);
+    expect(imported.notes).toEqual(["Manual review"]);
+    expect(imported.report).toBe("Audit report");
+    expect(imported.findings[0].id).toBe("F-1");
+  });
+
+  test("rejects malformed, unsupported, and oversized case exports", async () => {
+    const library = createBinaryAuditCaseLibrary(memory());
+    await expect(library.importCase("{")).rejects.toThrow("valid JSON");
+    await expect(library.importCase(JSON.stringify({ schemaVersion: 99, auditCase: {} }))).rejects.toThrow("Unsupported");
+    await expect(library.importCase("x".repeat(2_000_001))).rejects.toThrow("2 MB");
+  });
+
   test("rejects updates to missing cases and unsafe identifiers", async () => {
     const library = createBinaryAuditCaseLibrary(memory());
     await expect(library.save({ id: "../escape", name: "Bad", plan })).rejects.toThrow("not found");
