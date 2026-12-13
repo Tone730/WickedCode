@@ -22,7 +22,7 @@ describe("binary scanner command adapters", () => {
 
   test("rejects empty paths and null bytes", () => {
     expect(() => createBinaryScannerCommand("capa", " ")).toThrow("valid target");
-    expect(() => createBinaryScannerCommand("capa", "sample\\0.exe")).toThrow("valid target");
+    expect(() => createBinaryScannerCommand("capa", ("sample" + String.fromCharCode(0) + ".exe"))).toThrow("valid target");
   });
 
   test("bounds output and validates the configured limit", () => {
