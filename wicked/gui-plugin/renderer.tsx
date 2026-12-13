@@ -693,6 +693,32 @@ export function ModelHubPage(props: {
     });
   });
 
+  const exportComfyUiHistory = () => {
+    const jobs = visibleComfyUiHistory();
+    if (!jobs.length) return;
+    const payload = {
+      schemaVersion: 1,
+      exportedAt: new Date().toISOString(),
+      source: "Wicked Code · ComfyUI generation history",
+      filters: {
+        query: comfyUiHistoryQuery(),
+        state: comfyUiHistoryState(),
+        mediaKind: comfyUiHistoryKind(),
+      },
+      jobs,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "wicked-comfyui-history-" + new Date().toISOString().slice(0, 10) + ".json";
+    anchor.style.display = "none";
+    document.body.append(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
   const refreshComfyUiCatalog = async () => {
     if (comfyUiCatalogBusy()) return;
     setComfyUiCatalogBusy(true);
@@ -1467,6 +1493,7 @@ export function ModelHubPage(props: {
               <option value="all">All media</option><option value="image">Images</option><option value="video">Video</option><option value="animated">GIFs</option><option value="audio">Audio</option>
             </select>
             <span>{visibleComfyUiHistory().length} matching · {comfyUiDashboard()?.jobs.length ?? 0} loaded</span>
+            <ctx.ui.Button variant="neutral" disabled={visibleComfyUiHistory().length === 0} onClick={exportComfyUiHistory}>Export matching jobs</ctx.ui.Button>
           </div>
           <Show when={(comfyUiDashboard()?.jobs.length ?? 0) > 0} fallback={<p>No recent local generation jobs were returned. Refresh after running a workflow.</p>}>
             <Show when={visibleComfyUiHistory().length > 0} fallback={<p>No generations match these filters.</p>}>
