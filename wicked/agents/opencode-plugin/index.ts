@@ -346,7 +346,11 @@ export default definePlugin({
         const value = input as { source?: unknown };
         if (typeof value.source !== "string") throw new Error("Template JSON text is required.");
         const imported = importMediaTimelineTemplate(value.source);
-        const template = await mediaTimelineTemplateLibrary.save(imported);
+        const template = await mediaTimelineTemplateLibrary.save({
+          name: imported.name,
+          durationSeconds: imported.durationSeconds,
+          tracks: imported.tracks.map((track) => ({ ...track, clips: [] })),
+        });
         return { imported: true, template };
       },
       saveMediaTimelineTemplate: async (input: unknown) => {
