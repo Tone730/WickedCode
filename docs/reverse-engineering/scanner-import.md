@@ -81,3 +81,10 @@ Every normalized finding is marked `needs-review` with conservative confidence. 
 The runtime helper `correlateBinaryScannerEvidence` groups exact same-scanner duplicates and can associate findings from different scanners when they report the same explicit address. It retains every original finding and scanner identity. Address normalization is limited to case and leading-zero normalization for hexadecimal values; descriptions are never mined for guessed offsets. Findings without explicit addresses remain separate.
 
 A shared-address group is a review convenience, not proof of a common root cause or behavior. Different tools can use different address spaces (file offsets, RVAs, virtual addresses), so analysts must verify the binary format, image base, and address semantics before treating correlated entries as one issue. Correlation does not merge severity, confidence, or analyst status.
+
+
+## Using correlated evidence in Binary Audit
+
+Normalized scanner imports and local scan results now expose evidence groups. The `correlateBinaryScannerEvidence` RPC accepts up to 400 normalized findings from multiple scanners and returns groups while retaining each original finding. Local single-scanner runs also include groups for any same-scanner duplicates. Use the group list to navigate related evidence, then inspect each underlying finding before drafting the audit report.
+
+Correlation is intentionally not a verdict. A shared numeric address can mean different things across file offsets, RVAs, and virtual addresses. Confirm address semantics against the binary's image base and segment map. The report workflow continues to use the original findings; grouping does not collapse or silently upgrade their severity, confidence, or analyst status.
