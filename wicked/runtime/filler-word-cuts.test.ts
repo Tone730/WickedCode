@@ -191,6 +191,29 @@ describe("ASS subtitle generation", () => {
     expect(ass).toContain("\\{");
     expect(ass).toContain("\\}");
   });
+  test("applies saved speaker profile colors to labeled cues", () => {
+    const ass = formatTranscriptAsAss([
+      { text: "Hello", startSeconds: 0, endSeconds: 0.4, speaker: "speaker_1" },
+    ], {
+      includeSpeakerLabels: true,
+      speakerDisplayNames: { speaker_1: "Jordan" },
+      speakerColors: { speaker_1: "#12A4EF" },
+    });
+    expect(ass).toContain("{\\\\c&H00EFA412&}[Jordan] {\\\\r}Hello");
+  });
+  test("rejects malformed speaker colors and avoids ambiguous display-name coloring", () => {
+    expect(() => formatTranscriptAsAss([], { speakerColors: { speaker_1: "red" } }))
+      .toThrow("six-digit hexadecimal");
+    const ass = formatTranscriptAsAss([
+      { text: "Hello", startSeconds: 0, endSeconds: 0.4, speaker: "speaker_1" },
+      { text: "Again", startSeconds: 1, endSeconds: 1.4, speaker: "speaker_2" },
+    ], {
+      includeSpeakerLabels: true,
+      speakerDisplayNames: { speaker_1: "Jordan", speaker_2: "Jordan" },
+      speakerColors: { speaker_1: "#12A4EF", speaker_2: "#FF0000" },
+    });
+    expect(ass).not.toContain("{\\\\c&H");
+  });
   test("returns a valid script with no dialogue events for an empty transcript", () => {
     const ass = formatTranscriptAsAss([]);
     expect(ass).toContain("[Events]");
