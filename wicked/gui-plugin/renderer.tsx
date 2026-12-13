@@ -101,6 +101,7 @@ export function ModelHubPage(props: {
     listMediaTimelineTemplates(input: Record<string, never>): Promise<{ templates: SavedMediaTimelineTemplate[] }>;
     saveMediaTimelineTemplate(input: { id?: string; name: string; durationSeconds: number; tracks: MediaTimelineTrack[] }): Promise<{ saved: boolean; template: SavedMediaTimelineTemplate }>;
     removeMediaTimelineTemplate(input: { id: string }): Promise<{ removed: boolean }>;
+    duplicateMediaTimelineTemplate(input: { id: string; name?: string }): Promise<{ duplicated: boolean; template: SavedMediaTimelineTemplate }>;
     exportMediaTimelineTemplate(input: { id: string }): Promise<{ json: string }>;
     importMediaTimelineTemplate(input: { source: string }): Promise<{ imported: boolean; template: SavedMediaTimelineTemplate }>;
     removeMediaTimelineProject(input: { id: string }): Promise<{ removed: boolean }>;
@@ -348,6 +349,21 @@ export function ModelHubPage(props: {
     setMediaPlayhead(0);
     setMediaTitle(template.name.replace(/ layout$/, ""));
     setMediaTimelineMessage("Applied template scaffold with empty tracks. Existing timeline content was replaced; add your media clips.");
+  };
+  const duplicateMediaTimelineTemplate = async () => {
+    const id = selectedMediaTemplate();
+    if (!id) return;
+    setMediaProjectLibraryBusy(true);
+    try {
+      const result = await getRouter().duplicateMediaTimelineTemplate({ id });
+      setSavedMediaTemplates((current) => [result.template, ...current.filter((item) => item.id !== result.template.id)]);
+      setSelectedMediaTemplate(result.template.id);
+      setMediaTimelineMessage("Created an independent template copy. No media clips or source paths were copied.");
+    } catch (cause) {
+      setMediaTimelineMessage(cause instanceof Error ? cause.message : "Could not duplicate timeline template.");
+    } finally {
+      setMediaProjectLibraryBusy(false);
+    }
   };
   const deleteMediaTimelineTemplate = async () => {
     const id = selectedMediaTemplate();
@@ -1949,6 +1965,7 @@ export function ModelHubPage(props: {
                   <For each={savedMediaTemplates()}>{(template) => <option value={template.id}>{template.name} · {template.tracks.length} tracks · {template.durationSeconds}s</option>}</For>
                 </select>
                 <button type="button" onClick={applyMediaTimelineTemplate} disabled={!selectedMediaTemplate() || mediaProjectLibraryBusy()}>Apply template</button>
+                <button type="button" onClick={() => void duplicateMediaTimelineTemplate()} disabled={!selectedMediaTemplate() || mediaProjectLibraryBusy()}>Duplicate template</button>
                 <button type="button" onClick={() => void deleteMediaTimelineTemplate()} disabled={!selectedMediaTemplate() || mediaProjectLibraryBusy()}>Delete template</button>
                 <button type="button" onClick={() => void exportSelectedMediaTimelineTemplate()} disabled={!selectedMediaTemplate() || mediaProjectLibraryBusy()}>Export template JSON</button>
                 <button type="button" onClick={() => void importMediaTimelineTemplateJson()} disabled={!mediaTemplateJson().trim() || mediaProjectLibraryBusy()}>Import template JSON</button>
