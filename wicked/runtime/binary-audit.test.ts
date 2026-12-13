@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createBinaryAuditPlan } from "./binary-audit";
+import { createBinaryAuditPlan, createBinaryAuditReport } from "./binary-audit";
 
 describe("binary audit planning", () => {
   test("creates a traceable application audit checklist", () => {
