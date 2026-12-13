@@ -8,7 +8,7 @@ import { AgentRouterRpc } from "./rpc-contract";
 import { createMediaProjectPlan, createMediaTimeline, moveMediaTimelineTrack, setMediaTimelineClipAutomation, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, rippleDeleteMediaTimelineClip, slipMediaTimelineClip, snapMediaTimelineClipStart, moveMediaTimelineSelection, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, exportMediaTimelineProject, importMediaTimelineProject, type MediaTimelineTrack, type MediaTrackKind } from "../runtime/media-project";
 import { createAudioWaveformPlan } from "../runtime/media-pipeline";
 import { parseSilenceDetectionLog, createSmartCutSegments } from "../runtime/smart-cut";
-import { createFillerWordCutPlan, formatTranscriptAsSrt, formatTranscriptAsWebVtt, parseWhisperWordTimestamps, searchTranscriptWords, type FillerCutPlan } from "../runtime/filler-word-cuts";
+import { createFillerWordCutPlan, formatTranscriptAsAss, formatTranscriptAsSrt, formatTranscriptAsWebVtt, parseWhisperWordTimestamps, searchTranscriptWords, type FillerCutPlan } from "../runtime/filler-word-cuts";
 import { OperatorIpc } from "./operator-ipc";
 import { listComfyUiWorkflowEditableInputs, listComfyUiWorkflowModelInputs, updateComfyUiWorkflowInput, updateComfyUiWorkflowModelInput } from "../runtime/comfyui-workflow";
 import { exportComfyUiWorkflowBundle, importComfyUiWorkflowBundle, mergeComfyUiWorkflowPresets } from "../runtime/comfyui-workflow-library";
@@ -702,6 +702,32 @@ export function ModelHubPage(props: {
       setFillerCaptionError(cause instanceof Error ? cause.message : "Could not generate caption file.");
     }
   };
+  const [fillerCaptionAss, setFillerCaptionAss] = createSignal("");
+  const generateTranscriptAss = () => {
+    try {
+      const source = fillerTranscriptJson();
+      if (!source.trim() || source.length > 5_000_000) throw new Error("Paste word-level transcript JSON (maximum 5 MB).");
+      const words = parseWhisperWordTimestamps(JSON.parse(source));
+      setFillerCaptionAss(formatTranscriptAsAss(words));
+      setFillerCaptionError("");
+      setMediaTimelineMessage("Generated styled ASS subtitles from " + words.length + " timestamped words.");
+    } catch (cause) {
+      setFillerCaptionAss("");
+      setFillerCaptionError(cause instanceof Error ? cause.message : "Could not generate ASS subtitle file.");
+    }
+  };
+  const downloadTranscriptAss = () => {
+    const ass = fillerCaptionAss();
+    if (!ass) return;
+    const url = URL.createObjectURL(new Blob([ass], { type: "text/x-ssa;charset=utf-8" }));
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "wicked-transcript-subtitles.ass";
+    anchor.click();
+    URL.revokeObjectURL(url);
+    setMediaTimelineMessage("ASS subtitle file downloaded.");
+  };
+
   const generateTranscriptSrt = () => {
     try {
       const source = fillerTranscriptJson();
@@ -2480,6 +2506,11 @@ export function ModelHubPage(props: {
               <button type="button" onClick={generateTranscriptSrt} disabled={!fillerTranscriptJson().trim()}>Generate SubRip captions</button>
               <button type="button" onClick={downloadTranscriptSrt} disabled={!fillerCaptionSrt()}>Download .srt</button>
             </div>
+            <div class="wicked-media-options">
+              <button type="button" onClick={generateTranscriptAss} disabled={!fillerTranscriptJson().trim()}>Generate styled ASS subtitles</button>
+              <button type="button" onClick={downloadTranscriptAss} disabled={!fillerCaptionAss()}>Download .ass</button>
+            </div>
+            <Show when={fillerCaptionAss()}><label>Generated ASS preview<textarea rows={7} readOnly value={fillerCaptionAss()} /></label></Show>
             <Show when={fillerCaptionSrt()}><label>Generated SubRip preview<textarea rows={7} readOnly value={fillerCaptionSrt()} /></label></Show>
             <Show when={fillerCaptionError()}><p role="alert">{fillerCaptionError()}</p></Show>
             <Show when={fillerCaptionVtt()}><label>Generated WebVTT preview<textarea rows={7} readOnly value={fillerCaptionVtt()} /></label></Show>
