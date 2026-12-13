@@ -667,6 +667,14 @@ export const AgentRouterRpc = {
         warnings: { type: "array", items: { type: "string" } },
       }, required: ["scanner", "findings", "warnings"] },
     },
+    correlateBinaryScannerEvidence: {
+      input: { type: "object", additionalProperties: false, properties: {
+        findings: { type: "array", maxItems: 400, items: { type: "object", additionalProperties: true, required: ["scanner", "finding"] } },
+      }, required: ["findings"] },
+      output: { type: "object", additionalProperties: false, properties: {
+        groups: { type: "array", items: { type: "object", additionalProperties: true } },
+      }, required: ["groups"] },
+    },
     createBinaryAuditPlan: {
       input: { type: "object", additionalProperties: false, properties: {
         fileName: { type: "string", minLength: 1, maxLength: 260 }, format: { type: "string", maxLength: 80 }, architecture: { type: "string", maxLength: 80 },
