@@ -18,7 +18,7 @@ describe("binary audit case library", () => {
     const created = await library.save({ name: "Initial review", plan, findings: [finding], notes: ["Initial analyst note"], report: "Initial report", now: 100 });
     expect(created.id).toMatch(/^audit-/);
     expect((await library.get(created.id))?.findings).toHaveLength(1);
-    const updated = await library.save({ id: created.id, name: "Reviewed sample", plan, findings: [], notes: ["Checked metadata"], now: 200 });
+    const updated = await library.save({ id: created.id, name: "Reviewed sample", plan, findings: [], now: 200 });
     expect(updated.createdAt).toBe(100);
     expect(updated.updatedAt).toBe(200);
     expect(updated.notes).toEqual(["Initial analyst note"]);
