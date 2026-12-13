@@ -78,3 +78,8 @@ CSV spreadsheet safety: transcript text beginning with `=`, `+`, `-`, or `@` is 
 
 
 The JSON sidecar parser accepts the exported `version: 1` schema and validates each word timestamp before returning normalized transcript words. Unknown schema versions and malformed JSON are rejected, so downstream tools can explicitly handle format changes instead of silently misreading a future export.
+
+
+## Word-level transcript editing
+
+The transcript runtime exposes index-based edit operations for correcting recognized text, adjusting individual word start/end times, and removing unwanted words. Edits are applied to a copy of the transcript, validated as a batch, and rejected if indexes are duplicated or invalid, text is empty/too long, timestamps are invalid, or a removal is combined with field changes. The original transcript remains unchanged. These operations are intended as the safe editing foundation for the Media Studio transcript editor.
