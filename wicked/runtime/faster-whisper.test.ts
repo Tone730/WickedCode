@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { createFasterWhisperCommand } from "./faster-whisper";
-import { evaluateCommand } from "../../operator/command-policy";
+import { evaluateCommand } from "../operator/command-policy";
 
 describe("Faster-Whisper command builder", () => {
   test("builds a fixed argv invocation for local word timestamps", () => {
