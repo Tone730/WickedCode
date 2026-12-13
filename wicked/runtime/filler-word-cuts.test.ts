@@ -38,3 +38,18 @@ describe("transcript filler-word cut suggestions", () => {
     expect(() => createFillerWordCutPlan(3, [], { paddingSeconds: 3 })).toThrow("supported range");
   });
 });
+
+import { parseWhisperWordTimestamps } from "./filler-word-cuts";
+
+describe("Whisper word timestamp normalization", () => {
+  test("reads verbose Whisper words and faster-whisper segment words", () => {
+    expect(parseWhisperWordTimestamps({ words: [{ word: " um", start: 1, end: 1.2 }] }))
+      .toEqual([{ text: " um", startSeconds: 1, endSeconds: 1.2 }]);
+    expect(parseWhisperWordTimestamps({ segments: [{ words: [{ text: "uh", start: 2, end: 2.3 }] }] }))
+      .toEqual([{ text: "uh", startSeconds: 2, endSeconds: 2.3 }]);
+  });
+  test("rejects segment-only transcripts and malformed timestamp entries", () => {
+    expect(() => parseWhisperWordTimestamps({ segments: [{ text: "no words" }] })).toThrow("No word-level timestamps");
+    expect(() => parseWhisperWordTimestamps({ words: [{ word: "um", start: "1", end: 2 }] })).toThrow("need text/word");
+  });
+});
