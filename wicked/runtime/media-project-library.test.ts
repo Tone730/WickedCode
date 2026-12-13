@@ -24,6 +24,29 @@ describe("media timeline project library", () => {
     expect(await library.remove(first.id)).toBe(false);
   });
 
+  test("duplicates a project without changing the source", async () => {
+    const memory = memoryStorage();
+    const library = createMediaTimelineProjectLibrary(memory.storage);
+    const original = await library.save({ name: "Master edit", durationSeconds: 20, tracks, now: 100 });
+    const copy = await library.duplicate({ id: original.id, now: 200 });
+    expect(copy.id).not.toBe(original.id);
+    expect(copy.name).toBe("Master edit copy");
+    expect(copy.createdAt).toBe(200);
+    expect(copy.timeline).toEqual(original.timeline);
+    expect((await library.list()).find((project) => project.id === original.id)?.name).toBe("Master edit");
+  });
+
+  test("rejects duplication of missing projects and a full library", async () => {
+    const memory = memoryStorage();
+    const library = createMediaTimelineProjectLibrary(memory.storage);
+    await expect(library.duplicate({ id: "missing" })).rejects.toThrow("not found");
+    for (let index = 0; index < 50; index++) {
+      await library.save({ name: "Project " + index, durationSeconds: 20, tracks, now: index + 1 });
+    }
+    const first = (await library.list())[0]!;
+    await expect(library.duplicate({ id: first.id })).rejects.toThrow("full");
+  });
+
   test("recovers valid projects when stored records are malformed", async () => {
     const memory = memoryStorage([
       { id: "bad id", name: "Bad", createdAt: 1, updatedAt: 1, timeline: { durationSeconds: 20, tracks } },
