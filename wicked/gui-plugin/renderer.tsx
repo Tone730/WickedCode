@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import type { Plugin } from "@opencode/plugin/gui";
 import type { definition } from "./definition";
 import { GAME_MCP_CATALOG } from "../runtime/game-mcp-catalog";
@@ -94,6 +94,9 @@ export function ModelHubPage(props: {
     getAssignments(input: Record<string, never>): Promise<{ assignments: Record<string, Assignment> }>;
     listCustomAgents(input: { mode?: "primary" | "subagent" | "all"; includeDisabled?: boolean }): Promise<{ agents: CustomAgentProfile[] }>;
     listMediaTimelineProjects(input: Record<string, never>): Promise<{ projects: SavedMediaTimelineProject[] }>;
+    loadMediaTimelineRecovery(input: Record<string, never>): Promise<{ project?: SavedMediaTimelineProject }>;
+    saveMediaTimelineRecovery(input: { name: string; durationSeconds: number; tracks: MediaTimelineTrack[] }): Promise<{ saved: boolean; project: SavedMediaTimelineProject }>;
+    clearMediaTimelineRecovery(input: Record<string, never>): Promise<{ cleared: boolean }>;
     saveMediaTimelineProject(input: { id?: string; name: string; durationSeconds: number; tracks: MediaTimelineTrack[] }): Promise<{ saved: boolean; project: SavedMediaTimelineProject }>;
     removeMediaTimelineProject(input: { id: string }): Promise<{ removed: boolean }>;
     saveCustomAgent(input: { profile: CustomAgentProfile }): Promise<{ saved: boolean; profile: CustomAgentProfile }>;
@@ -254,6 +257,9 @@ export function ModelHubPage(props: {
   const [savedMediaProjects, setSavedMediaProjects] = createSignal<SavedMediaTimelineProject[]>([]);
   const [selectedSavedMediaProject, setSelectedSavedMediaProject] = createSignal("");
   const [mediaProjectLibraryBusy, setMediaProjectLibraryBusy] = createSignal(false);
+  const [mediaRecoveryProject, setMediaRecoveryProject] = createSignal<SavedMediaTimelineProject>();
+  const [mediaRecoveryReady, setMediaRecoveryReady] = createSignal(false);
+  const [mediaRecoveryMessage, setMediaRecoveryMessage] = createSignal("");
   const [mediaPlayhead, setMediaPlayhead] = createSignal(0);
   const [mediaPreviewPlaying, setMediaPreviewPlaying] = createSignal(false);
   const [mediaLocalPreview, setMediaLocalPreview] = createSignal<Record<string, { dataUrl: string; mimeType: string; sizeBytes: number }>>({});
@@ -348,7 +354,52 @@ export function ModelHubPage(props: {
       setMediaProjectFileBusy(false);
     }
   };
-  onMount(() => { void refreshSavedMediaProjects(); });
+  onMount(() => {
+    void refreshSavedMediaProjects();
+    void getRouter().loadMediaTimelineRecovery({}).then((result) => {
+      setMediaRecoveryProject(result.project);
+      if (result.project) setMediaRecoveryMessage("A recovery snapshot from " + new Date(result.project.updatedAt).toLocaleString() + " is available.");
+    }).catch((cause) => {
+      setMediaRecoveryMessage(cause instanceof Error ? cause.message : "Could not check recovery snapshot.");
+    }).finally(() => setMediaRecoveryReady(true));
+  });
+  let recoverySaveTimer: ReturnType<typeof setTimeout> | undefined;
+  createEffect(() => {
+    const ready = mediaRecoveryReady();
+    const durationSeconds = Number(mediaDuration());
+    const tracks = mediaTracks();
+    const name = mediaTitle();
+    if (!ready || !Number.isFinite(durationSeconds) || durationSeconds <= 0 || tracks.length === 0) return;
+    if (recoverySaveTimer) clearTimeout(recoverySaveTimer);
+    recoverySaveTimer = setTimeout(() => {
+      void getRouter().saveMediaTimelineRecovery({ name, durationSeconds, tracks }).then((result) => {
+        setMediaRecoveryProject(result.project);
+        setMediaRecoveryMessage("Autosaved recovery snapshot.");
+      }).catch((cause) => {
+        setMediaRecoveryMessage(cause instanceof Error ? cause.message : "Autosave recovery failed.");
+      });
+    }, 1200);
+  });
+  onCleanup(() => { if (recoverySaveTimer) clearTimeout(recoverySaveTimer); });
+  const restoreMediaRecovery = () => {
+    const project = mediaRecoveryProject();
+    if (!project) return;
+    setMediaTracks(project.timeline.tracks);
+    setMediaDuration(String(project.timeline.durationSeconds));
+    setMediaTitle(project.name);
+    setMediaSelectedClipIds([]);
+    setMediaPlayhead(0);
+    setMediaRecoveryMessage("Recovered unsaved edits. Save as a named project when ready.");
+  };
+  const dismissMediaRecovery = async () => {
+    try {
+      await getRouter().clearMediaTimelineRecovery({});
+      setMediaRecoveryProject(undefined);
+      setMediaRecoveryMessage("Recovery snapshot dismissed.");
+    } catch (cause) {
+      setMediaRecoveryMessage(cause instanceof Error ? cause.message : "Could not dismiss recovery snapshot.");
+    }
+  };
   const previewVideoElements: Record<string, HTMLVideoElement> = {};
   const previewAudioElements: Record<string, HTMLAudioElement> = {};
   const mediaPlayheadPreview = createMemo(() => {
@@ -1741,6 +1792,10 @@ export function ModelHubPage(props: {
               <p class="wicked-media-notice">Arrange clip timing, source offsets, audio gain, and fade-in/fade-out envelopes across independent video, audio, and caption tracks. Fades are included in the generated FFmpeg filter graph. This is an editable timeline plan; full-length SRT tracks can be muxed as selectable MP4 subtitles. Use the preview monitor to audition browser-accessible clips at a shared playhead.</p>
               <div class="wicked-media-options">
                 <button type="button" onClick={() => void saveCurrentMediaProject()} disabled={mediaProjectLibraryBusy()}>Save project</button>
+                <Show when={mediaRecoveryProject()}>
+                  <button type="button" onClick={restoreMediaRecovery}>Restore recovery snapshot</button>
+                  <button type="button" onClick={() => void dismissMediaRecovery()}>Dismiss recovery</button>
+                </Show>
                 <select aria-label="Saved media projects" value={selectedSavedMediaProject()} onChange={(event) => setSelectedSavedMediaProject(event.currentTarget.value)}>
                   <option value="">Saved projects ({savedMediaProjects().length})</option>
                   <For each={savedMediaProjects()}>{(project) => <option value={project.id}>{project.name} · {new Date(project.updatedAt).toLocaleString()}</option>}</For>
@@ -1842,6 +1897,7 @@ export function ModelHubPage(props: {
               </div>
               </div>
               <Show when={mediaTimelineMessage()}><p class="wicked-media-notice">{mediaTimelineMessage()}</p></Show>
+              <Show when={mediaRecoveryMessage()}><p class="wicked-media-notice">{mediaRecoveryMessage()}</p></Show>
             </section>
             <p class="wicked-media-notice">Ready for review. Each remote generation and local render must be approved separately. Publishing is not part of this workflow.</p>
           </>}</Show>
