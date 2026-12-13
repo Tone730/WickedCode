@@ -667,6 +667,14 @@ export const AgentRouterRpc = {
       input: { type: "object", additionalProperties: false, properties: {} },
       output: { type: "object", additionalProperties: false, properties: { configured: { type: "boolean" } }, required: ["configured"] },
     },
+    setMalwareBazaarApiKey: {
+      input: { type: "object", additionalProperties: false, properties: { apiKey: { type: "string", maxLength: 512 } }, required: ["apiKey"] },
+      output: { type: "object", additionalProperties: false, properties: { configured: { type: "boolean" } }, required: ["configured"] },
+    },
+    getMalwareBazaarApiKeyStatus: {
+      input: { type: "object", additionalProperties: false, properties: {} },
+      output: { type: "object", additionalProperties: false, properties: { configured: { type: "boolean" } }, required: ["configured"] },
+    },
     lookupNvdCve: {
       input: { type: "object", additionalProperties: false, properties: { cveId: { type: "string", minLength: 8, maxLength: 32 } }, required: ["cveId"] },
       output: { type: "object", additionalProperties: false, properties: {
