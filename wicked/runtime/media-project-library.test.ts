@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createMediaTimelineProjectLibrary, createMediaTimelineRecoveryStore, createMediaTimelineRevisionHistory, createMediaTimelineTemplateLibrary, type SavedMediaTimelineProject } from "./media-project-library";
+import { createMediaTimelineProjectLibrary, createMediaTimelineRecoveryStore, createMediaTimelineRevisionHistory, createMediaTimelineTemplateLibrary, exportMediaTimelineTemplate, importMediaTimelineTemplate, type SavedMediaTimelineProject } from "./media-project-library";
 
 function memoryStorage(initial: unknown = []) {
   let value = initial;
