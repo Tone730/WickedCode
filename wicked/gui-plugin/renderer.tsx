@@ -259,11 +259,24 @@ export function ModelHubPage(props: {
   const [binaryScanProfile, setBinaryScanProfile] = createSignal<Awaited<ReturnType<ReturnType<typeof getRouter>["resolveBinaryScanProfile"]>> | undefined>();
 
   const [binaryAuditReport, setBinaryAuditReport] = createSignal("");
-  const [binaryAuditCases, setBinaryAuditCases] = createSignal<{ id: string; name: string; updatedAt: number; plan: { fileName: string; format?: string; architecture?: string; target?: "application" | "firmware" | "library" | "unknown"; entryPoint?: string; imports?: string[] }; findings: { id: string; title: string; severity: "info" | "low" | "moderate" | "high" | "critical"; confidence: "low" | "medium" | "high"; status: "needs-review" | "confirmed" | "false-positive"; address?: string; description: string; evidence: string[]; impact?: string; recommendation?: string }[]; notes: string[]; report?: string }[]>([]);
+  const [binaryAuditCases, setBinaryAuditCases] = createSignal<{ id: string; name: string; updatedAt: number; plan: { fileName: string; format?: string; architecture?: string; target?: "application" | "firmware" | "library" | "unknown"; entryPoint?: string; imports?: string[] }; findings: { id: string; title: string; severity: "info" | "low" | "moderate" | "high" | "critical"; confidence: "low" | "medium" | "high"; status: "needs-review" | "confirmed" | "false-positive"; address?: string; description: string; evidence: string[]; impact?: string; recommendation?: string }[]; notes: string[]; report?: string; reviewStatus?: "not-reviewed" | "in-review" | "reviewed" }[]>([]);
   const [binaryAuditCaseName, setBinaryAuditCaseName] = createSignal("");
   const [binaryAuditCaseId, setBinaryAuditCaseId] = createSignal("");
   const [binaryAuditCaseNotes, setBinaryAuditCaseNotes] = createSignal("");
   const [binaryAuditTransfer, setBinaryAuditTransfer] = createSignal("");
+  const [binaryAuditCaseSearch, setBinaryAuditCaseSearch] = createSignal("");
+  const [binaryAuditCaseReviewFilter, setBinaryAuditCaseReviewFilter] = createSignal("all");
+  const [binaryAuditCaseReviewStatus, setBinaryAuditCaseReviewStatus] = createSignal<"not-reviewed" | "in-review" | "reviewed">("not-reviewed");
+  const filteredBinaryAuditCases = createMemo(() => {
+    const query = binaryAuditCaseSearch().trim().toLocaleLowerCase();
+    return binaryAuditCases().filter((item) => {
+      const reviewStatus = item.reviewStatus ?? "not-reviewed";
+      if (binaryAuditCaseReviewFilter() !== "all" && reviewStatus !== binaryAuditCaseReviewFilter()) return false;
+      if (!query) return true;
+      return [item.name, item.plan.fileName, item.plan.format ?? "", item.plan.architecture ?? "", ...item.findings.flatMap((finding) => [finding.title, finding.severity, finding.status, finding.address ?? ""])]
+        .some((value) => value.toLocaleLowerCase().includes(query));
+    });
+  });
 
 
   const [elevenLabsMcpEnabled, setElevenLabsMcpEnabled] = createSignal(false);
@@ -1826,6 +1839,7 @@ export function ModelHubPage(props: {
         findings,
         notes: binaryAuditCaseNotes().split("\n").filter((note) => note.trim()).slice(0, 100),
         report: binaryAuditReport(),
+        reviewStatus: binaryAuditCaseReviewStatus(),
       });
       setBinaryAuditCaseId(result.auditCase.id);
       await refreshBinaryAuditCases();
@@ -1842,6 +1856,7 @@ export function ModelHubPage(props: {
     try {
       setBinaryAuditCaseId(item.id);
       setBinaryAuditCaseName(item.name);
+      setBinaryAuditCaseReviewStatus(item.reviewStatus ?? "not-reviewed");
       setBinaryAuditFile(item.plan.fileName);
       setBinaryAuditFormat(item.plan.format ?? "");
       setBinaryAuditArchitecture(item.plan.architecture ?? "");
@@ -3278,17 +3293,36 @@ export function ModelHubPage(props: {
                 <ctx.ui.Button variant="neutral" busy={binaryAuditBusy()} disabled={!binaryAuditPlan()} onClick={() => void saveCurrentBinaryAuditCase()}>{binaryAuditCaseId() ? "Update saved case" : "Save case"}</ctx.ui.Button>
                 <ctx.ui.Button variant="neutral" onClick={() => void refreshBinaryAuditCases()}>Refresh saved cases</ctx.ui.Button>
               </div>
+              <Show when={binaryAuditCaseId()}>
+                <label class="wicked-hub-field">Case review status
+                  <select aria-label="Binary Audit case review status" value={binaryAuditCaseReviewStatus()} onChange={(event) => setBinaryAuditCaseReviewStatus(event.currentTarget.value as "not-reviewed" | "in-review" | "reviewed")}>
+                    <option value="not-reviewed">Not reviewed</option>
+                    <option value="in-review">In review</option>
+                    <option value="reviewed">Reviewed</option>
+                  </select>
+                </label>
+              </Show>
               <Show when={binaryAuditCases().length > 0}>
+                <div class="wicked-hub-tool-actions">
+                  <input aria-label="Search saved Binary Audit cases" value={binaryAuditCaseSearch()} onInput={(event) => setBinaryAuditCaseSearch(event.currentTarget.value)} placeholder="Search cases, files, findings, severity..." />
+                  <select aria-label="Filter Binary Audit cases by review status" value={binaryAuditCaseReviewFilter()} onChange={(event) => setBinaryAuditCaseReviewFilter(event.currentTarget.value)}>
+                    <option value="all">All review states</option>
+                    <option value="not-reviewed">Not reviewed</option>
+                    <option value="in-review">In review</option>
+                    <option value="reviewed">Reviewed</option>
+                  </select>
+                </div>
                 <div class="wicked-hub-tool-catalog">
-                  <For each={binaryAuditCases()}>{(item) => (
+                  <For each={filteredBinaryAuditCases()}>{(item) => (
                     <div class="wicked-hub-tool-card">
-                      <strong>{item.name}</strong><span>{item.plan.fileName} · {item.findings.length} finding(s)</span>
+                      <strong>{item.name}</strong><span>{item.plan.fileName} · {item.findings.length} finding(s) · {(item.reviewStatus ?? "not-reviewed").replace("-", " ")}</span>
                       <div class="wicked-hub-tool-actions">
                         <ctx.ui.Button variant="neutral" onClick={() => void openBinaryAuditCase(item.id)}>Open</ctx.ui.Button>
                         <ctx.ui.Button variant="neutral" onClick={() => void deleteBinaryAuditCase(item.id)}>Delete</ctx.ui.Button>
                       </div>
                     </div>
                   )}</For>
+                  <Show when={filteredBinaryAuditCases().length === 0}><p>No saved cases match these filters.</p></Show>
                 </div>
               </Show>
               <Show when={binaryAuditReport()}>
