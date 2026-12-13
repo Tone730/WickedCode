@@ -231,7 +231,7 @@ export function formatTranscriptAsAss(
   const outline = options.outline ?? 2;
   const shadow = options.shadow ?? 1;
   const marginVertical = options.marginVertical ?? 45;
-  if (typeof fontName !== "string" || !fontName.trim() || fontName.length > 80 || /[,\\r\\n]/.test(fontName)) {
+  if (typeof fontName !== "string" || !fontName.trim() || fontName.length > 80 || /[,\r\n]/.test(fontName)) {
     throw new Error("ASS font name must be 1–80 characters without commas or line breaks.");
   }
   if (!Number.isInteger(fontSize) || fontSize < 12 || fontSize > 120) throw new Error("ASS font size must be an integer between 12 and 120.");
