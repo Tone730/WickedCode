@@ -94,3 +94,36 @@ export function createFillerWordCutPlan(
 function normalizeToken(value: string): string {
   return value.toLocaleLowerCase("en-US").replace(/^[^a-z]+|[^a-z]+$/g, "");
 }
+
+
+/** Normalizes common Whisper/faster-whisper verbose JSON word timestamp shapes. */
+export function parseWhisperWordTimestamps(input: unknown): TranscriptWord[] {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    throw new Error("Speech transcript must be a JSON object containing word timestamps.");
+  }
+  const root = input as Record<string, unknown>;
+  const direct = Array.isArray(root.words) ? root.words : undefined;
+  const segments = Array.isArray(root.segments) ? root.segments : undefined;
+  const entries = direct ?? (segments
+    ? segments.flatMap((segment) => {
+      if (!segment || typeof segment !== "object" || Array.isArray(segment)) return [];
+      const words = (segment as Record<string, unknown>).words;
+      return Array.isArray(words) ? words : [];
+    })
+    : undefined);
+  if (!entries) throw new Error("No word-level timestamps found. Request verbose JSON with word timestamps from the speech recognizer.");
+  if (entries.length > 100_000) throw new Error("Transcript contains too many word entries.");
+  return entries.map((entry) => {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+      throw new Error("Each timestamp entry must be a word object.");
+    }
+    const word = entry as Record<string, unknown>;
+    const text = typeof word.text === "string" ? word.text : typeof word.word === "string" ? word.word : undefined;
+    const startSeconds = typeof word.startSeconds === "number" ? word.startSeconds : word.start;
+    const endSeconds = typeof word.endSeconds === "number" ? word.endSeconds : word.end;
+    if (typeof text !== "string" || typeof startSeconds !== "number" || typeof endSeconds !== "number") {
+      throw new Error("Word entries need text/word, start, and end timestamp fields.");
+    }
+    return { text, startSeconds, endSeconds };
+  });
+}
