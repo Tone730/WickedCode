@@ -208,3 +208,30 @@ export function formatTranscriptAsSrt(words: readonly TranscriptWord[], options:
     return String(index + 1) + "\n" + timing.replace(/\./g, ",") + "\n" + lines.join("\n");
   }).join("\n\n") + "\n";
 }
+
+
+/** Converts word-level timestamps into styled Advanced SubStation Alpha subtitles. */
+export function formatTranscriptAsAss(words: readonly TranscriptWord[], options: TranscriptCaptionOptions = {}): string {
+  const vtt = formatTranscriptAsWebVtt(words, options);
+  const separator = vtt.indexOf("\n\n");
+  const body = separator >= 0 ? vtt.slice(separator + 2).trim() : "";
+  const events = body ? body.split(/\n\n/).map((cue) => {
+    const lines = cue.split("\n");
+    const timing = lines.shift() ?? "";
+    const match = /^(\d{2}):(\d{2}):(\d{2})\.(\d{3}) --> (\d{2}):(\d{2}):(\d{2})\.(\d{3})$/.exec(timing);
+    if (!match) throw new Error("Could not parse generated caption timing.");
+    const assTime = (h: string, m: string, s: string, ms: string) =>
+      h + ":" + m + ":" + s + "." + String(Math.floor(Number(ms) / 10)).padStart(2, "0");
+    const text = lines.join("\\N").replace(/\\/g, "\\\\").replace(/{/g, "\\{").replace(/}/g, "\\}");
+    return "Dialogue: 0," + assTime(match[1], match[2], match[3], match[4]) + "," +
+      assTime(match[5], match[6], match[7], match[8]) + ",Default,,0,0,0,," + text;
+  }) : [];
+  return [
+    "[Script Info]", "Title: Wicked Code Transcript", "ScriptType: v4.00+", "WrapStyle: 2",
+    "ScaledBorderAndShadow: yes", "", "[V4+ Styles]",
+    "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
+    "Style: Default,Arial,48,&H00FFFFFF,&H0000FFFF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,1,2,60,60,45,1",
+    "", "[Events]", "Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text",
+    ...events, "",
+  ].join("\n");
+}
