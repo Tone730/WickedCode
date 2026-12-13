@@ -98,6 +98,7 @@ export function ModelHubPage(props: {
   const saved = ctx.stores.assignments;
   const backgroundThemeStore = ctx.stores.backgroundTheme;
   const promptLibraryStore = ctx.stores.promptLibrary;
+  const captionStyleLibraryStore = ctx.stores.captionStyleLibrary;
   const comfyUiWorkflowLibraryStore = ctx.stores.comfyUiWorkflowLibrary;
   const operator = ctx.main(OperatorIpc);
   const getRouter = () => ctx.client.rpc(AgentRouterRpc) as unknown as {
@@ -809,9 +810,26 @@ export function ModelHubPage(props: {
   };
   const [fillerCaptionAss, setFillerCaptionAss] = createSignal("");
   const [fillerCaptionPreset, setFillerCaptionPreset] = createSignal("clean");
+  const [customCaptionPresetName, setCustomCaptionPresetName] = createSignal("");
+  const savedCaptionPresets = () => captionStyleLibraryStore.value?.presets ?? [];
+  const saveCurrentCaptionPreset = () => {
+    const name = customCaptionPresetName().trim();
+    if (!name || name.length > 80) { setFillerCaptionError("Custom caption preset names must be 1 to 80 characters."); return; }
+    const presets = savedCaptionPresets();
+    if (presets.length >= 100) { setFillerCaptionError("You can save up to 100 custom caption presets."); return; }
+    const preset = { id: "custom-" + Date.now().toString(36), name, description: "User-saved caption settings.", maxWordsPerCue: Number(fillerCaptionMaxWords()), maxCueSeconds: Number(fillerCaptionMaxSeconds()), maxCharactersPerCue: Number(fillerCaptionMaxCharacters()), breakOnPunctuation: fillerCaptionBreakPunctuation(), includeSpeakerLabels: fillerCaptionIncludeSpeakers(), fontName: fillerAssFont().trim(), fontSize: Number(fillerAssFontSize()), alignment: Number(fillerAssAlignment()), outline: Number(fillerAssOutline()), shadow: Number(fillerAssShadow()), marginVertical: Number(fillerAssMargin()) };
+    if (!preset.fontName || preset.fontName.length > 80 || !Number.isFinite(preset.maxWordsPerCue) || preset.maxWordsPerCue < 1 || preset.maxWordsPerCue > 30 || !Number.isFinite(preset.maxCueSeconds) || preset.maxCueSeconds <= 0 || preset.maxCueSeconds > 30 || !Number.isFinite(preset.maxCharactersPerCue) || preset.maxCharactersPerCue < 8 || preset.maxCharactersPerCue > 200 || !Number.isFinite(preset.fontSize) || preset.fontSize < 12 || preset.fontSize > 120 || !Number.isFinite(preset.alignment) || preset.alignment < 1 || preset.alignment > 9 || !Number.isFinite(preset.outline) || preset.outline < 0 || preset.outline > 8 || !Number.isFinite(preset.shadow) || preset.shadow < 0 || preset.shadow > 5 || !Number.isFinite(preset.marginVertical) || preset.marginVertical < 0 || preset.marginVertical > 500) { setFillerCaptionError("One or more caption settings are outside supported limits."); return; }
+    captionStyleLibraryStore.set({ presets: [...presets, preset] });
+    setFillerCaptionPreset(preset.id);
+    setCustomCaptionPresetName("");
+    setFillerCaptionError("");
+    setMediaTimelineMessage("Saved custom caption preset: " + name + ".");
+  };
+  const removeCustomCaptionPreset = (id: string) => captionStyleLibraryStore.set({ presets: savedCaptionPresets().filter((preset) => preset.id !== id) });
   const applyCaptionStylePreset = (id: string) => {
     try {
-      const preset = getCaptionStylePreset(id);
+      const preset = listCaptionStylePresets().find((item) => item.id === id) ?? savedCaptionPresets().find((item) => item.id === id);
+      if (!preset) throw new Error("Unknown caption style preset.");
       setFillerCaptionPreset(id);
       setFillerCaptionMaxWords(String(preset.maxWordsPerCue));
       setFillerCaptionMaxSeconds(String(preset.maxCueSeconds));
@@ -2693,7 +2711,8 @@ export function ModelHubPage(props: {
               <button type="button" onClick={generateTranscriptSrt} disabled={!fillerTranscriptJson().trim()}>Generate SubRip captions</button>
               <button type="button" onClick={downloadTranscriptSrt} disabled={!fillerCaptionSrt()}>Download .srt</button>
             </div>
-            <label>Caption style preset<select value={fillerCaptionPreset()} onChange={(event) => applyCaptionStylePreset(event.currentTarget.value)}><For each={listCaptionStylePresets()}>{(preset) => <option value={preset.id}>{preset.name} · {preset.description}</option>}</For></select></label>
+            <label>Caption style preset<select value={fillerCaptionPreset()} onChange={(event) => applyCaptionStylePreset(event.currentTarget.value)}><For each={[...listCaptionStylePresets(), ...savedCaptionPresets()]}>{(preset) => <option value={preset.id}>{preset.name} · {preset.description}</option>}</For></select></label>
+            <div class="wicked-media-options"><label>Save current style<input value={customCaptionPresetName()} onInput={(event) => setCustomCaptionPresetName(event.currentTarget.value)} maxlength="80" placeholder="My caption style" /></label><button type="button" onClick={saveCurrentCaptionPreset}>Save custom preset</button><For each={savedCaptionPresets()}>{(preset) => <button type="button" onClick={() => removeCustomCaptionPreset(preset.id)}>Delete {preset.name}</button>}</For></div>
             <div class="wicked-media-form-grid">
               <label>ASS font family<input value={fillerAssFont()} onInput={(event) => setFillerAssFont(event.currentTarget.value)} maxlength="80" /></label>
               <label>ASS font size<input type="number" min="12" max="120" step="1" value={fillerAssFontSize()} onInput={(event) => setFillerAssFontSize(event.currentTarget.value)} /></label>
