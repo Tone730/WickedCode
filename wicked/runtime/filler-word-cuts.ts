@@ -181,7 +181,7 @@ export function editTranscriptWords(
     if (edit.remove !== undefined && typeof edit.remove !== "boolean") {
       throw new Error("Transcript remove flag must be boolean.");
     }
-    if (edit.remove && (edit.text !== undefined || edit.startSeconds !== undefined || edit.endSeconds !== undefined)) {
+    if (edit.remove && (edit.text !== undefined || edit.speaker !== undefined || edit.startSeconds !== undefined || edit.endSeconds !== undefined)) {
       throw new Error("A removed transcript word cannot also contain field edits.");
     }
     byIndex.set(edit.index, edit);
