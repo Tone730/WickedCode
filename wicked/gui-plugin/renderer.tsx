@@ -206,6 +206,8 @@ export function ModelHubPage(props: {
   const [klipyQuery, setKlipyQuery] = createSignal("");
   const [klipyKind, setKlipyKind] = createSignal<"gifs" | "stickers" | "memes" | "clips">("gifs");
   const [klipyBusy, setKlipyBusy] = createSignal(false);
+  const [klipyPage, setKlipyPage] = createSignal(1);
+  const [klipyHasMore, setKlipyHasMore] = createSignal(false);
   const [klipyItems, setKlipyItems] = createSignal<{ id: string; title: string; slug?: string; previewUrl?: string; mediaUrl?: string; kind: "gifs" | "stickers" | "memes" | "clips" }[]>([]);
   const [virusTotalApiKey, setVirusTotalApiKey] = createSignal("");
   const [virusTotalConfigured, setVirusTotalConfigured] = createSignal(false);
@@ -1303,9 +1305,11 @@ export function ModelHubPage(props: {
     if (klipyBusy() || !klipyQuery().trim()) return;
     setKlipyBusy(true);
     setKlipyItems([]);
+    setKlipyPage(1);
     try {
       const result = await getRouter().searchKlipyMedia({ query: klipyQuery().trim(), kind: klipyKind(), page: 1, perPage: 24 });
       setKlipyItems(result.items);
+      setKlipyHasMore(result.items.length === 24);
       setMcpMessage(result.items.length ? "KLIPY returned " + result.items.length + " results." : "KLIPY returned no matching media.");
     } catch (cause) {
       setMcpMessage(cause instanceof Error ? cause.message : "KLIPY search failed.");
@@ -1314,6 +1318,24 @@ export function ModelHubPage(props: {
     }
   };
 
+  const loadMoreKlipy = async () => {
+    if (klipyBusy() || !klipyHasMore()) return;
+    setKlipyBusy(true);
+    const nextPage = klipyPage() + 1;
+    try {
+      const result = await getRouter().searchKlipyMedia({ query: klipyQuery().trim(), kind: klipyKind(), page: nextPage, perPage: 24 });
+      setKlipyItems((previous) => {
+        const ids = new Set(previous.map((item) => item.id));
+        return [...previous, ...result.items.filter((item) => !ids.has(item.id))];
+      });
+      setKlipyPage(nextPage);
+      setKlipyHasMore(result.items.length === 24);
+    } catch (cause) {
+      setMcpMessage(cause instanceof Error ? cause.message : "Could not load more KLIPY results.");
+    } finally {
+      setKlipyBusy(false);
+    }
+  };
   const saveVirusTotalApiKey = async () => {
     try {
       const result = await getRouter().setVirusTotalApiKey({ apiKey: virusTotalApiKey() });
@@ -2521,6 +2543,7 @@ export function ModelHubPage(props: {
           <ctx.ui.Button variant="submit" busy={klipyBusy()} disabled={!klipyConfigured() || klipyBusy() || !klipyQuery().trim()} onClick={() => void searchKlipy()}>Search KLIPY</ctx.ui.Button>
         </div>
         <Show when={klipyItems().length > 0}>
+          <p class="wicked-hub-runtime-status">Media search provided by <a href="https://klipy.com" target="_blank" rel="noreferrer">KLIPY</a>.</p>
           <div class="wicked-hub-tool-filters">
             <For each={klipyItems()}>{(item) => <div class="wicked-hub-runtime-status">
               <Show when={item.previewUrl}><img src={item.previewUrl} alt={item.title} loading="lazy" style={{ "max-width": "180px", "max-height": "130px", "object-fit": "contain" }} /></Show>
@@ -2528,6 +2551,7 @@ export function ModelHubPage(props: {
               <Show when={item.mediaUrl}><p><a href={item.mediaUrl} target="_blank" rel="noreferrer">Open media</a></p></Show>
             </div>}</For>
           </div>
+          <Show when={klipyHasMore()}><ctx.ui.Button variant="neutral" busy={klipyBusy()} disabled={klipyBusy()} onClick={() => void loadMoreKlipy()}>Load more results</ctx.ui.Button></Show>
         </Show>
       </ctx.ui.SettingsSection>
       <ctx.ui.SettingsSection title="Threat intelligence APIs" footer="Read-only hash reputation lookups. API keys are stored in Wicked Code's local plugin storage and are never returned to the interface. Do not upload or execute samples through this panel.">
