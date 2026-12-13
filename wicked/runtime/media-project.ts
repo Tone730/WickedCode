@@ -513,7 +513,8 @@ export function createMediaTimelineRenderPlan(
     const delay = Math.round(input.clip.startSeconds * 1000);
     const gain = input.clip.gain ?? 1;
     const trackGain = timeline.tracks.find((track) => track.kind === "audio" && track.clips.some((clip) => clip.id === input.clip.id))?.gain ?? 1;
-    const gainExpression = "(" + mediaAutomationExpression(input.clip.gainKeyframes ?? [], gain) + ")*" + trackGain;
+    const clipGainExpression = mediaAutomationExpression(input.clip.gainKeyframes ?? [], gain);
+    const gainExpression = trackGain === 1 ? clipGainExpression : "(" + clipGainExpression + ")*" + trackGain;
     const audioFilters = ["atrim=duration=" + input.clip.durationSeconds, "asetpts=PTS-STARTPTS", "volume='" + gainExpression + "':eval=frame", "adelay=" + delay + "|" + delay];
     if (input.clip.fadeInSeconds) audioFilters.push("afade=t=in:st=0:d=" + input.clip.fadeInSeconds);
     if (input.clip.fadeOutSeconds) audioFilters.push("afade=t=out:st=" + (input.clip.durationSeconds - input.clip.fadeOutSeconds) + ":d=" + input.clip.fadeOutSeconds);
