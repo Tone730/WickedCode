@@ -691,8 +691,9 @@ export function ModelHubPage(props: {
   };
   const [fillerCaptionMaxWords, setFillerCaptionMaxWords] = createSignal("8");
   const [fillerCaptionMaxSeconds, setFillerCaptionMaxSeconds] = createSignal("5");
+  const [fillerCaptionMaxCharacters, setFillerCaptionMaxCharacters] = createSignal("42");
   const [fillerCaptionBreakPunctuation, setFillerCaptionBreakPunctuation] = createSignal(true);
-  const transcriptCaptionOptions = () => ({ maxWordsPerCue: Number(fillerCaptionMaxWords()), maxCueSeconds: Number(fillerCaptionMaxSeconds()), breakOnPunctuation: fillerCaptionBreakPunctuation() });
+  const transcriptCaptionOptions = () => ({ maxWordsPerCue: Number(fillerCaptionMaxWords()), maxCueSeconds: Number(fillerCaptionMaxSeconds()), maxCharactersPerCue: Number(fillerCaptionMaxCharacters()), breakOnPunctuation: fillerCaptionBreakPunctuation() });
   const generateTranscriptCaptions = () => {
     try {
       const source = fillerTranscriptJson();
@@ -2511,6 +2512,7 @@ export function ModelHubPage(props: {
             <div class="wicked-media-form-grid">
               <label>Maximum words per caption<input type="number" min="1" max="30" step="1" value={fillerCaptionMaxWords()} onInput={(event) => setFillerCaptionMaxWords(event.currentTarget.value)} /></label>
               <label>Maximum caption duration (seconds)<input type="number" min="0.5" max="15" step="0.5" value={fillerCaptionMaxSeconds()} onInput={(event) => setFillerCaptionMaxSeconds(event.currentTarget.value)} /></label>
+              <label>Maximum characters per caption<input type="number" min="10" max="120" step="1" value={fillerCaptionMaxCharacters()} onInput={(event) => setFillerCaptionMaxCharacters(event.currentTarget.value)} /></label>
               <label class="wicked-media-checkbox"><input type="checkbox" checked={fillerCaptionBreakPunctuation()} onChange={(event) => setFillerCaptionBreakPunctuation(event.currentTarget.checked)} /> Break cues at sentence punctuation</label>
             </div>
             <div class="wicked-media-options">
