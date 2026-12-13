@@ -41,7 +41,7 @@ import { AgentLoopGuard } from "../agent-loop-guard";
 import { createCustomAgentRegistry } from "../../runtime/custom-agent-registry";
 import { resolveCustomAgentModel } from "../../runtime/custom-agent";
 import { inspectComfyUiWorkflow, parseComfyUiWorkflow } from "../../runtime/comfyui-workflow";
-import { createMediaTimelineProjectLibrary, createMediaTimelineRecoveryStore, createMediaTimelineRevisionHistory } from "../../runtime/media-project-library";
+import { createMediaTimelineProjectLibrary, createMediaTimelineRecoveryStore, createMediaTimelineRevisionHistory, createMediaTimelineTemplateLibrary } from "../../runtime/media-project-library";
 
 
 // Reproduce the upstream tagged tool failure shape without importing an unexported schema subpath.
@@ -63,6 +63,7 @@ const OPERATOR_POLICY_MODE_KEY = "operator-policy-mode";
 const OPERATOR_AUTONOMY_KEY = "operator-autonomy-level";
 const CUSTOM_AGENT_STORAGE_KEY = "custom-agent-profiles";
 const MEDIA_PROJECT_LIBRARY_KEY = "wicked-media-timeline-projects";
+const MEDIA_PROJECT_TEMPLATES_KEY = "wicked-media-timeline-templates";
 const MEDIA_RECOVERY_KEY = "wicked-media-timeline-recovery";
 const MEDIA_PROJECT_REVISIONS_KEY = "wicked-media-timeline-revisions";
 type OperatorPolicyMode = "guarded" | "flexible";
@@ -125,6 +126,10 @@ export default definePlugin({
     const mediaProjectRevisionHistory = createMediaTimelineRevisionHistory({
       load: () => ctx.storage.get(MEDIA_PROJECT_REVISIONS_KEY),
       save: async (value) => ctx.storage.set(MEDIA_PROJECT_REVISIONS_KEY, JSON.parse(JSON.stringify(value))),
+    });
+    const mediaTimelineTemplateLibrary = createMediaTimelineTemplateLibrary({
+      load: () => ctx.storage.get(MEDIA_PROJECT_TEMPLATES_KEY),
+      save: async (value) => ctx.storage.set(MEDIA_PROJECT_TEMPLATES_KEY, JSON.parse(JSON.stringify(value))),
     });
     const mediaProjectLibrary = createMediaTimelineProjectLibrary({
       load: () => ctx.storage.get(MEDIA_PROJECT_LIBRARY_KEY),
@@ -329,6 +334,24 @@ export default definePlugin({
         return { saved: true, profile };
       },
       listMediaTimelineProjects: async () => ({ projects: (await mediaProjectLibrary.list()).filter((project) => project.id !== "recovery-latest"), recovery: (await mediaRecoveryStore.load()) ?? null }),
+      listMediaTimelineTemplates: async () => ({ templates: await mediaTimelineTemplateLibrary.list() }),
+      saveMediaTimelineTemplate: async (input: unknown) => {
+        const value = input as { id?: unknown; name?: unknown; durationSeconds?: unknown; tracks?: unknown };
+        if (value.id !== undefined && typeof value.id !== "string") throw new Error("Template ID is invalid.");
+        if (typeof value.name !== "string" || typeof value.durationSeconds !== "number" || !Array.isArray(value.tracks)) throw new Error("Template name, duration, and tracks are required.");
+        const template = await mediaTimelineTemplateLibrary.save({
+          ...(value.id ? { id: value.id } : {}),
+          name: value.name,
+          durationSeconds: value.durationSeconds,
+          tracks: value.tracks as import("../../runtime/media-project").MediaTimelineTrack[],
+        });
+        return { saved: true, template };
+      },
+      removeMediaTimelineTemplate: async (input: unknown) => {
+        const value = input as { id?: unknown };
+        if (typeof value.id !== "string") throw new Error("Template ID is required.");
+        return { removed: await mediaTimelineTemplateLibrary.remove(value.id) };
+      },
       duplicateMediaTimelineProject: async (input: unknown) => {
         const value = input as { id?: unknown; name?: unknown };
         if (typeof value?.id !== "string") throw new Error("Project ID is required.");
