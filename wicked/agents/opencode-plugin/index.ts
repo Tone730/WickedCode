@@ -47,6 +47,7 @@ import { detectBinaryScannerExecutables, resolveBinaryScanProfile, type BinarySc
 import { createLoopbackMcpEndpoint } from "../../runtime/ida-mcp-config";
 import { lookupNvdCve, lookupThreatIntel } from "../../runtime/threat-intel";
 import { createMediaTimelineProjectLibrary, createMediaTimelineRecoveryStore, createMediaTimelineRevisionHistory, createMediaTimelineTemplateLibrary, exportMediaTimelineTemplate, importMediaTimelineTemplate } from "../../runtime/media-project-library";
+import { searchKlipyMedia } from "../../runtime/klipy";
 
 
 // Reproduce the upstream tagged tool failure shape without importing an unexported schema subpath.
@@ -62,6 +63,7 @@ const UNREAL_MCP_STORAGE_KEY = "unreal-mcp-settings";
 const IDA_MCP_STORAGE_KEY = "ida-pro-mcp-settings";
 const VIRUSTOTAL_API_KEY_STORAGE = "wicked-virustotal-api-key";
 const MALWAREBAZAAR_API_KEY_STORAGE = "wicked-malwarebazaar-api-key";
+const KLIPY_APP_KEY_STORAGE = "wicked-klipy-app-key";
 const GHIDRA_MCP_STORAGE_KEY = "ghidra-mcp-settings";
 const ELEVENLABS_MCP_STORAGE_KEY = "elevenlabs-mcp-enabled";
 const ELEVENLABS_MCP_SERVER_URL = "https://api.elevenlabs.io/v1/mcp";
@@ -859,6 +861,20 @@ export default definePlugin({
       importBinaryScannerJson: async (input: unknown) => importBinaryScannerJson((input as { scanner: "yara-x" | "capa" | "detect-it-easy" | "binwalk" }).scanner, (input as { source: string }).source),
       createBinaryAuditPlan: async (input: unknown) => createBinaryAuditPlan(input as Parameters<typeof createBinaryAuditPlan>[0]),
       createBinaryAuditReport: async (input: unknown) => createBinaryAuditReport(input as Parameters<typeof createBinaryAuditReport>[0]),
+      setKlipyAppKey: async (input: unknown) => {
+        const appKey = (input as { appKey: string }).appKey.trim();
+        if (appKey.length > 256 || /[/?#]/.test(appKey)) throw new Error("KLIPY app key is invalid.");
+        if (appKey) await ctx.storage.set(KLIPY_APP_KEY_STORAGE, appKey);
+        else await ctx.storage.remove(KLIPY_APP_KEY_STORAGE);
+        return { configured: !!appKey };
+      },
+      getKlipyAppKeyStatus: async () => ({ configured: !!(await ctx.storage.get(KLIPY_APP_KEY_STORAGE)) }),
+      searchKlipyMedia: async (input: unknown, context: { signal: AbortSignal }) => {
+        const value = input as { query: string; kind?: "gifs" | "stickers" | "memes" | "clips"; page?: number; perPage?: number; customerId?: string; locale?: string };
+        const appKey = await ctx.storage.get(KLIPY_APP_KEY_STORAGE) as string | undefined;
+        if (!appKey) throw new Error("Configure a KLIPY app key before searching.");
+        return { items: await searchKlipyMedia({ appKey, query: value.query, kind: value.kind, page: value.page, perPage: value.perPage, customerId: value.customerId, locale: value.locale, signal: context.signal }) };
+      },
       setVirusTotalApiKey: async (input: unknown) => {
         const apiKey = (input as { apiKey: string }).apiKey.trim();
         if (apiKey.length > 512) throw new Error("VirusTotal API key is too long.");
