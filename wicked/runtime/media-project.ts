@@ -640,6 +640,7 @@ export type MediaTimelinePreviewClip = {
   sourceOffsetSeconds: number;
   sourceTimeSeconds: number;
   gain?: number;
+  opacity?: number;
 };
 
 /** Returns browser-playable clips active at a timeline playhead. Only absolute HTTP(S) URLs are exposed. */
@@ -659,14 +660,22 @@ export function getMediaTimelinePreviewAtTime(
     if (track.kind === "caption") continue;
     for (const clip of track.clips) {
       if (timeSeconds < clip.startSeconds || timeSeconds >= clip.startSeconds + clip.durationSeconds) continue;
+      const clipTime = timeSeconds - clip.startSeconds;
+      const gain = track.kind === "audio" && clip.gainKeyframes?.length
+        ? evaluateMediaAutomation(clip.gainKeyframes, clipTime, clip.gain ?? 1)
+        : clip.gain;
+      const opacity = track.kind === "video" && clip.opacityKeyframes?.length
+        ? evaluateMediaAutomation(clip.opacityKeyframes, clipTime, 1)
+        : undefined;
       let url: URL;
       try { url = new URL(clip.source); }
       catch {
         local.push({
           trackId: track.id, clipId: clip.id, source: clip.source,
           startSeconds: clip.startSeconds, sourceOffsetSeconds: clip.sourceOffsetSeconds,
-          sourceTimeSeconds: clip.sourceOffsetSeconds + timeSeconds - clip.startSeconds,
-          ...(clip.gain === undefined ? {} : { gain: clip.gain }),
+          sourceTimeSeconds: clip.sourceOffsetSeconds + clipTime,
+          ...(gain === undefined ? {} : { gain }),
+          ...(opacity === undefined ? {} : { opacity }),
         });
         continue;
       }
@@ -674,8 +683,9 @@ export function getMediaTimelinePreviewAtTime(
       const previewClip = {
         trackId: track.id, clipId: clip.id, source: url.toString(),
         startSeconds: clip.startSeconds, sourceOffsetSeconds: clip.sourceOffsetSeconds,
-        sourceTimeSeconds: clip.sourceOffsetSeconds + timeSeconds - clip.startSeconds,
-        ...(clip.gain === undefined ? {} : { gain: clip.gain }),
+        sourceTimeSeconds: clip.sourceOffsetSeconds + clipTime,
+        ...(gain === undefined ? {} : { gain }),
+        ...(opacity === undefined ? {} : { opacity }),
       };
       (track.kind === "video" ? video : audio).push(previewClip);
     }
