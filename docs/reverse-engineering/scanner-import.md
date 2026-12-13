@@ -88,3 +88,10 @@ A shared-address group is a review convenience, not proof of a common root cause
 Normalized scanner imports and local scan results now expose evidence groups. The `correlateBinaryScannerEvidence` RPC accepts up to 400 normalized findings from multiple scanners and returns groups while retaining each original finding. Local single-scanner runs also include groups for any same-scanner duplicates. Use the group list to navigate related evidence, then inspect each underlying finding before drafting the audit report.
 
 Correlation is intentionally not a verdict. A shared numeric address can mean different things across file offsets, RVAs, and virtual addresses. Confirm address semantics against the binary's image base and segment map. The report workflow continues to use the original findings; grouping does not collapse or silently upgrade their severity, confidence, or analyst status.
+
+
+## Persistent Binary Audit cases
+
+Binary Audit cases can be saved through the server RPC library and reopened after a restart. A case stores its name, audit plan, up to 100 findings, up to 100 analyst notes, and creation/update timestamps. The library keeps at most 50 cases, validates IDs and field sizes, returns newest-updated cases first, and skips malformed individual records so other cases remain accessible. Updating a case preserves its original creation time; deleting a case removes only that case.
+
+Case storage is local to the OpenCode plugin storage backend. Export/backup and cross-device synchronization are not implied. Findings retain their analyst-supplied severity, confidence, and status; saving a case does not validate a security conclusion.
