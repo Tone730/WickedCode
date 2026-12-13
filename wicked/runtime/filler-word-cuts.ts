@@ -159,6 +159,7 @@ export function parseTranscriptJson(input: string | unknown): TranscriptWord[] {
 export type TranscriptWordEdit = {
   index: number;
   text?: string;
+  speaker?: string;
   startSeconds?: number;
   endSeconds?: number;
   remove?: boolean;
