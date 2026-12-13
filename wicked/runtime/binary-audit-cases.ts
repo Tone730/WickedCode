@@ -8,6 +8,7 @@ export interface BinaryAuditCase {
   plan: BinaryAuditInput;
   findings: BinaryAuditFinding[];
   notes: string[];
+  report?: string;
 }
 
 export interface BinaryAuditCaseStorage {
@@ -20,6 +21,7 @@ const MAX_CASES = 50;
 const MAX_FINDINGS = 100;
 const MAX_NOTES = 100;
 const MAX_NOTE_LENGTH = 2000;
+const MAX_REPORT_LENGTH = 200000;
 const ID_PATTERN = /^[a-zA-Z0-9_-]{1,80}$/;
 
 function validateCase(value: unknown): BinaryAuditCase {
@@ -47,6 +49,7 @@ function validateCase(value: unknown): BinaryAuditCase {
     return { ...f } as unknown as BinaryAuditFinding;
   });
   if (!Array.isArray(item.notes) || item.notes.length > MAX_NOTES || item.notes.some((note) => typeof note !== "string" || note.length > MAX_NOTE_LENGTH)) throw new Error("Case notes are invalid.");
+  if (item.report !== undefined && (typeof item.report !== "string" || item.report.length > MAX_REPORT_LENGTH)) throw new Error("Case report is invalid.");
   return {
     id: item.id,
     name: item.name.trim(),
@@ -55,6 +58,7 @@ function validateCase(value: unknown): BinaryAuditCase {
     plan: { ...plan, imports: Array.isArray(plan.imports) ? plan.imports.slice(0, 200) : undefined },
     findings,
     notes: [...item.notes] as string[],
+    ...(typeof item.report === "string" ? { report: item.report } : {}),
   };
 }
 
@@ -82,9 +86,9 @@ export function createBinaryAuditCaseLibrary(storage: BinaryAuditCaseStorage) {
     async get(id: string): Promise<BinaryAuditCase | undefined> {
       if (typeof id !== "string" || !ID_PATTERN.test(id)) throw new Error("Binary audit case ID is invalid.");
       const item = (await read()).find((entry) => entry.id === id);
-      return item ? { ...item, plan: { ...item.plan }, findings: item.findings.map((f) => ({ ...f, evidence: [...f.evidence] })), notes: [...item.notes] } : undefined;
+      return item ? { ...item, plan: { ...item.plan }, findings: item.findings.map((f) => ({ ...f, evidence: [...f.evidence] })), notes: [...item.notes], ...(item.report ? { report: item.report } : {}) } : undefined;
     },
-    async save(input: { id?: string; name: string; plan: BinaryAuditInput; findings?: BinaryAuditFinding[]; notes?: string[]; now?: number }): Promise<BinaryAuditCase> {
+    async save(input: { id?: string; name: string; plan: BinaryAuditInput; findings?: BinaryAuditFinding[]; notes?: string[]; report?: string; now?: number }): Promise<BinaryAuditCase> {
       if (!input || typeof input.name !== "string" || !input.name.trim() || input.name.length > 100) throw new Error("Case name must be 1–100 characters.");
       const current = await read();
       const now = input.now ?? Date.now();
@@ -95,10 +99,29 @@ export function createBinaryAuditCaseLibrary(storage: BinaryAuditCaseStorage) {
       const id = existing?.id ?? "audit-" + now.toString(36) + "-" + Math.random().toString(36).slice(2, 10);
       const auditCase = validateCase({
         id, name: input.name, createdAt: existing?.createdAt ?? now, updatedAt: now,
-        plan: input.plan, findings: input.findings ?? existing?.findings ?? [], notes: input.notes ?? existing?.notes ?? [],
+        plan: input.plan, findings: input.findings ?? existing?.findings ?? [], notes: input.notes ?? existing?.notes ?? [], report: input.report ?? existing?.report,
       });
       const next = [auditCase, ...current.filter((item) => item.id !== id)].slice(0, MAX_CASES);
       await storage.set(STORAGE_KEY, next);
+      return auditCase;
+    },
+    async exportCase(id: string): Promise<string> {
+      const auditCase = await this.get(id);
+      if (!auditCase) throw new Error("Binary audit case was not found.");
+      return JSON.stringify({ schemaVersion: 1, auditCase }, null, 2);
+    },
+    async importCase(source: string): Promise<BinaryAuditCase> {
+      if (typeof source !== "string" || source.length < 2 || source.length > 2_000_000) throw new Error("Case import must be between 2 bytes and 2 MB.");
+      let parsed: unknown;
+      try { parsed = JSON.parse(source); } catch { throw new Error("Case import must be valid JSON."); }
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) || (parsed as Record<string, unknown>).schemaVersion !== 1) throw new Error("Unsupported Binary Audit case export.");
+      const imported = validateCase((parsed as Record<string, unknown>).auditCase);
+      const current = await read();
+      if (current.length >= MAX_CASES) throw new Error("Binary audit case library is full.");
+      const now = Date.now();
+      const id = current.some((item) => item.id === imported.id) ? "audit-" + now.toString(36) + "-" + Math.random().toString(36).slice(2, 10) : imported.id;
+      const auditCase = validateCase({ ...imported, id, createdAt: now, updatedAt: now });
+      await storage.set(STORAGE_KEY, [auditCase, ...current]);
       return auditCase;
     },
     async remove(id: string): Promise<BinaryAuditCase[]> {
