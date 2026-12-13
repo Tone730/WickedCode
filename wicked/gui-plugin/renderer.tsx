@@ -7,6 +7,7 @@ import { readProviderModels, type ModelOption } from "./inventory";
 import { AgentRouterRpc } from "./rpc-contract";
 import { createMediaProjectPlan, createMediaTimeline, moveMediaTimelineTrack, setMediaTimelineClipAutomation, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, rippleDeleteMediaTimelineClip, slipMediaTimelineClip, snapMediaTimelineClipStart, moveMediaTimelineSelection, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, exportMediaTimelineProject, importMediaTimelineProject, type MediaTimelineTrack, type MediaTrackKind } from "../runtime/media-project";
 import { createAudioWaveformPlan } from "../runtime/media-pipeline";
+import { parseSilenceDetectionLog, createSmartCutSegments } from "../runtime/smart-cut";
 import { OperatorIpc } from "./operator-ipc";
 import { listComfyUiWorkflowEditableInputs, listComfyUiWorkflowModelInputs, updateComfyUiWorkflowInput, updateComfyUiWorkflowModelInput } from "../runtime/comfyui-workflow";
 import { exportComfyUiWorkflowBundle, importComfyUiWorkflowBundle, mergeComfyUiWorkflowPresets } from "../runtime/comfyui-workflow-library";
@@ -297,6 +298,12 @@ export function ModelHubPage(props: {
       }) };
     } catch (cause) { return { error: cause instanceof Error ? cause.message : "Project settings are invalid." }; }
   });
+  const [smartCutLog, setSmartCutLog] = createSignal("");
+  const [smartCutLeading, setSmartCutLeading] = createSignal("0.12");
+  const [smartCutTrailing, setSmartCutTrailing] = createSignal("0.18");
+  const [smartCutMinimum, setSmartCutMinimum] = createSignal("0.25");
+  const [smartCutSegments, setSmartCutSegments] = createSignal<Array<{ startSeconds: number; endSeconds: number; durationSeconds: number }>>([]);
+  const [smartCutError, setSmartCutError] = createSignal("");
   const [mediaTracks, setMediaTracks] = createSignal<MediaTimelineTrack[]>([
     { id: "video-1", kind: "video", clips: [] },
     { id: "audio-1", kind: "audio", clips: [] },
@@ -612,6 +619,42 @@ export function ModelHubPage(props: {
       setMediaTimelineMessage(cause instanceof Error ? cause.message : "Could not export timeline project.");
     }
   };
+  const analyzeSmartCut = () => {
+    try {
+      const duration = Number(mediaDuration());
+      const silence = parseSilenceDetectionLog(smartCutLog(), duration);
+      const segments = createSmartCutSegments(duration, silence, {
+        leadingPaddingSeconds: Number(smartCutLeading()),
+        trailingPaddingSeconds: Number(smartCutTrailing()),
+        minimumClipSeconds: Number(smartCutMinimum()),
+      });
+      setSmartCutSegments(segments);
+      setSmartCutError("");
+      setMediaTimelineMessage("Smart Cut proposed " + segments.length + " keep segments. Review before adding them to the timeline.");
+    } catch (cause) {
+      setSmartCutSegments([]);
+      setSmartCutError(cause instanceof Error ? cause.message : "Could not analyze silence log.");
+    }
+  };
+  const applySmartCutSegments = () => {
+    const source = mediaSource().trim();
+    if (!source || !smartCutSegments().length) return;
+    const stamp = Date.now();
+    const clips = smartCutSegments().map((segment, index) => ({
+      id: "smart-cut-" + stamp + "-" + index,
+      source,
+      startSeconds: Number(smartCutSegments().slice(0, index).reduce((sum, item) => sum + item.durationSeconds, 0).toFixed(6)),
+      sourceOffsetSeconds: segment.startSeconds,
+      durationSeconds: segment.durationSeconds,
+    }));
+    const nextTracks = [...mediaTracks(), { id: "smart-cut-track-" + stamp, kind: "video" as const, clips }];
+    setMediaTracks(nextTracks);
+    setMediaDuration(String(Number(clips.reduce((sum, clip) => sum + clip.durationSeconds, 0).toFixed(3))));
+    setMediaPlayhead(0);
+    setMediaSelectedClipIds([]);
+    setMediaTimelineMessage("Added a separate Smart Cut montage track. Original source media and existing tracks were left untouched; review alignment before rendering.");
+  };
+
   const importMediaTimelineFile = async (file?: File) => {
     if (!file) return;
     setMediaProjectFileBusy(true);
@@ -2213,6 +2256,25 @@ export function ModelHubPage(props: {
       </ctx.ui.SettingsSection>
       <ctx.ui.SettingsSection title="Media Studio · short-form production" footer="This workspace builds a reviewable project plan only. It does not call ElevenLabs, render files, upload, or publish. Generated assets and FFmpeg renders remain separate approval-gated actions.">
         <div class="wicked-media-studio">
+          <details class="wicked-media-preview-panel">
+            <summary><strong>Smart Cut · silence-based edit suggestions</strong><span>OpenRoll-inspired workflow</span></summary>
+            <p>Paste FFmpeg <code>silencedetect</code> output for the source. This proposes keep-ranges with adjustable speech padding; it does not run FFmpeg or alter source files.</p>
+            <label>Silence detection log<textarea rows={6} value={smartCutLog()} onInput={(event) => setSmartCutLog(event.currentTarget.value)} placeholder="[silencedetect] silence_start: 2.4&#10;[silencedetect] silence_end: 3.1 | silence_duration: 0.7" /></label>
+            <div class="wicked-media-form-grid">
+              <label>Leading padding (s)<input type="number" min="0" max="10" step="0.01" value={smartCutLeading()} onInput={(event) => setSmartCutLeading(event.currentTarget.value)} /></label>
+              <label>Trailing padding (s)<input type="number" min="0" max="10" step="0.01" value={smartCutTrailing()} onInput={(event) => setSmartCutTrailing(event.currentTarget.value)} /></label>
+              <label>Minimum kept clip (s)<input type="number" min="0" max="60" step="0.05" value={smartCutMinimum()} onInput={(event) => setSmartCutMinimum(event.currentTarget.value)} /></label>
+            </div>
+            <div class="wicked-media-options">
+              <button type="button" onClick={analyzeSmartCut} disabled={!smartCutLog().trim()}>Analyze silence log</button>
+              <button type="button" onClick={applySmartCutSegments} disabled={!smartCutSegments().length || !mediaSource().trim()}>Add montage track</button>
+            </div>
+            <Show when={smartCutError()}><p role="alert">{smartCutError()}</p></Show>
+            <Show when={smartCutSegments().length > 0}>
+              <p>{smartCutSegments().length} suggested segments · {smartCutSegments().reduce((sum, item) => sum + item.durationSeconds, 0).toFixed(2)}s total kept.</p>
+              <ol><For each={smartCutSegments()}>{(segment) => <li>{segment.startSeconds.toFixed(2)}s–{segment.endSeconds.toFixed(2)}s · {segment.durationSeconds.toFixed(2)}s</li>}</For></ol>
+            </Show>
+          </details>
           <div class="wicked-media-studio-intro">
             <div><strong>AI-assisted production workspace</strong><p>Plan narration, captions, music, effects, visuals, and vertical video assembly in one editable sequence.</p></div>
             <span class={elevenLabsMcpEnabled() ? "wicked-media-status is-connected" : "wicked-media-status"}>{elevenLabsMcpEnabled() ? "ElevenLabs configured" : "ElevenLabs not connected"}</span>
