@@ -56,7 +56,7 @@ type ToolSetupPlan = { toolId: string; toolName: string; platform: "win32" | "da
 type McpResult = { enabled: boolean; message?: string };
 type UnrealMcpResult = { enabled: boolean; port: number; message?: string };
 type ElevenLabsMcpResult = { enabled: boolean; serverUrl?: string; message?: string };
-type ComfyUiDashboard = { available: boolean; message: string; running: number; pending: number; jobs: Array<{ promptId: string; state: "running" | "pending" | "completed" | "failed" | "unknown"; outputs: Array<{ filename: string; mediaKind: "image" | "video" | "animated" | "audio" | "unknown"; viewPath: string }> }> };
+type ComfyUiDashboard = { available: boolean; message: string; running: number; pending: number; jobs: Array<{ promptId: string; state: "running" | "pending" | "completed" | "failed" | "unknown"; kind?: "image" | "video" | "gif" | "audio"; createdAt?: number; updatedAt?: number; error?: string; outputs: Array<{ filename: string; mediaKind: "image" | "video" | "animated" | "audio" | "unknown"; viewPath: string }> }> };
 type ComfyUiCatalog = { available: boolean; message: string; nodeTypeCount: number; truncated: boolean; warnings: string[]; selectors: Array<{ nodeType: string; nodeName: string; inputName: string; kind: "checkpoint" | "lora" | "vae" | "controlnet" | "upscaler" | "embedding" | "clip" | "unet" | "other"; choices: string[] }> };
 type ComfyUiWorkflowReport = { available: boolean; message: string; nodeCount: number; classTypes: string[]; missingNodeTypes: string[]; outputs: Array<{ nodeId: string; classType: string; displayName: string; mediaKind: "image" | "video" | "animated" | "audio" | "unknown" }>; mediaKinds: Array<"image" | "video" | "animated" | "audio">; canSubmit: boolean; warnings: string[] };
 
@@ -1499,6 +1499,10 @@ export function ModelHubPage(props: {
             <Show when={visibleComfyUiHistory().length > 0} fallback={<p>No generations match these filters.</p>}>
             <div class="wicked-media-options"><For each={visibleComfyUiHistory()}>{(job) => <div class="wicked-media-track">
               <div class="wicked-media-output-heading"><strong>{job.state.toUpperCase()}</strong><span>{job.promptId}</span></div>
+              <Show when={job.kind || job.createdAt || job.updatedAt}>
+                <p>{job.kind ? job.kind.toUpperCase() + " · " : ""}{job.createdAt ? "First seen " + new Date(job.createdAt).toLocaleString() : ""}{job.updatedAt ? " · Updated " + new Date(job.updatedAt).toLocaleString() : ""}</p>
+              </Show>
+              <Show when={job.error}><p role="alert">{job.error}</p></Show>
               <Show when={job.outputs.length > 0}><div class="wicked-media-options"><For each={job.outputs}>{(asset) => <div class="wicked-media-track">
                 <a href={"http://127.0.0.1:8188" + asset.viewPath} target="_blank" rel="noopener noreferrer">{asset.mediaKind.toUpperCase()} · {asset.filename}</a>
                 <Show when={asset.mediaKind === "image" || asset.mediaKind === "animated"}>
