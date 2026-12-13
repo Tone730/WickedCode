@@ -68,7 +68,7 @@ function importDetectItEasyJson(root: Record<string, unknown>): BinaryScannerImp
     : Array.isArray(root.results) ? root.results
     : Array.isArray(root.signatures) ? root.signatures : [];
   const fileType = safeText(root.filetype ?? root.fileType ?? root.type, 180);
-  const recognizedFileType = fileType && !/^(unknown|unidentified|n\\/a|none)$/i.test(fileType) ? fileType : undefined;
+  const recognizedFileType = fileType && !["unknown", "unidentified", "n/a", "none"].includes(fileType.toLowerCase()) ? fileType : undefined;
   if (recognizedFileType) findings.push(makeFinding("detect-it-easy", findings.length, "File type: " + recognizedFileType, ["Detect It Easy filetype field"], "info", "low"));
   for (const entry of raw.slice(0, Math.max(0, 100 - findings.length))) {
     if (!entry || typeof entry !== "object") continue;
