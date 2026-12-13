@@ -326,6 +326,7 @@ export function ModelHubPage(props: {
   const [fillerCutError, setFillerCutError] = createSignal("");
   const [fillerCutPadding, setFillerCutPadding] = createSignal("0.04");
   const [fillerCutMergeGap, setFillerCutMergeGap] = createSignal("0.18");
+  const [fillerCutWords, setFillerCutWords] = createSignal("um, uh, erm, er, ah");
   const [mediaTracks, setMediaTracks] = createSignal<MediaTimelineTrack[]>([
     { id: "video-1", kind: "video", clips: [] },
     { id: "audio-1", kind: "audio", clips: [] },
@@ -668,6 +669,7 @@ export function ModelHubPage(props: {
       const plan = createFillerWordCutPlan(Number(mediaDuration()), words, {
         paddingSeconds: Number(fillerCutPadding()),
         mergeGapSeconds: Number(fillerCutMergeGap()),
+        fillerWords: fillerCutWords().split(",").map((word) => word.trim()).filter(Boolean),
       });
       setFillerCutPlan(plan);
       setFillerCutError("");
@@ -2404,6 +2406,7 @@ export function ModelHubPage(props: {
             <div class="wicked-media-form-grid">
               <label>Cut padding (s)<input type="number" min="0" max="2" step="0.01" value={fillerCutPadding()} onInput={(event) => setFillerCutPadding(event.currentTarget.value)} /></label>
               <label>Merge nearby fillers (s)<input type="number" min="0" max="5" step="0.01" value={fillerCutMergeGap()} onInput={(event) => setFillerCutMergeGap(event.currentTarget.value)} /></label>
+              <label>Filler words (comma-separated)<input value={fillerCutWords()} onInput={(event) => setFillerCutWords(event.currentTarget.value)} maxlength="1000" placeholder="um, uh, erm, er, ah" /></label>
             </div>
             <div class="wicked-media-options">
               <button type="button" onClick={analyzeFillerWordCuts} disabled={!fillerTranscriptJson().trim()}>Analyze transcript</button>
