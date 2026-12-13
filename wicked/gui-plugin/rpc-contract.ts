@@ -421,6 +421,14 @@ export const AgentRouterRpc = {
       input: { type: "object", additionalProperties: false, properties: {} },
       output: { type: "object", additionalProperties: false, properties: { templates: { type: "array", items: { type: "object", additionalProperties: true } } }, required: ["templates"] },
     },
+    exportMediaTimelineTemplate: {
+      input: { type: "object", additionalProperties: false, properties: { id: { type: "string", minLength: 1, maxLength: 64 } }, required: ["id"] },
+      output: { type: "object", additionalProperties: false, properties: { json: { type: "string", maxLength: 65536 } }, required: ["json"] },
+    },
+    importMediaTimelineTemplate: {
+      input: { type: "object", additionalProperties: false, properties: { source: { type: "string", minLength: 1, maxLength: 65536 } }, required: ["source"] },
+      output: { type: "object", additionalProperties: false, properties: { imported: { type: "boolean" }, template: { type: "object", additionalProperties: true } }, required: ["imported", "template"] },
+    },
     saveMediaTimelineTemplate: {
       input: { type: "object", additionalProperties: false, properties: {
         id: { type: "string", minLength: 1, maxLength: 64 },
