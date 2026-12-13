@@ -28,7 +28,7 @@ Wicked Code's reverse-engineering workspace is designed to orchestrate separatel
 
 ### MalwareBazaar (abuse.ch)
 - API: `POST https://mb-api.abuse.ch/api/v1/` with `query=get_info` and a file hash.
-- No API key is required for the documented hash lookup.
+- Requires an abuse.ch Auth-Key, configured in Model Hub > Threat intelligence APIs.
 - Returns basic indexed sample metadata and tags.
 - No sample download or execution is performed.
 
