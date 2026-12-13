@@ -41,8 +41,24 @@ describe("custom specialist agent profiles", () => {
     expect(resolveCustomAgentPermission(base, "unknown")).toBe("ask");
   });
 
-  test("disabled profiles deny all requested tools", () => {
+  test("disabled profiles resolve to deny but are ignored by the runtime hook", () => {
     expect(resolveCustomAgentPermission({ ...base, disabled: true }, "read")).toBe("deny");
+  });
+
+  test("resource rules use the most-specific matching pattern", () => {
+    const profile = {
+      ...base,
+      permissions: { mcp: { "*": "deny" as const, "workspace/*": "ask" as const, "workspace/docs/*": "allow" as const } },
+    };
+    expect(resolveCustomAgentPermission(profile, "mcp", "workspace/docs/guide.md")).toBe("allow");
+    expect(resolveCustomAgentPermission(profile, "mcp", "workspace/src/index.ts")).toBe("ask");
+    expect(resolveCustomAgentPermission(profile, "mcp", "outside")).toBe("deny");
+  });
+
+  test("tool-wide rules take precedence over the wildcard tool rule", () => {
+    const profile = { ...base, permissions: { "*": "deny" as const, read: "allow" as const } };
+    expect(resolveCustomAgentPermission(profile, "read", "anything")).toBe("allow");
+    expect(resolveCustomAgentPermission(profile, "write", "anything")).toBe("deny");
   });
 
   test("rejects malformed names, iteration limits, and oversized prompts", () => {
