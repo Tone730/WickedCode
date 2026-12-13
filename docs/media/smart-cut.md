@@ -68,3 +68,8 @@ Media Studio also exports SubRip (`.srt`) using numbered cues and comma-separate
 Media Studio can also export Advanced SubStation Alpha (`.ass`) subtitles from the same word-level transcript input. The generated script includes a readable default Arial style, white text, dark outline/shadow, and bottom-center alignment. ASS text is escaped to prevent transcript content from becoming override tags. The export is a local subtitle file; it does not burn subtitles into the source video.
 
 ASS style controls let editors choose a font family, font size, and one of nine screen positions (bottom/middle/top × left/center/right). Font names and numeric style settings are validated before script generation; invalid values are reported in the panel. The runtime formatter also accepts bounded outline, shadow, and vertical-margin options for integrations that need finer control.
+
+
+## Structured transcript export
+
+The transcript panel can export a timestamped CSV sidecar with one word per row and the columns `start_seconds`, `end_seconds`, and `text`. Rows are sorted by source timestamp, timestamps are rounded to milliseconds, and text is quoted with embedded quotes escaped for spreadsheet-compatible CSV parsing. Line breaks and tabs inside a word are flattened to spaces. The CSV includes a header even when the transcript is empty; it does not modify the source media.
