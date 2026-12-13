@@ -48,6 +48,7 @@ import { createLoopbackMcpEndpoint } from "../../runtime/ida-mcp-config";
 import { lookupNvdCve, lookupThreatIntel } from "../../runtime/threat-intel";
 import { createMediaTimelineProjectLibrary, createMediaTimelineRecoveryStore, createMediaTimelineRevisionHistory, createMediaTimelineTemplateLibrary, exportMediaTimelineTemplate, importMediaTimelineTemplate } from "../../runtime/media-project-library";
 import { searchKlipyMedia } from "../../runtime/klipy";
+import { createKlipyFavoritesLibrary } from "../../runtime/klipy-favorites";
 
 
 // Reproduce the upstream tagged tool failure shape without importing an unexported schema subpath.
@@ -869,6 +870,15 @@ export default definePlugin({
         return { configured: !!appKey };
       },
       getKlipyAppKeyStatus: async () => ({ configured: !!(await ctx.storage.get(KLIPY_APP_KEY_STORAGE)) }),
+      listKlipyFavorites: async () => ({ items: await createKlipyFavoritesLibrary(ctx.storage).list() }),
+      saveKlipyFavorite: async (input: unknown) => {
+        const value = input as { item: import("../../runtime/klipy").KlipyMediaItem };
+        return { items: await createKlipyFavoritesLibrary(ctx.storage).save(value.item) };
+      },
+      removeKlipyFavorite: async (input: unknown) => {
+        const value = input as { id: string };
+        return { items: await createKlipyFavoritesLibrary(ctx.storage).remove(value.id) };
+      },
       searchKlipyMedia: async (input: unknown, context: { signal: AbortSignal }) => {
         const value = input as { query: string; kind?: "gifs" | "stickers" | "memes" | "clips"; page?: number; perPage?: number; customerId?: string; locale?: string };
         const appKey = await ctx.storage.get(KLIPY_APP_KEY_STORAGE) as string | undefined;
