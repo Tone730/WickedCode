@@ -311,8 +311,8 @@ export function formatTranscriptAsWebVtt(words: readonly TranscriptWord[], optio
     if (!group.length) return;
     const start = group[0].startSeconds;
     const end = Math.max(...group.map((word) => word.endSeconds), start + 0.1);
-    const speakerId = group[0].speaker
-    const speakerLabel = speakerId ? (options.speakerDisplayNames?.[speakerId] ?? speakerId) : ""
+    const speakerId = group[0].speaker;
+    const speakerLabel = speakerId ? (options.speakerDisplayNames?.[speakerId] ?? speakerId) : "";
     const speakerPrefix = options.includeSpeakerLabels && speakerLabel ? "[" + speakerLabel.replace(/[\r\n\0]/g, " ").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") + "] " : "";
     cues.push(formatVttTime(start) + " --> " + formatVttTime(end) + "\n" + speakerPrefix +
       group.map((word) => word.text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")).join(" "));
@@ -421,9 +421,9 @@ export function formatTranscriptAsPlainText(words: readonly TranscriptWord[], op
     return { ...word, text };
   }).sort((a, b) => a.startSeconds - b.startSeconds);
   const formatWord = (word: typeof ordered[number]) => {
-    const speakerLabel = word.speaker ? (options.speakerDisplayNames?.[word.speaker] ?? word.speaker) : ""
+    const speakerLabel = word.speaker ? (options.speakerDisplayNames?.[word.speaker] ?? word.speaker) : "";
     const safeLabel = speakerLabel.replace(/[\r\n\0]/g, " ");
-    return (options.includeSpeakerLabels && safeLabel ? "[" + safeLabel + "] " : "") + word.text
+    return (options.includeSpeakerLabels && safeLabel ? "[" + safeLabel + "] " : "") + word.text;
   };
   if (!options.includeTimestamps) return ordered.map(formatWord).join(" ").trim() + (ordered.length ? "\n" : "");
   return ordered.map((word) => "[" + formatVttTime(word.startSeconds) + "] " + formatWord(word)).join("\n") + (ordered.length ? "\n" : "");
