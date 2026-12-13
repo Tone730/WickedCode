@@ -158,9 +158,11 @@ export function ModelHubPage(props: {
     getBinaryScannerStatus(input: Record<string, never>): Promise<{ scanners: { scanner: "yara-x" | "capa" | "detect-it-easy" | "binwalk"; availability: "unknown" | "available" | "unavailable"; detail?: string }[] }>;
     resolveBinaryScanProfile(input: { profile: "quick-triage" | "deep-static" | "firmware-review" }): Promise<{ profile: { id: string; name: string; description: string; scanners: string[]; target: string; requiresAnalystReview: true }; scanners: { id: string; name: string; executable: string; versionArgs: string[]; outputFormats: string[]; purpose: string; platforms: string[] }[] }>;
     importBinaryScannerJson(input: { scanner: "yara-x" | "capa" | "detect-it-easy" | "binwalk"; source: string }): Promise<{ scanner: "yara-x" | "capa" | "detect-it-easy" | "binwalk"; findings: { id: string; title: string; severity: "info" | "low" | "moderate" | "high" | "critical"; confidence: "low" | "medium" | "high"; status: "needs-review" | "confirmed" | "false-positive"; address?: string; description: string; evidence: string[]; impact?: string; recommendation?: string }[]; warnings: string[] }>;
-    listBinaryAuditCases(input: Record<string, never>): Promise<{ cases: { id: string; name: string; createdAt: number; updatedAt: number; plan: { fileName: string; format?: string; architecture?: string; target?: "application" | "firmware" | "library" | "unknown"; entryPoint?: string; imports?: string[] }; findings: { id: string; title: string; severity: "info" | "low" | "moderate" | "high" | "critical"; confidence: "low" | "medium" | "high"; status: "needs-review" | "confirmed" | "false-positive"; address?: string; description: string; evidence: string[]; impact?: string; recommendation?: string }[]; notes: string[] }[] }>;
-    saveBinaryAuditCase(input: { id?: string; name: string; plan: { fileName: string; format?: string; architecture?: string; target?: "application" | "firmware" | "library" | "unknown"; entryPoint?: string; imports?: string[] }; findings?: { id: string; title: string; severity: "info" | "low" | "moderate" | "high" | "critical"; confidence: "low" | "medium" | "high"; status: "needs-review" | "confirmed" | "false-positive"; address?: string; description: string; evidence: string[]; impact?: string; recommendation?: string }[]; notes?: string[] }): Promise<{ auditCase: { id: string; name: string; updatedAt: number } }>;
+    listBinaryAuditCases(input: Record<string, never>): Promise<{ cases: { id: string; name: string; createdAt: number; updatedAt: number; plan: { fileName: string; format?: string; architecture?: string; target?: "application" | "firmware" | "library" | "unknown"; entryPoint?: string; imports?: string[] }; findings: { id: string; title: string; severity: "info" | "low" | "moderate" | "high" | "critical"; confidence: "low" | "medium" | "high"; status: "needs-review" | "confirmed" | "false-positive"; address?: string; description: string; evidence: string[]; impact?: string; recommendation?: string }[]; notes: string[]; report?: string }[] }>;
+    saveBinaryAuditCase(input: { id?: string; name: string; plan: { fileName: string; format?: string; architecture?: string; target?: "application" | "firmware" | "library" | "unknown"; entryPoint?: string; imports?: string[] }; findings?: { id: string; title: string; severity: "info" | "low" | "moderate" | "high" | "critical"; confidence: "low" | "medium" | "high"; status: "needs-review" | "confirmed" | "false-positive"; address?: string; description: string; evidence: string[]; impact?: string; recommendation?: string }[]; notes?: string[]; report?: string }): Promise<{ auditCase: { id: string; name: string; updatedAt: number } }>;
     removeBinaryAuditCase(input: { id: string }): Promise<{ cases: { id: string; name: string; updatedAt: number }[] }>;
+    exportBinaryAuditCase(input: { id: string }): Promise<{ source: string }>;
+    importBinaryAuditCase(input: { source: string }): Promise<{ auditCase: { id: string; name: string; updatedAt: number } }>;
     createBinaryAuditPlan(input: { fileName: string; format?: string; architecture?: string; target?: "application" | "firmware" | "library" | "unknown"; entryPoint?: string; imports?: string[] }): Promise<{ fileName: string; target: string; summary: string; tasks: { id: string; title: string; purpose: string; evidence: string[]; recommendedTools: string[] }[]; reportSections: string[]; authorizationNote: string }>;
     createBinaryAuditReport(input: { plan: { fileName: string; format?: string; architecture?: string; target?: "application" | "firmware" | "library" | "unknown"; entryPoint?: string }; findings: { id: string; title: string; severity: "info" | "low" | "moderate" | "high" | "critical"; confidence: "low" | "medium" | "high"; status: "needs-review" | "confirmed" | "false-positive"; address?: string; description: string; evidence: string[]; impact?: string; recommendation?: string }[] }): Promise<string>;
     setIdaProMcp(input: { enabled: boolean; port: number; endpointPath: "/mcp" | "/sse" }): Promise<UnrealMcpResult & { endpointPath: "/mcp" | "/sse" }>;
@@ -260,6 +262,9 @@ export function ModelHubPage(props: {
   const [binaryAuditCases, setBinaryAuditCases] = createSignal<{ id: string; name: string; updatedAt: number; plan: { fileName: string; format?: string; architecture?: string; target?: "application" | "firmware" | "library" | "unknown"; entryPoint?: string; imports?: string[] }; findings: { id: string; title: string; severity: "info" | "low" | "moderate" | "high" | "critical"; confidence: "low" | "medium" | "high"; status: "needs-review" | "confirmed" | "false-positive"; address?: string; description: string; evidence: string[]; impact?: string; recommendation?: string }[]; notes: string[] }[]>([]);
   const [binaryAuditCaseName, setBinaryAuditCaseName] = createSignal("");
   const [binaryAuditCaseId, setBinaryAuditCaseId] = createSignal("");
+  const [binaryAuditCaseNotes, setBinaryAuditCaseNotes] = createSignal("");
+  const [binaryAuditTransfer, setBinaryAuditTransfer] = createSignal("");
+
 
   const [elevenLabsMcpEnabled, setElevenLabsMcpEnabled] = createSignal(false);
   const [comfyUiDashboard, setComfyUiDashboard] = createSignal<ComfyUiDashboard>();
@@ -1819,6 +1824,8 @@ export function ModelHubPage(props: {
         name: binaryAuditCaseName().trim() || plan.fileName,
         plan: { fileName: plan.fileName, target: plan.target as "application" | "firmware" | "library" | "unknown", ...(binaryAuditFormat().trim() ? { format: binaryAuditFormat().trim() } : {}), ...(binaryAuditArchitecture().trim() ? { architecture: binaryAuditArchitecture().trim() } : {}), ...(binaryAuditEntryPoint().trim() ? { entryPoint: binaryAuditEntryPoint().trim() } : {}) },
         findings,
+        notes: binaryAuditCaseNotes().split("\\n").filter((note) => note.trim()).slice(0, 100),
+        report: binaryAuditReport(),
       });
       setBinaryAuditCaseId(result.auditCase.id);
       await refreshBinaryAuditCases();
@@ -1840,8 +1847,34 @@ export function ModelHubPage(props: {
     setBinaryAuditEntryPoint(item.plan.entryPoint ?? "");
     setBinaryAuditImports((item.plan.imports ?? []).join(", "));
     setBinaryAuditFindingsJson(JSON.stringify(item.findings, null, 2));
+    setBinaryAuditCaseNotes(item.notes.join("\\n"));
+    setBinaryAuditReport(item.report ?? "");
     setBinaryAuditPlan({ fileName: item.plan.fileName, target: item.plan.target ?? "unknown", summary: "Reopened saved Binary Audit case.", tasks: [], reportSections: [], authorizationNote: "Use only binaries you own or are explicitly authorized to assess." });
     setBinaryAuditReport("");
+  };
+
+  const exportBinaryAuditCase = async (id: string) => {
+    try {
+      const result = await getRouter().exportBinaryAuditCase({ id });
+      setBinaryAuditTransfer(result.source);
+      setMcpMessage("Case export prepared as versioned JSON.");
+    } catch (cause) {
+      setMcpMessage(cause instanceof Error ? cause.message : "Could not export Binary Audit case.");
+    }
+  };
+
+  const importBinaryAuditCase = async () => {
+    if (!binaryAuditTransfer().trim()) return;
+    try {
+      const result = await getRouter().importBinaryAuditCase({ source: binaryAuditTransfer() });
+      await refreshBinaryAuditCases();
+      setBinaryAuditCaseId(result.auditCase.id);
+      await refreshBinaryAuditCases();
+      openBinaryAuditCase(result.auditCase.id);
+      setMcpMessage("Binary Audit case imported.");
+    } catch (cause) {
+      setMcpMessage(cause instanceof Error ? cause.message : "Could not import Binary Audit case.");
+    }
   };
 
   const deleteBinaryAuditCase = async (id: string) => {
@@ -3223,6 +3256,12 @@ export function ModelHubPage(props: {
               </details>
               <textarea aria-label="Binary audit findings JSON" rows={10} value={binaryAuditFindingsJson()} onInput={(event) => setBinaryAuditFindingsJson(event.currentTarget.value)} />
               <ctx.ui.Button variant="neutral" busy={binaryAuditBusy()} onClick={() => void buildBinaryAuditReport()}>Generate report</ctx.ui.Button>
+              <textarea aria-label="Binary Audit analyst notes" rows={4} value={binaryAuditCaseNotes()} onInput={(event) => setBinaryAuditCaseNotes(event.currentTarget.value)} placeholder="Analyst notes (one note per line)" />
+              <div class="wicked-hub-tool-actions">
+                <ctx.ui.Button variant="neutral" onClick={() => binaryAuditCaseId() && void exportBinaryAuditCase(binaryAuditCaseId())} disabled={!binaryAuditCaseId()}>Export case JSON</ctx.ui.Button>
+                <ctx.ui.Button variant="neutral" onClick={() => void importBinaryAuditCase()} disabled={!binaryAuditTransfer().trim()}>Import case JSON</ctx.ui.Button>
+              </div>
+              <textarea aria-label="Binary Audit case JSON transfer" rows={8} value={binaryAuditTransfer()} onInput={(event) => setBinaryAuditTransfer(event.currentTarget.value)} placeholder="Exported case JSON appears here; paste a versioned case export to import." />
               <div class="wicked-hub-tool-actions">
                 <input aria-label="Binary Audit case name" value={binaryAuditCaseName()} onInput={(event) => setBinaryAuditCaseName(event.currentTarget.value)} placeholder="Case name (defaults to file name)" />
                 <ctx.ui.Button variant="neutral" busy={binaryAuditBusy()} disabled={!binaryAuditPlan()} onClick={() => void saveCurrentBinaryAuditCase()}>{binaryAuditCaseId() ? "Update saved case" : "Save case"}</ctx.ui.Button>
