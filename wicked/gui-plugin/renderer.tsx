@@ -360,7 +360,6 @@ export function ModelHubPage(props: {
     }
   };
   onMount(() => {
-    void refreshSavedMediaProjects();
     void refreshSavedMediaProjects().finally(() => setMediaRecoveryReady(true));
   });
   let recoverySaveTimer: ReturnType<typeof setTimeout> | undefined;
