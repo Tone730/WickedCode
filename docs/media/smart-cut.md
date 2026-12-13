@@ -93,3 +93,8 @@ Word-level transcript entries may include an optional `speaker` label. Whisper-s
 ## Reusable caption style presets
 
 Media Studio includes Clean readable, Short-form bold, Podcast speakers, Minimal top, and Cinematic lower third presets. A preset applies cue grouping, punctuation behavior, speaker-label preference, font, size, subtitle position, outline, shadow, and vertical margin. Every field remains editable after selection; presets are starting points, not locked templates. Presets are local built-ins and do not require a provider account or network request.
+
+
+### Custom caption presets
+
+Alongside the built-in styles, Media Studio lets you save the current cue and ASS styling settings as a named custom preset. Custom presets are stored in the OpenCode plugin's global settings store, so they persist across sessions on that installation. They can be applied, adjusted, and deleted from the caption editor. The library is capped at 100 custom entries; settings are validated against the editor's supported ranges before saving.
