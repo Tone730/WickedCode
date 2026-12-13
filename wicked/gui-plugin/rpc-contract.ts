@@ -413,25 +413,9 @@ export const AgentRouterRpc = {
       }, required: ["name"] },
       output: { type: "object", additionalProperties: false, properties: { removed: { type: "boolean" } }, required: ["removed"] },
     },
-    loadMediaTimelineRecovery: {
-      input: { type: "object", additionalProperties: false, properties: {} },
-      output: { type: "object", additionalProperties: false, properties: { project: { type: ["object", "null"], additionalProperties: true } }, required: ["project"] },
-    },
-    saveMediaTimelineRecovery: {
-      input: { type: "object", additionalProperties: false, properties: {
-        name: { type: "string", maxLength: 80 },
-        durationSeconds: { type: "number", minimum: 1, maximum: 180 },
-        tracks: { type: "array", minItems: 1, maxItems: 16, items: { type: "object", additionalProperties: true } },
-      }, required: ["name", "durationSeconds", "tracks"] },
-      output: { type: "object", additionalProperties: false, properties: { saved: { type: "boolean" }, project: { type: "object", additionalProperties: true } }, required: ["saved", "project"] },
-    },
-    clearMediaTimelineRecovery: {
-      input: { type: "object", additionalProperties: false, properties: {} },
-      output: { type: "object", additionalProperties: false, properties: { cleared: { type: "boolean" } }, required: ["cleared"] },
-    },
     listMediaTimelineProjects: {
       input: { type: "object", additionalProperties: false, properties: {} },
-      output: { type: "object", additionalProperties: false, properties: { projects: { type: "array", items: { type: "object", additionalProperties: true } } }, required: ["projects"] },
+      output: { type: "object", additionalProperties: false, properties: { projects: { type: "array", items: { type: "object", additionalProperties: true } }, recovery: { type: ["object", "null"], additionalProperties: true } }, required: ["projects", "recovery"] },
     },
     saveMediaTimelineProject: {
       input: { type: "object", additionalProperties: false, properties: {
