@@ -288,7 +288,7 @@ export function formatTranscriptAsPlainText(words: readonly TranscriptWord[], op
     }
     const text = word.text.replace(/[\r\n\t]+/g, " ").trim();
     // Prevent spreadsheet applications from evaluating transcript text as a formula.
-    return { ...word, text: /^[=+@-]/.test(text) ? "'" + text : text };
+    return { ...word, text: /^[\\s\\uFEFF\\u200B]*[=+@-]/.test(text) ? "'" + text : text };
   }).sort((a, b) => a.startSeconds - b.startSeconds);
   if (!options.includeTimestamps) return ordered.map((word) => word.text).join(" ").trim() + (ordered.length ? "\n" : "");
   return ordered.map((word) => "[" + formatVttTime(word.startSeconds) + "] " + word.text).join("\n") + (ordered.length ? "\n" : "");
