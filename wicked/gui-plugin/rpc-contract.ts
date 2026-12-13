@@ -683,6 +683,25 @@ export const AgentRouterRpc = {
       input: { type: "object", additionalProperties: false, properties: {} },
       output: { type: "object", additionalProperties: false, properties: { configured: { type: "boolean" } }, required: ["configured"] },
     },
+    listKlipyFavorites: {
+      input: { type: "object", additionalProperties: false, properties: {} },
+      output: { type: "object", additionalProperties: false, properties: { items: { type: "array", maxItems: 200, items: { type: "object", additionalProperties: false, properties: {
+        id: { type: "string" }, title: { type: "string" }, slug: { type: "string" }, previewUrl: { type: "string" }, mediaUrl: { type: "string" },
+        kind: { type: "string", enum: ["gifs", "stickers", "memes", "clips"] }, savedAt: { type: "number" },
+      }, required: ["id", "title", "kind", "savedAt"] } } }, required: ["items"] },
+    },
+    saveKlipyFavorite: {
+      input: { type: "object", additionalProperties: false, properties: { item: { type: "object", additionalProperties: false, properties: {
+        id: { type: "string", minLength: 1, maxLength: 256 }, title: { type: "string", maxLength: 300 }, slug: { type: "string", maxLength: 300 },
+        previewUrl: { type: "string", maxLength: 2048 }, mediaUrl: { type: "string", maxLength: 2048 },
+        kind: { type: "string", enum: ["gifs", "stickers", "memes", "clips"] },
+      }, required: ["id", "title", "kind"] } }, required: ["item"] },
+      output: { type: "object", additionalProperties: true, required: ["items"] },
+    },
+    removeKlipyFavorite: {
+      input: { type: "object", additionalProperties: false, properties: { id: { type: "string", minLength: 1, maxLength: 256 } }, required: ["id"] },
+      output: { type: "object", additionalProperties: true, required: ["items"] },
+    },
     searchKlipyMedia: {
       input: { type: "object", additionalProperties: false, properties: {
         query: { type: "string", minLength: 1, maxLength: 200 }, kind: { type: "string", enum: ["gifs", "stickers", "memes", "clips"] },
