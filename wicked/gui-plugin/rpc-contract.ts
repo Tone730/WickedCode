@@ -273,6 +273,7 @@ const IdaProMcpToggle = {
   properties: {
     enabled: { type: "boolean" },
     port: { type: "integer", minimum: 1024, maximum: 65535 },
+    endpointPath: { type: "string", enum: ["/mcp", "/sse"] },
   },
   required: ["enabled", "port"],
 } as const;
@@ -280,8 +281,8 @@ const IdaProMcpToggle = {
 const IdaProMcpResult = {
   type: "object",
   additionalProperties: false,
-  properties: { enabled: { type: "boolean" }, port: { type: "integer" }, message: { type: "string" } },
-  required: ["enabled", "port", "message"],
+  properties: { enabled: { type: "boolean" }, port: { type: "integer" }, endpointPath: { type: "string", enum: ["/mcp", "/sse"] }, message: { type: "string" } },
+  required: ["enabled", "port", "endpointPath", "message"],
 } as const;
 
 const UnrealMcpToggle = {
