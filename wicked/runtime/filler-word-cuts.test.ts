@@ -78,3 +78,32 @@ describe("timestamped transcript search", () => {
   });
 });
 
+import { formatTranscriptAsWebVtt } from "./filler-word-cuts";
+
+describe("WebVTT caption generation", () => {
+  test("groups timestamped words into readable cues and sorts by source time", () => {
+    expect(formatTranscriptAsWebVtt([
+      { text: "world", startSeconds: 1, endSeconds: 1.4 },
+      { text: "Hello", startSeconds: 0.2, endSeconds: 0.6 },
+      { text: "again", startSeconds: 2, endSeconds: 2.4 },
+    ], { maxWordsPerCue: 2 })).toBe(
+      "WEBVTT\\n\\n00:00:00.200 --> 00:00:01.400\\nHello world\\n\\n00:00:02.000 --> 00:00:02.400\\nagain\\n",
+    );
+  });
+  test("escapes cue markup and splits cues at the duration limit", () => {
+    expect(formatTranscriptAsWebVtt([
+      { text: "<tag>", startSeconds: 0, endSeconds: 0.4 },
+      { text: "&next", startSeconds: 1, endSeconds: 1.4 },
+    ], { maxCueSeconds: 0.5 })).toContain("&lt;tag&gt;");
+    expect(formatTranscriptAsWebVtt([
+      { text: "one", startSeconds: 0, endSeconds: 0.2 },
+      { text: "two", startSeconds: 1, endSeconds: 1.2 },
+    ], { maxCueSeconds: 0.5 })).toContain("00:00:01.000 -->");
+  });
+  test("rejects invalid cue settings and malformed words", () => {
+    expect(() => formatTranscriptAsWebVtt([], { maxWordsPerCue: 0 })).toThrow("between 1 and 30");
+    expect(() => formatTranscriptAsWebVtt([], { maxCueSeconds: 20 })).toThrow("between 0.5 and 15");
+    expect(() => formatTranscriptAsWebVtt([{ text: " ", startSeconds: 0, endSeconds: 1 }])).toThrow("non-empty text");
+  });
+});
+
