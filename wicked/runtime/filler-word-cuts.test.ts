@@ -134,3 +134,28 @@ describe("punctuation-aware caption grouping", () => {
   });
 });
 
+
+
+import { formatTranscriptAsAss } from "./filler-word-cuts";
+
+describe("ASS subtitle generation", () => {
+  test("emits a styled ASS script and converts timestamps to centiseconds", () => {
+    const ass = formatTranscriptAsAss([
+      { text: "Hello", startSeconds: 0.255, endSeconds: 0.8 },
+      { text: "world!", startSeconds: 0.9, endSeconds: 1.25 },
+    ]);
+    expect(ass).toContain("[V4+ Styles]");
+    expect(ass).toContain("Dialogue: 0,0:00:00.25,0:00:01.25,Default");
+    expect(ass).toContain("Hello world!");
+  });
+  test("escapes ASS override syntax in transcript text", () => {
+    const ass = formatTranscriptAsAss([{ text: "{\\\\b1} <tag>", startSeconds: 0, endSeconds: 0.5 }]);
+    expect(ass).toContain("\\\\{");
+    expect(ass).toContain("\\\\}");
+  });
+  test("returns a valid script with no dialogue events for an empty transcript", () => {
+    const ass = formatTranscriptAsAss([]);
+    expect(ass).toContain("[Events]");
+    expect(ass).not.toContain("Dialogue:");
+  });
+});
