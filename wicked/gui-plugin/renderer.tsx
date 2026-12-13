@@ -126,6 +126,9 @@ export function ModelHubPage(props: {
     setRobloxStudioMcp(input: { enabled: boolean }): Promise<McpResult>;
     getUnrealMcp(input: Record<string, never>): Promise<UnrealMcpResult>;
     getIdaProMcp(input: Record<string, never>): Promise<UnrealMcpResult & { endpointPath: "/mcp" | "/sse" }>;
+    setVirusTotalApiKey(input: { apiKey: string }): Promise<{ configured: boolean }>;
+    getVirusTotalApiKeyStatus(input: Record<string, never>): Promise<{ configured: boolean }>;
+    lookupThreatIntel(input: { provider: "virustotal" | "malwarebazaar"; hash: string }): Promise<{ provider: string; query: string; found: boolean; verdict?: string; detections?: number; totalEngines?: number; fileName?: string; fileType?: string; firstSeen?: string; lastSeen?: string; permalink?: string; tags: string[]; message?: string }>;
     createBinaryAuditPlan(input: { fileName: string; format?: string; architecture?: string; target?: "application" | "firmware" | "library" | "unknown"; entryPoint?: string; imports?: string[] }): Promise<{ fileName: string; target: string; summary: string; tasks: { id: string; title: string; purpose: string; evidence: string[]; recommendedTools: string[] }[]; reportSections: string[]; authorizationNote: string }>;
     createBinaryAuditReport(input: { plan: { fileName: string; format?: string; architecture?: string; target?: "application" | "firmware" | "library" | "unknown"; entryPoint?: string }; findings: { id: string; title: string; severity: "info" | "low" | "moderate" | "high" | "critical"; confidence: "low" | "medium" | "high"; status: "needs-review" | "confirmed" | "false-positive"; address?: string; description: string; evidence: string[]; impact?: string; recommendation?: string }[] }): Promise<string>;
     setIdaProMcp(input: { enabled: boolean; port: number; endpointPath: "/mcp" | "/sse" }): Promise<UnrealMcpResult & { endpointPath: "/mcp" | "/sse" }>;
@@ -184,6 +187,12 @@ export function ModelHubPage(props: {
   const [idaMcpEnabled, setIdaMcpEnabled] = createSignal(false);
   const [idaMcpPort, setIdaMcpPort] = createSignal("13337");
   const [idaMcpEndpointPath, setIdaMcpEndpointPath] = createSignal<"/mcp" | "/sse">("/mcp");
+  const [virusTotalApiKey, setVirusTotalApiKey] = createSignal("");
+  const [virusTotalConfigured, setVirusTotalConfigured] = createSignal(false);
+  const [threatIntelHash, setThreatIntelHash] = createSignal("");
+  const [threatIntelProvider, setThreatIntelProvider] = createSignal<"virustotal" | "malwarebazaar">("virustotal");
+  const [threatIntelBusy, setThreatIntelBusy] = createSignal(false);
+  const [threatIntelResult, setThreatIntelResult] = createSignal<Awaited<ReturnType<ReturnType<typeof getRouter>["lookupThreatIntel"]>> | undefined>();
   const [binaryAuditFile, setBinaryAuditFile] = createSignal("");
   const [binaryAuditFormat, setBinaryAuditFormat] = createSignal("");
   const [binaryAuditArchitecture, setBinaryAuditArchitecture] = createSignal("");
@@ -1190,13 +1199,39 @@ export function ModelHubPage(props: {
     }
   };
 
+  const saveVirusTotalApiKey = async () => {
+    try {
+      const result = await getRouter().setVirusTotalApiKey({ apiKey: virusTotalApiKey() });
+      setVirusTotalConfigured(result.configured);
+      setVirusTotalApiKey("");
+      setMcpMessage(result.configured ? "VirusTotal API key saved locally." : "VirusTotal API key cleared.");
+    } catch (cause) {
+      setMcpMessage(cause instanceof Error ? cause.message : "Could not save VirusTotal API key.");
+    }
+  };
+
+  const runThreatIntelLookup = async () => {
+    if (threatIntelBusy()) return;
+    setThreatIntelBusy(true);
+    setThreatIntelResult(undefined);
+    try {
+      const result = await getRouter().lookupThreatIntel({ provider: threatIntelProvider(), hash: threatIntelHash().trim() });
+      setThreatIntelResult(result);
+    } catch (cause) {
+      setMcpMessage(cause instanceof Error ? cause.message : "Threat-intelligence lookup failed.");
+    } finally {
+      setThreatIntelBusy(false);
+    }
+  };
+
   const syncEditorMcp = async () => {
     try {
-      const [roblox, unreal, elevenLabs, ida] = await Promise.all([
+      const [roblox, unreal, elevenLabs, ida, vtStatus] = await Promise.all([
         getRouter().getRobloxStudioMcp({}),
         getRouter().getUnrealMcp({}),
         getRouter().getElevenLabsMcp({}),
         getRouter().getIdaProMcp({}),
+        getRouter().getVirusTotalApiKeyStatus({}),
       ]);
       setRobloxMcpEnabled(roblox.enabled);
       setUnrealMcpEnabled(unreal.enabled);
@@ -1205,6 +1240,7 @@ export function ModelHubPage(props: {
       setIdaMcpEnabled(ida.enabled);
       setIdaMcpPort(String(ida.port));
       setIdaMcpEndpointPath(ida.endpointPath);
+      setVirusTotalConfigured(vtStatus.configured);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not read game-editor MCP settings.");
     }
@@ -2260,6 +2296,23 @@ export function ModelHubPage(props: {
           <ctx.ui.Button variant="neutral" busy={mcpBusy() === "unreal"} disabled={!!mcpBusy()} onClick={() => void toggleUnrealMcp()}>{unrealMcpEnabled() ? "Disable" : "Enable"}</ctx.ui.Button>
         </div>
         <Show when={mcpMessage()}><p class="wicked-hub-runtime-status">{mcpMessage()}</p></Show>
+      </ctx.ui.SettingsSection>
+      <ctx.ui.SettingsSection title="Threat intelligence APIs" footer="Read-only hash reputation lookups. API keys are stored in Wicked Code's local plugin storage and are never returned to the interface. Do not upload or execute samples through this panel.">
+        <div class="wicked-hub-tool-filters">
+          <label><span>VirusTotal API key</span><input type="password" autocomplete="off" placeholder={virusTotalConfigured() ? "Key saved (enter to replace)" : "Paste API key"} value={virusTotalApiKey()} onInput={(event) => setVirusTotalApiKey(event.currentTarget.value)} /></label>
+          <ctx.ui.Button variant="neutral" onClick={() => void saveVirusTotalApiKey()}>{virusTotalConfigured() ? "Save / clear key" : "Save key"}</ctx.ui.Button>
+          <p class="wicked-hub-runtime-status">{virusTotalConfigured() ? "VirusTotal key configured locally." : "VirusTotal key not configured. MalwareBazaar lookup does not require a key."}</p>
+          <select aria-label="Threat intelligence provider" value={threatIntelProvider()} onChange={(event) => setThreatIntelProvider(event.currentTarget.value as "virustotal" | "malwarebazaar")}><option value="virustotal">VirusTotal</option><option value="malwarebazaar">MalwareBazaar</option></select>
+          <input aria-label="File hash" placeholder="MD5, SHA-1, or SHA-256 hash" value={threatIntelHash()} onInput={(event) => setThreatIntelHash(event.currentTarget.value)} />
+          <ctx.ui.Button variant="primary" busy={threatIntelBusy()} disabled={threatIntelBusy() || !threatIntelHash().trim()} onClick={() => void runThreatIntelLookup()}>Look up hash</ctx.ui.Button>
+        </div>
+        <Show when={threatIntelResult()}>{(result) => <div class="wicked-hub-runtime-status">
+          <strong>{result().provider}: {result().verdict ?? (result().found ? "Found" : "No match")}</strong>
+          <p>{result().query} · {result().fileName ?? "Unknown filename"} · {result().fileType ?? "Unknown file type"}</p>
+          <Show when={result().detections !== undefined}><p>Detections: {result().detections}/{result().totalEngines ?? "?"}</p></Show>
+          <Show when={result().tags.length > 0}><p>Tags: {result().tags.join(", ")}</p></Show>
+          <Show when={result().permalink}><a href={result().permalink} target="_blank" rel="noreferrer">Open VirusTotal report</a></Show>
+        </div>}</Show>
       </ctx.ui.SettingsSection>
       <ctx.ui.SettingsSection title="Binary analysis integrations" footer="IDA Pro MCP is an optional local MCP bridge. Keep the listener bound to loopback; inspect the server’s advertised tools before use. The older SourceForge IDA-Pro-Code archive is documented separately and is not bundled.">
         <div class="wicked-hub-mcp-row">
