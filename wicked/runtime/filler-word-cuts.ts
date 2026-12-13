@@ -304,7 +304,9 @@ export function formatTranscriptAsCsv(words: readonly TranscriptWord[]): string 
       word.startSeconds < 0 || word.endSeconds <= word.startSeconds) {
       throw new Error("Transcript words must have non-empty text and positive timestamps.");
     }
-    return { ...word, text: word.text.replace(/[\r\n\t]+/g, " ").trim() };
+    const text = word.text.replace(/[\r\n\t]+/g, " ").trim();
+    // Prefix spreadsheet formula markers so exported transcript text stays inert.
+    return { ...word, text: /^[=+@-]/.test(text) ? "'" + text : text };
   }).sort((a, b) => a.startSeconds - b.startSeconds);
   const quote = (value: string) => '"' + value.replace(/"/g, '""') + '"';
   return ["start_seconds,end_seconds,text", ...ordered.map((word) =>
