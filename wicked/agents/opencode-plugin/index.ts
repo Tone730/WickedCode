@@ -1248,6 +1248,21 @@ export default definePlugin({
                 ? result.content.map((item: { type?: string; text?: string }) => item.type === "text" ? item.text ?? "" : "[non-text scanner output omitted]").join("\n")
                 : "";
             const bounded = boundBinaryScannerOutput(rawOutput);
+            let normalized: ReturnType<typeof importBinaryScannerJson> | undefined;
+            let normalizationWarning: string | undefined;
+            if (!bounded.truncated && bounded.output.trim()) {
+              try {
+                normalized = importBinaryScannerJson(input.scanner, bounded.output);
+              } catch (error) {
+                normalizationWarning = error instanceof Error
+                  ? "Output was retained verbatim because normalization could not recognize this scanner version's output: " + error.message
+                  : "Output was retained verbatim because its format could not be normalized.";
+              }
+            } else if (bounded.truncated) {
+              normalizationWarning = "Output was truncated at the configured limit; normalized findings were not generated to avoid presenting a partial result as complete.";
+            } else {
+              normalizationWarning = "The scanner returned no text output. Check its exit status and local CLI configuration.";
+            }
             return {
               content: JSON.stringify({
                 status: "complete",
@@ -1256,8 +1271,13 @@ export default definePlugin({
                 outputFormat: command.outputFormat,
                 output: bounded.output,
                 truncated: bounded.truncated,
+                ...(normalized ? {
+                  normalizedFindings: normalized.findings,
+                  normalizationWarnings: normalized.warnings,
+                  normalizedFindingCount: normalized.findings.length,
+                } : { normalizationWarning }),
                 analystReviewRequired: true,
-                note: "Static scanner output is untrusted evidence, not a verdict. Review findings and confirm scanner/rule versions before making decisions. No files were extracted or modified by Wicked Code.",
+                note: "Normalized items are conservative review leads only. A zero-match result is not proof of safety. Review raw output, scanner version, rule provenance, addresses, and supporting disassembly before assigning severity or confirming any finding. No files were extracted or modified by Wicked Code.",
               }, null, 2),
               ...(result.metadata ? { metadata: result.metadata } : {}),
             };
