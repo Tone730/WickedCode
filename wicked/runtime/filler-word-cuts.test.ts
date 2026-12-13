@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createFillerWordCutPlan } from "./filler-word-cuts";
+import { createFillerWordCutPlan, formatTranscriptAsJson } from "./filler-word-cuts";
 
 describe("transcript filler-word cut suggestions", () => {
   test("finds default filler words and preserves surrounding speech", () => {
@@ -257,5 +257,26 @@ describe("CSV transcript export", () => {
   test("rejects invalid timestamps and returns a header for empty input", () => {
     expect(formatTranscriptAsCsv([])).toBe("start_seconds,end_seconds,text\n");
     expect(() => formatTranscriptAsCsv([{ text: "bad", startSeconds: 2, endSeconds: 1 }])).toThrow("positive timestamps");
+  });
+});
+
+describe("JSON transcript export", () => {
+  test("exports sorted words with stable timestamps and a schema version", () => {
+    const json = formatTranscriptAsJson([
+      { text: "later", startSeconds: 1.12345678, endSeconds: 1.5 },
+      { text: "first", startSeconds: 0, endSeconds: 0.4567894 },
+    ]);
+    expect(JSON.parse(json)).toEqual({
+      version: 1,
+      words: [
+        { text: "first", startSeconds: 0, endSeconds: 0.456789 },
+        { text: "later", startSeconds: 1.123457, endSeconds: 1.5 },
+      ],
+    });
+    expect(json.endsWith("\\n")).toBe(true);
+  });
+  test("returns an empty versioned transcript and rejects invalid words", () => {
+    expect(JSON.parse(formatTranscriptAsJson([]))).toEqual({ version: 1, words: [] });
+    expect(() => formatTranscriptAsJson([{ text: "bad", startSeconds: 1, endSeconds: 1 }])).toThrow("positive timestamps");
   });
 });
