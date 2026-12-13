@@ -125,7 +125,7 @@ export function parseWhisperWordTimestamps(input: unknown): TranscriptWord[] {
       throw new Error("Word entries need text/word, start, and end timestamp fields.");
     }
     const speakerValue = typeof word.speaker === "string" ? word.speaker : typeof word.speaker_id === "string" ? word.speaker_id : undefined;
-    if (speakerValue !== undefined && (speakerValue.length > 80 || /[\\r\\n\\0]/.test(speakerValue))) throw new Error("Transcript speaker labels must be at most 80 characters and contain no line breaks.");
+    if (speakerValue !== undefined && (speakerValue.length > 80 || /[\r\n\0]/.test(speakerValue))) throw new Error("Transcript speaker labels must be at most 80 characters and contain no line breaks.");
     return { text, startSeconds, endSeconds, ...(speakerValue?.trim() ? { speaker: speakerValue.trim() } : {}) };
   });
 }
