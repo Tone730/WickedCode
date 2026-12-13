@@ -723,6 +723,11 @@ export function ModelHubPage(props: {
       setMediaTimelineMessage(cause instanceof Error ? cause.message : "Could not reorder track.");
     }
   };
+  const updateMediaTrackGain = (trackId: string, raw: string) => {
+    const gain = Number(raw);
+    if (!Number.isFinite(gain) || gain < 0 || gain > 2) return;
+    setMediaTracks((tracks) => tracks.map((track) => track.id === trackId ? { ...track, gain } : track));
+  };
   const addMediaTrack = (kind: MediaTrackKind) => {
     const id = kind + "-" + (mediaTracks().filter((track) => track.kind === kind).length + 1);
     setMediaTracks((tracks) => [...tracks, { id, kind, clips: [] }]);
@@ -2098,6 +2103,7 @@ export function ModelHubPage(props: {
               </div>
               <For each={mediaTracks()}>{(track) => <div class="wicked-media-track">
                 <div class="wicked-media-output-heading"><strong>{track.kind.toUpperCase()} · {track.id}</strong><span>{track.clips.length} clips</span></div>
+                <Show when={track.kind === "audio"}><label>Track volume · {Math.round((track.gain ?? 1) * 100)}%<input aria-label={"Track volume " + track.id} type="range" min="0" max="2" step="0.05" value={track.gain ?? 1} onInput={(event) => updateMediaTrackGain(track.id, event.currentTarget.value)} /></label></Show>
                 <div class="wicked-media-options"><button type="button" onClick={() => moveMediaTrack(track.id, -1)} disabled={mediaTracks()[0]?.id === track.id}>Move track up</button><button type="button" onClick={() => moveMediaTrack(track.id, 1)} disabled={mediaTracks()[mediaTracks().length - 1]?.id === track.id}>Move track down</button></div>
                 <div class="wicked-media-options">
                   <button type="button" onClick={() => addMediaClip(track.id)} disabled={track.clips.length >= 100}>+ Add clip</button>
