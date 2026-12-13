@@ -244,6 +244,18 @@ describe("media quality-check planner", () => {
 });
 
 describe("multitrack FFmpeg export planner", () => {
+  test("renders clip-relative opacity keyframes as a per-frame alpha expression", () => {
+    const plan = createMediaTimelineRenderPlan(12, [{
+      id: "video", kind: "video", clips: [{
+        id: "overlay", source: "overlay.mp4", startSeconds: 3, sourceOffsetSeconds: 0,
+        durationSeconds: 6,
+        opacityKeyframes: [{ timeSeconds: 0, value: 0 }, { timeSeconds: 3, value: 1 }, { timeSeconds: 6, value: 0.5 }],
+      }],
+    }], "opacity.mp4");
+    const graph = plan.args[plan.args.indexOf("-filter_complex") + 1];
+    expect(graph).toContain("lut=a='val*if(lt((T-3)\\,3)\\,0+( (T-3)-0)*0.333333\\,if(lt((T-3)\\,6)\\,1+((T-3)-3)*-0.166667\\,0.5))':eval=frame".replace("0+( (T-3)", "0+((T-3)"));
+  });
+
   test("renders clip-relative gain keyframes as a per-frame FFmpeg volume expression", () => {
     const plan = createMediaTimelineRenderPlan(10, [{
       id: "audio", kind: "audio", clips: [{
