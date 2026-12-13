@@ -17,7 +17,7 @@ Wicked Code can turn existing JSON output from YARA-X and capa into structured b
 - Findings are always created with status `needs-review`; the importer never labels a match confirmed.
 - YARA-X rule metadata, tags, namespaces, offsets, and selected string-match details are retained as evidence.
 - capa rule IDs, names, namespaces, scopes, ATT&CK metadata, and selected matched-feature details are retained as evidence.
-- No scanner process is launched, no binary is opened or executed, and no sample is uploaded. The user runs scanners locally and supplies their JSON output.
+- The import operation itself launches no scanner, opens no binary, and uploads no sample. Scanner execution, when explicitly requested through the separate local scan tool, is approval-gated and workspace-confined.
 - A zero-match result is not proof of safety. Scanner signatures can be incomplete, stale, or produce false positives.
 - Imported findings are bounded and sanitized for the report format; preserve the original scanner output separately when full forensic provenance is required.
 
@@ -39,7 +39,7 @@ Three review plans are available to the runtime:
 - **Deep static review** — Detect It Easy, YARA-X, and capa.
 - **Firmware review** — Binwalk, YARA-X, and capa.
 
-These are planning profiles, not command execution. A future host adapter must resolve executable paths, collect version/status output, run only an explicitly selected profile against a user-selected local file, and return bounded structured output for analyst review. No shell command is assembled from untrusted file names or user text by this configuration layer.
+These remain planning profiles; the execution tool currently runs one explicitly selected scanner at a time so the analyst can inspect each result. It does not silently execute every scanner in a profile.
 
 
 ## Model Hub scanner manager
@@ -52,3 +52,14 @@ Open Model Hub > Binary analysis integrations > Local scanner manager. **Check l
 The importer accepts Detect It Easy JSON (`diec -j`) and standard Binwalk text-table output in addition to YARA-X and capa JSON. Detect It Easy file-type and signature records are converted into low-confidence review leads. Binwalk decimal/hex offsets and wrapped signature descriptions are preserved as evidence. Both paths cap imports at 100 findings and never mark a match as confirmed.
 
 Examples and output conventions are based on the documented Detect It Easy `-j` option and Binwalk's DECIMAL / HEXADECIMAL / DESCRIPTION output table. See the [Detect It Easy CLI reference](https://www.kali.org/tools/detect-it-easy/) and [Binwalk usage examples](https://github.com/uNburNed/binwalk).
+
+## Run a local static scan
+
+The agent tool `wicked_binary_scan` runs one selected scanner against a relative path inside the current workspace. It uses the installed CLI, Wicked Operator command policy, and OpenCode's native command approval. The command is passed as a quoted argument list through the approved local command tool; no untrusted path is interpolated into an unquoted shell command.
+
+- **YARA-X** requires both `inputPath` and an explicit `rulesPath`; it requests JSON output and never downloads rules.
+- **capa** requests JSON output with `--json`.
+- **Detect It Easy** requests JSON output with `-j`.
+- **Binwalk** runs the default signature listing only; it does not enable extraction or carving.
+
+Input and rules paths are resolved through real paths and must remain inside the workspace. Output is capped at 500,000 characters and marked when truncated. The tool does not install scanners, fetch rules, modify samples, extract embedded files, or claim that findings are confirmed. Review scanner version, rule provenance, and every finding. Use only samples you own or are authorized to assess. CLI flags can vary by installed version; if a scanner rejects its invocation, check that tool's own help/version output before retrying.
