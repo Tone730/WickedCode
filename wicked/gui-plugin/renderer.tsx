@@ -2504,13 +2504,13 @@ export function ModelHubPage(props: {
               <summary><strong>Record findings and generate report</strong><span>JSON evidence log</span></summary>
               <p>Paste analyst-reviewed findings. Every finding must include at least one evidence reference such as an address, cross-reference, decompiler excerpt, or tool result.</p>
               <details class="wicked-hub-game-mcp-card">
-                <summary><strong>Import local scanner output</strong><span>YARA-X / capa JSON</span></summary>
-                <p>Run the scanner locally against an authorized file, then paste its JSON output. Wicked Code imports matches as unconfirmed review leads; it does not execute scanners or binaries.</p>
-                <select aria-label="Scanner output type" value={binaryScannerKind()} onChange={(event) => setBinaryScannerKind(event.currentTarget.value as "yara-x" | "capa")}>
+                <summary><strong>Import local scanner output</strong><span>YARA-X / capa / Detect It Easy / Binwalk</span></summary>
+                <p>Run the scanner locally against an authorized file, then paste its output. YARA-X, capa, and Detect It Easy use JSON; Binwalk uses its standard text table. Findings remain unconfirmed review leads; this panel does not execute scanners or binaries.</p>
+                <select aria-label="Scanner output type" value={binaryScannerKind()} onChange={(event) => setBinaryScannerKind(event.currentTarget.value as "yara-x" | "capa" | "detect-it-easy" | "binwalk")}>
                   <option value="yara-x">YARA-X JSON</option>
-                  <option value="capa">capa --json</option>
+                  <option value="capa">capa --json</option><option value="detect-it-easy">Detect It Easy -j</option><option value="binwalk">Binwalk text output</option>
                 </select>
-                <textarea aria-label="Scanner JSON output" rows={8} value={binaryScannerJson()} onInput={(event) => setBinaryScannerJson(event.currentTarget.value)} placeholder="Paste scanner JSON output" />
+                <textarea aria-label="Scanner output" rows={8} value={binaryScannerJson()} onInput={(event) => setBinaryScannerJson(event.currentTarget.value)} placeholder={binaryScannerKind() === "binwalk" ? "Paste Binwalk DECIMAL / HEXADECIMAL / DESCRIPTION output" : "Paste scanner JSON output"} />
                 <ctx.ui.Button variant="neutral" busy={binaryAuditBusy()} disabled={!binaryScannerJson().trim()} onClick={() => void importBinaryScannerResults()}>Import scanner findings</ctx.ui.Button>
               </details>
               <textarea aria-label="Binary audit findings JSON" rows={10} value={binaryAuditFindingsJson()} onInput={(event) => setBinaryAuditFindingsJson(event.currentTarget.value)} />
