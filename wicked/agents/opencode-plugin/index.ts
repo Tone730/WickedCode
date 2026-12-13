@@ -42,7 +42,7 @@ import { createCustomAgentRegistry } from "../../runtime/custom-agent-registry";
 import { resolveCustomAgentModel } from "../../runtime/custom-agent";
 import { inspectComfyUiWorkflow, parseComfyUiWorkflow } from "../../runtime/comfyui-workflow";
 import { createBinaryAuditPlan, createBinaryAuditReport } from "../../runtime/binary-audit";
-import { createIdaMcpEndpoint } from "../../runtime/ida-mcp-config";
+import { createLoopbackMcpEndpoint } from "../../runtime/ida-mcp-config";
 import { lookupThreatIntel } from "../../runtime/threat-intel";
 import { createMediaTimelineProjectLibrary, createMediaTimelineRecoveryStore, createMediaTimelineRevisionHistory, createMediaTimelineTemplateLibrary, exportMediaTimelineTemplate, importMediaTimelineTemplate } from "../../runtime/media-project-library";
 
@@ -220,7 +220,7 @@ export default definePlugin({
     };
     let idaMcpRegistration: { dispose(): Promise<void> } | undefined;
     const configureIdaMcp = async (enabled: boolean, port: number, endpointPath: "/mcp" | "/sse" = "/mcp") => {
-      const endpointUrl = createIdaMcpEndpoint(port, endpointPath);
+      const endpointUrl = createLoopbackMcpEndpoint(port, endpointPath);
       await idaMcpRegistration?.dispose();
       idaMcpRegistration = undefined;
       await ctx.storage.set(IDA_MCP_STORAGE_KEY, { enabled: false, port, endpointPath });
@@ -254,7 +254,7 @@ export default definePlugin({
     };
     let ghidraMcpRegistration: { dispose(): Promise<void> } | undefined;
     const configureGhidraMcp = async (enabled: boolean, port: number) => {
-      const endpointUrl = createIdaMcpEndpoint(port, "/mcp");
+      const endpointUrl = createLoopbackMcpEndpoint(port, "/mcp");
       await ghidraMcpRegistration?.dispose();
       ghidraMcpRegistration = undefined;
       await ctx.storage.set(GHIDRA_MCP_STORAGE_KEY, { enabled: false, port });
