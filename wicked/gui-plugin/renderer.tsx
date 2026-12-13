@@ -297,6 +297,37 @@ export function ModelHubPage(props: {
       setMediaTimelineMessage(cause instanceof Error ? cause.message : "Could not load timeline templates.");
     }
   };
+  const createStarterMediaTimelineTemplates = async () => {
+    const starters = [
+      { name: "Vertical Short · 60s", durationSeconds: 60, tracks: [{ id: "video-main", kind: "video" }, { id: "video-overlay", kind: "video" }, { id: "voiceover", kind: "audio" }, { id: "music", kind: "audio" }, { id: "captions", kind: "caption" }] },
+      { name: "Quick Tutorial · 90s", durationSeconds: 90, tracks: [{ id: "screen-recording", kind: "video" }, { id: "camera", kind: "video" }, { id: "narration", kind: "audio" }, { id: "music", kind: "audio" }, { id: "captions", kind: "caption" }] },
+      { name: "Podcast · 120s", durationSeconds: 120, tracks: [{ id: "camera-a", kind: "video" }, { id: "camera-b", kind: "video" }, { id: "voice-a", kind: "audio" }, { id: "voice-b", kind: "audio" }, { id: "music", kind: "audio" }, { id: "captions", kind: "caption" }] },
+    ] as const;
+    setMediaProjectLibraryBusy(true);
+    try {
+      const existing = new Set(savedMediaTemplates().map((template) => template.name));
+      const created: SavedMediaTimelineTemplate[] = [];
+      for (const starter of starters) {
+        if (existing.has(starter.name)) continue;
+        const result = await getRouter().saveMediaTimelineTemplate({
+          name: starter.name,
+          durationSeconds: starter.durationSeconds,
+          tracks: starter.tracks.map((track) => ({ ...track, clips: [] })),
+        });
+        created.push(result.template);
+      }
+      if (created.length) {
+        setSavedMediaTemplates((current) => [...created, ...current.filter((item) => !created.some((added) => added.id === item.id))]);
+        setSelectedMediaTemplate(created[0].id);
+        setMediaTemplateName(created[0].name);
+      }
+      setMediaTimelineMessage(created.length ? "Added " + created.length + " starter layouts. Apply one to replace the current empty track structure." : "Starter layouts already exist in your library.");
+    } catch (cause) {
+      setMediaTimelineMessage(cause instanceof Error ? cause.message : "Could not create starter layouts.");
+    } finally {
+      setMediaProjectLibraryBusy(false);
+    }
+  };
   const saveMediaTimelineTemplate = async () => {
     setMediaProjectLibraryBusy(true);
     try {
@@ -1986,6 +2017,7 @@ export function ModelHubPage(props: {
                 <button type="button" onClick={() => void saveCurrentMediaProject()} disabled={mediaProjectLibraryBusy()}>Save project</button>
                 <button type="button" onClick={() => void saveMediaTimelineTemplate()} disabled={mediaProjectLibraryBusy()}>Save layout template</button>
                 <button type="button" onClick={() => void refreshMediaTimelineTemplates()} disabled={mediaProjectLibraryBusy()}>Load templates</button>
+                <button type="button" onClick={() => void createStarterMediaTimelineTemplates()} disabled={mediaProjectLibraryBusy()}>Add starter layouts</button>
                 <select aria-label="Saved timeline templates" value={selectedMediaTemplate()} onChange={(event) => { const id = event.currentTarget.value; setSelectedMediaTemplate(id); setMediaTemplateName(savedMediaTemplates().find((item) => item.id === id)?.name ?? ""); }}>
                   <option value="">Templates ({savedMediaTemplates().length})</option>
                   <For each={savedMediaTemplates()}>{(template) => <option value={template.id}>{template.name} · {template.tracks.length} tracks · {template.durationSeconds}s</option>}</For>
