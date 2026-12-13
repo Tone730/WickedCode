@@ -10,3 +10,10 @@ Wicked Code adds an OpenRoll-inspired local smart-cut foundation. It parses FFmp
 This is an independent implementation based on the publicly described OpenRoll feature set, not copied OpenRoll source. OpenRoll is GPL-3.0-or-later; review its licence and third-party notices before copying or adapting any of its code.
 
 Reference: https://github.com/noah-thing/openroll
+
+
+## Media Studio integration
+
+Media Studio includes a Smart Cut panel. Paste the source's FFmpeg `silencedetect` log, set leading/trailing padding and minimum kept-segment length, then analyze to review proposed keep-ranges. The **Add montage track** action creates a separate video track that references the same source with compressed timeline positions and original source offsets. Existing tracks and source files are not rewritten or deleted. Review track alignment and audio synchronization before rendering.
+
+This is a manual-log workflow: Wicked Code does not yet launch FFmpeg's silence detector automatically, identify filler words, or perform speech-to-text alignment. The silence log must correspond to the configured source duration.
