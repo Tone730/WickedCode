@@ -8,7 +8,7 @@ import { AgentRouterRpc } from "./rpc-contract";
 import { createMediaProjectPlan, createMediaTimeline, moveMediaTimelineTrack, setMediaTimelineClipAutomation, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, rippleDeleteMediaTimelineClip, slipMediaTimelineClip, snapMediaTimelineClipStart, moveMediaTimelineSelection, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, exportMediaTimelineProject, importMediaTimelineProject, type MediaTimelineTrack, type MediaTrackKind } from "../runtime/media-project";
 import { createAudioWaveformPlan } from "../runtime/media-pipeline";
 import { parseSilenceDetectionLog, createSmartCutSegments } from "../runtime/smart-cut";
-import { createFillerWordCutPlan, editTranscriptWords, formatTranscriptAsAss, formatTranscriptAsSrt, formatTranscriptAsWebVtt, parseWhisperWordTimestamps, searchTranscriptWords, formatTranscriptAsPlainText, formatTranscriptAsCsv, formatTranscriptAsJson, parseTranscriptJson, type FillerCutPlan } from "../runtime/filler-word-cuts";
+import { createFillerWordCutPlan, editTranscriptWords, listTranscriptSpeakers, renameTranscriptSpeaker, mergeTranscriptSpeakers, formatTranscriptAsAss, formatTranscriptAsSrt, formatTranscriptAsWebVtt, parseWhisperWordTimestamps, searchTranscriptWords, formatTranscriptAsPlainText, formatTranscriptAsCsv, formatTranscriptAsJson, parseTranscriptJson, type FillerCutPlan } from "../runtime/filler-word-cuts";
 import { OperatorIpc } from "./operator-ipc";
 import { listComfyUiWorkflowEditableInputs, listComfyUiWorkflowModelInputs, updateComfyUiWorkflowInput, updateComfyUiWorkflowModelInput } from "../runtime/comfyui-workflow";
 import { exportComfyUiWorkflowBundle, importComfyUiWorkflowBundle, mergeComfyUiWorkflowPresets } from "../runtime/comfyui-workflow-library";
@@ -336,6 +336,10 @@ export function ModelHubPage(props: {
   const [transcriptEditSpeaker, setTranscriptEditSpeaker] = createSignal("");
   const [transcriptEditStart, setTranscriptEditStart] = createSignal("");
   const [transcriptEditEnd, setTranscriptEditEnd] = createSignal("");
+  const [transcriptSpeakerSource, setTranscriptSpeakerSource] = createSignal("");
+  const [transcriptSpeakerTarget, setTranscriptSpeakerTarget] = createSignal("");
+  const [transcriptSpeakerRename, setTranscriptSpeakerRename] = createSignal("");
+  const transcriptSpeakers = createMemo(() => { try { return listTranscriptSpeakers(transcriptEditorWords()); } catch { return []; } });
   const transcriptEditorWords = createMemo(() => { try { return parseTranscriptSource(fillerTranscriptJson()); } catch { return []; } });
   const [fillerPlainText, setFillerPlainText] = createSignal("");
   const [fillerCsv, setFillerCsv] = createSignal("");
@@ -2599,6 +2603,17 @@ export function ModelHubPage(props: {
               <section class="wicked-transcript-editor" aria-label="Transcript word editor">
                 <strong>Transcript editor · {transcriptEditorWords().length} words</strong>
                 <p>Select a word to correct its text or timing. Remove words that should not appear in captions.</p>
+                <Show when={transcriptSpeakers().length > 0}>
+                  <div class="wicked-media-options" aria-label="Transcript speaker manager">
+                    <strong>Speakers · {transcriptSpeakers().length}</strong>
+                    <ul><For each={transcriptSpeakers()}>{(speaker) => <li>{speaker.id} · {speaker.wordCount} words · {speaker.startSeconds.toFixed(2)}–{speaker.endSeconds.toFixed(2)}s</li>}</For></ul>
+                    <label>Rename speaker<select value={transcriptSpeakerSource()} onChange={(event) => { setTranscriptSpeakerSource(event.currentTarget.value); setTranscriptSpeakerRename(event.currentTarget.value); }}><option value="">Choose speaker</option><For each={transcriptSpeakers()}>{(speaker) => <option value={speaker.id}>{speaker.id}</option>}</For></select></label>
+                    <label>New speaker name<input value={transcriptSpeakerRename()} onInput={(event) => setTranscriptSpeakerRename(event.currentTarget.value)} maxlength="80" placeholder="New speaker name" /></label>
+                    <button type="button" disabled={!transcriptSpeakerSource().trim() || !transcriptSpeakerRename().trim()} onClick={() => { try { const updated = renameTranscriptSpeaker(transcriptEditorWords(), transcriptSpeakerSource(), transcriptSpeakerRename()); setFillerTranscriptJson(formatTranscriptAsJson(updated)); setTranscriptSpeakerSource(""); setTranscriptSpeakerRename(""); setFillerCutPlan(undefined); setMediaTimelineMessage("Speaker renamed throughout transcript."); } catch (cause) { setMediaTimelineMessage(cause instanceof Error ? cause.message : "Could not rename speaker."); } }}>Rename throughout transcript</button>
+                    <label>Merge speaker into<select value={transcriptSpeakerTarget()} onChange={(event) => setTranscriptSpeakerTarget(event.currentTarget.value)}><option value="">Choose destination</option><For each={transcriptSpeakers().filter((speaker) => speaker.id !== transcriptSpeakerSource())}>{(speaker) => <option value={speaker.id}>{speaker.id}</option>}</For></select></label>
+                    <button type="button" disabled={!transcriptSpeakerSource().trim() || !transcriptSpeakerTarget().trim()} onClick={() => { try { const updated = mergeTranscriptSpeakers(transcriptEditorWords(), transcriptSpeakerSource(), transcriptSpeakerTarget()); setFillerTranscriptJson(formatTranscriptAsJson(updated)); setTranscriptSpeakerSource(""); setTranscriptSpeakerTarget(""); setTranscriptSpeakerRename(""); setFillerCutPlan(undefined); setMediaTimelineMessage("Speaker identities merged throughout transcript."); } catch (cause) { setMediaTimelineMessage(cause instanceof Error ? cause.message : "Could not merge speakers."); } }}>Merge speaker</button>
+                  </div>
+                </Show>
                 <ol><For each={transcriptEditorWords().slice(0, 200)}>{(word, index) => <li>
                   <button type="button" onClick={() => { const selected = transcriptEditorWords()[index()]; if (selected) { setTranscriptSelectedIndex(index()); setTranscriptEditText(selected.text); setTranscriptEditSpeaker(selected.speaker ?? ""); setTranscriptEditStart(String(selected.startSeconds)); setTranscriptEditEnd(String(selected.endSeconds)); setMediaPlayhead(selected.startSeconds); } }}>{word.speaker ? "[" + word.speaker + "] " : ""}{word.text} · {word.startSeconds.toFixed(2)}–{word.endSeconds.toFixed(2)}s</button>
                   <button type="button" aria-label={"Remove transcript word " + word.text} onClick={() => { try { const updated = editTranscriptWords(transcriptEditorWords(), [{ index: index(), remove: true }]); setFillerTranscriptJson(formatTranscriptAsJson(updated)); setTranscriptSelectedIndex(-1); setFillerCutPlan(undefined); setMediaTimelineMessage("Transcript word removed. Regenerate captions or cut suggestions."); } catch (cause) { setMediaTimelineMessage(cause instanceof Error ? cause.message : "Could not remove transcript word."); } }}>Remove</button>
