@@ -417,6 +417,15 @@ export const AgentRouterRpc = {
       input: { type: "object", additionalProperties: false, properties: {} },
       output: { type: "object", additionalProperties: false, properties: { projects: { type: "array", items: { type: "object", additionalProperties: true } }, recovery: { type: ["object", "null"], additionalProperties: true } }, required: ["projects", "recovery"] },
     },
+    duplicateMediaTimelineProject: {
+      input: { type: "object", additionalProperties: false, properties: {
+        id: { type: "string", minLength: 1, maxLength: 64 },
+        name: { type: "string", minLength: 1, maxLength: 80 },
+      }, required: ["id"] },
+      output: { type: "object", additionalProperties: false, properties: {
+        duplicated: { type: "boolean" }, project: { type: "object", additionalProperties: true },
+      }, required: ["duplicated", "project"] },
+    },
     saveMediaTimelineProject: {
       input: { type: "object", additionalProperties: false, properties: {
         id: { type: "string", minLength: 1, maxLength: 64 },
