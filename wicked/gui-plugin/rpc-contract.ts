@@ -675,6 +675,14 @@ export const AgentRouterRpc = {
         firstSeen: { type: "string" }, lastSeen: { type: "string" }, permalink: { type: "string" }, tags: { type: "array", items: { type: "string" } }, message: { type: "string" },
       }, required: ["provider", "query", "found", "tags"] },
     },
+    getGhidraMcp: {
+      input: { type: "object", additionalProperties: false, properties: {} },
+      output: { type: "object", additionalProperties: false, properties: { enabled: { type: "boolean" }, port: { type: "integer" } }, required: ["enabled", "port"] },
+    },
+    setGhidraMcp: {
+      input: { type: "object", additionalProperties: false, properties: { enabled: { type: "boolean" }, port: { type: "integer", minimum: 1024, maximum: 65535 } }, required: ["enabled", "port"] },
+      output: { type: "object", additionalProperties: false, properties: { enabled: { type: "boolean" }, port: { type: "integer" }, message: { type: "string" } }, required: ["enabled", "port", "message"] },
+    },
     getIdaProMcp: {
       input: { type: "object", additionalProperties: false, properties: {} },
       output: IdaProMcpResult,
