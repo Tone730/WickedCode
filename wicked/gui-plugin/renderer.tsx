@@ -130,6 +130,8 @@ export function ModelHubPage(props: {
     setGhidraMcp(input: { enabled: boolean; port: number }): Promise<UnrealMcpResult>;
     setVirusTotalApiKey(input: { apiKey: string }): Promise<{ configured: boolean }>;
     getVirusTotalApiKeyStatus(input: Record<string, never>): Promise<{ configured: boolean }>;
+    setMalwareBazaarApiKey(input: { apiKey: string }): Promise<{ configured: boolean }>;
+    getMalwareBazaarApiKeyStatus(input: Record<string, never>): Promise<{ configured: boolean }>;
     lookupThreatIntel(input: { provider: "virustotal" | "malwarebazaar"; hash: string }): Promise<{ provider: string; query: string; found: boolean; verdict?: string; detections?: number; totalEngines?: number; fileName?: string; fileType?: string; firstSeen?: string; lastSeen?: string; permalink?: string; tags: string[]; message?: string }>;
     lookupNvdCve(input: { cveId: string }): Promise<{ cveId: string; found: boolean; description?: string; severity?: string; score?: number; vector?: string; published?: string; lastModified?: string; weaknesses: string[]; references: string[] }>;
     createBinaryAuditPlan(input: { fileName: string; format?: string; architecture?: string; target?: "application" | "firmware" | "library" | "unknown"; entryPoint?: string; imports?: string[] }): Promise<{ fileName: string; target: string; summary: string; tasks: { id: string; title: string; purpose: string; evidence: string[]; recommendedTools: string[] }[]; reportSections: string[]; authorizationNote: string }>;
@@ -194,6 +196,8 @@ export function ModelHubPage(props: {
   const [idaMcpEndpointPath, setIdaMcpEndpointPath] = createSignal<"/mcp" | "/sse">("/mcp");
   const [virusTotalApiKey, setVirusTotalApiKey] = createSignal("");
   const [virusTotalConfigured, setVirusTotalConfigured] = createSignal(false);
+  const [malwareBazaarApiKey, setMalwareBazaarApiKey] = createSignal("");
+  const [malwareBazaarConfigured, setMalwareBazaarConfigured] = createSignal(false);
   const [threatIntelHash, setThreatIntelHash] = createSignal("");
   const [threatIntelProvider, setThreatIntelProvider] = createSignal<"virustotal" | "malwarebazaar">("virustotal");
   const [threatIntelBusy, setThreatIntelBusy] = createSignal(false);
@@ -1231,6 +1235,17 @@ export function ModelHubPage(props: {
     }
   };
 
+  const saveMalwareBazaarApiKey = async () => {
+    try {
+      const result = await getRouter().setMalwareBazaarApiKey({ apiKey: malwareBazaarApiKey() });
+      setMalwareBazaarConfigured(result.configured);
+      setMalwareBazaarApiKey("");
+      setMcpMessage(result.configured ? "MalwareBazaar Auth-Key saved locally." : "MalwareBazaar Auth-Key cleared.");
+    } catch (cause) {
+      setMcpMessage(cause instanceof Error ? cause.message : "Could not save MalwareBazaar Auth-Key.");
+    }
+  };
+
   const runThreatIntelLookup = async () => {
     if (threatIntelBusy()) return;
     setThreatIntelBusy(true);
@@ -1247,13 +1262,14 @@ export function ModelHubPage(props: {
 
   const syncEditorMcp = async () => {
     try {
-      const [roblox, unreal, elevenLabs, ida, ghidra, vtStatus] = await Promise.all([
+      const [roblox, unreal, elevenLabs, ida, ghidra, vtStatus, mbStatus] = await Promise.all([
         getRouter().getRobloxStudioMcp({}),
         getRouter().getUnrealMcp({}),
         getRouter().getElevenLabsMcp({}),
         getRouter().getIdaProMcp({}),
         getRouter().getGhidraMcp({}),
         getRouter().getVirusTotalApiKeyStatus({}),
+        getRouter().getMalwareBazaarApiKeyStatus({}),
       ]);
       setRobloxMcpEnabled(roblox.enabled);
       setUnrealMcpEnabled(unreal.enabled);
@@ -1265,6 +1281,7 @@ export function ModelHubPage(props: {
       setGhidraMcpEnabled(ghidra.enabled);
       setGhidraMcpPort(String(ghidra.port));
       setVirusTotalConfigured(vtStatus.configured);
+      setMalwareBazaarConfigured(mbStatus.configured);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not read game-editor MCP settings.");
     }
@@ -2346,6 +2363,9 @@ export function ModelHubPage(props: {
           <label><span>VirusTotal API key</span><input type="password" autocomplete="off" placeholder={virusTotalConfigured() ? "Key saved (enter to replace)" : "Paste API key"} value={virusTotalApiKey()} onInput={(event) => setVirusTotalApiKey(event.currentTarget.value)} /></label>
           <ctx.ui.Button variant="neutral" onClick={() => void saveVirusTotalApiKey()}>{virusTotalConfigured() ? "Save / clear key" : "Save key"}</ctx.ui.Button>
           <p class="wicked-hub-runtime-status">{virusTotalConfigured() ? "VirusTotal key configured locally." : "VirusTotal key not configured. MalwareBazaar lookup does not require a key."}</p>
+          <label><span>MalwareBazaar Auth-Key</span><input type="password" autocomplete="off" placeholder={malwareBazaarConfigured() ? "Key saved (enter to replace)" : "Paste Auth-Key"} value={malwareBazaarApiKey()} onInput={(event) => setMalwareBazaarApiKey(event.currentTarget.value)} /></label>
+          <ctx.ui.Button variant="neutral" onClick={() => void saveMalwareBazaarApiKey()}>{malwareBazaarConfigured() ? "Save / clear key" : "Save key"}</ctx.ui.Button>
+          <p class="wicked-hub-runtime-status">{malwareBazaarConfigured() ? "MalwareBazaar Auth-Key configured locally." : "MalwareBazaar Auth-Key not configured."}</p>
           <select aria-label="Threat intelligence provider" value={threatIntelProvider()} onChange={(event) => setThreatIntelProvider(event.currentTarget.value as "virustotal" | "malwarebazaar")}><option value="virustotal">VirusTotal</option><option value="malwarebazaar">MalwareBazaar</option></select>
           <input aria-label="File hash" placeholder="MD5, SHA-1, or SHA-256 hash" value={threatIntelHash()} onInput={(event) => setThreatIntelHash(event.currentTarget.value)} />
           <ctx.ui.Button variant="submit" busy={threatIntelBusy()} disabled={threatIntelBusy() || !threatIntelHash().trim()} onClick={() => void runThreatIntelLookup()}>Look up hash</ctx.ui.Button>
