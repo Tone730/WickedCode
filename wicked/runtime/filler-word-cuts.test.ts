@@ -211,13 +211,13 @@ describe("plain text transcript export", () => {
     { text: "Hello", startSeconds: 0.2, endSeconds: 0.6 },
   ];
   test("joins sorted words into readable text", () => {
-    expect(formatTranscriptAsPlainText(words)).toBe("Hello world!\\n");
+    expect(formatTranscriptAsPlainText(words)).toBe("Hello world!\n");
   });
   test("can include source timestamps on each word", () => {
-    expect(formatTranscriptAsPlainText(words, { includeTimestamps: true })).toBe("[00:00:00.200] Hello\\n[00:00:01.000] world!\\n");
+    expect(formatTranscriptAsPlainText(words, { includeTimestamps: true })).toBe("[00:00:00.200] Hello\n[00:00:01.000] world!\n");
   });
   test("sanitizes embedded line breaks and validates entries", () => {
-    expect(formatTranscriptAsPlainText([{ text: "one\\ntwo", startSeconds: 0, endSeconds: 1 }])).toBe("one two\\n");
+    expect(formatTranscriptAsPlainText([{ text: "one\ntwo", startSeconds: 0, endSeconds: 1 }])).toBe("one two\n");
     expect(() => formatTranscriptAsPlainText([{ text: "bad", startSeconds: 0, endSeconds: 0 }])).toThrow("positive timestamps");
   });
 });
