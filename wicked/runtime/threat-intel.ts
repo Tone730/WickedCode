@@ -71,10 +71,11 @@ export async function lookupThreatIntel(options: ThreatIntelOptions): Promise<Th
   }
 
   if (options.provider === "malwarebazaar") {
+    if (!options.apiKey?.trim() || options.apiKey.length > 512) throw new Error("A MalwareBazaar Auth-Key is required.");
     const form = new URLSearchParams({ query: "get_info", hash });
     const response = await fetcher("https://mb-api.abuse.ch/api/v1/", {
       method: "POST",
-      headers: { accept: "application/json", "content-type": "application/x-www-form-urlencoded" },
+      headers: { accept: "application/json", "content-type": "application/x-www-form-urlencoded", "Auth-Key": options.apiKey.trim() },
       body: form.toString(),
       signal: options.signal,
     });
