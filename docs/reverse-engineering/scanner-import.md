@@ -40,3 +40,8 @@ Three review plans are available to the runtime:
 - **Firmware review** — Binwalk, YARA-X, and capa.
 
 These are planning profiles, not command execution. A future host adapter must resolve executable paths, collect version/status output, run only an explicitly selected profile against a user-selected local file, and return bounded structured output for analyst review. No shell command is assembled from untrusted file names or user text by this configuration layer.
+
+
+## Model Hub scanner manager
+
+Open Model Hub > Binary analysis integrations > Local scanner manager. **Check local scanner tools** checks PATH for `yr`, `capa`, `diec`, and `binwalk`; it does not launch them. A PATH miss is not proof of absence, and a PATH hit does not validate the installed version. Select and load one of the three profiles to see its scanner set and target focus. Loading a profile only updates the audit plan target; it does not run commands or open files.
