@@ -199,7 +199,7 @@ describe("ASS subtitle generation", () => {
       speakerDisplayNames: { speaker_1: "Jordan" },
       speakerColors: { speaker_1: "#12A4EF" },
     });
-    expect(ass).toContain("{\\\\c&H00EFA412&}[Jordan] {\\\\r}Hello");
+    expect(ass).toContain("{\\c&H00EFA412&}[Jordan] {\\r}Hello");
   });
   test("rejects malformed speaker colors and avoids ambiguous display-name coloring", () => {
     expect(() => formatTranscriptAsAss([], { speakerColors: { speaker_1: "red" } }))
@@ -212,7 +212,7 @@ describe("ASS subtitle generation", () => {
       speakerDisplayNames: { speaker_1: "Jordan", speaker_2: "Jordan" },
       speakerColors: { speaker_1: "#12A4EF", speaker_2: "#FF0000" },
     });
-    expect(ass).not.toContain("{\\\\c&H");
+    expect(ass).not.toContain("{\\c&H");
   });
   test("returns a valid script with no dialogue events for an empty transcript", () => {
     const ass = formatTranscriptAsAss([]);
