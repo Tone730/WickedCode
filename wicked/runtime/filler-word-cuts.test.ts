@@ -145,7 +145,7 @@ describe("ASS subtitle generation", () => {
       { text: "world!", startSeconds: 0.9, endSeconds: 1.25 },
     ]);
     expect(ass).toContain("[V4+ Styles]");
-    expect(ass).toContain("Dialogue: 0,0:00:00.25,0:00:01.25,Default");
+    expect(ass).toContain("Dialogue: 0,00:00:00.25,00:00:01.25,Default");
     expect(ass).toContain("Hello world!");
   });
   test("escapes ASS override syntax in transcript text", () => {
