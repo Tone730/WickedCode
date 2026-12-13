@@ -90,6 +90,20 @@ describe("WebVTT caption generation", () => {
       "WEBVTT\n\n00:00:00.200 --> 00:00:01.400\nHello world\n\n00:00:02.000 --> 00:00:02.400\nagain\n",
     );
   });
+  test("uses saved speaker display names while retaining diarization IDs", () => {
+    const words = [
+      { text: "Hello", startSeconds: 0, endSeconds: 0.3, speaker: "speaker_1" },
+      { text: "there", startSeconds: 0.4, endSeconds: 0.8, speaker: "speaker_1" },
+      { text: "Welcome", startSeconds: 1, endSeconds: 1.4, speaker: "speaker_2" },
+    ];
+    const result = formatTranscriptAsWebVtt(words, {
+      includeSpeakerLabels: true,
+      speakerDisplayNames: { speaker_1: "Host", speaker_2: "Guest" },
+    });
+    expect(result).toContain("[Host] Hello there");
+    expect(result).toContain("[Guest] Welcome");
+    expect(words[0].speaker).toBe("speaker_1");
+  });
   test("escapes cue markup and splits cues at the duration limit", () => {
     expect(formatTranscriptAsWebVtt([
       { text: "<tag>", startSeconds: 0, endSeconds: 0.4 },
