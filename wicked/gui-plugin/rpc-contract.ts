@@ -667,6 +667,14 @@ export const AgentRouterRpc = {
       input: { type: "object", additionalProperties: false, properties: {} },
       output: { type: "object", additionalProperties: false, properties: { configured: { type: "boolean" } }, required: ["configured"] },
     },
+    lookupNvdCve: {
+      input: { type: "object", additionalProperties: false, properties: { cveId: { type: "string", minLength: 8, maxLength: 32 } }, required: ["cveId"] },
+      output: { type: "object", additionalProperties: false, properties: {
+        cveId: { type: "string" }, found: { type: "boolean" }, description: { type: "string" }, severity: { type: "string" },
+        score: { type: "number" }, vector: { type: "string" }, published: { type: "string" }, lastModified: { type: "string" },
+        weaknesses: { type: "array", items: { type: "string" } }, references: { type: "array", items: { type: "string" } },
+      }, required: ["cveId", "found", "weaknesses", "references"] },
+    },
     lookupThreatIntel: {
       input: { type: "object", additionalProperties: false, properties: { provider: { type: "string", enum: ["virustotal", "malwarebazaar"] }, hash: { type: "string", minLength: 32, maxLength: 64 } }, required: ["provider", "hash"] },
       output: { type: "object", additionalProperties: false, properties: {
