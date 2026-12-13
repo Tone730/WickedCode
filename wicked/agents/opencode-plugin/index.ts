@@ -365,6 +365,13 @@ export default definePlugin({
         });
         return { saved: true, template };
       },
+      duplicateMediaTimelineTemplate: async (input: unknown) => {
+        const value = input as { id?: unknown; name?: unknown };
+        if (typeof value?.id !== "string") throw new Error("Template ID is required.");
+        if (value.name !== undefined && typeof value.name !== "string") throw new Error("Template name is invalid.");
+        const template = await mediaTimelineTemplateLibrary.duplicate({ id: value.id, ...(value.name !== undefined ? { name: value.name } : {}) });
+        return { duplicated: true, template };
+      },
       removeMediaTimelineTemplate: async (input: unknown) => {
         const value = input as { id?: unknown };
         if (typeof value.id !== "string") throw new Error("Template ID is required.");
