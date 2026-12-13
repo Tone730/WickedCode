@@ -53,3 +53,28 @@ describe("Whisper word timestamp normalization", () => {
     expect(() => parseWhisperWordTimestamps({ words: [{ word: "um", start: "1", end: 2 }] })).toThrow("need text/word");
   });
 });
+
+import { searchTranscriptWords } from "./filler-word-cuts";
+
+describe("timestamped transcript search", () => {
+  const words = [
+    { text: "Hello", startSeconds: 0.2, endSeconds: 0.6 },
+    { text: "there", startSeconds: 0.7, endSeconds: 1.0 },
+    { text: "hello", startSeconds: 2, endSeconds: 2.3 },
+  ];
+  test("matches case-insensitively and preserves original timestamps and indices", () => {
+    expect(searchTranscriptWords(words, "HEL")).toEqual([
+      { ...words[0], index: 0 },
+      { ...words[2], index: 2 },
+    ]);
+  });
+  test("returns no matches for blank queries and respects the result cap", () => {
+    expect(searchTranscriptWords(words, "  ")).toEqual([]);
+    expect(searchTranscriptWords(words, "hello", 1)).toHaveLength(1);
+  });
+  test("rejects invalid limits and malformed matched transcript data", () => {
+    expect(() => searchTranscriptWords(words, "hello", 0)).toThrow("between 1 and 500");
+    expect(() => searchTranscriptWords([{ text: "um", startSeconds: 2, endSeconds: 1 }], "um")).toThrow("valid text");
+  });
+});
+
