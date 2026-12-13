@@ -129,6 +129,9 @@ export function ModelHubPage(props: {
     getIdaProMcp(input: Record<string, never>): Promise<UnrealMcpResult & { endpointPath: "/mcp" | "/sse" }>;
     getGhidraMcp(input: Record<string, never>): Promise<UnrealMcpResult>;
     setGhidraMcp(input: { enabled: boolean; port: number }): Promise<UnrealMcpResult>;
+    setKlipyAppKey(input: { appKey: string }): Promise<{ configured: boolean }>;
+    getKlipyAppKeyStatus(input: Record<string, never>): Promise<{ configured: boolean }>;
+    searchKlipyMedia(input: { query: string; kind?: "gifs" | "stickers" | "memes" | "clips"; page?: number; perPage?: number }): Promise<{ items: { id: string; title: string; slug?: string; previewUrl?: string; mediaUrl?: string; kind: "gifs" | "stickers" | "memes" | "clips" }[] }>;
     setVirusTotalApiKey(input: { apiKey: string }): Promise<{ configured: boolean }>;
     getVirusTotalApiKeyStatus(input: Record<string, never>): Promise<{ configured: boolean }>;
     setMalwareBazaarApiKey(input: { apiKey: string }): Promise<{ configured: boolean }>;
@@ -198,6 +201,12 @@ export function ModelHubPage(props: {
   const [ghidraMcpPort, setGhidraMcpPort] = createSignal("8081");
   const [idaMcpPort, setIdaMcpPort] = createSignal("13337");
   const [idaMcpEndpointPath, setIdaMcpEndpointPath] = createSignal<"/mcp" | "/sse">("/mcp");
+  const [klipyAppKey, setKlipyAppKey] = createSignal("");
+  const [klipyConfigured, setKlipyConfigured] = createSignal(false);
+  const [klipyQuery, setKlipyQuery] = createSignal("");
+  const [klipyKind, setKlipyKind] = createSignal<"gifs" | "stickers" | "memes" | "clips">("gifs");
+  const [klipyBusy, setKlipyBusy] = createSignal(false);
+  const [klipyItems, setKlipyItems] = createSignal<{ id: string; title: string; slug?: string; previewUrl?: string; mediaUrl?: string; kind: "gifs" | "stickers" | "memes" | "clips" }[]>([]);
   const [virusTotalApiKey, setVirusTotalApiKey] = createSignal("");
   const [virusTotalConfigured, setVirusTotalConfigured] = createSignal(false);
   const [malwareBazaarApiKey, setMalwareBazaarApiKey] = createSignal("");
@@ -1278,6 +1287,33 @@ export function ModelHubPage(props: {
     }
   };
 
+  const saveKlipyAppKey = async () => {
+    try {
+      const result = await getRouter().setKlipyAppKey({ appKey: klipyAppKey() });
+      setKlipyConfigured(result.configured);
+      setKlipyAppKey("");
+      setKlipyItems([]);
+      setMcpMessage(result.configured ? "KLIPY app key saved locally." : "KLIPY app key cleared.");
+    } catch (cause) {
+      setMcpMessage(cause instanceof Error ? cause.message : "Could not save KLIPY app key.");
+    }
+  };
+
+  const searchKlipy = async () => {
+    if (klipyBusy() || !klipyQuery().trim()) return;
+    setKlipyBusy(true);
+    setKlipyItems([]);
+    try {
+      const result = await getRouter().searchKlipyMedia({ query: klipyQuery().trim(), kind: klipyKind(), page: 1, perPage: 24 });
+      setKlipyItems(result.items);
+      setMcpMessage(result.items.length ? "KLIPY returned " + result.items.length + " results." : "KLIPY returned no matching media.");
+    } catch (cause) {
+      setMcpMessage(cause instanceof Error ? cause.message : "KLIPY search failed.");
+    } finally {
+      setKlipyBusy(false);
+    }
+  };
+
   const saveVirusTotalApiKey = async () => {
     try {
       const result = await getRouter().setVirusTotalApiKey({ apiKey: virusTotalApiKey() });
@@ -1316,7 +1352,7 @@ export function ModelHubPage(props: {
 
   const syncEditorMcp = async () => {
     try {
-      const [roblox, unreal, elevenLabs, ida, ghidra, vtStatus, mbStatus] = await Promise.all([
+      const [roblox, unreal, elevenLabs, ida, ghidra, vtStatus, mbStatus, klipyStatus] = await Promise.all([
         getRouter().getRobloxStudioMcp({}),
         getRouter().getUnrealMcp({}),
         getRouter().getElevenLabsMcp({}),
@@ -1324,6 +1360,7 @@ export function ModelHubPage(props: {
         getRouter().getGhidraMcp({}),
         getRouter().getVirusTotalApiKeyStatus({}),
         getRouter().getMalwareBazaarApiKeyStatus({}),
+        getRouter().getKlipyAppKeyStatus({}),
       ]);
       setRobloxMcpEnabled(roblox.enabled);
       setUnrealMcpEnabled(unreal.enabled);
@@ -1336,6 +1373,7 @@ export function ModelHubPage(props: {
       setGhidraMcpPort(String(ghidra.port));
       setVirusTotalConfigured(vtStatus.configured);
       setMalwareBazaarConfigured(mbStatus.configured);
+      setKlipyConfigured(klipyStatus.configured);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not read game-editor MCP settings.");
     }
@@ -2472,6 +2510,25 @@ export function ModelHubPage(props: {
           <ctx.ui.Button variant="neutral" busy={mcpBusy() === "unreal"} disabled={!!mcpBusy()} onClick={() => void toggleUnrealMcp()}>{unrealMcpEnabled() ? "Disable" : "Enable"}</ctx.ui.Button>
         </div>
         <Show when={mcpMessage()}><p class="wicked-hub-runtime-status">{mcpMessage()}</p></Show>
+      </ctx.ui.SettingsSection>
+      <ctx.ui.SettingsSection title="KLIPY media library" footer="Search GIFs, stickers, memes, and clips. Your app key stays in local plugin storage and is never returned to the interface. Review KLIPY attribution and branding requirements before shipping media in your app.">
+        <div class="wicked-hub-tool-filters">
+          <label><span>KLIPY app key</span><input type="password" autocomplete="off" placeholder={klipyConfigured() ? "Key saved (enter to replace)" : "Paste KLIPY app key"} value={klipyAppKey()} onInput={(event) => setKlipyAppKey(event.currentTarget.value)} /></label>
+          <ctx.ui.Button variant="neutral" onClick={() => void saveKlipyAppKey()}>{klipyConfigured() ? "Save / clear key" : "Save key"}</ctx.ui.Button>
+          <p class="wicked-hub-runtime-status">{klipyConfigured() ? "KLIPY app key configured locally." : "Add a KLIPY app key from the KLIPY developer portal to enable search."}</p>
+          <select aria-label="KLIPY media type" value={klipyKind()} onChange={(event) => setKlipyKind(event.currentTarget.value as "gifs" | "stickers" | "memes" | "clips")}><option value="gifs">GIFs</option><option value="stickers">Stickers</option><option value="memes">Memes</option><option value="clips">Clips</option></select>
+          <input aria-label="Search KLIPY" placeholder="Search reactions, moods, topics…" value={klipyQuery()} onInput={(event) => setKlipyQuery(event.currentTarget.value)} onKeyDown={(event) => { if (event.key === "Enter") void searchKlipy(); }} />
+          <ctx.ui.Button variant="submit" busy={klipyBusy()} disabled={!klipyConfigured() || klipyBusy() || !klipyQuery().trim()} onClick={() => void searchKlipy()}>Search KLIPY</ctx.ui.Button>
+        </div>
+        <Show when={klipyItems().length > 0}>
+          <div class="wicked-hub-tool-filters">
+            <For each={klipyItems()}>{(item) => <div class="wicked-hub-runtime-status">
+              <Show when={item.previewUrl}><img src={item.previewUrl} alt={item.title} loading="lazy" style={{ "max-width": "180px", "max-height": "130px", "object-fit": "contain" }} /></Show>
+              <strong>{item.title}</strong>
+              <Show when={item.mediaUrl}><p><a href={item.mediaUrl} target="_blank" rel="noreferrer">Open media</a></p></Show>
+            </div>}</For>
+          </div>
+        </Show>
       </ctx.ui.SettingsSection>
       <ctx.ui.SettingsSection title="Threat intelligence APIs" footer="Read-only hash reputation lookups. API keys are stored in Wicked Code's local plugin storage and are never returned to the interface. Do not upload or execute samples through this panel.">
         <div class="wicked-hub-tool-filters">
