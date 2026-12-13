@@ -6,12 +6,12 @@ import { DEVELOPER_TOOL_CATALOG } from "../runtime/tool-catalog";
 import { readProviderModels, type ModelOption } from "./inventory";
 import { AgentRouterRpc } from "./rpc-contract";
 import { createMediaProjectPlan, createMediaTimeline, setMediaTimelineClipAutomation, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, rippleDeleteMediaTimelineClip, slipMediaTimelineClip, snapMediaTimelineClipStart, moveMediaTimelineSelection, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, exportMediaTimelineProject, importMediaTimelineProject, type MediaTimelineTrack, type MediaTrackKind } from "../runtime/media-project";
-import type { SavedMediaTimelineProject } from "../runtime/media-project-library";
 import { createAudioWaveformPlan } from "../runtime/media-pipeline";
 import { OperatorIpc } from "./operator-ipc";
 import { listComfyUiWorkflowEditableInputs, listComfyUiWorkflowModelInputs, updateComfyUiWorkflowInput, updateComfyUiWorkflowModelInput } from "../runtime/comfyui-workflow";
 import { exportComfyUiWorkflowBundle, importComfyUiWorkflowBundle, mergeComfyUiWorkflowPresets } from "../runtime/comfyui-workflow-library";
 
+type SavedMediaTimelineProject = { id: string; name: string; createdAt: number; updatedAt: number; timeline: { durationSeconds: number; tracks: MediaTimelineTrack[] } };
 type PromptCategory = "image" | "video" | "audio" | "voice" | "editing" | "general";
 type SavedPrompt = { id: string; name: string; category: PromptCategory; prompt: string; tags: readonly string[]; favorite: boolean; updatedAt: number };
 type Role = "orchestrator" | "planner" | "coder" | "reviewer" | "debugger" | "researcher" | "tester" | "documentation" | "game-developer" | "roblox-luau" | "fivem" | "game-security";
