@@ -28,9 +28,10 @@ describe("read-only threat intelligence adapters", () => {
 
   test("queries MalwareBazaar without an API key and normalizes a match", async () => {
     const result = await lookupThreatIntel({
-      provider: "malwarebazaar", hash: sha256,
+      provider: "malwarebazaar", hash: sha256, apiKey: "bazaar-key",
       fetcher: async (input, init) => {
         expect(String(input)).toBe("https://mb-api.abuse.ch/api/v1/");
+        expect(new Headers(init?.headers).get("Auth-Key")).toBe("bazaar-key");
         expect(String(init?.body)).toContain("query=get_info");
         return new Response(JSON.stringify({ query_status: "ok", data: [{
           file_name: "sample.bin", file_type: "elf", first_seen: "2025-01-02",
@@ -46,6 +47,7 @@ describe("read-only threat intelligence adapters", () => {
   test("rejects malformed hashes and missing VirusTotal keys", async () => {
     await expect(lookupThreatIntel({ provider: "malwarebazaar", hash: "not-a-hash" })).rejects.toThrow("valid MD5");
     await expect(lookupThreatIntel({ provider: "virustotal", hash: sha256 })).rejects.toThrow("API key");
+    await expect(lookupThreatIntel({ provider: "malwarebazaar", hash: sha256 })).rejects.toThrow("Auth-Key");
   });
 
   test("rejects provider HTTP errors", async () => {
