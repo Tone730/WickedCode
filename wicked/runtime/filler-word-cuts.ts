@@ -211,7 +211,34 @@ export function formatTranscriptAsSrt(words: readonly TranscriptWord[], options:
 
 
 /** Converts word-level timestamps into styled Advanced SubStation Alpha subtitles. */
-export function formatTranscriptAsAss(words: readonly TranscriptWord[], options: TranscriptCaptionOptions = {}): string {
+export type AssSubtitleStyleOptions = {
+  fontName?: string;
+  fontSize?: number;
+  alignment?: number;
+  outline?: number;
+  shadow?: number;
+  marginVertical?: number;
+};
+
+/** Converts word-level timestamps into styled Advanced SubStation Alpha subtitles. */
+export function formatTranscriptAsAss(
+  words: readonly TranscriptWord[],
+  options: TranscriptCaptionOptions & AssSubtitleStyleOptions = {},
+): string {
+  const fontName = options.fontName ?? "Arial";
+  const fontSize = options.fontSize ?? 48;
+  const alignment = options.alignment ?? 2;
+  const outline = options.outline ?? 2;
+  const shadow = options.shadow ?? 1;
+  const marginVertical = options.marginVertical ?? 45;
+  if (typeof fontName !== "string" || !fontName.trim() || fontName.length > 80 || /[,\\r\\n]/.test(fontName)) {
+    throw new Error("ASS font name must be 1–80 characters without commas or line breaks.");
+  }
+  if (!Number.isInteger(fontSize) || fontSize < 12 || fontSize > 120) throw new Error("ASS font size must be an integer between 12 and 120.");
+  if (!Number.isInteger(alignment) || alignment < 1 || alignment > 9) throw new Error("ASS alignment must be an integer between 1 and 9.");
+  if (!Number.isFinite(outline) || outline < 0 || outline > 8) throw new Error("ASS outline must be between 0 and 8.");
+  if (!Number.isFinite(shadow) || shadow < 0 || shadow > 5) throw new Error("ASS shadow must be between 0 and 5.");
+  if (!Number.isInteger(marginVertical) || marginVertical < 0 || marginVertical > 500) throw new Error("ASS vertical margin must be an integer between 0 and 500.");
   const vtt = formatTranscriptAsWebVtt(words, options);
   const separator = vtt.indexOf("\n\n");
   const body = separator >= 0 ? vtt.slice(separator + 2).trim() : "";
@@ -230,7 +257,7 @@ export function formatTranscriptAsAss(words: readonly TranscriptWord[], options:
     "[Script Info]", "Title: Wicked Code Transcript", "ScriptType: v4.00+", "WrapStyle: 2",
     "ScaledBorderAndShadow: yes", "", "[V4+ Styles]",
     "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
-    "Style: Default,Arial,48,&H00FFFFFF,&H0000FFFF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,1,2,60,60,45,1",
+    "Style: Default," + fontName.trim() + "," + fontSize + ",&H00FFFFFF,&H0000FFFF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1," + outline + "," + shadow + "," + alignment + ",60,60," + marginVertical + ",1",
     "", "[Events]", "Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text",
     ...events, "",
   ].join("\n");
