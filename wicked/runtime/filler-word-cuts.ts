@@ -127,3 +127,24 @@ export function parseWhisperWordTimestamps(input: unknown): TranscriptWord[] {
     return { text, startSeconds, endSeconds };
   });
 }
+
+export type TranscriptSearchMatch = TranscriptWord & { index: number };
+
+/** Finds timestamped transcript words without changing their original order. */
+export function searchTranscriptWords(words: readonly TranscriptWord[], query: string, limit = 100): TranscriptSearchMatch[] {
+  if (words.length > 100_000) throw new Error("Transcript contains too many word entries.");
+  if (!Number.isInteger(limit) || limit < 1 || limit > 500) throw new Error("Search result limit must be between 1 and 500.");
+  const needle = query.trim().toLocaleLowerCase("en-US");
+  if (!needle) return [];
+  const matches: TranscriptSearchMatch[] = [];
+  for (let index = 0; index < words.length && matches.length < limit; index++) {
+    const word = words[index];
+    if (typeof word.text !== "string" || !Number.isFinite(word.startSeconds) || !Number.isFinite(word.endSeconds) ||
+      word.startSeconds < 0 || word.endSeconds <= word.startSeconds) {
+      throw new Error("Transcript words must have valid text and positive timestamps.");
+    }
+    if (word.text.toLocaleLowerCase("en-US").includes(needle)) matches.push({ ...word, index });
+  }
+  return matches;
+}
+
