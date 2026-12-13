@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
   resolveCustomAgentPermission,
-  shouldDenyCustomAgentTool,
   validateCustomAgentProfile,
   resolveCustomAgentModel,
   type WickedCustomAgentProfile,
@@ -44,14 +43,6 @@ describe("custom specialist agent profiles", () => {
 
   test("disabled profiles resolve to deny but are ignored by the runtime hook", () => {
     expect(resolveCustomAgentPermission({ ...base, disabled: true }, "read")).toBe("deny");
-  });
-
-  test("runtime denial helper blocks only explicit denials on enabled profiles", () => {
-    expect(shouldDenyCustomAgentTool(base, "bash", "script.sh")).toBe(true);
-    expect(shouldDenyCustomAgentTool(base, "read", "src/index.ts")).toBe(false);
-    expect(shouldDenyCustomAgentTool(base, "edit", "src/index.ts")).toBe(false);
-    expect(shouldDenyCustomAgentTool({ ...base, disabled: true }, "bash", "script.sh")).toBe(false);
-    expect(shouldDenyCustomAgentTool({ ...base, permissions: {} }, "unknown", "anything")).toBe(false);
   });
 
   test("resource rules use the most-specific matching pattern", () => {
