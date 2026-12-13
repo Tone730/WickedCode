@@ -229,6 +229,7 @@ export function createMediaTimeline(durationSeconds: number, tracks: readonly Me
     }
     trackIds.add(track.id);
     if (!["video", "audio", "caption"].includes(track.kind)) throw new Error("Unsupported timeline track kind.");
+    if (track.gain !== undefined && (track.kind !== "audio" || !Number.isFinite(track.gain) || track.gain < 0 || track.gain > 2)) throw new Error("Track gain is only supported on audio tracks and must be between 0 and 2.");
     const clips = track.clips.map((clip) => {
       clipCount += 1;
       if (clipCount > 100) throw new Error("A timeline can contain at most 100 clips.");
