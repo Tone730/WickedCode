@@ -26,7 +26,7 @@ describe("read-only threat intelligence adapters", () => {
     expect(result.fileName).toBe("sample.exe");
   });
 
-  test("queries MalwareBazaar without an API key and normalizes a match", async () => {
+  test("queries MalwareBazaar with Auth-Key and normalizes a match", async () => {
     const result = await lookupThreatIntel({
       provider: "malwarebazaar", hash: sha256, apiKey: "bazaar-key",
       fetcher: async (input, init) => {
