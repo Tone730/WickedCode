@@ -692,3 +692,83 @@ export function getMediaTimelinePreviewAtTime(
   }
   return { timeSeconds, video, audio, local };
 }
+
+
+export type MediaQualityExpectations = {
+  expectedDurationSeconds?: number;
+  durationToleranceSeconds?: number;
+  width?: number;
+  height?: number;
+  frameRate?: number;
+  videoCodec?: string;
+  audioCodec?: string;
+  requireAudio?: boolean;
+  requireSubtitles?: boolean;
+};
+
+export type MediaQualityIssue = {
+  code: string;
+  severity: "error" | "warning";
+  message: string;
+};
+
+export type MediaQualityAssessment = {
+  passed: boolean;
+  issues: MediaQualityIssue[];
+};
+
+/** Compares parsed FFprobe metadata with an optional delivery profile and reports actionable mismatches. */
+export function assessMediaQuality(
+  report: MediaQualityReport,
+  expectations: MediaQualityExpectations = {},
+): MediaQualityAssessment {
+  const issues: MediaQualityIssue[] = [];
+  const add = (code: string, severity: "error" | "warning", message: string) => {
+    issues.push({ code, severity, message });
+  };
+  const positive = (value: number | undefined, label: string) => {
+    if (value !== undefined && (!Number.isFinite(value) || value <= 0)) {
+      throw new Error(label + " expectation must be a positive number.");
+    }
+  };
+  positive(expectations.expectedDurationSeconds, "Expected duration");
+  positive(expectations.durationToleranceSeconds, "Duration tolerance");
+  positive(expectations.width, "Width");
+  positive(expectations.height, "Height");
+  positive(expectations.frameRate, "Frame rate");
+  const video = report.streams.find((stream) => stream.codecType === "video");
+  const audio = report.streams.find((stream) => stream.codecType === "audio");
+  if (!video) add("missing-video", "error", "No video stream was found.");
+  if (expectations.requireAudio && !audio) add("missing-audio", "error", "The delivery profile requires an audio stream.");
+  if (expectations.requireSubtitles && report.subtitleStreams === 0) add("missing-subtitles", "warning", "No subtitle stream was found.");
+  if (expectations.expectedDurationSeconds !== undefined) {
+    if (report.durationSeconds === null) add("unknown-duration", "warning", "The file duration could not be read.");
+    else {
+      const tolerance = expectations.durationToleranceSeconds ?? 0.5;
+      if (Math.abs(report.durationSeconds - expectations.expectedDurationSeconds) > tolerance) {
+        add("duration-mismatch", "error", "Expected " + expectations.expectedDurationSeconds + "s but found " + report.durationSeconds + "s (tolerance " + tolerance + "s).");
+      }
+    }
+  }
+  if (video && expectations.width !== undefined && video.width !== expectations.width) {
+    add("width-mismatch", "error", "Expected video width " + expectations.width + "px but found " + (video.width ?? "unknown") + "px.");
+  }
+  if (video && expectations.height !== undefined && video.height !== expectations.height) {
+    add("height-mismatch", "error", "Expected video height " + expectations.height + "px but found " + (video.height ?? "unknown") + "px.");
+  }
+  if (video && expectations.videoCodec && video.codecName.toLowerCase() !== expectations.videoCodec.toLowerCase()) {
+    add("video-codec-mismatch", "error", "Expected video codec " + expectations.videoCodec + " but found " + video.codecName + ".");
+  }
+  if (audio && expectations.audioCodec && audio.codecName.toLowerCase() !== expectations.audioCodec.toLowerCase()) {
+    add("audio-codec-mismatch", "error", "Expected audio codec " + expectations.audioCodec + " but found " + audio.codecName + ".");
+  }
+  if (video && expectations.frameRate !== undefined) {
+    const [numerator, denominator] = (video.frameRate ?? "").split("/").map(Number);
+    const actual = Number.isFinite(numerator) && Number.isFinite(denominator) && denominator > 0 ? numerator / denominator : Number.NaN;
+    if (!Number.isFinite(actual)) add("unknown-frame-rate", "warning", "The video frame rate could not be read.");
+    else if (Math.abs(actual - expectations.frameRate) > 0.01) {
+      add("frame-rate-mismatch", "error", "Expected " + expectations.frameRate + " fps but found " + actual + " fps.");
+    }
+  }
+  return { passed: !issues.some((issue) => issue.severity === "error"), issues };
+}
