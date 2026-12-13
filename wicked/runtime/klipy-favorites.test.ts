@@ -20,11 +20,13 @@ describe("KLIPY favorites", () => {
     await store.set("wicked-klipy-favorites", [
       { ...gif, savedAt: 1, previewUrl: "javascript:alert(1)" },
       { id: "bad", title: "Bad", kind: "gifs", savedAt: 2, mediaUrl: "http://bad.example/x" },
+      { ...gif, id: "safe", savedAt: 3 },
       null,
     ]);
     const items = await createKlipyFavoritesLibrary(store).list();
     expect(items).toHaveLength(1);
     expect(items[0].previewUrl).toBeUndefined();
+    expect(items[0].id).toBe("safe");
     expect(items[0].mediaUrl).toBe(gif.mediaUrl);
   });
 });
