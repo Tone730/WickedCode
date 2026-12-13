@@ -98,3 +98,7 @@ Case storage is local to the OpenCode plugin storage backend. Export/backup and 
 
 
 Case notes and the generated report are retained when saving and reopening a case. The case panel supports version-1 JSON export and import for moving a single case between local installations. Import validates the schema, identifiers, plan metadata, findings, notes, report size, and collection limits; it assigns a fresh local timestamp and a new ID if the imported ID already exists. Treat exported case files as untrusted data and review findings before relying on them. Import does not execute files, scanner commands, or report content.
+
+## Searching and tracking saved cases
+
+The saved-case list supports text search across case names, target filenames, format/architecture metadata, and finding titles, severities, statuses, and explicit addresses. A separate filter narrows the list by case review state. Each case stores one of three analyst workflow states: **Not reviewed**, **In review**, or **Reviewed**. This is a case-management label only; it does not change individual finding statuses, confirm scanner output, or certify that a binary is safe. Changing the state is persisted when the case is next saved.
