@@ -236,6 +236,20 @@ describe("CSV transcript export", () => {
     expect(formatTranscriptAsCsv([{ text: 'say "hello"\nagain', startSeconds: 0, endSeconds: 1 }]))
       .toBe('start_seconds,end_seconds,text\n0.000,1.000,"say ""hello"" again"\n');
   });
+  test("neutralizes spreadsheet formula prefixes in transcript text", () => {
+    const csv = formatTranscriptAsCsv([
+      { text: "=1+1", startSeconds: 0, endSeconds: 0.5 },
+      { text: "+SUM(A1:A2)", startSeconds: 1, endSeconds: 1.5 },
+      { text: "@command", startSeconds: 2, endSeconds: 2.5 },
+      { text: "-2+3", startSeconds: 3, endSeconds: 3.5 },
+      { text: "ordinary text", startSeconds: 4, endSeconds: 4.5 },
+    ]);
+    expect(csv).toContain('"\'=1+1"');
+    expect(csv).toContain('"\'+SUM(A1:A2)"');
+    expect(csv).toContain('"\'@command"');
+    expect(csv).toContain('"\'-2+3"');
+    expect(csv).toContain('"ordinary text"');
+  });
   test("rejects invalid timestamps and returns a header for empty input", () => {
     expect(formatTranscriptAsCsv([])).toBe("start_seconds,end_seconds,text\n");
     expect(() => formatTranscriptAsCsv([{ text: "bad", startSeconds: 2, endSeconds: 1 }])).toThrow("positive timestamps");
