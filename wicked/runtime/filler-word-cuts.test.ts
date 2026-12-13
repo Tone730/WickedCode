@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createFillerWordCutPlan, formatTranscriptAsJson } from "./filler-word-cuts";
+import { createFillerWordCutPlan, formatTranscriptAsJson, parseTranscriptJson } from "./filler-word-cuts";
 
 describe("transcript filler-word cut suggestions", () => {
   test("finds default filler words and preserves surrounding speech", () => {
@@ -278,5 +278,29 @@ describe("JSON transcript export", () => {
   test("returns an empty versioned transcript and rejects invalid words", () => {
     expect(JSON.parse(formatTranscriptAsJson([]))).toEqual({ version: 1, words: [] });
     expect(() => formatTranscriptAsJson([{ text: "bad", startSeconds: 1, endSeconds: 1 }])).toThrow("positive timestamps");
+  });
+});
+
+
+describe("versioned JSON transcript sidecar parsing", () => {
+  test("round-trips the exported schema into validated word timestamps", () => {
+    const words = [
+      { text: "second", startSeconds: 1.25, endSeconds: 1.6 },
+      { text: "first", startSeconds: 0.1, endSeconds: 0.4 },
+    ];
+    expect(parseTranscriptJson(formatTranscriptAsJson(words))).toEqual([
+      { text: "first", startSeconds: 0.1, endSeconds: 0.4 },
+      { text: "second", startSeconds: 1.25, endSeconds: 1.6 },
+    ]);
+  });
+  test("accepts an already parsed versioned object", () => {
+    expect(parseTranscriptJson({ version: 1, words: [{ text: "hello", startSeconds: 0, endSeconds: 0.5 }] }))
+      .toEqual([{ text: "hello", startSeconds: 0, endSeconds: 0.5 }]);
+  });
+  test("rejects malformed JSON, unknown versions, and invalid word entries", () => {
+    expect(() => parseTranscriptJson("{")).toThrow("valid JSON");
+    expect(() => parseTranscriptJson({ version: 2, words: [] })).toThrow("Unsupported transcript sidecar version");
+    expect(() => parseTranscriptJson({ version: 1, words: [{ text: "bad", startSeconds: 1, endSeconds: 1 }] }))
+      .toThrow("positive timestamps");
   });
 });
