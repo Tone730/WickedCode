@@ -41,6 +41,7 @@ import { AgentLoopGuard } from "../agent-loop-guard";
 import { createCustomAgentRegistry } from "../../runtime/custom-agent-registry";
 import { resolveCustomAgentModel } from "../../runtime/custom-agent";
 import { inspectComfyUiWorkflow, parseComfyUiWorkflow } from "../../runtime/comfyui-workflow";
+import { createMediaTimelineProjectLibrary } from "../../runtime/media-project-library";
 
 
 // Reproduce the upstream tagged tool failure shape without importing an unexported schema subpath.
@@ -61,6 +62,7 @@ const LLAMACPP_PROVIDER_ID = "wicked-llamacpp";
 const OPERATOR_POLICY_MODE_KEY = "operator-policy-mode";
 const OPERATOR_AUTONOMY_KEY = "operator-autonomy-level";
 const CUSTOM_AGENT_STORAGE_KEY = "custom-agent-profiles";
+const MEDIA_PROJECT_LIBRARY_KEY = "wicked-media-timeline-projects";
 type OperatorPolicyMode = "guarded" | "flexible";
 type OperatorAutonomyLevel = "paranoid" | "cautious" | "balanced" | "autonomous";
 type RouterOptions = Pick<OpenCodeAgentRoutingConfig, "agentRoles">;
@@ -113,6 +115,10 @@ export default definePlugin({
       console.warn("[wicked.agent-router] Ignoring invalid saved custom agent profiles:", error);
       customAgentRegistry = createCustomAgentRegistry();
     }
+    const mediaProjectLibrary = createMediaTimelineProjectLibrary({
+      load: () => ctx.storage.get(MEDIA_PROJECT_LIBRARY_KEY),
+      save: async (value) => ctx.storage.set(MEDIA_PROJECT_LIBRARY_KEY, JSON.parse(JSON.stringify(value))),
+    });
     const persistCustomAgents = async () => {
       await ctx.storage.set(CUSTOM_AGENT_STORAGE_KEY, JSON.parse(JSON.stringify(customAgentRegistry.list({ includeDisabled: true }))));
     };
@@ -310,6 +316,26 @@ export default definePlugin({
         const profile = customAgentRegistry.setDisabled(value.name, value.disabled);
         await persistCustomAgents();
         return { saved: true, profile };
+      },
+      listMediaTimelineProjects: async () => ({ projects: await mediaProjectLibrary.list() }),
+      saveMediaTimelineProject: async (input: unknown) => {
+        const value = input as { id?: unknown; name?: unknown; durationSeconds?: unknown; tracks?: unknown };
+        if (value?.id !== undefined && typeof value.id !== "string") throw new Error("Project ID is invalid.");
+        if (typeof value?.name !== "string" || typeof value.durationSeconds !== "number" || !Array.isArray(value.tracks)) {
+          throw new Error("Project name, duration, and tracks are required.");
+        }
+        const project = await mediaProjectLibrary.save({
+          ...(value.id ? { id: value.id } : {}),
+          name: value.name,
+          durationSeconds: value.durationSeconds,
+          tracks: value.tracks as import("../../runtime/media-project").MediaTimelineTrack[],
+        });
+        return { saved: true, project };
+      },
+      removeMediaTimelineProject: async (input: unknown) => {
+        const value = input as { id?: unknown };
+        if (typeof value?.id !== "string") throw new Error("Project ID is required.");
+        return { removed: await mediaProjectLibrary.remove(value.id) };
       },
       detectDeveloperTools: async () => ({ tools: detectDeveloperTools() }),
       getDeveloperToolSetupPlan: async (input: unknown) => {
