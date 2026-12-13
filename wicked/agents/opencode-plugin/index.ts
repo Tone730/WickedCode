@@ -41,6 +41,7 @@ import { AgentLoopGuard } from "../agent-loop-guard";
 import { createCustomAgentRegistry } from "../../runtime/custom-agent-registry";
 import { resolveCustomAgentModel } from "../../runtime/custom-agent";
 import { inspectComfyUiWorkflow, parseComfyUiWorkflow } from "../../runtime/comfyui-workflow";
+import { createBinaryAuditPlan } from "../../runtime/binary-audit";
 import { createMediaTimelineProjectLibrary, createMediaTimelineRecoveryStore, createMediaTimelineRevisionHistory, createMediaTimelineTemplateLibrary, exportMediaTimelineTemplate, importMediaTimelineTemplate } from "../../runtime/media-project-library";
 
 
@@ -805,6 +806,7 @@ export default definePlugin({
           };
         }
       },
+      createBinaryAuditPlan: async (input: unknown) => createBinaryAuditPlan(input as Parameters<typeof createBinaryAuditPlan>[0]),
       getIdaProMcp: async () => {
         const saved = await ctx.storage.get(IDA_MCP_STORAGE_KEY) as { enabled?: boolean; port?: number } | undefined;
         return { enabled: saved?.enabled === true, port: saved?.port ?? 13337 };
