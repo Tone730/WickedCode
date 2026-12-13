@@ -98,3 +98,5 @@ Media Studio includes Clean readable, Short-form bold, Podcast speakers, Minimal
 ### Custom caption presets
 
 Alongside the built-in styles, Media Studio lets you save the current cue and ASS styling settings as a named custom preset. Custom presets are stored in the OpenCode plugin's global settings store, so they persist across sessions on that installation. They can be applied, adjusted, and deleted from the caption editor. The library is capped at 100 custom entries; settings are validated against the editor's supported ranges before saving.
+
+Saved custom presets can also be updated in place after changing their settings. Deleting the currently selected custom preset returns the editor to the built-in Clean readable style.
