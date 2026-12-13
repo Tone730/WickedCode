@@ -109,7 +109,7 @@ export interface NvdCveResult {
 
 /** Read-only NVD CVE record lookup; never submits samples or exploit payloads. */
 export async function lookupNvdCve(cveId: string, options: { fetcher?: typeof fetch; signal?: AbortSignal } = {}): Promise<NvdCveResult> {
-  if (typeof cveId !== "string" || !/^CVE-\\d{4}-\\d{4,}$/i.test(cveId.trim())) {
+    if (typeof cveId !== "string" || !/^CVE-\d{4}-\d{4,}$/i.test(cveId.trim())) {
     throw new Error("Enter a valid CVE identifier, such as CVE-2024-1234.");
   }
   const normalized = cveId.trim().toUpperCase();
