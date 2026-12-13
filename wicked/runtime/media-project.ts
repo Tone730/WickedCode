@@ -557,7 +557,7 @@ export function createMediaQualityCheckPlan(inputPath: string): MediaQualityChec
     executable: "ffprobe",
     args: [
       "-v", "error",
-      "-show_entries", "format=duration,format_name:stream=index,codec_type,codec_name,width,height,r_frame_rate,channels,sample_rate",
+      "-show_entries", "format=duration,format_name:stream=index,codec_type,codec_name,width,height,r_frame_rate,channels,sample_rate,duration",
       "-of", "json",
       input,
     ],
@@ -603,14 +603,11 @@ export function parseMediaQualityReport(output: string): MediaQualityReport {
     ? root.format as Record<string, unknown>
     : {};
   const rawDuration = format.duration;
-  const durationSeconds = rawDuration === undefined ? null : Number(rawDuration);
-  if (durationSeconds !== null && (!Number.isFinite(durationSeconds) || durationSeconds < 0)) {
-    throw new Error("FFprobe format duration must be a non-negative number.");
-  }
   const container = typeof format.format_name === "string" ? format.format_name : null;
   if (root.streams !== undefined && !Array.isArray(root.streams)) {
     throw new Error("FFprobe streams must be an array.");
   }
+  const streamDurations: number[] = [];
   const streams = ((root.streams ?? []) as unknown[]).map((value, position): MediaQualityStream => {
     if (!value || typeof value !== "object" || Array.isArray(value)) {
       throw new Error("FFprobe stream " + position + " must be an object.");
@@ -620,6 +617,11 @@ export function parseMediaQualityReport(output: string): MediaQualityReport {
         typeof stream.codec_type !== "string" || !stream.codec_type ||
         typeof stream.codec_name !== "string" || !stream.codec_name) {
       throw new Error("FFprobe stream " + position + " is missing its index, codec type, or codec name.");
+    }
+    if (stream.duration !== undefined) {
+      const streamDuration = Number(stream.duration);
+      if (!Number.isFinite(streamDuration) || streamDuration < 0) throw new Error("FFprobe stream " + position + " has an invalid duration.");
+      if (streamDuration > 0) streamDurations.push(streamDuration);
     }
     const positiveOptional = (key: string): number | undefined => {
       const candidate = stream[key];
@@ -644,6 +646,12 @@ export function parseMediaQualityReport(output: string): MediaQualityReport {
       ...(stream.sample_rate !== undefined ? { sampleRate: positiveOptional("sample_rate")! } : {}),
     };
   });
+  const durationSeconds = rawDuration === undefined
+    ? (streamDurations.length ? Math.max(...streamDurations) : null)
+    : Number(rawDuration);
+  if (durationSeconds !== null && (!Number.isFinite(durationSeconds) || durationSeconds < 0)) {
+    throw new Error("FFprobe format duration must be a non-negative number.");
+  }
   return {
     durationSeconds,
     container,
