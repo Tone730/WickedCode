@@ -119,7 +119,7 @@ export default definePlugin({
     const mediaRecoveryStore = createMediaTimelineRecoveryStore({
       load: () => ctx.storage.get(MEDIA_RECOVERY_KEY),
       save: async (value) => ctx.storage.set(MEDIA_RECOVERY_KEY, JSON.parse(JSON.stringify(value))),
-      clear: async () => ctx.storage.set(MEDIA_RECOVERY_KEY, undefined),
+      clear: async () => ctx.storage.set(MEDIA_RECOVERY_KEY, null),
     });
     const mediaProjectLibrary = createMediaTimelineProjectLibrary({
       load: () => ctx.storage.get(MEDIA_PROJECT_LIBRARY_KEY),
