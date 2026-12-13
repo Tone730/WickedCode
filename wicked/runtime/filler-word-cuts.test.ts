@@ -107,3 +107,17 @@ describe("WebVTT caption generation", () => {
   });
 });
 
+import { formatTranscriptAsSrt } from "./filler-word-cuts";
+
+describe("SubRip caption generation", () => {
+  test("numbers cues and uses comma millisecond separators", () => {
+    expect(formatTranscriptAsSrt([
+      { text: "Good", startSeconds: 0.25, endSeconds: 0.7 },
+      { text: "morning", startSeconds: 0.8, endSeconds: 1.2 },
+    ])).toBe("1\\n00:00:00,250 --> 00:00:01,200\\nGood morning\\n");
+  });
+  test("returns an empty string for an empty transcript", () => {
+    expect(formatTranscriptAsSrt([])).toBe("");
+  });
+});
+
