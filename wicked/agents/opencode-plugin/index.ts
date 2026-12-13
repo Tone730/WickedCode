@@ -1075,7 +1075,7 @@ export default definePlugin({
               durationSeconds = report.durationSeconds;
               probeMetadata = probeResult.metadata;
             }
-            if (!Number.isFinite(durationSeconds) || durationSeconds <= 0 || durationSeconds > 24 * 60 * 60) {
+            if (typeof durationSeconds !== "number" || !Number.isFinite(durationSeconds) || durationSeconds <= 0 || durationSeconds > 24 * 60 * 60) {
               throw new Error("Media duration must be positive and no longer than 24 hours.");
             }
             const args = createSilenceDetectionArgs(mediaPath, {
