@@ -703,12 +703,15 @@ export function ModelHubPage(props: {
     }
   };
   const [fillerCaptionAss, setFillerCaptionAss] = createSignal("");
+  const [fillerAssFont, setFillerAssFont] = createSignal("Arial");
+  const [fillerAssFontSize, setFillerAssFontSize] = createSignal("48");
+  const [fillerAssAlignment, setFillerAssAlignment] = createSignal("2");
   const generateTranscriptAss = () => {
     try {
       const source = fillerTranscriptJson();
       if (!source.trim() || source.length > 5_000_000) throw new Error("Paste word-level transcript JSON (maximum 5 MB).");
       const words = parseWhisperWordTimestamps(JSON.parse(source));
-      setFillerCaptionAss(formatTranscriptAsAss(words));
+      setFillerCaptionAss(formatTranscriptAsAss(words, { fontName: fillerAssFont(), fontSize: Number(fillerAssFontSize()), alignment: Number(fillerAssAlignment()) }));
       setFillerCaptionError("");
       setMediaTimelineMessage("Generated styled ASS subtitles from " + words.length + " timestamped words.");
     } catch (cause) {
