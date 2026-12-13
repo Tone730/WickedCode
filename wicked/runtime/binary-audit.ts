@@ -55,3 +55,92 @@ export function createBinaryAuditPlan(input: BinaryAuditInput): BinaryAuditPlan 
     authorizationNote: "Use only binaries you own or are explicitly authorized to assess. This plan organizes static review; it does not execute the binary, exploit findings, bypass licensing, or modify the analyzed file.",
   };
 }
+
+
+export type BinaryFindingSeverity = "info" | "low" | "moderate" | "high" | "critical";
+export type BinaryFindingConfidence = "low" | "medium" | "high";
+export type BinaryFindingStatus = "needs-review" | "confirmed" | "false-positive";
+
+export interface BinaryAuditFinding {
+  id: string;
+  title: string;
+  severity: BinaryFindingSeverity;
+  confidence: BinaryFindingConfidence;
+  status: BinaryFindingStatus;
+  address?: string;
+  description: string;
+  evidence: string[];
+  impact?: string;
+  recommendation?: string;
+}
+
+export interface BinaryAuditReportInput {
+  plan: BinaryAuditInput;
+  findings: BinaryAuditFinding[];
+}
+
+function reportText(value: unknown, field: string, max: number, required = false): string {
+  if (value === undefined && !required) return "";
+  if (typeof value !== "string" || (required && !value.trim()) || value.length > max) {
+    throw new Error(field + " must be " + (required ? "non-empty and " : "") + "at most " + max + " characters.");
+  }
+  return value.trim();
+}
+
+export function createBinaryAuditReport(input: BinaryAuditReportInput): string {
+  if (!input || !Array.isArray(input.findings) || input.findings.length > 100) {
+    throw new Error("A report must contain at most 100 findings.");
+  }
+  const plan = createBinaryAuditPlan(input.plan);
+  const ids = new Set<string>();
+  const findings = input.findings.map((finding, index) => {
+    if (!finding || typeof finding !== "object") throw new Error("Finding " + (index + 1) + " is invalid.");
+    const id = reportText(finding.id, "Finding ID", 64, true);
+    if (ids.has(id)) throw new Error("Finding IDs must be unique.");
+    ids.add(id);
+    const title = reportText(finding.title, "Finding title", 180, true);
+    const description = reportText(finding.description, "Finding description", 4000, true);
+    const address = reportText(finding.address, "Finding address", 100);
+    const impact = reportText(finding.impact, "Finding impact", 2000);
+    const recommendation = reportText(finding.recommendation, "Finding recommendation", 2000);
+    if (!["info", "low", "moderate", "high", "critical"].includes(finding.severity)) throw new Error("Finding severity is invalid.");
+    if (!["low", "medium", "high"].includes(finding.confidence)) throw new Error("Finding confidence is invalid.");
+    if (!["needs-review", "confirmed", "false-positive"].includes(finding.status)) throw new Error("Finding status is invalid.");
+    if (!Array.isArray(finding.evidence) || finding.evidence.length < 1 || finding.evidence.length > 20) throw new Error("Each finding needs 1 to 20 evidence references.");
+    const evidence = finding.evidence.map((item) => reportText(item, "Evidence reference", 500, true));
+    return { id, title, description, address, impact, recommendation, severity: finding.severity, confidence: finding.confidence, status: finding.status, evidence };
+  });
+  const count = (status: BinaryFindingStatus) => findings.filter((finding) => finding.status === status).length;
+  const lines = [
+    "# Binary Analysis Report",
+    "",
+    "## Executive summary",
+    "",
+    "- **File:** " + plan.fileName,
+    "- **Target:** " + plan.target,
+    "- **Findings recorded:** " + findings.length,
+    "- **Confirmed:** " + count("confirmed"),
+    "- **Needs review:** " + count("needs-review"),
+    "- **False positives:** " + count("false-positive"),
+    "",
+    "## Scope and authorization",
+    "",
+    plan.authorizationNote,
+    "",
+    "## Findings",
+    "",
+  ];
+  if (!findings.length) lines.push("No findings have been recorded. This is not evidence that the binary is free of vulnerabilities.");
+  for (const finding of findings) {
+    lines.push("### " + finding.id + " — " + finding.title, "");
+    lines.push("- **Severity:** " + finding.severity, "- **Confidence:** " + finding.confidence, "- **Status:** " + finding.status);
+    if (finding.address) lines.push("- **Address:** " + finding.address);
+    lines.push("", finding.description, "", "**Evidence**", "");
+    for (const item of finding.evidence) lines.push("- " + item);
+    if (finding.impact) lines.push("", "**Potential impact**", "", finding.impact);
+    if (finding.recommendation) lines.push("", "**Recommendation**", "", finding.recommendation);
+    lines.push("");
+  }
+  lines.push("## Limitations", "", "This report reflects the supplied static-analysis observations only. Confirmed status is an analyst assertion, not independently verified by this report generator. Record exact addresses, cross-references, tool versions, and reproduction details where applicable.", "");
+  return lines.join("\n");
+}
