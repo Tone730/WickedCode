@@ -172,3 +172,50 @@ describe("media timeline revision history", () => {
     expect(revisions[14]?.savedAt).toBe(4);
   });
 });
+
+
+describe("portable media timeline templates", () => {
+  test("round-trips a clean track layout without exporting media paths", async () => {
+    const library = createMediaTimelineTemplateLibrary({
+      load: async () => [],
+      save: async () => {},
+    });
+    const saved = await library.save({
+      name: "Podcast layout",
+      durationSeconds: 90,
+      tracks: [
+        { id: "video", kind: "video", clips: [{ id: "secret-clip", source: "private/recording.mp4", startSeconds: 0, sourceOffsetSeconds: 0, durationSeconds: 10 }] },
+        { id: "voice", kind: "audio", clips: [] },
+        { id: "music", kind: "audio", clips: [] },
+        { id: "captions", kind: "caption", clips: [] },
+      ],
+      now: 123,
+    });
+    const bundle = exportMediaTimelineTemplate(saved);
+    expect(bundle).not.toContain("private/recording.mp4");
+    expect(bundle).not.toContain("secret-clip");
+    expect(importMediaTimelineTemplate(bundle)).toEqual({
+      name: "Podcast layout",
+      durationSeconds: 90,
+      tracks: [
+        { id: "video", kind: "video" },
+        { id: "voice", kind: "audio" },
+        { id: "music", kind: "audio" },
+        { id: "captions", kind: "caption" },
+      ],
+    });
+  });
+
+  test("rejects malformed, unsupported, oversized, and invalid layouts", () => {
+    expect(() => importMediaTimelineTemplate("{")).toThrow("valid JSON");
+    expect(() => importMediaTimelineTemplate(JSON.stringify({ schemaVersion: 2, kind: "wicked-media-timeline-template" }))).toThrow("Unsupported");
+    expect(() => importMediaTimelineTemplate(" ".repeat(65 * 1024))).toThrow("64 KiB");
+    expect(() => importMediaTimelineTemplate(JSON.stringify({
+      schemaVersion: 1,
+      kind: "wicked-media-timeline-template",
+      name: "Broken",
+      durationSeconds: 20,
+      tracks: [{ id: "same", kind: "video" }, { id: "same", kind: "audio" }],
+    }))).toThrow("unique");
+  });
+});
