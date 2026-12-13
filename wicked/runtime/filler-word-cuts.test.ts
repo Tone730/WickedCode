@@ -344,6 +344,34 @@ describe("speaker-aware caption exports", () => {
   });
 });
 
+describe("transcript speaker management", () => {
+  const words = [
+    { text: "Hello", startSeconds: 0, endSeconds: 0.4, speaker: "Host" },
+    { text: "there", startSeconds: 0.4, endSeconds: 0.8, speaker: "Guest" },
+    { text: "again", startSeconds: 1, endSeconds: 1.3, speaker: "Host" },
+    { text: "!", startSeconds: 1.3, endSeconds: 1.4 },
+  ];
+  test("lists speakers in first-appearance order with counts and time ranges", () => {
+    expect(listTranscriptSpeakers(words)).toEqual([
+      { id: "Host", wordCount: 2, startSeconds: 0, endSeconds: 1.3 },
+      { id: "Guest", wordCount: 1, startSeconds: 0.4, endSeconds: 0.8 },
+    ]);
+  });
+  test("renames a speaker consistently without mutating source words", () => {
+    const renamed = renameTranscriptSpeaker(words, "Host", "Narrator");
+    expect(renamed.map((word) => word.speaker)).toEqual(["Narrator", "Guest", "Narrator", undefined]);
+    expect(words[0].speaker).toBe("Host");
+  });
+  test("merges speakers into one identity", () => {
+    expect(mergeTranscriptSpeakers(words, "Guest", "Host").map((word) => word.speaker))
+      .toEqual(["Host", "Host", "Host", undefined]);
+  });
+  test("rejects unsafe names and invalid merge choices", () => {
+    expect(() => renameTranscriptSpeaker(words, "Host", "bad\\nname")).toThrow("Speaker names");
+    expect(() => mergeTranscriptSpeakers(words, "Host", "Host")).toThrow("different");
+  });
+});
+
 describe("word-level transcript editing", () => {
   const words = [
     { text: "Hello", startSeconds: 0, endSeconds: 0.4 },
