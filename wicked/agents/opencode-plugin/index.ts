@@ -3,7 +3,7 @@ import type { Plugin as OpenCodePlugin } from "@opencode/plugin";
 import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 import { Effect, Schema } from "effect";
-import { join, resolve } from "node:path";
+import { join, resolve, relative, isAbsolute } from "node:path";
 import { realpath } from "node:fs/promises";
 import { AgentRouterRpc } from "../../gui-plugin/rpc-contract";
 import { createAgentAssignmentController } from "./assignment-rpc";
@@ -51,7 +51,6 @@ import { searchKlipyMedia } from "../../runtime/klipy";
 import { createKlipyFavoritesLibrary } from "../../runtime/klipy-favorites";
 import { createSilenceDetectionArgs } from "../../runtime/silence-detection";
 import { createFasterWhisperCommand } from "../../runtime/faster-whisper";
-import { relative, isAbsolute } from "node:path";
 import { createSmartCutSegments, parseSilenceDetectionLog } from "../../runtime/smart-cut";
 
 
