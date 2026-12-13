@@ -1,3 +1,6 @@
+import { accessSync, constants } from "node:fs";
+import { join, win32 } from "node:path";
+
 export type BinaryScannerId = "yara-x" | "capa" | "detect-it-easy" | "binwalk";
 
 export interface BinaryScannerDefinition {
@@ -72,4 +75,43 @@ export function resolveBinaryScanProfile(profileId: BinaryScanProfileId): {
 /** Status is supplied by a future host process adapter; unknown is deliberately not treated as installed. */
 export function createUnknownBinaryScannerStatuses(): BinaryScannerStatus[] {
   return BINARY_SCANNERS.map(({ id }) => ({ scanner: id, availability: "unknown" }));
+}
+
+
+export interface BinaryScannerDetectionOptions {
+  platform?: string;
+  pathValue?: string;
+  pathExt?: string;
+  canAccess?: (path: string, mode: number) => boolean;
+}
+
+/** Detects scanner executables on PATH only; it never launches them or installs software. */
+export function detectBinaryScannerExecutables(options: BinaryScannerDetectionOptions = {}): BinaryScannerStatus[] {
+  const platform = options.platform ?? process.platform;
+  const pathValue = options.pathValue ?? process.env.PATH ?? "";
+  const extensions = platform === "win32"
+    ? (options.pathExt ?? process.env.PATHEXT ?? ".EXE;.CMD;.BAT;.COM").split(";").filter(Boolean)
+    : [""];
+  const canAccess = options.canAccess ?? ((path: string, mode: number) => {
+    try { accessSync(path, mode); return true; } catch { return false; }
+  });
+  const mode = platform === "win32" ? constants.F_OK : constants.X_OK;
+  const joinPath = platform === "win32" ? win32.join : join;
+  const directories = pathValue.split(platform === "win32" ? ";" : ":").filter(Boolean);
+  return BINARY_SCANNERS.map((scanner) => {
+    const candidates = platform === "win32" && !/\\.[a-z0-9]+$/i.test(scanner.executable)
+      ? extensions.map((extension) => scanner.executable + extension)
+      : [scanner.executable];
+    let detected: string | undefined;
+    for (const directory of directories) {
+      for (const candidate of candidates) {
+        const fullPath = joinPath(directory, candidate);
+        if (canAccess(fullPath, mode)) { detected = fullPath; break; }
+      }
+      if (detected) break;
+    }
+    return detected
+      ? { scanner: scanner.id, availability: "available" as const, detail: "Executable found on PATH; version and runtime compatibility have not yet been verified." }
+      : { scanner: scanner.id, availability: "unavailable" as const, detail: "Executable not found on PATH; it may be installed outside PATH." };
+  });
 }
