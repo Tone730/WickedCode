@@ -322,7 +322,8 @@ export function ModelHubPage(props: {
   const [smartCutSegments, setSmartCutSegments] = createSignal<Array<{ startSeconds: number; endSeconds: number; durationSeconds: number }>>([]);
   const [smartCutError, setSmartCutError] = createSignal("");
   const [fillerTranscriptJson, setFillerTranscriptJson] = createSignal("");
-  const [fillerPlainText, setFillerPlainText] = createSignal("");\n  const [fillerCsv, setFillerCsv] = createSignal("");
+  const [fillerPlainText, setFillerPlainText] = createSignal("");
+  const [fillerCsv, setFillerCsv] = createSignal("");
   const [fillerPlainTextTimestamps, setFillerPlainTextTimestamps] = createSignal(false);
   const [fillerCutPlan, setFillerCutPlan] = createSignal<FillerCutPlan>();
   const [fillerCutError, setFillerCutError] = createSignal("");
