@@ -12,6 +12,7 @@ import { listComfyUiWorkflowEditableInputs, listComfyUiWorkflowModelInputs, upda
 import { exportComfyUiWorkflowBundle, importComfyUiWorkflowBundle, mergeComfyUiWorkflowPresets } from "../runtime/comfyui-workflow-library";
 
 type SavedMediaTimelineProject = { id: string; name: string; createdAt: number; updatedAt: number; timeline: { durationSeconds: number; tracks: MediaTimelineTrack[] } };
+type SavedMediaTimelineRevision = { id: string; projectId: string; projectName: string; savedAt: number; timeline: { durationSeconds: number; tracks: MediaTimelineTrack[] } };
 type PromptCategory = "image" | "video" | "audio" | "voice" | "editing" | "general";
 type SavedPrompt = { id: string; name: string; category: PromptCategory; prompt: string; tags: readonly string[]; favorite: boolean; updatedAt: number };
 type Role = "orchestrator" | "planner" | "coder" | "reviewer" | "debugger" | "researcher" | "tester" | "documentation" | "game-developer" | "roblox-luau" | "fivem" | "game-security";
@@ -96,6 +97,8 @@ export function ModelHubPage(props: {
     listMediaTimelineProjects(input: Record<string, never>): Promise<{ projects: SavedMediaTimelineProject[]; recovery?: SavedMediaTimelineProject | null }>;
     saveMediaTimelineProject(input: { id?: string; name: string; durationSeconds: number; tracks: MediaTimelineTrack[] }): Promise<{ saved: boolean; project: SavedMediaTimelineProject }>;
     removeMediaTimelineProject(input: { id: string }): Promise<{ removed: boolean }>;
+    listMediaTimelineProjectRevisions(input: { projectId: string }): Promise<{ revisions: SavedMediaTimelineRevision[] }>;
+    restoreMediaTimelineProjectRevision(input: { projectId: string; revisionId: string }): Promise<{ restored: boolean; project: SavedMediaTimelineProject }>;
     saveCustomAgent(input: { profile: CustomAgentProfile }): Promise<{ saved: boolean; profile: CustomAgentProfile }>;
     removeCustomAgent(input: { name: string }): Promise<{ removed: boolean }>;
     setCustomAgentDisabled(input: { name: string; disabled: boolean }): Promise<{ saved: boolean; profile: CustomAgentProfile }>;
@@ -253,6 +256,8 @@ export function ModelHubPage(props: {
   const [mediaProjectFileBusy, setMediaProjectFileBusy] = createSignal(false);
   const [savedMediaProjects, setSavedMediaProjects] = createSignal<SavedMediaTimelineProject[]>([]);
   const [selectedSavedMediaProject, setSelectedSavedMediaProject] = createSignal("");
+  const [savedMediaRevisions, setSavedMediaRevisions] = createSignal<SavedMediaTimelineRevision[]>([]);
+  const [selectedMediaRevision, setSelectedMediaRevision] = createSignal("");
   const [mediaProjectLibraryBusy, setMediaProjectLibraryBusy] = createSignal(false);
   const [mediaRecoveryProject, setMediaRecoveryProject] = createSignal<SavedMediaTimelineProject>();
   const [mediaRecoveryReady, setMediaRecoveryReady] = createSignal(false);
@@ -312,6 +317,38 @@ export function ModelHubPage(props: {
     setMediaSelectedClipIds([]);
     setMediaPlayhead(0);
     setMediaTimelineMessage("Restored saved project. Verify that referenced media files are available.");
+  };
+  const refreshMediaProjectRevisions = async () => {
+    const projectId = selectedSavedMediaProject();
+    if (!projectId) { setSavedMediaRevisions([]); setSelectedMediaRevision(""); return; }
+    try {
+      const result = await getRouter().listMediaTimelineProjectRevisions({ projectId });
+      setSavedMediaRevisions(result.revisions);
+      setSelectedMediaRevision(result.revisions[0]?.id ?? "");
+    } catch (cause) {
+      setMediaTimelineMessage(cause instanceof Error ? cause.message : "Could not load project history.");
+    }
+  };
+  const restoreMediaProjectRevision = async () => {
+    const projectId = selectedSavedMediaProject();
+    const revisionId = selectedMediaRevision();
+    if (!projectId || !revisionId) return;
+    setMediaProjectLibraryBusy(true);
+    try {
+      const result = await getRouter().restoreMediaTimelineProjectRevision({ projectId, revisionId });
+      setMediaTracks(result.project.timeline.tracks);
+      setMediaDuration(String(result.project.timeline.durationSeconds));
+      setMediaTitle(result.project.name);
+      setMediaSelectedClipIds([]);
+      setMediaPlayhead(0);
+      setSavedMediaProjects((current) => current.map((item) => item.id === result.project.id ? result.project : item));
+      setMediaTimelineMessage("Restored an earlier revision. Your previous current version was also preserved in history.");
+      await refreshMediaProjectRevisions();
+    } catch (cause) {
+      setMediaTimelineMessage(cause instanceof Error ? cause.message : "Could not restore project revision.");
+    } finally {
+      setMediaProjectLibraryBusy(false);
+    }
   };
   const deleteSavedMediaProject = async () => {
     const id = selectedSavedMediaProject();
@@ -1797,12 +1834,18 @@ export function ModelHubPage(props: {
                   <button type="button" onClick={restoreMediaRecovery}>Restore recovery snapshot</button>
                   <button type="button" onClick={() => void dismissMediaRecovery()}>Dismiss recovery</button>
                 </Show>
-                <select aria-label="Saved media projects" value={selectedSavedMediaProject()} onChange={(event) => setSelectedSavedMediaProject(event.currentTarget.value)}>
+                <select aria-label="Saved media projects" value={selectedSavedMediaProject()} onChange={(event) => { setSelectedSavedMediaProject(event.currentTarget.value); setSavedMediaRevisions([]); setSelectedMediaRevision(""); }}>
                   <option value="">Saved projects ({savedMediaProjects().length})</option>
                   <For each={savedMediaProjects()}>{(project) => <option value={project.id}>{project.name} · {new Date(project.updatedAt).toLocaleString()}</option>}</For>
                 </select>
                 <button type="button" onClick={() => void refreshSavedMediaProjects()} disabled={mediaProjectLibraryBusy()}>Refresh</button>
                 <button type="button" onClick={() => void openSavedMediaProject()} disabled={!selectedSavedMediaProject() || mediaProjectLibraryBusy()}>Open saved</button>
+                <button type="button" onClick={() => void refreshMediaProjectRevisions()} disabled={!selectedSavedMediaProject() || mediaProjectLibraryBusy()}>Load history</button>
+                <select aria-label="Project revisions" value={selectedMediaRevision()} onChange={(event) => setSelectedMediaRevision(event.currentTarget.value)} disabled={savedMediaRevisions().length === 0}>
+                  <option value="">Revisions ({savedMediaRevisions().length})</option>
+                  <For each={savedMediaRevisions()}>{(revision) => <option value={revision.id}>{new Date(revision.savedAt).toLocaleString()} · {revision.timeline.tracks.reduce((count, track) => count + track.clips.length, 0)} clips</option>}</For>
+                </select>
+                <button type="button" onClick={() => void restoreMediaProjectRevision()} disabled={!selectedSavedMediaProject() || !selectedMediaRevision() || mediaProjectLibraryBusy()}>Restore revision</button>
                 <button type="button" onClick={() => void deleteSavedMediaProject()} disabled={!selectedSavedMediaProject() || mediaProjectLibraryBusy()}>Delete saved</button>
                 <button type="button" onClick={exportMediaTimelineFile}>Export project JSON</button>
                 <label class="wicked-media-file-import">Import project JSON<input type="file" accept="application/json,.json" disabled={mediaProjectFileBusy()} onChange={(event) => { const file = event.currentTarget.files?.[0]; void importMediaTimelineFile(file); event.currentTarget.value = ""; }} /></label>
