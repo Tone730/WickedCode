@@ -359,7 +359,7 @@ export function formatTranscriptAsAss(
   ].join("\n");
 }
 
-export type TranscriptTextOptions = { includeTimestamps?: boolean };
+export type TranscriptTextOptions = { includeTimestamps?: boolean; includeSpeakerLabels?: boolean };
 
 /** Formats validated word timestamps as a readable plain-text transcript. */
 export function formatTranscriptAsPlainText(words: readonly TranscriptWord[], options: TranscriptTextOptions = {}): string {
@@ -373,8 +373,9 @@ export function formatTranscriptAsPlainText(words: readonly TranscriptWord[], op
     const text = word.text.replace(/[\r\n\t]+/g, " ").trim();
     return { ...word, text };
   }).sort((a, b) => a.startSeconds - b.startSeconds);
-  if (!options.includeTimestamps) return ordered.map((word) => word.text).join(" ").trim() + (ordered.length ? "\n" : "");
-  return ordered.map((word) => "[" + formatVttTime(word.startSeconds) + "] " + word.text).join("\n") + (ordered.length ? "\n" : "");
+  const formatWord = (word: typeof ordered[number]) => (options.includeSpeakerLabels && word.speaker ? "[" + word.speaker + "] " : "") + word.text;
+  if (!options.includeTimestamps) return ordered.map(formatWord).join(" ").trim() + (ordered.length ? "\n" : "");
+  return ordered.map((word) => "[" + formatVttTime(word.startSeconds) + "] " + formatWord(word)).join("\n") + (ordered.length ? "\n" : "");
 }
 
 
@@ -406,7 +407,9 @@ export function formatTranscriptAsCsv(words: readonly TranscriptWord[]): string 
     return { ...word, text: /^[\s\uFEFF\u200B]*[=+@-]/.test(text) ? "'" + text : text };
   }).sort((a, b) => a.startSeconds - b.startSeconds);
   const quote = (value: string) => '"' + value.replace(/"/g, '""') + '"';
-  return ["start_seconds,end_seconds,text", ...ordered.map((word) =>
-    [word.startSeconds.toFixed(3), word.endSeconds.toFixed(3), quote(word.text)].join(","),
+  const hasSpeakers = ordered.some((word) => Boolean(word.speaker));
+  const header = hasSpeakers ? "start_seconds,end_seconds,text,speaker" : "start_seconds,end_seconds,text";
+  return [header, ...ordered.map((word) =>
+    [word.startSeconds.toFixed(3), word.endSeconds.toFixed(3), quote(word.text), ...(hasSpeakers ? [quote(word.speaker ?? "")] : [])].join(","),
   )].join("\n") + "\n";
 }
