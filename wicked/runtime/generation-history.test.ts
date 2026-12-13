@@ -24,6 +24,16 @@ describe("generation history", () => {
     expect(history.remove("job-1")).toBe(false);
   });
 
+  test("keeps original creation time and terminal state when stale queue snapshots arrive", () => {
+    const history = createGenerationHistory([sample]);
+    const stale = history.save({
+      ...sample, state: "running", createdAt: 300, updatedAt: 310, artifacts: [],
+    });
+    expect(stale.state).toBe("completed");
+    expect(stale.createdAt).toBe(100);
+    expect(stale.artifacts).toEqual(sample.artifacts);
+  });
+
   test("rejects invalid timestamps, executable artifact URIs, and oversized limits", () => {
     expect(() => createGenerationHistory([{ ...sample, updatedAt: 99 }])).toThrow("timestamps");
     expect(() => createGenerationHistory([{ ...sample, artifacts: [{ ...sample.artifacts[0], uri: "javascript:alert(1)" }] }])).toThrow("not allowed");
