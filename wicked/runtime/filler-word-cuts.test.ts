@@ -218,8 +218,8 @@ describe("plain text transcript export", () => {
   });
   test("can include speaker labels with or without timestamps", () => {
     const labeled = [{ text: "Hello", startSeconds: 0, endSeconds: 0.5, speaker: "Host" }];
-    expect(formatTranscriptAsPlainText(labeled, { includeSpeakerLabels: true })).toBe("[Host] Hello\\n");
-    expect(formatTranscriptAsPlainText(labeled, { includeTimestamps: true, includeSpeakerLabels: true })).toBe("[00:00:00.000] [Host] Hello\\n");
+    expect(formatTranscriptAsPlainText(labeled, { includeSpeakerLabels: true })).toBe("[Host] Hello\n");
+    expect(formatTranscriptAsPlainText(labeled, { includeTimestamps: true, includeSpeakerLabels: true })).toBe("[00:00:00.000] [Host] Hello\n");
   });
   test("sanitizes embedded line breaks and validates entries", () => {
     expect(formatTranscriptAsPlainText([{ text: "one\ntwo", startSeconds: 0, endSeconds: 1 }])).toBe("one two\n");
@@ -239,7 +239,7 @@ describe("CSV transcript export", () => {
   });
   test("includes a speaker column only when the transcript has speaker labels", () => {
     expect(formatTranscriptAsCsv([{ text: "Hello", startSeconds: 0, endSeconds: 0.5, speaker: "Host" }]))
-      .toBe('start_seconds,end_seconds,text,speaker\\n0.000,0.500,"Hello","Host"\\n');
+      .toBe('start_seconds,end_seconds,text,speaker\n0.000,0.500,"Hello","Host"\n');
     expect(formatTranscriptAsCsv([{ text: "Hello", startSeconds: 0, endSeconds: 0.5, speaker: "Host" }, { text: "there", startSeconds: 0.5, endSeconds: 1 }]))
       .toContain('0.500,1.000,"there",""');
   });
