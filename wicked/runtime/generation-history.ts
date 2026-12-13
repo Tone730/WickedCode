@@ -90,9 +90,19 @@ export function createGenerationHistory(initial: readonly GenerationRecord[] = [
     },
     save(raw: GenerationRecord): GenerationRecord {
       const item = normalizeRecord(raw);
-      if (!records.has(item.id) && records.size >= MAX_RECORDS) throw new Error("Generation history exceeds the 2000 record limit.");
-      records.set(item.id, item);
-      return cloneRecord(item);
+      const previous = records.get(item.id);
+      if (!previous && records.size >= MAX_RECORDS) throw new Error("Generation history exceeds the 2000 record limit.");
+      const terminal = (state: GenerationState) => state === "completed" || state === "failed" || state === "cancelled";
+      const merged = previous ? normalizeRecord({
+        ...item,
+        createdAt: previous.createdAt,
+        // A late queue snapshot must not roll a completed/failed job back to running.
+        state: terminal(previous.state) ? previous.state : item.state,
+        artifacts: item.artifacts.length ? item.artifacts : previous.artifacts,
+        error: item.error ?? previous.error,
+      }) : item;
+      records.set(merged.id, merged);
+      return cloneRecord(merged);
     },
     remove(id: string): boolean { return records.delete(id); },
     clear(): number { const count = records.size; records.clear(); return count; },
