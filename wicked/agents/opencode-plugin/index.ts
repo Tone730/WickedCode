@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 import { Effect, Schema } from "effect";
 import { join, resolve, relative, isAbsolute } from "node:path";
-import { realpath } from "node:fs/promises";
+import { realpath, stat } from "node:fs/promises";
 import { AgentRouterRpc } from "../../gui-plugin/rpc-contract";
 import { createAgentAssignmentController } from "./assignment-rpc";
 import {
@@ -1213,6 +1213,8 @@ export default definePlugin({
               if (!rel || rel === "." || rel.startsWith("..") || isAbsolute(rel)) {
                 throw new Error(label + " must resolve to a file inside the current workspace.");
               }
+              const metadata = await stat(resolved);
+              if (!metadata.isFile()) throw new Error(label + " must be a regular file.");
               return resolved;
             };
             const targetPath = await resolveWorkspaceFile(input.inputPath, "Input file");
