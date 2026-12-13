@@ -38,7 +38,7 @@ import { parseComfyUiModelCatalog } from "../../runtime/comfyui-models";
 import { discoverProjectInstructions } from "../../runtime/project-instructions";
 import { AgentLoopGuard } from "../agent-loop-guard";
 import { createCustomAgentRegistry } from "../../runtime/custom-agent-registry";
-import { resolveCustomAgentModel, shouldDenyCustomAgentTool } from "../../runtime/custom-agent";
+import { resolveCustomAgentModel } from "../../runtime/custom-agent";
 import { inspectComfyUiWorkflow, parseComfyUiWorkflow } from "../../runtime/comfyui-workflow";
 
 
@@ -905,24 +905,8 @@ export default definePlugin({
     // before it runs; the idle hook releases the bounded session state between turns.
     const loopGuards = new Map<string, AgentLoopGuard>();
     const toolLoopRegistration = await ctx.tool.hook("execute.before", (event) => {
-      // Custom profiles may add restrictive denials, but "allow" and "ask" never
-      // replace or weaken OpenCode's own permission and approval machinery.
-      const customProfile = customAgentRegistry.get(event.agent);
-      if (customProfile && !customProfile.disabled) {
-        const input = event.input && typeof event.input === "object"
-          ? event.input as Record<string, unknown>
-          : undefined;
-        const resourceValue = input && ["path", "filePath", "file", "command", "url", "resource", "name"]
-          .map((key) => input[key])
-          .find((value) => typeof value === "string" && value.length > 0);
-        const resource = typeof resourceValue === "string" ? resourceValue.slice(0, 512) : "*";
-        if (shouldDenyCustomAgentTool(customProfile, event.tool, resource)) {
-          throw new WickedLoopToolError({
-            message: "Wicked custom agent profile '" + customProfile.name + "' denies tool '" + event.tool + "'. Change the profile permission to continue; native OpenCode permissions still apply.",
-            metadata: { reason: "custom-agent-permission", agent: customProfile.name, tool: event.tool },
-          });
-        }
-      }
+      // Custom profile permission preferences are metadata only. They never block
+      // tools or replace the host's own permission and approval decisions.
 
       let guard = loopGuards.get(event.sessionID);
       if (!guard) {
