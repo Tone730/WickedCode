@@ -685,6 +685,14 @@ export const AgentRouterRpc = {
       input: { type: "object", additionalProperties: false, properties: { id: { type: "string", minLength: 1, maxLength: 80 } }, required: ["id"] },
       output: { type: "object", additionalProperties: false, properties: { cases: { type: "array", items: { type: "object", additionalProperties: true } } }, required: ["cases"] },
     },
+    exportBinaryAuditCase: {
+      input: { type: "object", additionalProperties: false, properties: { id: { type: "string", minLength: 1, maxLength: 80 } }, required: ["id"] },
+      output: { type: "object", additionalProperties: false, properties: { source: { type: "string", maxLength: 2000000 } }, required: ["source"] },
+    },
+    importBinaryAuditCase: {
+      input: { type: "object", additionalProperties: false, properties: { source: { type: "string", minLength: 2, maxLength: 2000000 } }, required: ["source"] },
+      output: { type: "object", additionalProperties: true, required: ["auditCase"] },
+    },
     createBinaryAuditPlan: {
       input: { type: "object", additionalProperties: false, properties: {
         fileName: { type: "string", minLength: 1, maxLength: 260 }, format: { type: "string", maxLength: 80 }, architecture: { type: "string", maxLength: 80 },
