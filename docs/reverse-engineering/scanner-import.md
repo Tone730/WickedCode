@@ -63,3 +63,14 @@ The agent tool `wicked_binary_scan` runs one selected scanner against a relative
 - **Binwalk** runs the default signature listing only; it does not enable extraction or carving.
 
 Input and rules paths are resolved through real paths and must remain inside the workspace. Output is capped at 500,000 characters and marked when truncated. The tool does not install scanners, fetch rules, modify samples, extract embedded files, or claim that findings are confirmed. Review scanner version, rule provenance, and every finding. Use only samples you own or are authorized to assess. CLI flags can vary by installed version; if a scanner rejects its invocation, check that tool's own help/version output before retrying.
+
+## Normalized results from local scans
+
+When a local scan returns complete output within the output cap, `wicked_binary_scan` also passes that output through the same conservative importer used for pasted results. The tool response includes normalized findings and importer warnings alongside the bounded raw output:
+
+- YARA-X matches retain rule identifiers, namespaces, tags, metadata, string evidence, and available offsets.
+- capa matches retain rule IDs, names, namespaces, scopes, ATT&CK metadata, and selected matched-feature evidence.
+- Detect It Easy records retain file-type and signature details.
+- Binwalk rows retain decimal/hex offsets and wrapped signature descriptions.
+
+Every normalized finding is marked `needs-review` with conservative confidence. Scanner severity metadata is preserved only when it maps to a supported severity; otherwise it defaults to informational. Normalization does not infer that a match is malicious or that a binary is vulnerable. If output is truncated, empty, or incompatible with the installed scanner's output shape, Wicked Code keeps the raw bounded output and reports why it did not create normalized findings. A zero-match result is not proof of safety.
