@@ -706,12 +706,15 @@ export function ModelHubPage(props: {
   const [fillerAssFont, setFillerAssFont] = createSignal("Arial");
   const [fillerAssFontSize, setFillerAssFontSize] = createSignal("48");
   const [fillerAssAlignment, setFillerAssAlignment] = createSignal("2");
+  const [fillerAssOutline, setFillerAssOutline] = createSignal("2");
+  const [fillerAssShadow, setFillerAssShadow] = createSignal("1");
+  const [fillerAssMargin, setFillerAssMargin] = createSignal("45");
   const generateTranscriptAss = () => {
     try {
       const source = fillerTranscriptJson();
       if (!source.trim() || source.length > 5_000_000) throw new Error("Paste word-level transcript JSON (maximum 5 MB).");
       const words = parseWhisperWordTimestamps(JSON.parse(source));
-      setFillerCaptionAss(formatTranscriptAsAss(words, { fontName: fillerAssFont(), fontSize: Number(fillerAssFontSize()), alignment: Number(fillerAssAlignment()) }));
+      setFillerCaptionAss(formatTranscriptAsAss(words, { fontName: fillerAssFont(), fontSize: Number(fillerAssFontSize()), alignment: Number(fillerAssAlignment()), outline: Number(fillerAssOutline()), shadow: Number(fillerAssShadow()), marginVertical: Number(fillerAssMargin()) }));
       setFillerCaptionError("");
       setMediaTimelineMessage("Generated styled ASS subtitles from " + words.length + " timestamped words.");
     } catch (cause) {
@@ -2517,6 +2520,9 @@ export function ModelHubPage(props: {
                 <option value="4">Middle left</option><option value="5">Middle center</option><option value="6">Middle right</option>
                 <option value="7">Top left</option><option value="8">Top center</option><option value="9">Top right</option>
               </select></label>
+              <label>Outline thickness<input type="number" min="0" max="8" step="0.5" value={fillerAssOutline()} onInput={(event) => setFillerAssOutline(event.currentTarget.value)} /></label>
+              <label>Shadow depth<input type="number" min="0" max="5" step="0.5" value={fillerAssShadow()} onInput={(event) => setFillerAssShadow(event.currentTarget.value)} /></label>
+              <label>Vertical margin<input type="number" min="0" max="500" step="1" value={fillerAssMargin()} onInput={(event) => setFillerAssMargin(event.currentTarget.value)} /></label>
             </div>
             <div class="wicked-media-options">
               <button type="button" onClick={generateTranscriptAss} disabled={!fillerTranscriptJson().trim()}>Generate styled ASS subtitles</button>
