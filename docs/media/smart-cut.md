@@ -16,7 +16,7 @@ Reference: https://github.com/noah-thing/openroll
 
 Media Studio includes a Smart Cut panel. Paste the source's FFmpeg `silencedetect` log, set leading/trailing padding and minimum kept-segment length, then analyze to review proposed keep-ranges. The **Add montage track** action creates a separate video track that references the same source with compressed timeline positions and original source offsets. Existing tracks and source files are not rewritten or deleted. Review track alignment and audio synchronization before rendering.
 
-This is a manual-log workflow: Wicked Code does not yet launch FFmpeg's silence detector automatically, identify filler words, or perform speech-to-text alignment. The silence log must correspond to the configured source duration.
+The Media Studio panel retains a manual-log fallback. The agent tool `wicked_smart_cut_detect` can also run FFmpeg locally, parse the detector output, and return suggested keep-segments. It routes execution through Wicked Operator's command policy and OpenCode's native command-approval flow; the source remains unchanged. It requires FFmpeg on PATH, a source file inside the selected workspace, and a caller-supplied media duration. Filler-word detection and speech-to-text alignment are not implemented.
 
 
 The Media Studio panel also exposes the silence-gap merge threshold (default 0.08 seconds), allowing near-adjacent detected pauses to be treated as one silence interval.
@@ -24,4 +24,4 @@ The Media Studio panel also exposes the silence-gap merge threshold (default 0.0
 
 ## Local FFmpeg detector command
 
-The runtime exposes `createSilenceDetectionArgs(inputPath, options)` to build a shell-free FFmpeg argument vector for silence scanning. Defaults are -35 dB and 0.35 seconds. The helper validates the path and thresholds but does not spawn a process. Integrations should pass the returned array directly to a process API with shell execution disabled, collect FFmpeg stderr, and feed the log into Smart Cut. Never concatenate the path into a shell command.
+The runtime exposes `createSilenceDetectionArgs(inputPath, options)` to build a shell-free FFmpeg argument vector for silence scanning. Defaults are -35 dB and 0.35 seconds. The helper validates the path and thresholds but does not spawn a process itself. The `wicked_smart_cut_detect` agent tool executes this argument vector through the existing approved Operator route, collects the FFmpeg output, and returns silence intervals and keep-segments. Other integrations should pass the array directly to a process API with shell execution disabled. Never concatenate untrusted paths into shell commands.
