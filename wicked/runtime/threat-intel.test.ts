@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { lookupThreatIntel } from "./threat-intel";
+import { lookupNvdCve, lookupThreatIntel } from "./threat-intel";
 
 const sha256 = "a".repeat(64);
 
@@ -53,5 +53,36 @@ describe("read-only threat intelligence adapters", () => {
       provider: "virustotal", hash: sha256, apiKey: "key",
       fetcher: async () => new Response("{}", { status: 429 }),
     })).rejects.toThrow("HTTP 429");
+  });
+});
+
+describe("NVD CVE API lookup", () => {
+  test("normalizes CVSS, description, weaknesses, and HTTPS references", async () => {
+    const result = await lookupNvdCve("cve-2024-1234", {
+      fetcher: async (input) => {
+        expect(String(input)).toContain("cveId=CVE-2024-1234");
+        return new Response(JSON.stringify({ vulnerabilities: [{ cve: {
+          published: "2024-01-01T00:00:00.000",
+          lastModified: "2024-01-02T00:00:00.000",
+          descriptions: [{ lang: "en", value: "Example vulnerability." }],
+          metrics: { cvssMetricV31: [{ cvssData: { baseSeverity: "HIGH", baseScore: 8.1, vectorString: "CVSS:3.1/AV:N" } }] },
+          weaknesses: [{ description: [{ value: "CWE-79" }] }],
+          references: [{ url: "https://example.com/advisory" }, { url: "http://unsafe.example" }],
+        } }] }), { status: 200 });
+      },
+    });
+    expect(result.cveId).toBe("CVE-2024-1234");
+    expect(result.severity).toBe("HIGH");
+    expect(result.score).toBe(8.1);
+    expect(result.weaknesses).toEqual(["CWE-79"]);
+    expect(result.references).toEqual(["https://example.com/advisory"]);
+  });
+
+  test("returns not-found and rejects invalid identifiers", async () => {
+    const result = await lookupNvdCve("CVE-2024-9999", {
+      fetcher: async () => new Response(JSON.stringify({ vulnerabilities: [] }), { status: 200 }),
+    });
+    expect(result.found).toBe(false);
+    await expect(lookupNvdCve("not-a-cve")).rejects.toThrow("valid CVE");
   });
 });
