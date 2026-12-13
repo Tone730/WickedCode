@@ -50,6 +50,8 @@ import { createMediaTimelineProjectLibrary, createMediaTimelineRecoveryStore, cr
 import { searchKlipyMedia } from "../../runtime/klipy";
 import { createKlipyFavoritesLibrary } from "../../runtime/klipy-favorites";
 import { createSilenceDetectionArgs } from "../../runtime/silence-detection";
+import { createFasterWhisperCommand } from "../../runtime/faster-whisper";
+import { relative, isAbsolute } from "node:path";
 import { createSmartCutSegments, parseSilenceDetectionLog } from "../../runtime/smart-cut";
 
 
@@ -1114,6 +1116,80 @@ export default definePlugin({
           } catch (error) {
             const message = error instanceof Error ? error.message : "Smart Cut analysis failed.";
             return { content: "Smart Cut analysis failed: " + message };
+          }
+        },
+      });
+      editor.add({
+        name: "wicked_smart_cut_transcribe",
+        description: "Transcribe workspace media locally with Faster-Whisper and return word-level timestamps for Smart Cut. Requires Python and the faster-whisper package; the selected model may download on first use. Uses Wicked Operator policy and OpenCode native command approval. Audio is processed locally; nothing is uploaded by this tool.",
+        input: Schema.Struct({
+          inputPath: Schema.String,
+          model: Schema.optional(Schema.Literals(["tiny", "base", "small", "medium", "large-v3", "distil-large-v3"])),
+          language: Schema.optional(Schema.String),
+          computeType: Schema.optional(Schema.Literals(["int8", "float16", "int8_float16", "float32"])),
+          device: Schema.optional(Schema.Literals(["auto", "cpu", "cuda"])),
+        }),
+        execute: async (input, call) => {
+          try {
+            const root = await realpath(ctx.location.directory);
+            const mediaPath = await realpath(resolve(root, input.inputPath));
+            const relativePath = relative(root, mediaPath);
+            if (!relativePath || relativePath === "." || relativePath.startsWith("..") || isAbsolute(relativePath)) {
+              throw new Error("Input media must be a file inside the current workspace.");
+            }
+            const command = createFasterWhisperCommand(mediaPath, {
+              model: input.model,
+              language: input.language,
+              computeType: input.computeType,
+              device: input.device,
+              platform: process.platform === "win32" ? "win32" : "posix",
+            });
+            const request: CommandRequest = {
+              executable: command.executable,
+              args: command.args,
+              cwd: root,
+              workspaceRoot: root,
+              workspaceScope: "workspace",
+              purpose: "Run local Faster-Whisper transcription with word timestamps for Smart Cut; read media only.",
+              policyMode: (await ctx.storage.get(OPERATOR_POLICY_MODE_KEY)) === "flexible" ? "flexible" : "guarded",
+              autonomy: "paranoid",
+            };
+            const decision = evaluateCommand(request);
+            if (!decision.allowed || decision.approval === "blocked") {
+              throw new Error("Wicked Operator blocked local transcription: " + decision.reason);
+            }
+            const quote = (value: string) => process.platform === "win32"
+              ? "'" + value.replace(/'/g, "''") + "'"
+              : "'" + value.replace(/'/g, "'\\''") + "'";
+            const invocation = [command.executable, ...command.args].map(quote).join(" ");
+            const shellCommand = process.platform === "win32"
+              ? "Set-Location -LiteralPath " + quote(root) + "; & " + invocation
+              : "cd -- " + quote(root) + " && " + invocation;
+            const result = await Effect.runPromise(call.tool.call("bash", { command: shellCommand }), { signal: call.signal });
+            const output = typeof result.content === "string"
+              ? result.content
+              : Array.isArray(result.content)
+                ? result.content.map((item: { type?: string; text?: string }) => item.type === "text" ? item.text ?? "" : "").join("\n")
+                : "";
+            const jsonStart = output.indexOf("{");
+            if (jsonStart < 0) throw new Error("Faster-Whisper returned no JSON. Confirm faster-whisper is installed and the model can load.");
+            const parsed = JSON.parse(output.slice(jsonStart)) as { language?: string; words?: Array<{ word: string; start: number; end: number }> };
+            if (!Array.isArray(parsed.words) || parsed.words.length > 100_000) throw new Error("Faster-Whisper output did not contain a valid word timestamp list.");
+            return {
+              content: JSON.stringify({
+                status: "complete",
+                provider: "faster-whisper",
+                execution: "local",
+                language: parsed.language ?? input.language ?? "auto",
+                wordCount: parsed.words.length,
+                transcript: { words: parsed.words },
+                note: "Pass transcript.words to the Smart Cut filler-word planner and review all proposed cuts before applying.",
+              }, null, 2),
+              ...(result.metadata ? { metadata: result.metadata } : {}),
+            };
+          } catch (error) {
+            const message = error instanceof Error ? error.message : "Local transcription failed.";
+            return { content: "Local Faster-Whisper transcription failed: " + message };
           }
         },
       });
