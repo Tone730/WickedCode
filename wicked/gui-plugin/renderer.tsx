@@ -8,7 +8,7 @@ import { AgentRouterRpc } from "./rpc-contract";
 import { createMediaProjectPlan, createMediaTimeline, moveMediaTimelineTrack, setMediaTimelineClipAutomation, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, rippleDeleteMediaTimelineClip, slipMediaTimelineClip, snapMediaTimelineClipStart, moveMediaTimelineSelection, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, exportMediaTimelineProject, importMediaTimelineProject, type MediaTimelineTrack, type MediaTrackKind } from "../runtime/media-project";
 import { createAudioWaveformPlan } from "../runtime/media-pipeline";
 import { parseSilenceDetectionLog, createSmartCutSegments } from "../runtime/smart-cut";
-import { createFillerWordCutPlan, formatTranscriptAsAss, formatTranscriptAsSrt, formatTranscriptAsWebVtt, parseWhisperWordTimestamps, searchTranscriptWords, formatTranscriptAsPlainText, formatTranscriptAsCsv, type FillerCutPlan } from "../runtime/filler-word-cuts";
+import { createFillerWordCutPlan, formatTranscriptAsAss, formatTranscriptAsSrt, formatTranscriptAsWebVtt, parseWhisperWordTimestamps, searchTranscriptWords, formatTranscriptAsPlainText, formatTranscriptAsCsv, formatTranscriptAsJson, type FillerCutPlan } from "../runtime/filler-word-cuts";
 import { OperatorIpc } from "./operator-ipc";
 import { listComfyUiWorkflowEditableInputs, listComfyUiWorkflowModelInputs, updateComfyUiWorkflowInput, updateComfyUiWorkflowModelInput } from "../runtime/comfyui-workflow";
 import { exportComfyUiWorkflowBundle, importComfyUiWorkflowBundle, mergeComfyUiWorkflowPresets } from "../runtime/comfyui-workflow-library";
@@ -324,6 +324,7 @@ export function ModelHubPage(props: {
   const [fillerTranscriptJson, setFillerTranscriptJson] = createSignal("");
   const [fillerPlainText, setFillerPlainText] = createSignal("");
   const [fillerCsv, setFillerCsv] = createSignal("");
+  const [fillerJsonExport, setFillerJsonExport] = createSignal("");
   const [fillerPlainTextTimestamps, setFillerPlainTextTimestamps] = createSignal(false);
   const [fillerCutPlan, setFillerCutPlan] = createSignal<FillerCutPlan>();
   const [fillerCutError, setFillerCutError] = createSignal("");
@@ -745,6 +746,31 @@ export function ModelHubPage(props: {
     anchor.click();
     URL.revokeObjectURL(url);
     setMediaTimelineMessage("CSV transcript downloaded.");
+  };
+
+  const generateJsonTranscript = () => {
+    try {
+      const source = fillerTranscriptJson();
+      if (!source.trim() || source.length > 5_000_000) throw new Error("Paste word-level transcript JSON (maximum 5 MB).");
+      const words = parseWhisperWordTimestamps(JSON.parse(source));
+      setFillerJsonExport(formatTranscriptAsJson(words));
+      setFillerCaptionError("");
+      setMediaTimelineMessage("Generated versioned JSON transcript from " + words.length + " timestamped words.");
+    } catch (cause) {
+      setFillerJsonExport("");
+      setFillerCaptionError(cause instanceof Error ? cause.message : "Could not generate JSON transcript.");
+    }
+  };
+  const downloadJsonTranscript = () => {
+    const json = fillerJsonExport();
+    if (!json) return;
+    const url = URL.createObjectURL(new Blob([json], { type: "application/json;charset=utf-8" }));
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "wicked-transcript.json";
+    anchor.click();
+    URL.revokeObjectURL(url);
+    setMediaTimelineMessage("JSON transcript downloaded.");
   };
 
   const generateTranscriptCaptions = () => {
@@ -2573,6 +2599,11 @@ export function ModelHubPage(props: {
               <button type="button" onClick={downloadCsvTranscript} disabled={!fillerCsv()}>Download .csv</button>
             </div>
             <label>CSV transcript preview<textarea rows={5} value={fillerCsv()} readOnly /></label>
+            <div class="wicked-media-options">
+              <button type="button" onClick={generateJsonTranscript} disabled={!fillerTranscriptJson().trim()}>Generate structured JSON</button>
+              <button type="button" onClick={downloadJsonTranscript} disabled={!fillerJsonExport()}>Download .json</button>
+            </div>
+            <label>JSON transcript preview<textarea rows={5} value={fillerJsonExport()} readOnly /></label>
             <div class="wicked-media-form-grid">
               <label>Maximum words per caption<input type="number" min="1" max="30" step="1" value={fillerCaptionMaxWords()} onInput={(event) => setFillerCaptionMaxWords(event.currentTarget.value)} /></label>
               <label>Maximum caption duration (seconds)<input type="number" min="0.5" max="15" step="0.5" value={fillerCaptionMaxSeconds()} onInput={(event) => setFillerCaptionMaxSeconds(event.currentTarget.value)} /></label>
