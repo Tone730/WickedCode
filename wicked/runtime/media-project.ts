@@ -822,3 +822,59 @@ export function parseAndAssessMediaPresetQuality(
   const assessment = assessMediaPresetQuality(report, preset, expectedDurationSeconds);
   return { report, assessment };
 }
+
+
+export type MediaTimelineProjectBundle = {
+  schemaVersion: 1;
+  kind: "wicked-media-timeline";
+  timeline: MediaTimeline;
+};
+
+const MEDIA_TIMELINE_BUNDLE_MAX_CHARS = 1_000_000;
+
+/** Creates a portable, versioned JSON bundle without embedding source media. */
+export function exportMediaTimelineProject(
+  durationSeconds: number,
+  tracks: readonly MediaTimelineTrack[],
+): string {
+  const timeline = createMediaTimeline(durationSeconds, tracks);
+  const bundle: MediaTimelineProjectBundle = {
+    schemaVersion: 1,
+    kind: "wicked-media-timeline",
+    timeline,
+  };
+  const serialized = JSON.stringify(bundle, null, 2);
+  if (serialized.length > MEDIA_TIMELINE_BUNDLE_MAX_CHARS) {
+    throw new Error("Timeline project export exceeds the 1 MB size limit.");
+  }
+  return serialized;
+}
+
+/** Imports and validates a portable timeline bundle; it never reads or writes referenced media paths. */
+export function importMediaTimelineProject(serialized: string): MediaTimeline {
+  if (typeof serialized !== "string" || serialized.length === 0 || serialized.length > MEDIA_TIMELINE_BUNDLE_MAX_CHARS) {
+    throw new Error("Timeline project import must be non-empty and no larger than 1 MB.");
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(serialized);
+  } catch {
+    throw new Error("Timeline project must contain valid JSON.");
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error("Timeline project bundle must be an object.");
+  }
+  const bundle = parsed as Record<string, unknown>;
+  if (bundle.schemaVersion !== 1 || bundle.kind !== "wicked-media-timeline") {
+    throw new Error("Unsupported timeline project format or schema version.");
+  }
+  const timeline = bundle.timeline;
+  if (!timeline || typeof timeline !== "object" || Array.isArray(timeline)) {
+    throw new Error("Timeline project is missing its timeline data.");
+  }
+  const value = timeline as Record<string, unknown>;
+  if (typeof value.durationSeconds !== "number" || !Array.isArray(value.tracks)) {
+    throw new Error("Timeline project has invalid duration or track data.");
+  }
+  return createMediaTimeline(value.durationSeconds, value.tracks as MediaTimelineTrack[]);
+}
