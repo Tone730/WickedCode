@@ -96,6 +96,7 @@ export function ModelHubPage(props: {
     listCustomAgents(input: { mode?: "primary" | "subagent" | "all"; includeDisabled?: boolean }): Promise<{ agents: CustomAgentProfile[] }>;
     listMediaTimelineProjects(input: Record<string, never>): Promise<{ projects: SavedMediaTimelineProject[]; recovery?: SavedMediaTimelineProject | null }>;
     saveMediaTimelineProject(input: { id?: string; name: string; durationSeconds: number; tracks: MediaTimelineTrack[] }): Promise<{ saved: boolean; project: SavedMediaTimelineProject }>;
+    duplicateMediaTimelineProject(input: { id: string; name?: string }): Promise<{ duplicated: boolean; project: SavedMediaTimelineProject }>;
     removeMediaTimelineProject(input: { id: string }): Promise<{ removed: boolean }>;
     listMediaTimelineProjectRevisions(input: { projectId: string }): Promise<{ revisions: SavedMediaTimelineRevision[] }>;
     restoreMediaTimelineProjectRevision(input: { projectId: string; revisionId: string }): Promise<{ restored: boolean; project: SavedMediaTimelineProject }>;
@@ -305,6 +306,25 @@ export function ModelHubPage(props: {
       setMediaTimelineMessage("Project saved to Wicked Code. Its previous version is available in project history.");
     } catch (cause) {
       setMediaTimelineMessage(cause instanceof Error ? cause.message : "Could not save project.");
+    } finally {
+      setMediaProjectLibraryBusy(false);
+    }
+  };
+  const duplicateSavedMediaProject = async () => {
+    const id = selectedSavedMediaProject();
+    if (!id) return;
+    setMediaProjectLibraryBusy(true);
+    try {
+      const source = savedMediaProjects().find((item) => item.id === id);
+      const result = await getRouter().duplicateMediaTimelineProject({ id });
+      setSavedMediaProjects((current) => [result.project, ...current.filter((item) => item.id !== result.project.id)]);
+      setSelectedSavedMediaProject(result.project.id);
+      setSavedMediaRevisions([]);
+      setSelectedMediaRevision("");
+      setMediaTimelineMessage("Created independent copy: " + result.project.name + ". The original project was not changed.");
+      if (source) setMediaTitle(source.name + " copy");
+    } catch (cause) {
+      setMediaTimelineMessage(cause instanceof Error ? cause.message : "Could not duplicate project.");
     } finally {
       setMediaProjectLibraryBusy(false);
     }
@@ -1844,6 +1864,7 @@ export function ModelHubPage(props: {
                 </select>
                 <button type="button" onClick={() => void refreshSavedMediaProjects()} disabled={mediaProjectLibraryBusy()}>Refresh</button>
                 <button type="button" onClick={() => void openSavedMediaProject()} disabled={!selectedSavedMediaProject() || mediaProjectLibraryBusy()}>Open saved</button>
+                <button type="button" onClick={() => void duplicateSavedMediaProject()} disabled={!selectedSavedMediaProject() || mediaProjectLibraryBusy()}>Duplicate project</button>
                 <button type="button" onClick={() => void refreshMediaProjectRevisions()} disabled={!selectedSavedMediaProject() || mediaProjectLibraryBusy()}>Load history</button>
                 <select aria-label="Project revisions" value={selectedMediaRevision()} onChange={(event) => setSelectedMediaRevision(event.currentTarget.value)} disabled={savedMediaRevisions().length === 0}>
                   <option value="">Revisions ({savedMediaRevisions().length})</option>
