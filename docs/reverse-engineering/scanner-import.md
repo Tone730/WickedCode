@@ -27,3 +27,16 @@ Wicked Code can turn existing JSON output from YARA-X and capa into structured b
 - capa: https://github.com/mandiant/capa
 
 Use only authorized samples and follow each scanner's license and usage guidance.
+
+
+## Scanner registry and scan profiles
+
+Wicked Code also maintains a local scanner registry for YARA-X (`yr`), capa (`capa`), Detect It Easy (`diec`), and Binwalk (`binwalk`). The registry records executable names, version probes, supported output types, and platform metadata. It does not infer that a tool is installed: scanner availability remains `unknown` until a desktop host process adapter performs a real check.
+
+Three review plans are available to the runtime:
+
+- **Quick triage** — Detect It Easy and YARA-X.
+- **Deep static review** — Detect It Easy, YARA-X, and capa.
+- **Firmware review** — Binwalk, YARA-X, and capa.
+
+These are planning profiles, not command execution. A future host adapter must resolve executable paths, collect version/status output, run only an explicitly selected profile against a user-selected local file, and return bounded structured output for analyst review. No shell command is assembled from untrusted file names or user text by this configuration layer.
