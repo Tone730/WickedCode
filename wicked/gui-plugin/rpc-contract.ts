@@ -675,6 +675,24 @@ export const AgentRouterRpc = {
       }, required: ["fileName"] },
       output: { type: "object", additionalProperties: true, required: ["fileName", "target", "summary", "tasks", "reportSections", "authorizationNote"] },
     },
+    setKlipyAppKey: {
+      input: { type: "object", additionalProperties: false, properties: { appKey: { type: "string", maxLength: 256 } }, required: ["appKey"] },
+      output: { type: "object", additionalProperties: false, properties: { configured: { type: "boolean" } }, required: ["configured"] },
+    },
+    getKlipyAppKeyStatus: {
+      input: { type: "object", additionalProperties: false, properties: {} },
+      output: { type: "object", additionalProperties: false, properties: { configured: { type: "boolean" } }, required: ["configured"] },
+    },
+    searchKlipyMedia: {
+      input: { type: "object", additionalProperties: false, properties: {
+        query: { type: "string", minLength: 1, maxLength: 200 }, kind: { type: "string", enum: ["gifs", "stickers", "memes", "clips"] },
+        page: { type: "integer", minimum: 1, maximum: 10000 }, perPage: { type: "integer", minimum: 1, maximum: 50 },
+        customerId: { type: "string", maxLength: 128 }, locale: { type: "string", maxLength: 12 },
+      }, required: ["query"] },
+      output: { type: "object", additionalProperties: false, properties: { items: { type: "array", maxItems: 50, items: { type: "object", additionalProperties: false, properties: {
+        id: { type: "string" }, title: { type: "string" }, slug: { type: "string" }, previewUrl: { type: "string" }, mediaUrl: { type: "string" }, kind: { type: "string", enum: ["gifs", "stickers", "memes", "clips"] },
+      }, required: ["id", "title", "kind"] } } }, required: ["items"] },
+    },
     setVirusTotalApiKey: {
       input: { type: "object", additionalProperties: false, properties: { apiKey: { type: "string", maxLength: 512 } }, required: ["apiKey"] },
       output: { type: "object", additionalProperties: false, properties: { configured: { type: "boolean" } }, required: ["configured"] },
