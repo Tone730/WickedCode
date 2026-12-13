@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createFillerWordCutPlan, formatTranscriptAsJson, parseTranscriptJson } from "./filler-word-cuts";
+import { createFillerWordCutPlan, editTranscriptWords, formatTranscriptAsJson, parseTranscriptJson } from "./filler-word-cuts";
 
 describe("transcript filler-word cut suggestions", () => {
   test("finds default filler words and preserves surrounding speech", () => {
@@ -302,5 +302,37 @@ describe("versioned JSON transcript sidecar parsing", () => {
     expect(() => parseTranscriptJson({ version: 2, words: [] })).toThrow("Unsupported transcript sidecar version");
     expect(() => parseTranscriptJson({ version: 1, words: [{ text: "bad", startSeconds: 1, endSeconds: 1 }] }))
       .toThrow("positive timestamps");
+  });
+});
+
+
+describe("word-level transcript editing", () => {
+  const words = [
+    { text: "Hello", startSeconds: 0, endSeconds: 0.4 },
+    { text: "um", startSeconds: 0.5, endSeconds: 0.7 },
+    { text: "world", startSeconds: 0.8, endSeconds: 1.2 },
+  ];
+  test("edits text and timing and removes selected words without mutating input", () => {
+    const edited = editTranscriptWords(words, [
+      { index: 0, text: "Hi", endSeconds: 0.35 },
+      { index: 1, remove: true },
+      { index: 2, startSeconds: 0.75 },
+    ]);
+    expect(edited).toEqual([
+      { text: "Hi", startSeconds: 0, endSeconds: 0.35 },
+      { text: "world", startSeconds: 0.75, endSeconds: 1.2 },
+    ]);
+    expect(words[0].text).toBe("Hello");
+    expect(words).toHaveLength(3);
+  });
+  test("rejects duplicate/out-of-range indexes and invalid edits atomically", () => {
+    expect(() => editTranscriptWords(words, [{ index: 1, text: "one" }, { index: 1, text: "two" }]))
+      .toThrow("only be edited once");
+    expect(() => editTranscriptWords(words, [{ index: 3, remove: true }])).toThrow("outside the word list");
+    expect(() => editTranscriptWords(words, [{ index: 0, text: " " }])).toThrow("1–500 characters");
+    expect(() => editTranscriptWords(words, [{ index: 0, startSeconds: 2, endSeconds: 1 }]))
+      .toThrow("positive, valid timestamps");
+    expect(() => editTranscriptWords(words, [{ index: 0, remove: true, text: "oops" }]))
+      .toThrow("cannot also contain field edits");
   });
 });
