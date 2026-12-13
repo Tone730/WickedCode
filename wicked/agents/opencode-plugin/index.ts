@@ -43,6 +43,7 @@ import { resolveCustomAgentModel } from "../../runtime/custom-agent";
 import { inspectComfyUiWorkflow, parseComfyUiWorkflow } from "../../runtime/comfyui-workflow";
 import { createBinaryAuditPlan, createBinaryAuditReport } from "../../runtime/binary-audit";
 import { createIdaMcpEndpoint } from "../../runtime/ida-mcp-config";
+import { lookupThreatIntel } from "../../runtime/threat-intel";
 import { createMediaTimelineProjectLibrary, createMediaTimelineRecoveryStore, createMediaTimelineRevisionHistory, createMediaTimelineTemplateLibrary, exportMediaTimelineTemplate, importMediaTimelineTemplate } from "../../runtime/media-project-library";
 
 
@@ -57,6 +58,7 @@ const GENERATION_HISTORY_STORAGE_KEY = "wicked-generation-history";
 const ROBLOX_MCP_STORAGE_KEY = "roblox-studio-mcp-enabled";
 const UNREAL_MCP_STORAGE_KEY = "unreal-mcp-settings";
 const IDA_MCP_STORAGE_KEY = "ida-pro-mcp-settings";
+const VIRUSTOTAL_API_KEY_STORAGE = "wicked-virustotal-api-key";
 const ELEVENLABS_MCP_STORAGE_KEY = "elevenlabs-mcp-enabled";
 const ELEVENLABS_MCP_SERVER_URL = "https://api.elevenlabs.io/v1/mcp";
 const LLAMACPP_PORT_STORAGE_KEY = "llamacpp-provider-port";
@@ -810,6 +812,19 @@ export default definePlugin({
       },
       createBinaryAuditPlan: async (input: unknown) => createBinaryAuditPlan(input as Parameters<typeof createBinaryAuditPlan>[0]),
       createBinaryAuditReport: async (input: unknown) => createBinaryAuditReport(input as Parameters<typeof createBinaryAuditReport>[0]),
+      setVirusTotalApiKey: async (input: unknown) => {
+        const apiKey = (input as { apiKey: string }).apiKey.trim();
+        if (apiKey.length > 512) throw new Error("VirusTotal API key is too long.");
+        if (apiKey) await ctx.storage.set(VIRUSTOTAL_API_KEY_STORAGE, apiKey);
+        else await ctx.storage.remove(VIRUSTOTAL_API_KEY_STORAGE);
+        return { configured: !!apiKey };
+      },
+      getVirusTotalApiKeyStatus: async () => ({ configured: !!(await ctx.storage.get(VIRUSTOTAL_API_KEY_STORAGE)) }),
+      lookupThreatIntel: async (input: unknown, context: { signal: AbortSignal }) => {
+        const value = input as { provider: "virustotal" | "malwarebazaar"; hash: string };
+        const apiKey = value.provider === "virustotal" ? await ctx.storage.get(VIRUSTOTAL_API_KEY_STORAGE) as string | undefined : undefined;
+        return lookupThreatIntel({ provider: value.provider, hash: value.hash, apiKey, signal: context.signal });
+      },
       getIdaProMcp: async () => {
         const saved = await ctx.storage.get(IDA_MCP_STORAGE_KEY) as { enabled?: boolean; port?: number; endpointPath?: "/mcp" | "/sse" } | undefined;
         return { enabled: saved?.enabled === true, port: saved?.port ?? 13337, endpointPath: saved?.endpointPath === "/sse" ? "/sse" : "/mcp" };
