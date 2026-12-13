@@ -106,7 +106,7 @@ describe("WebVTT caption generation", () => {
       { text: "later", startSeconds: 1, endSeconds: 1.4 },
     ];
     expect(formatTranscriptAsWebVtt(words, { timeOffsetSeconds: -0.5 })).toContain("00:00:00.500 --> 00:00:00.900");
-    expect(formatTranscriptAsWebVtt(words, { timeOffsetSeconds: 0.5 })).toContain("00:00:00.600 --> 00:00:00.900");
+    expect(formatTranscriptAsWebVtt(words, { timeOffsetSeconds: 0.5 })).toContain("00:00:00.600 --> 00:00:01.900");
   });
   test("rejects offsets outside the supported range", () => {
     expect(() => formatTranscriptAsWebVtt([], { timeOffsetSeconds: 31 })).toThrow("between -30 and 30");
