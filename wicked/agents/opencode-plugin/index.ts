@@ -43,6 +43,7 @@ import { resolveCustomAgentModel } from "../../runtime/custom-agent";
 import { inspectComfyUiWorkflow, parseComfyUiWorkflow } from "../../runtime/comfyui-workflow";
 import { createBinaryAuditPlan, createBinaryAuditReport } from "../../runtime/binary-audit";
 import { importBinaryScannerJson } from "../../runtime/binary-scanner-import";
+import { detectBinaryScannerExecutables, resolveBinaryScanProfile, type BinaryScanProfileId } from "../../runtime/binary-scanner-config";
 import { createLoopbackMcpEndpoint } from "../../runtime/ida-mcp-config";
 import { lookupNvdCve, lookupThreatIntel } from "../../runtime/threat-intel";
 import { createMediaTimelineProjectLibrary, createMediaTimelineRecoveryStore, createMediaTimelineRevisionHistory, createMediaTimelineTemplateLibrary, exportMediaTimelineTemplate, importMediaTimelineTemplate } from "../../runtime/media-project-library";
@@ -853,6 +854,8 @@ export default definePlugin({
           };
         }
       },
+      getBinaryScannerStatus: async () => ({ scanners: detectBinaryScannerExecutables() }),
+      resolveBinaryScanProfile: async (input: unknown) => resolveBinaryScanProfile((input as { profile: BinaryScanProfileId }).profile),
       importBinaryScannerJson: async (input: unknown) => importBinaryScannerJson((input as { scanner: "yara-x" | "capa" }).scanner, (input as { source: string }).source),
       createBinaryAuditPlan: async (input: unknown) => createBinaryAuditPlan(input as Parameters<typeof createBinaryAuditPlan>[0]),
       createBinaryAuditReport: async (input: unknown) => createBinaryAuditReport(input as Parameters<typeof createBinaryAuditReport>[0]),
