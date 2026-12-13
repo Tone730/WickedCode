@@ -41,7 +41,7 @@ import { AgentLoopGuard } from "../agent-loop-guard";
 import { createCustomAgentRegistry } from "../../runtime/custom-agent-registry";
 import { resolveCustomAgentModel } from "../../runtime/custom-agent";
 import { inspectComfyUiWorkflow, parseComfyUiWorkflow } from "../../runtime/comfyui-workflow";
-import { createMediaTimelineProjectLibrary, createMediaTimelineRecoveryStore } from "../../runtime/media-project-library";
+import { createMediaTimelineProjectLibrary, createMediaTimelineRecoveryStore, createMediaTimelineRevisionHistory } from "../../runtime/media-project-library";
 
 
 // Reproduce the upstream tagged tool failure shape without importing an unexported schema subpath.
@@ -64,6 +64,7 @@ const OPERATOR_AUTONOMY_KEY = "operator-autonomy-level";
 const CUSTOM_AGENT_STORAGE_KEY = "custom-agent-profiles";
 const MEDIA_PROJECT_LIBRARY_KEY = "wicked-media-timeline-projects";
 const MEDIA_RECOVERY_KEY = "wicked-media-timeline-recovery";
+const MEDIA_PROJECT_REVISIONS_KEY = "wicked-media-timeline-revisions";
 type OperatorPolicyMode = "guarded" | "flexible";
 type OperatorAutonomyLevel = "paranoid" | "cautious" | "balanced" | "autonomous";
 type RouterOptions = Pick<OpenCodeAgentRoutingConfig, "agentRoles">;
@@ -120,6 +121,10 @@ export default definePlugin({
       load: () => ctx.storage.get(MEDIA_RECOVERY_KEY),
       save: async (value) => ctx.storage.set(MEDIA_RECOVERY_KEY, JSON.parse(JSON.stringify(value))),
       clear: async () => ctx.storage.set(MEDIA_RECOVERY_KEY, null),
+    });
+    const mediaProjectRevisionHistory = createMediaTimelineRevisionHistory({
+      load: () => ctx.storage.get(MEDIA_PROJECT_REVISIONS_KEY),
+      save: async (value) => ctx.storage.set(MEDIA_PROJECT_REVISIONS_KEY, JSON.parse(JSON.stringify(value))),
     });
     const mediaProjectLibrary = createMediaTimelineProjectLibrary({
       load: () => ctx.storage.get(MEDIA_PROJECT_LIBRARY_KEY),
@@ -330,15 +335,36 @@ export default definePlugin({
         if (typeof value?.name !== "string" || typeof value.durationSeconds !== "number" || !Array.isArray(value.tracks)) {
           throw new Error("Project name, duration, and tracks are required.");
         }
+        if (value.id && value.id !== "recovery-latest") {
+          const previous = (await mediaProjectLibrary.list()).find((item) => item.id === value.id);
+          if (previous) await mediaProjectRevisionHistory.capture(previous);
+        }
         const project = value.id === "recovery-latest"
           ? await mediaRecoveryStore.save({ name: value.name, durationSeconds: value.durationSeconds, tracks: value.tracks as import("../../runtime/media-project").MediaTimelineTrack[] })
           : await mediaProjectLibrary.save({ ...(value.id ? { id: value.id } : {}), name: value.name, durationSeconds: value.durationSeconds, tracks: value.tracks as import("../../runtime/media-project").MediaTimelineTrack[] });
         return { saved: true, project };
       },
+      listMediaTimelineProjectRevisions: async (input: unknown) => {
+        const value = input as { projectId?: unknown };
+        if (typeof value?.projectId !== "string") throw new Error("Project ID is required.");
+        return { revisions: await mediaProjectRevisionHistory.list(value.projectId) };
+      },
+      restoreMediaTimelineProjectRevision: async (input: unknown) => {
+        const value = input as { projectId?: unknown; revisionId?: unknown };
+        if (typeof value?.projectId !== "string" || typeof value.revisionId !== "string") throw new Error("Project and revision IDs are required.");
+        const revision = (await mediaProjectRevisionHistory.list(value.projectId)).find((item) => item.id === value.revisionId);
+        if (!revision) throw new Error("Project revision was not found.");
+        const current = (await mediaProjectLibrary.list()).find((item) => item.id === value.projectId);
+        if (!current) throw new Error("Saved project was not found.");
+        await mediaProjectRevisionHistory.capture(current);
+        const project = await mediaProjectLibrary.save({ id: current.id, name: revision.projectName, durationSeconds: revision.timeline.durationSeconds, tracks: revision.timeline.tracks });
+        return { restored: true, project };
+      },
       removeMediaTimelineProject: async (input: unknown) => {
         const value = input as { id?: unknown };
         if (typeof value?.id !== "string") throw new Error("Project ID is required.");
         if (value.id === "recovery-latest") { await mediaRecoveryStore.clear(); return { removed: true }; }
+        await mediaProjectRevisionHistory.removeProject(value.id);
         return { removed: await mediaProjectLibrary.remove(value.id) };
       },
       detectDeveloperTools: async () => ({ tools: detectDeveloperTools() }),
