@@ -106,7 +106,8 @@ export function createBinaryAuditCaseLibrary(storage: BinaryAuditCaseStorage) {
       return auditCase;
     },
     async exportCase(id: string): Promise<string> {
-      const auditCase = await this.get(id);
+      if (typeof id !== "string" || !ID_PATTERN.test(id)) throw new Error("Binary audit case ID is invalid.");
+      const auditCase = (await read()).find((item) => item.id === id);
       if (!auditCase) throw new Error("Binary audit case was not found.");
       return JSON.stringify({ schemaVersion: 1, auditCase }, null, 2);
     },
