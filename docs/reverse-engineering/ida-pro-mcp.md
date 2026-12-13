@@ -6,7 +6,7 @@ Wicked Code connects to a separately installed IDA-compatible MCP server. It doe
 
 The `mrexodia/ida-pro-mcp` project is MIT-licensed and documents both a legacy GUI plugin and newer `idalib-mcp` headless sessions. Its current README recommends the official Hex-Rays server for new setups. Prefer the official server when supported by your IDA version and deployment; retain the mrexodia adapter for compatible existing environments.
 
-The Model Hub connector currently registers a user-selected loopback endpoint. The default `http://127.0.0.1:13337/mcp` is a configurable starting point, not an assertion that every server uses that transport or port. The legacy mrexodia README also documents an SSE endpoint, and its headless mode has a separate configurable port. Match Wicked Code's endpoint to the transport/path exposed by the server you actually launch.
+The Model Hub connector registers a loopback endpoint with a configurable port and path. Choose `/mcp` for Streamable HTTP (default) or `/sse` for a legacy SSE listener. The mrexodia README documents a GUI SSE listener (example port 8744) and a separate headless `idalib-mcp` listener (example port 8745). Match the selected path and port to the exact server command and version you launch; do not assume the examples are universal.
 
 ## Suggested analysis workflow
 
