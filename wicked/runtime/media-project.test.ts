@@ -477,3 +477,34 @@ describe("combined FFprobe preset assessment", () => {
     })).toThrow("valid JSON");
   });
 });
+
+
+describe("portable media timeline projects", () => {
+  const tracks = [
+    { id: "video_main", kind: "video" as const, clips: [
+      { id: "intro", source: "media/intro.mp4", startSeconds: 0, sourceOffsetSeconds: 1.5, durationSeconds: 4, opacityKeyframes: [{ timeSeconds: 0, value: 0 }, { timeSeconds: 1, value: 1 }] },
+    ] },
+    { id: "audio_main", kind: "audio" as const, clips: [
+      { id: "music", source: "media/music.wav", startSeconds: 0, sourceOffsetSeconds: 0, durationSeconds: 4, gain: 0.7 },
+    ] },
+  ];
+
+  test("round-trips timeline clips and automation through a versioned bundle", () => {
+    const bundle = exportMediaTimelineProject(20, tracks);
+    expect(JSON.parse(bundle)).toMatchObject({ schemaVersion: 1, kind: "wicked-media-timeline" });
+    expect(importMediaTimelineProject(bundle)).toEqual(createMediaTimeline(20, tracks));
+  });
+
+  test("rejects malformed, unsupported, oversized, and invalid timeline bundles", () => {
+    expect(() => importMediaTimelineProject("{")).toThrow("valid JSON");
+    expect(() => importMediaTimelineProject(JSON.stringify({ schemaVersion: 2, kind: "wicked-media-timeline", timeline: { durationSeconds: 20, tracks } }))).toThrow("Unsupported timeline");
+    expect(() => importMediaTimelineProject("x".repeat(1_000_001))).toThrow("1 MB");
+    expect(() => importMediaTimelineProject(JSON.stringify({ schemaVersion: 1, kind: "wicked-media-timeline", timeline: { durationSeconds: 0, tracks } }))).toThrow("duration");
+  });
+
+  test("exports normalized data and does not embed media file contents", () => {
+    const bundle = exportMediaTimelineProject(20, tracks);
+    expect(bundle).toContain("media/intro.mp4");
+    expect(bundle).not.toContain("base64");
+  });
+});
