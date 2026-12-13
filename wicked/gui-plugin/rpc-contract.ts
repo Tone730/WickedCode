@@ -641,6 +641,15 @@ export const AgentRouterRpc = {
       input: ElevenLabsMcpToggle,
       output: ElevenLabsMcpResult,
     },
+    createBinaryAuditReport: {
+      input: { type: "object", additionalProperties: false, properties: {
+        plan: { type: "object", additionalProperties: false, properties: { fileName: { type: "string", minLength: 1, maxLength: 260 }, format: { type: "string", maxLength: 80 }, architecture: { type: "string", maxLength: 80 }, target: { type: "string", enum: ["application", "firmware", "library", "unknown"] }, entryPoint: { type: "string", maxLength: 80 } }, required: ["fileName"] },
+        findings: { type: "array", maxItems: 100, items: { type: "object", additionalProperties: false, properties: {
+          id: { type: "string", minLength: 1, maxLength: 64 }, title: { type: "string", minLength: 1, maxLength: 180 }, severity: { type: "string", enum: ["info", "low", "moderate", "high", "critical"] }, confidence: { type: "string", enum: ["low", "medium", "high"] }, status: { type: "string", enum: ["needs-review", "confirmed", "false-positive"] }, address: { type: "string", maxLength: 100 }, description: { type: "string", minLength: 1, maxLength: 4000 }, evidence: { type: "array", minItems: 1, maxItems: 20, items: { type: "string", maxLength: 500 } }, impact: { type: "string", maxLength: 2000 }, recommendation: { type: "string", maxLength: 2000 }
+        }, required: ["id", "title", "severity", "confidence", "status", "description", "evidence"] } },
+      }, required: ["plan", "findings"] },
+      output: { type: "string" },
+    },
     createBinaryAuditPlan: {
       input: { type: "object", additionalProperties: false, properties: {
         fileName: { type: "string", minLength: 1, maxLength: 260 }, format: { type: "string", maxLength: 80 }, architecture: { type: "string", maxLength: 80 },
