@@ -51,6 +51,7 @@ import { searchKlipyMedia } from "../../runtime/klipy";
 import { createKlipyFavoritesLibrary } from "../../runtime/klipy-favorites";
 import { createSilenceDetectionArgs } from "../../runtime/silence-detection";
 import { createFasterWhisperCommand } from "../../runtime/faster-whisper";
+import { parseWhisperWordTimestamps } from "../../runtime/filler-word-cuts";
 import { createSmartCutSegments, parseSilenceDetectionLog } from "../../runtime/smart-cut";
 
 
@@ -1170,10 +1171,12 @@ export default definePlugin({
               : Array.isArray(result.content)
                 ? result.content.map((item: { type?: string; text?: string }) => item.type === "text" ? item.text ?? "" : "").join("\n")
                 : "";
-            const jsonStart = output.indexOf("{");
-            if (jsonStart < 0) throw new Error("Faster-Whisper returned no JSON. Confirm faster-whisper is installed and the model can load.");
-            const parsed = JSON.parse(output.slice(jsonStart)) as { language?: string; words?: Array<{ word: string; start: number; end: number }> };
-            if (!Array.isArray(parsed.words) || parsed.words.length > 100_000) throw new Error("Faster-Whisper output did not contain a valid word timestamp list.");
+            const marker = "WICKED_TRANSCRIPT_JSON:";
+            const markerIndex = output.lastIndexOf(marker);
+            if (markerIndex < 0) throw new Error("Faster-Whisper returned no transcript marker. Confirm faster-whisper is installed and the model can load.");
+            const parsed = JSON.parse(output.slice(markerIndex + marker.length).trim()) as { language?: string; words?: unknown };
+            const words = parseWhisperWordTimestamps(parsed);
+            if (words.length === 0) throw new Error("Faster-Whisper returned no word timestamps. Check the media audio and retry.");
             return {
               content: JSON.stringify({
                 status: "complete",
