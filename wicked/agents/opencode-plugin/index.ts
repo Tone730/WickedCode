@@ -49,6 +49,8 @@ import { lookupNvdCve, lookupThreatIntel } from "../../runtime/threat-intel";
 import { createMediaTimelineProjectLibrary, createMediaTimelineRecoveryStore, createMediaTimelineRevisionHistory, createMediaTimelineTemplateLibrary, exportMediaTimelineTemplate, importMediaTimelineTemplate } from "../../runtime/media-project-library";
 import { searchKlipyMedia } from "../../runtime/klipy";
 import { createKlipyFavoritesLibrary } from "../../runtime/klipy-favorites";
+import { createSilenceDetectionArgs } from "../../runtime/silence-detection";
+import { createSmartCutSegments, parseSilenceDetectionLog } from "../../runtime/smart-cut";
 
 
 // Reproduce the upstream tagged tool failure shape without importing an unexported schema subpath.
@@ -1014,6 +1016,80 @@ export default definePlugin({
           } catch (error) {
             const message = error instanceof Error ? error.message : "Command failed.";
             return { content: "Wicked Operator command failed: " + message };
+          }
+        },
+      });
+      editor.add({
+        name: "wicked_smart_cut_detect",
+        description: "Analyze local media with FFmpeg silencedetect and return Smart Cut keep-segments. Uses Wicked Operator policy and native command approval. Requires FFmpeg installed and a media duration supplied by the caller. Never edits the source file.",
+        input: Schema.Struct({
+          inputPath: Schema.String,
+          durationSeconds: Schema.Number,
+          noiseDb: Schema.optional(Schema.Number),
+          minimumSilenceSeconds: Schema.optional(Schema.Number),
+          leadingPaddingSeconds: Schema.optional(Schema.Number),
+          trailingPaddingSeconds: Schema.optional(Schema.Number),
+          minimumClipSeconds: Schema.optional(Schema.Number),
+          minimumGapSeconds: Schema.optional(Schema.Number),
+        }),
+        execute: async (input, call) => {
+          try {
+            const root = await realpath(ctx.location.directory);
+            const mediaPath = await realpath(resolve(root, input.inputPath));
+            const args = createSilenceDetectionArgs(mediaPath, {
+              noiseDb: input.noiseDb,
+              minimumSilenceSeconds: input.minimumSilenceSeconds,
+            });
+            const request: CommandRequest = {
+              executable: "ffmpeg",
+              args,
+              cwd: root,
+              workspaceRoot: root,
+              workspaceScope: "workspace",
+              purpose: "Analyze media audio for Smart Cut silence intervals; source media remains unchanged.",
+              policyMode: (await ctx.storage.get(OPERATOR_POLICY_MODE_KEY)) === "flexible" ? "flexible" : "guarded",
+              autonomy: "paranoid",
+            };
+            const decision = evaluateCommand(request);
+            if (!decision.allowed || decision.approval === "blocked") {
+              return { content: "Smart Cut analysis blocked by Wicked Operator: " + decision.reason };
+            }
+            const quote = (value: string) => process.platform === "win32"
+              ? "'" + value.replace(/'/g, "''") + "'"
+              : "'" + value.replace(/'/g, "'\\''") + "'";
+            const invocation = ["ffmpeg", ...args].map(quote).join(" ");
+            const command = process.platform === "win32"
+              ? "Set-Location -LiteralPath " + quote(root) + "; & " + invocation
+              : "cd -- " + quote(root) + " && " + invocation;
+            const result = await Effect.runPromise(call.tool.call("bash", { command }), { signal: call.signal });
+            const log = typeof result.content === "string"
+              ? result.content
+              : Array.isArray(result.content)
+                ? result.content.map((item: { type?: string; text?: string }) => item.type === "text" ? item.text ?? "" : "").join("\n")
+                : "";
+            const silence = parseSilenceDetectionLog(log, input.durationSeconds);
+            const segments = createSmartCutSegments(input.durationSeconds, silence, {
+              leadingPaddingSeconds: input.leadingPaddingSeconds,
+              trailingPaddingSeconds: input.trailingPaddingSeconds,
+              minimumClipSeconds: input.minimumClipSeconds,
+              minimumGapSeconds: input.minimumGapSeconds,
+            });
+            return {
+              content: JSON.stringify({
+                status: "complete",
+                sourceModified: false,
+                noiseDb: input.noiseDb ?? -35,
+                minimumSilenceSeconds: input.minimumSilenceSeconds ?? 0.35,
+                silenceIntervals: silence,
+                keepSegments: segments,
+                totalKeptSeconds: Number(segments.reduce((sum, segment) => sum + segment.durationSeconds, 0).toFixed(3)),
+                note: "Review the suggested segments before applying them to a timeline.",
+              }, null, 2),
+              ...(result.metadata ? { metadata: result.metadata } : {}),
+            };
+          } catch (error) {
+            const message = error instanceof Error ? error.message : "Smart Cut analysis failed.";
+            return { content: "Smart Cut analysis failed: " + message };
           }
         },
       });
