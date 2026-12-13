@@ -6,6 +6,7 @@ import { DEVELOPER_TOOL_CATALOG } from "../runtime/tool-catalog";
 import { readProviderModels, type ModelOption } from "./inventory";
 import { AgentRouterRpc } from "./rpc-contract";
 import { createMediaProjectPlan, createMediaTimeline, setMediaTimelineClipAutomation, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, rippleDeleteMediaTimelineClip, slipMediaTimelineClip, snapMediaTimelineClipStart, moveMediaTimelineSelection, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, exportMediaTimelineProject, importMediaTimelineProject, type MediaTimelineTrack, type MediaTrackKind } from "../runtime/media-project";
+import type { SavedMediaTimelineProject } from "../runtime/media-project-library";
 import { createAudioWaveformPlan } from "../runtime/media-pipeline";
 import { OperatorIpc } from "./operator-ipc";
 import { listComfyUiWorkflowEditableInputs, listComfyUiWorkflowModelInputs, updateComfyUiWorkflowInput, updateComfyUiWorkflowModelInput } from "../runtime/comfyui-workflow";
@@ -92,6 +93,9 @@ export function ModelHubPage(props: {
     setOperatorAutonomy(input: { level: OperatorAutonomyLevel }): Promise<{ saved: boolean; level: OperatorAutonomyLevel }>;
     getAssignments(input: Record<string, never>): Promise<{ assignments: Record<string, Assignment> }>;
     listCustomAgents(input: { mode?: "primary" | "subagent" | "all"; includeDisabled?: boolean }): Promise<{ agents: CustomAgentProfile[] }>;
+    listMediaTimelineProjects(input: Record<string, never>): Promise<{ projects: SavedMediaTimelineProject[] }>;
+    saveMediaTimelineProject(input: { id?: string; name: string; durationSeconds: number; tracks: MediaTimelineTrack[] }): Promise<{ saved: boolean; project: SavedMediaTimelineProject }>;
+    removeMediaTimelineProject(input: { id: string }): Promise<{ removed: boolean }>;
     saveCustomAgent(input: { profile: CustomAgentProfile }): Promise<{ saved: boolean; profile: CustomAgentProfile }>;
     removeCustomAgent(input: { name: string }): Promise<{ removed: boolean }>;
     setCustomAgentDisabled(input: { name: string; disabled: boolean }): Promise<{ saved: boolean; profile: CustomAgentProfile }>;
@@ -247,6 +251,9 @@ export function ModelHubPage(props: {
   const [mediaSnapThreshold, setMediaSnapThreshold] = createSignal("0.2");
   const [mediaTimelineMessage, setMediaTimelineMessage] = createSignal("");
   const [mediaProjectFileBusy, setMediaProjectFileBusy] = createSignal(false);
+  const [savedMediaProjects, setSavedMediaProjects] = createSignal<SavedMediaTimelineProject[]>([]);
+  const [selectedSavedMediaProject, setSelectedSavedMediaProject] = createSignal("");
+  const [mediaProjectLibraryBusy, setMediaProjectLibraryBusy] = createSignal(false);
   const [mediaPlayhead, setMediaPlayhead] = createSignal(0);
   const [mediaPreviewPlaying, setMediaPreviewPlaying] = createSignal(false);
   const [mediaLocalPreview, setMediaLocalPreview] = createSignal<Record<string, { dataUrl: string; mimeType: string; sizeBytes: number }>>({});
@@ -257,6 +264,57 @@ export function ModelHubPage(props: {
       setMediaTimelineMessage("Local preview loaded (" + Math.round(result.sizeBytes / 1024) + " KiB).");
     } catch (cause) {
       setMediaTimelineMessage(cause instanceof Error ? cause.message : "Could not load local media preview.");
+    }
+  };
+  const refreshSavedMediaProjects = async () => {
+    try {
+      const result = await getRouter().listMediaTimelineProjects({});
+      setSavedMediaProjects(result.projects);
+    } catch (cause) {
+      setMediaTimelineMessage(cause instanceof Error ? cause.message : "Could not load saved projects.");
+    }
+  };
+  const saveCurrentMediaProject = async () => {
+    setMediaProjectLibraryBusy(true);
+    try {
+      const result = await getRouter().saveMediaTimelineProject({
+        ...(selectedSavedMediaProject() ? { id: selectedSavedMediaProject() } : {}),
+        name: mediaTitle(),
+        durationSeconds: Number(mediaDuration()),
+        tracks: mediaTracks(),
+      });
+      setSelectedSavedMediaProject(result.project.id);
+      setSavedMediaProjects((current) => [result.project, ...current.filter((item) => item.id !== result.project.id)]);
+      setMediaTimelineMessage("Project saved to Wicked Code. It will be available when you reopen the workspace.");
+    } catch (cause) {
+      setMediaTimelineMessage(cause instanceof Error ? cause.message : "Could not save project.");
+    } finally {
+      setMediaProjectLibraryBusy(false);
+    }
+  };
+  const openSavedMediaProject = async () => {
+    const project = savedMediaProjects().find((item) => item.id === selectedSavedMediaProject());
+    if (!project) return;
+    setMediaTracks(project.timeline.tracks);
+    setMediaDuration(String(project.timeline.durationSeconds));
+    setMediaTitle(project.name);
+    setMediaSelectedClipIds([]);
+    setMediaPlayhead(0);
+    setMediaTimelineMessage("Restored saved project. Verify that referenced media files are available.");
+  };
+  const deleteSavedMediaProject = async () => {
+    const id = selectedSavedMediaProject();
+    if (!id) return;
+    setMediaProjectLibraryBusy(true);
+    try {
+      await getRouter().removeMediaTimelineProject({ id });
+      setSavedMediaProjects((current) => current.filter((item) => item.id !== id));
+      setSelectedSavedMediaProject("");
+      setMediaTimelineMessage("Saved project deleted.");
+    } catch (cause) {
+      setMediaTimelineMessage(cause instanceof Error ? cause.message : "Could not delete saved project.");
+    } finally {
+      setMediaProjectLibraryBusy(false);
     }
   };
   const exportMediaTimelineFile = () => {
@@ -290,6 +348,7 @@ export function ModelHubPage(props: {
       setMediaProjectFileBusy(false);
     }
   };
+  onMount(() => { void refreshSavedMediaProjects(); });
   const previewVideoElements: Record<string, HTMLVideoElement> = {};
   const previewAudioElements: Record<string, HTMLAudioElement> = {};
   const mediaPlayheadPreview = createMemo(() => {
@@ -1681,6 +1740,14 @@ export function ModelHubPage(props: {
               <div class="wicked-media-output-heading"><strong>Multitrack editor</strong><span>{mediaTimelinePreview().timeline?.tracks.reduce((count, track) => count + track.clips.length, 0) ?? "Review required"}</span></div>
               <p class="wicked-media-notice">Arrange clip timing, source offsets, audio gain, and fade-in/fade-out envelopes across independent video, audio, and caption tracks. Fades are included in the generated FFmpeg filter graph. This is an editable timeline plan; full-length SRT tracks can be muxed as selectable MP4 subtitles. Use the preview monitor to audition browser-accessible clips at a shared playhead.</p>
               <div class="wicked-media-options">
+                <button type="button" onClick={() => void saveCurrentMediaProject()} disabled={mediaProjectLibraryBusy()}>Save project</button>
+                <select aria-label="Saved media projects" value={selectedSavedMediaProject()} onChange={(event) => setSelectedSavedMediaProject(event.currentTarget.value)}>
+                  <option value="">Saved projects ({savedMediaProjects().length})</option>
+                  <For each={savedMediaProjects()}>{(project) => <option value={project.id}>{project.name} · {new Date(project.updatedAt).toLocaleString()}</option>}</For>
+                </select>
+                <button type="button" onClick={() => void refreshSavedMediaProjects()} disabled={mediaProjectLibraryBusy()}>Refresh</button>
+                <button type="button" onClick={() => void openSavedMediaProject()} disabled={!selectedSavedMediaProject() || mediaProjectLibraryBusy()}>Open saved</button>
+                <button type="button" onClick={() => void deleteSavedMediaProject()} disabled={!selectedSavedMediaProject() || mediaProjectLibraryBusy()}>Delete saved</button>
                 <button type="button" onClick={exportMediaTimelineFile}>Export project JSON</button>
                 <label class="wicked-media-file-import">Import project JSON<input type="file" accept="application/json,.json" disabled={mediaProjectFileBusy()} onChange={(event) => { const file = event.currentTarget.files?.[0]; void importMediaTimelineFile(file); event.currentTarget.value = ""; }} /></label>
                 <button type="button" onClick={() => addMediaTrack("video")}>+ Video track</button>
