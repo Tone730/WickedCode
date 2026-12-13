@@ -2613,6 +2613,26 @@ export function ModelHubPage(props: {
             <summary><strong>Smart Cut · transcript filler-word suggestions</strong><span>Word-timestamp workflow</span></summary>
             <p>Paste Whisper or faster-whisper JSON with word-level timestamps. To transcribe automatically, ask the Wicked agent: “Run wicked_smart_cut_transcribe on path/to/my-video.mp4.” The tool uses uv to provision its Python environment and Faster-Whisper package; uv must be installed, and the first run may download the selected model. Choose a model (tiny/base/small/medium/large-v3/distil-large-v3), language, CPU/CUDA device, and compute type in the agent request. The tool reads media locally, requires a workspace file and native command approval, and returns JSON to paste below. Segment-only transcripts are not precise enough.</p>
             <label>Word-level transcript JSON<textarea rows={7} value={fillerTranscriptJson()} onInput={(event) => setFillerTranscriptJson(event.currentTarget.value)} placeholder={'{"words":[{"word":"Hello","start":0.2,"end":0.6},{"word":"um","start":1,"end":1.3}]}'} /></label>
+            <Show when={transcriptEditorWords().length > 0}>
+              <section class="wicked-transcript-editor" aria-label="Transcript word editor">
+                <strong>Transcript editor · {transcriptEditorWords().length} words</strong>
+                <p>Select a word to correct its text or timing. Remove words that should not appear in captions.</p>
+                <ol><For each={transcriptEditorWords().slice(0, 200)}>{(word, index) => <li>
+                  <button type="button" onClick={() => { selectTranscriptWord(index()); setMediaPlayhead(word.startSeconds); }}>{word.text} · {word.startSeconds.toFixed(2)}–{word.endSeconds.toFixed(2)}s</button>
+                  <button type="button" aria-label={"Remove transcript word " + word.text} onClick={() => removeTranscriptWord(index())}>Remove</button>
+                </li>}</For></ol>
+                <Show when={transcriptEditorWords().length > 200}><p>Showing the first 200 words; exports include the complete transcript.</p></Show>
+                <Show when={transcriptSelectedIndex() >= 0}>
+                  <div class="wicked-media-form-grid">
+                    <label>Word text<input value={transcriptEditText()} onInput={(event) => setTranscriptEditText(event.currentTarget.value)} maxlength="500" /></label>
+                    <label>Start time (seconds)<input type="number" min="0" step="0.001" value={transcriptEditStart()} onInput={(event) => setTranscriptEditStart(event.currentTarget.value)} /></label>
+                    <label>End time (seconds)<input type="number" min="0" step="0.001" value={transcriptEditEnd()} onInput={(event) => setTranscriptEditEnd(event.currentTarget.value)} /></label>
+                  </div>
+                  <div class="wicked-media-options"><button type="button" onClick={applyTranscriptWordEdit}>Apply word edit</button><button type="button" onClick={() => setTranscriptSelectedIndex(-1)}>Cancel</button></div>
+                </Show>
+                <Show when={transcriptEditError()}><p role="alert">{transcriptEditError()}</p></Show>
+              </section>
+            </Show>
             <div class="wicked-media-form-grid">
               <label>Cut padding (s)<input type="number" min="0" max="2" step="0.01" value={fillerCutPadding()} onInput={(event) => setFillerCutPadding(event.currentTarget.value)} /></label>
               <label>Merge nearby fillers (s)<input type="number" min="0" max="5" step="0.01" value={fillerCutMergeGap()} onInput={(event) => setFillerCutMergeGap(event.currentTarget.value)} /></label>
