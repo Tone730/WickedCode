@@ -683,9 +683,10 @@ export function getMediaTimelinePreviewAtTime(
     for (const clip of track.clips) {
       if (timeSeconds < clip.startSeconds || timeSeconds >= clip.startSeconds + clip.durationSeconds) continue;
       const clipTime = timeSeconds - clip.startSeconds;
-      const gain = track.kind === "audio" && clip.gainKeyframes?.length
+      const clipGain = track.kind === "audio" && clip.gainKeyframes?.length
         ? evaluateMediaAutomation(clip.gainKeyframes, clipTime, clip.gain ?? 1)
-        : (clip.gain ?? 1) * (track.gain ?? 1);
+        : clip.gain;
+      const gain = track.kind === "audio" ? (clipGain ?? 1) * (track.gain ?? 1) : clipGain;
       const opacity = track.kind === "video" && clip.opacityKeyframes?.length
         ? evaluateMediaAutomation(clip.opacityKeyframes, clipTime, 1)
         : undefined;
