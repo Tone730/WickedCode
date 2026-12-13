@@ -1822,7 +1822,7 @@ export function ModelHubPage(props: {
       const result = await getRouter().saveBinaryAuditCase({
         ...(binaryAuditCaseId() ? { id: binaryAuditCaseId() } : {}),
         name: binaryAuditCaseName().trim() || plan.fileName,
-        plan: { fileName: plan.fileName, target: plan.target as "application" | "firmware" | "library" | "unknown", ...(binaryAuditFormat().trim() ? { format: binaryAuditFormat().trim() } : {}), ...(binaryAuditArchitecture().trim() ? { architecture: binaryAuditArchitecture().trim() } : {}), ...(binaryAuditEntryPoint().trim() ? { entryPoint: binaryAuditEntryPoint().trim() } : {}) },
+        plan: { fileName: plan.fileName, target: plan.target as "application" | "firmware" | "library" | "unknown", ...(binaryAuditFormat().trim() ? { format: binaryAuditFormat().trim() } : {}), ...(binaryAuditArchitecture().trim() ? { architecture: binaryAuditArchitecture().trim() } : {}), ...(binaryAuditEntryPoint().trim() ? { entryPoint: binaryAuditEntryPoint().trim() } : {}), imports: binaryAuditImports().split(",").map((value) => value.trim()).filter(Boolean).slice(0, 200) },
         findings,
         notes: binaryAuditCaseNotes().split("\n").filter((note) => note.trim()).slice(0, 100),
         report: binaryAuditReport(),
@@ -1835,21 +1835,34 @@ export function ModelHubPage(props: {
     } finally { setBinaryAuditBusy(false); }
   };
 
-  const openBinaryAuditCase = (id: string) => {
+  const openBinaryAuditCase = async (id: string) => {
     const item = binaryAuditCases().find((entry) => entry.id === id);
-    if (!item) return;
-    setBinaryAuditCaseId(item.id);
-    setBinaryAuditCaseName(item.name);
-    setBinaryAuditFile(item.plan.fileName);
-    setBinaryAuditFormat(item.plan.format ?? "");
-    setBinaryAuditArchitecture(item.plan.architecture ?? "");
-    setBinaryAuditTarget(item.plan.target ?? "unknown");
-    setBinaryAuditEntryPoint(item.plan.entryPoint ?? "");
-    setBinaryAuditImports((item.plan.imports ?? []).join(", "));
-    setBinaryAuditFindingsJson(JSON.stringify(item.findings, null, 2));
-    setBinaryAuditCaseNotes(item.notes.join("\n"));
-    setBinaryAuditPlan({ fileName: item.plan.fileName, target: item.plan.target ?? "unknown", summary: "Reopened saved Binary Audit case.", tasks: [], reportSections: [], authorizationNote: "Use only binaries you own or are explicitly authorized to assess." });
-    setBinaryAuditReport(item.report ?? "");
+    if (!item || binaryAuditBusy()) return;
+    setBinaryAuditBusy(true);
+    try {
+      setBinaryAuditCaseId(item.id);
+      setBinaryAuditCaseName(item.name);
+      setBinaryAuditFile(item.plan.fileName);
+      setBinaryAuditFormat(item.plan.format ?? "");
+      setBinaryAuditArchitecture(item.plan.architecture ?? "");
+      setBinaryAuditTarget(item.plan.target ?? "unknown");
+      setBinaryAuditEntryPoint(item.plan.entryPoint ?? "");
+      setBinaryAuditImports((item.plan.imports ?? []).join(", "));
+      setBinaryAuditFindingsJson(JSON.stringify(item.findings, null, 2));
+      setBinaryAuditCaseNotes(item.notes.join("\\n"));
+      setBinaryAuditReport(item.report ?? "");
+      const plan = await getRouter().createBinaryAuditPlan({
+        fileName: item.plan.fileName,
+        target: item.plan.target ?? "unknown",
+        ...(item.plan.format ? { format: item.plan.format } : {}),
+        ...(item.plan.architecture ? { architecture: item.plan.architecture } : {}),
+        ...(item.plan.entryPoint ? { entryPoint: item.plan.entryPoint } : {}),
+        ...(item.plan.imports ? { imports: item.plan.imports } : {}),
+      });
+      setBinaryAuditPlan(plan);
+    } catch (cause) {
+      setMcpMessage(cause instanceof Error ? cause.message : "Could not reopen Binary Audit case.");
+    } finally { setBinaryAuditBusy(false); }
   };
 
   const exportBinaryAuditCase = async (id: string) => {
@@ -1868,7 +1881,7 @@ export function ModelHubPage(props: {
       const result = await getRouter().importBinaryAuditCase({ source: binaryAuditTransfer() });
       await refreshBinaryAuditCases();
       setBinaryAuditCaseId(result.auditCase.id);
-      openBinaryAuditCase(result.auditCase.id);
+      await openBinaryAuditCase(result.auditCase.id);
       setMcpMessage("Binary Audit case imported.");
     } catch (cause) {
       setMcpMessage(cause instanceof Error ? cause.message : "Could not import Binary Audit case.");
@@ -3271,7 +3284,7 @@ export function ModelHubPage(props: {
                     <div class="wicked-hub-tool-card">
                       <strong>{item.name}</strong><span>{item.plan.fileName} · {item.findings.length} finding(s)</span>
                       <div class="wicked-hub-tool-actions">
-                        <ctx.ui.Button variant="neutral" onClick={() => openBinaryAuditCase(item.id)}>Open</ctx.ui.Button>
+                        <ctx.ui.Button variant="neutral" onClick={() => void openBinaryAuditCase(item.id)}>Open</ctx.ui.Button>
                         <ctx.ui.Button variant="neutral" onClick={() => void deleteBinaryAuditCase(item.id)}>Delete</ctx.ui.Button>
                       </div>
                     </div>
