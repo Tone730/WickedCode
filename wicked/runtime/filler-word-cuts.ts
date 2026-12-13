@@ -148,16 +148,18 @@ export function searchTranscriptWords(words: readonly TranscriptWord[], query: s
   return matches;
 }
 
-export type TranscriptCaptionOptions = { maxWordsPerCue?: number; maxCueSeconds?: number; breakOnPunctuation?: boolean };
+export type TranscriptCaptionOptions = { maxWordsPerCue?: number; maxCueSeconds?: number; maxCharactersPerCue?: number; breakOnPunctuation?: boolean };
 
 /** Converts word-level ASR timestamps into reviewable WebVTT caption cues. */
 export function formatTranscriptAsWebVtt(words: readonly TranscriptWord[], options: TranscriptCaptionOptions = {}): string {
   if (words.length > 100_000) throw new Error("Transcript contains too many word entries.");
   const maxWords = options.maxWordsPerCue ?? 8;
   const maxSeconds = options.maxCueSeconds ?? 5;
+  const maxCharacters = options.maxCharactersPerCue ?? 42;
   const breakOnPunctuation = options.breakOnPunctuation ?? true;
   if (!Number.isInteger(maxWords) || maxWords < 1 || maxWords > 30) throw new Error("Caption words per cue must be between 1 and 30.");
   if (!Number.isFinite(maxSeconds) || maxSeconds < 0.5 || maxSeconds > 15) throw new Error("Caption cue duration must be between 0.5 and 15 seconds.");
+  if (!Number.isInteger(maxCharacters) || maxCharacters < 10 || maxCharacters > 120) throw new Error("Caption characters per cue must be between 10 and 120.");
   const ordered = words.map((word) => {
     if (typeof word.text !== "string" || !word.text.trim() || word.text.length > 500 ||
       !Number.isFinite(word.startSeconds) || !Number.isFinite(word.endSeconds) ||
@@ -177,7 +179,8 @@ export function formatTranscriptAsWebVtt(words: readonly TranscriptWord[], optio
     group = [];
   };
   for (const word of ordered) {
-    if (group.length && (group.length >= maxWords || word.endSeconds - group[0].startSeconds > maxSeconds)) flush();
+    const currentCharacters = group.reduce((total, item) => total + item.text.length, 0) + Math.max(0, group.length - 1);
+    if (group.length && (group.length >= maxWords || word.endSeconds - group[0].startSeconds > maxSeconds || currentCharacters + 1 + word.text.length > maxCharacters)) flush();
     group.push(word);
     if (breakOnPunctuation && /[.!?]["'”’)}\]]*$/.test(word.text)) flush();
   }
