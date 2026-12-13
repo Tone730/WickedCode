@@ -122,6 +122,23 @@ export type MediaTimeline = {
   tracks: MediaTimelineTrack[];
 };
 
+/** Reorders one timeline track without changing its clips or identifiers. */
+export function moveMediaTimelineTrack(
+  tracks: readonly MediaTimelineTrack[],
+  trackId: string,
+  direction: -1 | 1,
+): MediaTimelineTrack[] {
+  if (direction !== -1 && direction !== 1) throw new Error("Track direction must be -1 or 1.");
+  const next = tracks.map((track) => ({ ...track, clips: [...track.clips] }));
+  const index = next.findIndex((track) => track.id === trackId);
+  if (index < 0) throw new Error("Timeline track was not found.");
+  const target = index + direction;
+  if (target < 0 || target >= next.length) return next;
+  [next[index], next[target]] = [next[target], next[index]];
+  return next;
+}
+
+
 export type MediaAutomationKeyframe = { timeSeconds: number; value: number };
 export type MediaAutomationProperty = "opacity" | "gain";
 
