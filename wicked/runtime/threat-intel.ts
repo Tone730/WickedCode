@@ -93,3 +93,55 @@ export async function lookupThreatIntel(options: ThreatIntelOptions): Promise<Th
 
   throw new Error("Unsupported threat-intelligence provider.");
 }
+
+export interface NvdCveResult {
+  cveId: string;
+  found: boolean;
+  description?: string;
+  severity?: string;
+  score?: number;
+  vector?: string;
+  published?: string;
+  lastModified?: string;
+  weaknesses: string[];
+  references: string[];
+}
+
+/** Read-only NVD CVE record lookup; never submits samples or exploit payloads. */
+export async function lookupNvdCve(cveId: string, options: { fetcher?: typeof fetch; signal?: AbortSignal } = {}): Promise<NvdCveResult> {
+  if (typeof cveId !== "string" || !/^CVE-\\d{4}-\\d{4,}$/i.test(cveId.trim())) {
+    throw new Error("Enter a valid CVE identifier, such as CVE-2024-1234.");
+  }
+  const normalized = cveId.trim().toUpperCase();
+  const url = new URL("https://services.nvd.nist.gov/rest/json/cves/2.0");
+  url.searchParams.set("cveId", normalized);
+  const response = await (options.fetcher ?? fetch)(url, {
+    method: "GET",
+    headers: { accept: "application/json" },
+    signal: options.signal,
+  });
+  const body = await readJson(response);
+  const record = Array.isArray(body.vulnerabilities) ? body.vulnerabilities[0]?.cve : undefined;
+  if (!record) return { cveId: normalized, found: false, weaknesses: [], references: [] };
+  const descriptions = Array.isArray(record.descriptions) ? record.descriptions : [];
+  const description = descriptions.find((item: any) => item.lang === "en")?.value;
+  const metricGroups = record.metrics ?? {};
+  const metrics = metricGroups.cvssMetricV40 ?? metricGroups.cvssMetricV31 ?? metricGroups.cvssMetricV30 ?? metricGroups.cvssMetricV2 ?? [];
+  const metric = metrics[0]?.cvssData;
+  const weaknesses = Array.isArray(record.weaknesses)
+    ? record.weaknesses.flatMap((item: any) => Array.isArray(item.description) ? item.description.map((entry: any) => entry.value).filter((value: unknown): value is string => typeof value === "string") : []).slice(0, 20)
+    : [];
+  const references = Array.isArray(record.references)
+    ? record.references.map((item: any) => item.url).filter((value: unknown): value is string => typeof value === "string" && value.startsWith("https://")).slice(0, 30)
+    : [];
+  return {
+    cveId: normalized, found: true,
+    description: typeof description === "string" ? description.slice(0, 6000) : undefined,
+    severity: typeof metric?.baseSeverity === "string" ? metric.baseSeverity : undefined,
+    score: typeof metric?.baseScore === "number" ? metric.baseScore : undefined,
+    vector: typeof metric?.vectorString === "string" ? metric.vectorString : undefined,
+    published: typeof record.published === "string" ? record.published : undefined,
+    lastModified: typeof record.lastModified === "string" ? record.lastModified : undefined,
+    weaknesses, references,
+  };
+}
