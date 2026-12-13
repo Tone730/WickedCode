@@ -8,10 +8,19 @@ import { AgentRouterRpc } from "./rpc-contract";
 import { createMediaProjectPlan, createMediaTimeline, moveMediaTimelineTrack, setMediaTimelineClipAutomation, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, rippleDeleteMediaTimelineClip, slipMediaTimelineClip, snapMediaTimelineClipStart, moveMediaTimelineSelection, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, exportMediaTimelineProject, importMediaTimelineProject, type MediaTimelineTrack, type MediaTrackKind } from "../runtime/media-project";
 import { createAudioWaveformPlan } from "../runtime/media-pipeline";
 import { parseSilenceDetectionLog, createSmartCutSegments } from "../runtime/smart-cut";
-import { createFillerWordCutPlan, formatTranscriptAsAss, formatTranscriptAsSrt, formatTranscriptAsWebVtt, parseWhisperWordTimestamps, searchTranscriptWords, formatTranscriptAsPlainText, formatTranscriptAsCsv, formatTranscriptAsJson, type FillerCutPlan } from "../runtime/filler-word-cuts";
+import { createFillerWordCutPlan, formatTranscriptAsAss, formatTranscriptAsSrt, formatTranscriptAsWebVtt, parseWhisperWordTimestamps, searchTranscriptWords, formatTranscriptAsPlainText, formatTranscriptAsCsv, formatTranscriptAsJson, parseTranscriptJson, type FillerCutPlan } from "../runtime/filler-word-cuts";
 import { OperatorIpc } from "./operator-ipc";
 import { listComfyUiWorkflowEditableInputs, listComfyUiWorkflowModelInputs, updateComfyUiWorkflowInput, updateComfyUiWorkflowModelInput } from "../runtime/comfyui-workflow";
 import { exportComfyUiWorkflowBundle, importComfyUiWorkflowBundle, mergeComfyUiWorkflowPresets } from "../runtime/comfyui-workflow-library";
+
+function parseTranscriptSource(source: string) {
+  const parsed: unknown = JSON.parse(source);
+  if (parsed && typeof parsed === "object" && !Array.isArray(parsed) &&
+    (parsed as Record<string, unknown>).version === 1) {
+    return parseTranscriptJson(parsed);
+  }
+  return parseWhisperWordTimestamps(parsed);
+}
 
 type SavedMediaTimelineProject = { id: string; name: string; createdAt: number; updatedAt: number; timeline: { durationSeconds: number; tracks: MediaTimelineTrack[] } };
 type SavedMediaTimelineTemplate = { id: string; name: string; createdAt: number; updatedAt: number; durationSeconds: number; tracks: Array<{ id: string; kind: "video" | "audio" | "caption" }> };
@@ -703,7 +712,7 @@ export function ModelHubPage(props: {
     try {
       const source = fillerTranscriptJson();
       if (!source.trim() || source.length > 5_000_000) throw new Error("Paste word-level transcript JSON (maximum 5 MB).");
-      const words = parseWhisperWordTimestamps(JSON.parse(source));
+      const words = parseTranscriptSource(source);
       setFillerPlainText(formatTranscriptAsPlainText(words, { includeTimestamps: fillerPlainTextTimestamps() }));
       setFillerCaptionError("");
       setMediaTimelineMessage("Generated plain-text transcript from " + words.length + " timestamped words.");
@@ -727,7 +736,7 @@ export function ModelHubPage(props: {
     try {
       const source = fillerTranscriptJson();
       if (!source.trim() || source.length > 5_000_000) throw new Error("Paste word-level transcript JSON (maximum 5 MB).");
-      const words = parseWhisperWordTimestamps(JSON.parse(source));
+      const words = parseTranscriptSource(source);
       setFillerCsv(formatTranscriptAsCsv(words));
       setFillerCaptionError("");
       setMediaTimelineMessage("Generated CSV transcript from " + words.length + " timestamped words.");
@@ -752,7 +761,7 @@ export function ModelHubPage(props: {
     try {
       const source = fillerTranscriptJson();
       if (!source.trim() || source.length > 5_000_000) throw new Error("Paste word-level transcript JSON (maximum 5 MB).");
-      const words = parseWhisperWordTimestamps(JSON.parse(source));
+      const words = parseTranscriptSource(source);
       setFillerJsonExport(formatTranscriptAsJson(words));
       setFillerCaptionError("");
       setMediaTimelineMessage("Generated versioned JSON transcript from " + words.length + " timestamped words.");
@@ -777,7 +786,7 @@ export function ModelHubPage(props: {
     try {
       const source = fillerTranscriptJson();
       if (!source.trim() || source.length > 5_000_000) throw new Error("Paste word-level transcript JSON (maximum 5 MB).");
-      const words = parseWhisperWordTimestamps(JSON.parse(source));
+      const words = parseTranscriptSource(source);
       setFillerCaptionVtt(formatTranscriptAsWebVtt(words, transcriptCaptionOptions()));
       setFillerCaptionError("");
       setMediaTimelineMessage("Generated WebVTT captions from " + words.length + " timestamped words.");
@@ -797,7 +806,7 @@ export function ModelHubPage(props: {
     try {
       const source = fillerTranscriptJson();
       if (!source.trim() || source.length > 5_000_000) throw new Error("Paste word-level transcript JSON (maximum 5 MB).");
-      const words = parseWhisperWordTimestamps(JSON.parse(source));
+      const words = parseTranscriptSource(source);
       setFillerCaptionAss(formatTranscriptAsAss(words, { fontName: fillerAssFont(), fontSize: Number(fillerAssFontSize()), alignment: Number(fillerAssAlignment()), outline: Number(fillerAssOutline()), shadow: Number(fillerAssShadow()), marginVertical: Number(fillerAssMargin()), ...transcriptCaptionOptions() }));
       setFillerCaptionError("");
       setMediaTimelineMessage("Generated styled ASS subtitles from " + words.length + " timestamped words.");
@@ -822,7 +831,7 @@ export function ModelHubPage(props: {
     try {
       const source = fillerTranscriptJson();
       if (!source.trim() || source.length > 5_000_000) throw new Error("Paste word-level transcript JSON (maximum 5 MB).");
-      const words = parseWhisperWordTimestamps(JSON.parse(source));
+      const words = parseTranscriptSource(source);
       setFillerCaptionSrt(formatTranscriptAsSrt(words, transcriptCaptionOptions()));
       setFillerCaptionError("");
       setMediaTimelineMessage("Generated SubRip captions from " + words.length + " timestamped words.");
