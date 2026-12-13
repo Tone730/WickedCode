@@ -206,6 +206,31 @@ describe("portable media timeline templates", () => {
     });
   });
 
+  test("imports a portable layout into the library with empty tracks", async () => {
+    let stored: unknown = [];
+    const library = createMediaTimelineTemplateLibrary({
+      load: async () => stored,
+      save: async (value) => { stored = value; },
+    });
+    const bundle = JSON.stringify({
+      schemaVersion: 1,
+      kind: "wicked-media-timeline-template",
+      name: "Imported podcast",
+      durationSeconds: 75,
+      tracks: [{ id: "voice", kind: "audio" }, { id: "picture", kind: "video" }],
+    });
+    const imported = importMediaTimelineTemplate(bundle);
+    const saved = await library.save({
+      name: imported.name,
+      durationSeconds: imported.durationSeconds,
+      tracks: imported.tracks.map((track) => ({ ...track, clips: [] })),
+      now: 456,
+    });
+    expect(saved.name).toBe("Imported podcast");
+    expect(saved.tracks).toEqual([{ id: "voice", kind: "audio" }, { id: "picture", kind: "video" }]);
+    expect(await library.list()).toEqual([saved]);
+  });
+
   test("rejects malformed, unsupported, oversized, and invalid layouts", () => {
     expect(() => importMediaTimelineTemplate("{")).toThrow("valid JSON");
     expect(() => importMediaTimelineTemplate(JSON.stringify({ schemaVersion: 2, kind: "wicked-media-timeline-template" }))).toThrow("Unsupported");
