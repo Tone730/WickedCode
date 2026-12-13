@@ -34,6 +34,12 @@ Wicked Code's reverse-engineering workspace is designed to orchestrate separatel
 
 These are reputation lookups, not proof that a file is safe or malicious. Preserve the provider, lookup time, queried hash, and original report link in audit notes. Respect provider rate limits and terms.
 
+### NIST National Vulnerability Database (NVD)
+- API: `GET https://services.nvd.nist.gov/rest/json/cves/2.0?cveId={CVE-ID}`.
+- No API key is required for basic queries; NVD API keys can improve rate limits for higher-volume integrations.
+- Wicked Code returns the English description, available CVSS severity/score/vector, weakness identifiers, dates, and HTTPS references.
+- A CVE match is vulnerability context, not evidence that the analyzed binary is affected. Verify product/version/configuration independently.
+
 ## Recommended complementary tools
 
 | Tool | Role | Integration status |
@@ -69,7 +75,7 @@ These are reputation lookups, not proof that a file is safe or malicious. Preser
 - Frida Core API: https://frida.re/docs/frida-core-api/
 - YARA-X documentation: https://virustotal.github.io/yara-x/docs/
 - VirusTotal API v3: https://docs.virustotal.com/reference/overview
-- MalwareBazaar API: https://bazaar.abuse.ch/api/
+- MalwareBazaar API: https://bazaar.abuse.ch/api/\n- NVD API: https://nvd.nist.gov/developers/vulnerabilities
 - capa: https://github.com/mandiant/capa
 - radare2: https://github.com/radareorg/radare2
 - Binwalk: https://github.com/ReFirmLabs/binwalk
