@@ -597,6 +597,10 @@ export default definePlugin({
         const toStatusJob = (record: GenerationRecord) => ({
           promptId: record.id.replace(/^comfyui-/, ""),
           state: record.state === "queued" ? "pending" as const : record.state === "cancelled" ? "unknown" as const : record.state,
+          kind: record.kind,
+          createdAt: record.createdAt,
+          updatedAt: record.updatedAt,
+          ...(record.error ? { error: record.error } : {}),
           outputs: record.artifacts.slice(0, 12).map((asset) => ({
             filename: asset.label,
             mediaKind: asset.kind === "gif" ? "animated" as const : asset.kind,
