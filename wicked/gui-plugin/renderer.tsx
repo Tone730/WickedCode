@@ -8,7 +8,7 @@ import { AgentRouterRpc } from "./rpc-contract";
 import { createMediaProjectPlan, createMediaTimeline, moveMediaTimelineTrack, setMediaTimelineClipAutomation, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, rippleDeleteMediaTimelineClip, slipMediaTimelineClip, snapMediaTimelineClipStart, moveMediaTimelineSelection, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, exportMediaTimelineProject, importMediaTimelineProject, type MediaTimelineTrack, type MediaTrackKind } from "../runtime/media-project";
 import { createAudioWaveformPlan } from "../runtime/media-pipeline";
 import { parseSilenceDetectionLog, createSmartCutSegments } from "../runtime/smart-cut";
-import { createFillerWordCutPlan, type TranscriptWord, type FillerCutPlan } from "../runtime/filler-word-cuts";
+import { createFillerWordCutPlan, parseWhisperWordTimestamps, type FillerCutPlan } from "../runtime/filler-word-cuts";
 import { OperatorIpc } from "./operator-ipc";
 import { listComfyUiWorkflowEditableInputs, listComfyUiWorkflowModelInputs, updateComfyUiWorkflowInput, updateComfyUiWorkflowModelInput } from "../runtime/comfyui-workflow";
 import { exportComfyUiWorkflowBundle, importComfyUiWorkflowBundle, mergeComfyUiWorkflowPresets } from "../runtime/comfyui-workflow-library";
@@ -664,8 +664,7 @@ export function ModelHubPage(props: {
       const source = fillerTranscriptJson();
       if (!source.trim() || source.length > 5_000_000) throw new Error("Paste word-level transcript JSON (maximum 5 MB).");
       const parsed: unknown = JSON.parse(source);
-      if (!Array.isArray(parsed)) throw new Error("Transcript JSON must be an array of word objects.");
-      const words = parsed as TranscriptWord[];
+      const words = parseWhisperWordTimestamps(parsed);
       const plan = createFillerWordCutPlan(Number(mediaDuration()), words, {
         paddingSeconds: Number(fillerCutPadding()),
         mergeGapSeconds: Number(fillerCutMergeGap()),
@@ -2400,8 +2399,8 @@ export function ModelHubPage(props: {
           </details>
           <details class="wicked-media-preview-panel">
             <summary><strong>Smart Cut · transcript filler-word suggestions</strong><span>Word-timestamp workflow</span></summary>
-            <p>Paste a JSON array of word-level ASR results. Each item needs <code>text</code>, <code>startSeconds</code>, and <code>endSeconds</code>. This does not run speech recognition; it only analyzes supplied timestamps.</p>
-            <label>Word-level transcript JSON<textarea rows={7} value={fillerTranscriptJson()} onInput={(event) => setFillerTranscriptJson(event.currentTarget.value)} placeholder={'[{"text":"Hello","startSeconds":0.2,"endSeconds":0.6},{"text":"um","startSeconds":1,"endSeconds":1.3}]'} /></label>
+            <p>Paste Whisper or faster-whisper verbose JSON with word-level timestamps. Request word timestamps from your ASR tool; segment-only transcripts are not precise enough. This panel does not run speech recognition.</p>
+            <label>Word-level transcript JSON<textarea rows={7} value={fillerTranscriptJson()} onInput={(event) => setFillerTranscriptJson(event.currentTarget.value)} placeholder={'{"words":[{"word":"Hello","start":0.2,"end":0.6},{"word":"um","start":1,"end":1.3}]}'} /></label>
             <div class="wicked-media-form-grid">
               <label>Cut padding (s)<input type="number" min="0" max="2" step="0.01" value={fillerCutPadding()} onInput={(event) => setFillerCutPadding(event.currentTarget.value)} /></label>
               <label>Merge nearby fillers (s)<input type="number" min="0" max="5" step="0.01" value={fillerCutMergeGap()} onInput={(event) => setFillerCutMergeGap(event.currentTarget.value)} /></label>
