@@ -53,4 +53,4 @@ Example request to the Wicked agent:
 Run wicked_smart_cut_transcribe on media/interview.mp4 using model small, language en, device cpu, and computeType int8. Return the transcript JSON.
 ```
 
-Paste the returned `transcript` object into Media Studio's word-level transcript JSON field, analyze the suggested filler-word cuts, and review them before adding a separate montage track. The tool currently returns transcript data to the agent; it does not directly populate the Media Studio field.
+Paste the returned `transcript` object into Media Studio's word-level transcript JSON field, analyze the suggested filler-word cuts, and review them before adding a separate montage track. The filler vocabulary is editable as a comma-separated list (default: `um, uh, erm, er, ah`), so teams can tune suggestions for a speaker, language, or editing style. The tool currently returns transcript data to the agent; it does not directly populate the Media Studio field.
