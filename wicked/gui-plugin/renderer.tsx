@@ -1824,7 +1824,7 @@ export function ModelHubPage(props: {
         name: binaryAuditCaseName().trim() || plan.fileName,
         plan: { fileName: plan.fileName, target: plan.target as "application" | "firmware" | "library" | "unknown", ...(binaryAuditFormat().trim() ? { format: binaryAuditFormat().trim() } : {}), ...(binaryAuditArchitecture().trim() ? { architecture: binaryAuditArchitecture().trim() } : {}), ...(binaryAuditEntryPoint().trim() ? { entryPoint: binaryAuditEntryPoint().trim() } : {}) },
         findings,
-        notes: binaryAuditCaseNotes().split("\\n").filter((note) => note.trim()).slice(0, 100),
+        notes: binaryAuditCaseNotes().split("\n").filter((note) => note.trim()).slice(0, 100),
         report: binaryAuditReport(),
       });
       setBinaryAuditCaseId(result.auditCase.id);
@@ -1869,7 +1869,6 @@ export function ModelHubPage(props: {
       const result = await getRouter().importBinaryAuditCase({ source: binaryAuditTransfer() });
       await refreshBinaryAuditCases();
       setBinaryAuditCaseId(result.auditCase.id);
-      await refreshBinaryAuditCases();
       openBinaryAuditCase(result.auditCase.id);
       setMcpMessage("Binary Audit case imported.");
     } catch (cause) {
