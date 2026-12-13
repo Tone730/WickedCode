@@ -148,3 +148,48 @@ export function searchTranscriptWords(words: readonly TranscriptWord[], query: s
   return matches;
 }
 
+export type TranscriptCaptionOptions = { maxWordsPerCue?: number; maxCueSeconds?: number };
+
+/** Converts word-level ASR timestamps into reviewable WebVTT caption cues. */
+export function formatTranscriptAsWebVtt(words: readonly TranscriptWord[], options: TranscriptCaptionOptions = {}): string {
+  if (words.length > 100_000) throw new Error("Transcript contains too many word entries.");
+  const maxWords = options.maxWordsPerCue ?? 8;
+  const maxSeconds = options.maxCueSeconds ?? 5;
+  if (!Number.isInteger(maxWords) || maxWords < 1 || maxWords > 30) throw new Error("Caption words per cue must be between 1 and 30.");
+  if (!Number.isFinite(maxSeconds) || maxSeconds < 0.5 || maxSeconds > 15) throw new Error("Caption cue duration must be between 0.5 and 15 seconds.");
+  const ordered = words.map((word) => {
+    if (typeof word.text !== "string" || !word.text.trim() || word.text.length > 500 ||
+      !Number.isFinite(word.startSeconds) || !Number.isFinite(word.endSeconds) ||
+      word.startSeconds < 0 || word.endSeconds <= word.startSeconds) {
+      throw new Error("Caption words must have non-empty text and positive timestamps.");
+    }
+    return { ...word, text: word.text.replace(/[\\r\\n]+/g, " ").trim() };
+  }).sort((a, b) => a.startSeconds - b.startSeconds);
+  const cues: string[] = [];
+  let group: typeof ordered = [];
+  const flush = () => {
+    if (!group.length) return;
+    const start = group[0].startSeconds;
+    const end = Math.max(group[group.length - 1].endSeconds, start + 0.1);
+    cues.push(formatVttTime(start) + " --> " + formatVttTime(end) + "\\n" +
+      group.map((word) => word.text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")).join(" "));
+    group = [];
+  };
+  for (const word of ordered) {
+    if (group.length && (group.length >= maxWords || word.endSeconds - group[0].startSeconds > maxSeconds)) flush();
+    group.push(word);
+  }
+  flush();
+  return "WEBVTT\\n\\n" + cues.join("\\n\\n") + (cues.length ? "\\n" : "");
+}
+
+function formatVttTime(seconds: number): string {
+  const milliseconds = Math.round(seconds * 1000);
+  const hours = Math.floor(milliseconds / 3_600_000);
+  const minutes = Math.floor((milliseconds % 3_600_000) / 60_000);
+  const wholeSeconds = Math.floor((milliseconds % 60_000) / 1000);
+  const millis = milliseconds % 1000;
+  return [hours, minutes, wholeSeconds].map((part) => String(part).padStart(2, "0")).join(":") +
+    "." + String(millis).padStart(3, "0");
+}
+
