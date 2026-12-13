@@ -259,6 +259,7 @@ export function ModelHubPage(props: {
   const [mediaProjectLibraryBusy, setMediaProjectLibraryBusy] = createSignal(false);
   const [mediaRecoveryProject, setMediaRecoveryProject] = createSignal<SavedMediaTimelineProject>();
   const [mediaRecoveryReady, setMediaRecoveryReady] = createSignal(false);
+  const [mediaRecoveryDecisionMade, setMediaRecoveryDecisionMade] = createSignal(false);
   const [mediaRecoveryMessage, setMediaRecoveryMessage] = createSignal("");
   const [mediaPlayhead, setMediaPlayhead] = createSignal(0);
   const [mediaPreviewPlaying, setMediaPreviewPlaying] = createSignal(false);
@@ -359,6 +360,7 @@ export function ModelHubPage(props: {
     void getRouter().loadMediaTimelineRecovery({}).then((result) => {
       setMediaRecoveryProject(result.project);
       if (result.project) setMediaRecoveryMessage("A recovery snapshot from " + new Date(result.project.updatedAt).toLocaleString() + " is available.");
+      else setMediaRecoveryDecisionMade(true);
     }).catch((cause) => {
       setMediaRecoveryMessage(cause instanceof Error ? cause.message : "Could not check recovery snapshot.");
     }).finally(() => setMediaRecoveryReady(true));
@@ -369,7 +371,7 @@ export function ModelHubPage(props: {
     const durationSeconds = Number(mediaDuration());
     const tracks = mediaTracks();
     const name = mediaTitle();
-    if (!ready || !Number.isFinite(durationSeconds) || durationSeconds <= 0 || tracks.length === 0) return;
+    if (!ready || !mediaRecoveryDecisionMade() || !Number.isFinite(durationSeconds) || durationSeconds <= 0 || tracks.length === 0) return;
     if (recoverySaveTimer) clearTimeout(recoverySaveTimer);
     recoverySaveTimer = setTimeout(() => {
       void getRouter().saveMediaTimelineRecovery({ name, durationSeconds, tracks }).then((result) => {
@@ -389,12 +391,14 @@ export function ModelHubPage(props: {
     setMediaTitle(project.name);
     setMediaSelectedClipIds([]);
     setMediaPlayhead(0);
+    setMediaRecoveryDecisionMade(true);
     setMediaRecoveryMessage("Recovered unsaved edits. Save as a named project when ready.");
   };
   const dismissMediaRecovery = async () => {
     try {
       await getRouter().clearMediaTimelineRecovery({});
       setMediaRecoveryProject(undefined);
+      setMediaRecoveryDecisionMade(true);
       setMediaRecoveryMessage("Recovery snapshot dismissed.");
     } catch (cause) {
       setMediaRecoveryMessage(cause instanceof Error ? cause.message : "Could not dismiss recovery snapshot.");
