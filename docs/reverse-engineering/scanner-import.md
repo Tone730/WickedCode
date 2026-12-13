@@ -31,7 +31,7 @@ Use only authorized samples and follow each scanner's license and usage guidance
 
 ## Scanner registry and scan profiles
 
-Wicked Code also maintains a local scanner registry for YARA-X (`yr`), capa (`capa`), Detect It Easy (`diec`), and Binwalk (`binwalk`). The registry records executable names, version probes, supported output types, and platform metadata. It does not infer that a tool is installed: scanner availability remains `unknown` until a desktop host process adapter performs a real check.
+Wicked Code also maintains a local scanner registry for YARA-X (`yr`), capa (`capa`), Detect It Easy (`diec`), and Binwalk (`binwalk`). The registry records executable names, version probes, supported output types, and platform metadata. The runtime can check executable presence on the current process PATH without launching a scanner. A PATH miss is not proof that the tool is absent because it may be installed elsewhere; a PATH hit does not verify version or runtime compatibility. Version-banner normalization is available for a future approved host probe.
 
 Three review plans are available to the runtime:
 
