@@ -57,6 +57,7 @@ export function correlateBinaryScannerEvidence(
     let group = byScannerIdentity.get(identity);
     if (group) {
       group.findings.push(finding);
+      group.correlation = "same-scanner-duplicate";
       continue;
     }
 
