@@ -5,7 +5,7 @@ import { GAME_MCP_CATALOG } from "../runtime/game-mcp-catalog";
 import { DEVELOPER_TOOL_CATALOG } from "../runtime/tool-catalog";
 import { readProviderModels, type ModelOption } from "./inventory";
 import { AgentRouterRpc } from "./rpc-contract";
-import { createMediaProjectPlan, createMediaTimeline, setMediaTimelineClipAutomation, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, rippleDeleteMediaTimelineClip, slipMediaTimelineClip, snapMediaTimelineClipStart, moveMediaTimelineSelection, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, type MediaTimelineTrack, type MediaTrackKind } from "../runtime/media-project";
+import { createMediaProjectPlan, createMediaTimeline, setMediaTimelineClipAutomation, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, rippleDeleteMediaTimelineClip, slipMediaTimelineClip, snapMediaTimelineClipStart, moveMediaTimelineSelection, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, exportMediaTimelineProject, importMediaTimelineProject, type MediaTimelineTrack, type MediaTrackKind } from "../runtime/media-project";
 import { createAudioWaveformPlan } from "../runtime/media-pipeline";
 import { OperatorIpc } from "./operator-ipc";
 import { listComfyUiWorkflowEditableInputs, listComfyUiWorkflowModelInputs, updateComfyUiWorkflowInput, updateComfyUiWorkflowModelInput } from "../runtime/comfyui-workflow";
@@ -246,6 +246,7 @@ export function ModelHubPage(props: {
   const [mediaSnapGrid, setMediaSnapGrid] = createSignal("0.1");
   const [mediaSnapThreshold, setMediaSnapThreshold] = createSignal("0.2");
   const [mediaTimelineMessage, setMediaTimelineMessage] = createSignal("");
+  const [mediaProjectFileBusy, setMediaProjectFileBusy] = createSignal(false);
   const [mediaPlayhead, setMediaPlayhead] = createSignal(0);
   const [mediaPreviewPlaying, setMediaPreviewPlaying] = createSignal(false);
   const [mediaLocalPreview, setMediaLocalPreview] = createSignal<Record<string, { dataUrl: string; mimeType: string; sizeBytes: number }>>({});
@@ -256,6 +257,37 @@ export function ModelHubPage(props: {
       setMediaTimelineMessage("Local preview loaded (" + Math.round(result.sizeBytes / 1024) + " KiB).");
     } catch (cause) {
       setMediaTimelineMessage(cause instanceof Error ? cause.message : "Could not load local media preview.");
+    }
+  };
+  const exportMediaTimelineFile = () => {
+    try {
+      const serialized = exportMediaTimelineProject(Number(mediaDuration()), mediaTracks());
+      const blob = new Blob([serialized], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = "wicked-media-timeline-" + new Date().toISOString().slice(0, 10) + ".json";
+      anchor.click();
+      URL.revokeObjectURL(url);
+      setMediaTimelineMessage("Timeline project exported. Source media remains in its original locations.");
+    } catch (cause) {
+      setMediaTimelineMessage(cause instanceof Error ? cause.message : "Could not export timeline project.");
+    }
+  };
+  const importMediaTimelineFile = async (file?: File) => {
+    if (!file) return;
+    setMediaProjectFileBusy(true);
+    try {
+      const imported = importMediaTimelineProject(await file.text());
+      setMediaTracks(imported.tracks);
+      setMediaDuration(String(imported.durationSeconds));
+      setMediaSelectedClipIds([]);
+      setMediaPlayhead(0);
+      setMediaTimelineMessage("Timeline project restored from " + file.name + ". Verify that referenced media files are available.");
+    } catch (cause) {
+      setMediaTimelineMessage(cause instanceof Error ? cause.message : "Could not import timeline project.");
+    } finally {
+      setMediaProjectFileBusy(false);
     }
   };
   const previewVideoElements: Record<string, HTMLVideoElement> = {};
@@ -1649,6 +1681,8 @@ export function ModelHubPage(props: {
               <div class="wicked-media-output-heading"><strong>Multitrack editor</strong><span>{mediaTimelinePreview().timeline?.tracks.reduce((count, track) => count + track.clips.length, 0) ?? "Review required"}</span></div>
               <p class="wicked-media-notice">Arrange clip timing, source offsets, audio gain, and fade-in/fade-out envelopes across independent video, audio, and caption tracks. Fades are included in the generated FFmpeg filter graph. This is an editable timeline plan; full-length SRT tracks can be muxed as selectable MP4 subtitles. Use the preview monitor to audition browser-accessible clips at a shared playhead.</p>
               <div class="wicked-media-options">
+                <button type="button" onClick={exportMediaTimelineFile}>Export project JSON</button>
+                <label class="wicked-media-file-import">Import project JSON<input type="file" accept="application/json,.json" disabled={mediaProjectFileBusy()} onChange={(event) => { const file = event.currentTarget.files?.[0]; void importMediaTimelineFile(file); event.currentTarget.value = ""; }} /></label>
                 <button type="button" onClick={() => addMediaTrack("video")}>+ Video track</button>
                 <button type="button" onClick={() => addMediaTrack("audio")}>+ Audio track</button>
                 <button type="button" onClick={() => addMediaTrack("caption")}>+ Caption track</button>
