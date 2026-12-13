@@ -1,0 +1,42 @@
+import { describe, expect, test } from "bun:test";
+import { createMediaTimelineProjectLibrary, type SavedMediaTimelineProject } from "./media-project-library";
+
+function memoryStorage(initial: unknown = []) {
+  let value = initial;
+  return {
+    storage: { load: async () => value, save: async (next: readonly SavedMediaTimelineProject[]) => { value = next; } },
+    read: () => value,
+  };
+}
+
+describe("media timeline project library", () => {
+  const tracks = [{ id: "video-1", kind: "video" as const, clips: [{ id: "clip-1", source: "assets/clip.mp4", startSeconds: 0, sourceOffsetSeconds: 0, durationSeconds: 5 }] }];
+
+  test("saves, updates, lists, and removes projects while preserving creation time", async () => {
+    const memory = memoryStorage();
+    const library = createMediaTimelineProjectLibrary(memory.storage);
+    const first = await library.save({ name: "  Launch edit  ", durationSeconds: 20, tracks, now: 100 });
+    const updated = await library.save({ id: first.id, name: "Launch edit v2", durationSeconds: 30, tracks, now: 200 });
+    expect(updated.createdAt).toBe(100);
+    expect(updated.updatedAt).toBe(200);
+    expect((await library.list())[0]?.name).toBe("Launch edit v2");
+    expect(await library.remove(first.id)).toBe(true);
+    expect(await library.remove(first.id)).toBe(false);
+  });
+
+  test("recovers valid projects when stored records are malformed", async () => {
+    const memory = memoryStorage([
+      { id: "bad id", name: "Bad", createdAt: 1, updatedAt: 1, timeline: { durationSeconds: 20, tracks } },
+      { id: "good", name: "Good", createdAt: 1, updatedAt: 2, timeline: { durationSeconds: 20, tracks } },
+    ]);
+    const library = createMediaTimelineProjectLibrary(memory.storage);
+    expect((await library.list()).map((project) => project.id)).toEqual(["good"]);
+  });
+
+  test("rejects invalid names, missing update targets, and invalid timelines", async () => {
+    const library = createMediaTimelineProjectLibrary(memoryStorage().storage);
+    await expect(library.save({ name: " ", durationSeconds: 20, tracks })).rejects.toThrow("Project name");
+    await expect(library.save({ id: "missing", name: "Missing", durationSeconds: 20, tracks })).rejects.toThrow("not found");
+    await expect(library.save({ name: "Bad timeline", durationSeconds: 0, tracks })).rejects.toThrow("duration");
+  });
+});
