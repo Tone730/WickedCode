@@ -2399,7 +2399,7 @@ export function ModelHubPage(props: {
           </details>
           <details class="wicked-media-preview-panel">
             <summary><strong>Smart Cut · transcript filler-word suggestions</strong><span>Word-timestamp workflow</span></summary>
-            <p>Paste Whisper or faster-whisper verbose JSON with word-level timestamps. Request word timestamps from your ASR tool; segment-only transcripts are not precise enough. This panel does not run speech recognition.</p>
+            <p>Paste Whisper or faster-whisper verbose JSON with word-level timestamps. For automatic local transcription, ask the Wicked agent to run wicked_smart_cut_transcribe on a media file inside the workspace, then paste its returned transcript JSON here. It requires Python plus faster-whisper; the first run may download model weights. Segment-only transcripts are not precise enough.</p>
             <label>Word-level transcript JSON<textarea rows={7} value={fillerTranscriptJson()} onInput={(event) => setFillerTranscriptJson(event.currentTarget.value)} placeholder={'{"words":[{"word":"Hello","start":0.2,"end":0.6},{"word":"um","start":1,"end":1.3}]}'} /></label>
             <div class="wicked-media-form-grid">
               <label>Cut padding (s)<input type="number" min="0" max="2" step="0.01" value={fillerCutPadding()} onInput={(event) => setFillerCutPadding(event.currentTarget.value)} /></label>
