@@ -43,7 +43,7 @@ import { resolveCustomAgentModel } from "../../runtime/custom-agent";
 import { inspectComfyUiWorkflow, parseComfyUiWorkflow } from "../../runtime/comfyui-workflow";
 import { createBinaryAuditPlan, createBinaryAuditReport } from "../../runtime/binary-audit";
 import { createLoopbackMcpEndpoint } from "../../runtime/ida-mcp-config";
-import { lookupThreatIntel } from "../../runtime/threat-intel";
+import { lookupNvdCve, lookupThreatIntel } from "../../runtime/threat-intel";
 import { createMediaTimelineProjectLibrary, createMediaTimelineRecoveryStore, createMediaTimelineRevisionHistory, createMediaTimelineTemplateLibrary, exportMediaTimelineTemplate, importMediaTimelineTemplate } from "../../runtime/media-project-library";
 
 
@@ -861,6 +861,10 @@ export default definePlugin({
         return { configured: !!apiKey };
       },
       getVirusTotalApiKeyStatus: async () => ({ configured: !!(await ctx.storage.get(VIRUSTOTAL_API_KEY_STORAGE)) }),
+      lookupNvdCve: async (input: unknown, context: { signal: AbortSignal }) => {
+        const value = input as { cveId: string };
+        return lookupNvdCve(value.cveId, { signal: context.signal });
+      },
       lookupThreatIntel: async (input: unknown, context: { signal: AbortSignal }) => {
         const value = input as { provider: "virustotal" | "malwarebazaar"; hash: string };
         const apiKey = value.provider === "virustotal" ? await ctx.storage.get(VIRUSTOTAL_API_KEY_STORAGE) as string | undefined : undefined;
