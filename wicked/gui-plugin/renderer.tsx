@@ -301,7 +301,8 @@ export function ModelHubPage(props: {
       });
       setSelectedSavedMediaProject(result.project.id);
       setSavedMediaProjects((current) => [result.project, ...current.filter((item) => item.id !== result.project.id)]);
-      setMediaTimelineMessage("Project saved to Wicked Code. It will be available when you reopen the workspace.");
+      await refreshMediaProjectRevisions();
+      setMediaTimelineMessage("Project saved to Wicked Code. Its previous version is available in project history.");
     } catch (cause) {
       setMediaTimelineMessage(cause instanceof Error ? cause.message : "Could not save project.");
     } finally {
@@ -317,6 +318,7 @@ export function ModelHubPage(props: {
     setMediaSelectedClipIds([]);
     setMediaPlayhead(0);
     setMediaTimelineMessage("Restored saved project. Verify that referenced media files are available.");
+    void refreshMediaProjectRevisions();
   };
   const refreshMediaProjectRevisions = async () => {
     const projectId = selectedSavedMediaProject();
@@ -358,7 +360,9 @@ export function ModelHubPage(props: {
       await getRouter().removeMediaTimelineProject({ id });
       setSavedMediaProjects((current) => current.filter((item) => item.id !== id));
       setSelectedSavedMediaProject("");
-      setMediaTimelineMessage("Saved project deleted.");
+      setSavedMediaRevisions([]);
+      setSelectedMediaRevision("");
+      setMediaTimelineMessage("Saved project and its revision history deleted.");
     } catch (cause) {
       setMediaTimelineMessage(cause instanceof Error ? cause.message : "Could not delete saved project.");
     } finally {
