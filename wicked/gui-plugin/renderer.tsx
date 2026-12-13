@@ -302,6 +302,7 @@ export function ModelHubPage(props: {
   const [smartCutLeading, setSmartCutLeading] = createSignal("0.12");
   const [smartCutTrailing, setSmartCutTrailing] = createSignal("0.18");
   const [smartCutMinimum, setSmartCutMinimum] = createSignal("0.25");
+  const [smartCutMinimumGap, setSmartCutMinimumGap] = createSignal("0.08");
   const [smartCutSegments, setSmartCutSegments] = createSignal<Array<{ startSeconds: number; endSeconds: number; durationSeconds: number }>>([]);
   const [smartCutError, setSmartCutError] = createSignal("");
   const [mediaTracks, setMediaTracks] = createSignal<MediaTimelineTrack[]>([
@@ -627,6 +628,7 @@ export function ModelHubPage(props: {
         leadingPaddingSeconds: Number(smartCutLeading()),
         trailingPaddingSeconds: Number(smartCutTrailing()),
         minimumClipSeconds: Number(smartCutMinimum()),
+        minimumGapSeconds: Number(smartCutMinimumGap()),
       });
       setSmartCutSegments(segments);
       setSmartCutError("");
@@ -2264,6 +2266,7 @@ export function ModelHubPage(props: {
               <label>Leading padding (s)<input type="number" min="0" max="10" step="0.01" value={smartCutLeading()} onInput={(event) => setSmartCutLeading(event.currentTarget.value)} /></label>
               <label>Trailing padding (s)<input type="number" min="0" max="10" step="0.01" value={smartCutTrailing()} onInput={(event) => setSmartCutTrailing(event.currentTarget.value)} /></label>
               <label>Minimum kept clip (s)<input type="number" min="0" max="60" step="0.05" value={smartCutMinimum()} onInput={(event) => setSmartCutMinimum(event.currentTarget.value)} /></label>
+              <label>Merge silence gaps up to (s)<input type="number" min="0" max="10" step="0.01" value={smartCutMinimumGap()} onInput={(event) => setSmartCutMinimumGap(event.currentTarget.value)} /></label>
             </div>
             <div class="wicked-media-options">
               <button type="button" onClick={analyzeSmartCut} disabled={!smartCutLog().trim()}>Analyze silence log</button>
