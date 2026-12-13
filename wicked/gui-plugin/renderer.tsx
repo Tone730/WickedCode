@@ -689,12 +689,16 @@ export function ModelHubPage(props: {
       setFillerCutError(cause instanceof Error ? cause.message : "Could not analyze transcript timestamps.");
     }
   };
+  const [fillerCaptionMaxWords, setFillerCaptionMaxWords] = createSignal("8");
+  const [fillerCaptionMaxSeconds, setFillerCaptionMaxSeconds] = createSignal("5");
+  const [fillerCaptionBreakPunctuation, setFillerCaptionBreakPunctuation] = createSignal(true);
+  const transcriptCaptionOptions = () => ({ maxWordsPerCue: Number(fillerCaptionMaxWords()), maxCueSeconds: Number(fillerCaptionMaxSeconds()), breakOnPunctuation: fillerCaptionBreakPunctuation() });
   const generateTranscriptCaptions = () => {
     try {
       const source = fillerTranscriptJson();
       if (!source.trim() || source.length > 5_000_000) throw new Error("Paste word-level transcript JSON (maximum 5 MB).");
       const words = parseWhisperWordTimestamps(JSON.parse(source));
-      setFillerCaptionVtt(formatTranscriptAsWebVtt(words));
+      setFillerCaptionVtt(formatTranscriptAsWebVtt(words, transcriptCaptionOptions()));
       setFillerCaptionError("");
       setMediaTimelineMessage("Generated WebVTT captions from " + words.length + " timestamped words.");
     } catch (cause) {
@@ -714,7 +718,7 @@ export function ModelHubPage(props: {
       const source = fillerTranscriptJson();
       if (!source.trim() || source.length > 5_000_000) throw new Error("Paste word-level transcript JSON (maximum 5 MB).");
       const words = parseWhisperWordTimestamps(JSON.parse(source));
-      setFillerCaptionAss(formatTranscriptAsAss(words, { fontName: fillerAssFont(), fontSize: Number(fillerAssFontSize()), alignment: Number(fillerAssAlignment()), outline: Number(fillerAssOutline()), shadow: Number(fillerAssShadow()), marginVertical: Number(fillerAssMargin()) }));
+      setFillerCaptionAss(formatTranscriptAsAss(words, { fontName: fillerAssFont(), fontSize: Number(fillerAssFontSize()), alignment: Number(fillerAssAlignment()), outline: Number(fillerAssOutline()), shadow: Number(fillerAssShadow()), marginVertical: Number(fillerAssMargin()), ...transcriptCaptionOptions() }));
       setFillerCaptionError("");
       setMediaTimelineMessage("Generated styled ASS subtitles from " + words.length + " timestamped words.");
     } catch (cause) {
@@ -739,7 +743,7 @@ export function ModelHubPage(props: {
       const source = fillerTranscriptJson();
       if (!source.trim() || source.length > 5_000_000) throw new Error("Paste word-level transcript JSON (maximum 5 MB).");
       const words = parseWhisperWordTimestamps(JSON.parse(source));
-      setFillerCaptionSrt(formatTranscriptAsSrt(words));
+      setFillerCaptionSrt(formatTranscriptAsSrt(words, transcriptCaptionOptions()));
       setFillerCaptionError("");
       setMediaTimelineMessage("Generated SubRip captions from " + words.length + " timestamped words.");
     } catch (cause) {
@@ -2503,6 +2507,11 @@ export function ModelHubPage(props: {
             <div class="wicked-media-options">
               <button type="button" onClick={analyzeFillerWordCuts} disabled={!fillerTranscriptJson().trim()}>Analyze transcript</button>
               <button type="button" onClick={applyFillerWordCuts} disabled={!fillerCutPlan()?.keepSegments.length || !mediaSource().trim()}>Add montage track</button>
+            </div>
+            <div class="wicked-media-form-grid">
+              <label>Maximum words per caption<input type="number" min="1" max="30" step="1" value={fillerCaptionMaxWords()} onInput={(event) => setFillerCaptionMaxWords(event.currentTarget.value)} /></label>
+              <label>Maximum caption duration (seconds)<input type="number" min="0.5" max="15" step="0.5" value={fillerCaptionMaxSeconds()} onInput={(event) => setFillerCaptionMaxSeconds(event.currentTarget.value)} /></label>
+              <label class="wicked-media-checkbox"><input type="checkbox" checked={fillerCaptionBreakPunctuation()} onChange={(event) => setFillerCaptionBreakPunctuation(event.currentTarget.checked)} /> Break cues at sentence punctuation</label>
             </div>
             <div class="wicked-media-options">
               <button type="button" onClick={generateTranscriptCaptions} disabled={!fillerTranscriptJson().trim()}>Generate WebVTT captions</button>
