@@ -329,6 +329,13 @@ export default definePlugin({
         return { saved: true, profile };
       },
       listMediaTimelineProjects: async () => ({ projects: (await mediaProjectLibrary.list()).filter((project) => project.id !== "recovery-latest"), recovery: (await mediaRecoveryStore.load()) ?? null }),
+      duplicateMediaTimelineProject: async (input: unknown) => {
+        const value = input as { id?: unknown; name?: unknown };
+        if (typeof value?.id !== "string") throw new Error("Project ID is required.");
+        if (value.name !== undefined && typeof value.name !== "string") throw new Error("Project name is invalid.");
+        const project = await mediaProjectLibrary.duplicate({ id: value.id, ...(value.name !== undefined ? { name: value.name } : {}) });
+        return { duplicated: true, project };
+      },
       saveMediaTimelineProject: async (input: unknown) => {
         const value = input as { id?: unknown; name?: unknown; durationSeconds?: unknown; tracks?: unknown };
         if (value?.id !== undefined && typeof value.id !== "string") throw new Error("Project ID is invalid.");
