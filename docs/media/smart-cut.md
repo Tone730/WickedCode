@@ -74,4 +74,4 @@ ASS style controls let editors choose a font family, font size, and one of nine 
 
 The transcript panel can export a timestamped CSV sidecar with one word per row and the columns `start_seconds`, `end_seconds`, and `text`. Rows are sorted by source timestamp, timestamps are rounded to milliseconds, and text is quoted with embedded quotes escaped for spreadsheet-compatible CSV parsing. Line breaks and tabs inside a word are flattened to spaces. The CSV includes a header even when the transcript is empty; it does not modify the source media.
 
-CSV spreadsheet safety: transcript text beginning with `=`, `+`, `-`, or `@` is prefixed with an apostrophe in the exported cell so spreadsheet applications treat it as text rather than a formula. The source transcript and media remain unchanged.
+CSV spreadsheet safety: transcript text beginning with `=`, `+`, `-`, or `@` is prefixed with an apostrophe in the exported cell so spreadsheet applications treat it as text rather than a formula. Detection also accounts for leading byte-order marks and zero-width spaces. Plain-text exports preserve the transcript wording. The source transcript and media remain unchanged.
