@@ -23,8 +23,8 @@ export function validateTranscriptSpeakerProfile(input: unknown): TranscriptSpea
   const role = typeof value.role === "string" ? value.role.trim() : undefined;
   const color = typeof value.color === "string" ? value.color.trim() : undefined;
   const voiceNotes = typeof value.voiceNotes === "string" ? value.voiceNotes.trim() : undefined;
-  if (!id || id.length > 80 || /[\\r\\n\\0]/.test(id)) throw new Error("Speaker profile IDs must contain 1–80 characters and no line breaks.");
-  if (!displayName || displayName.length > 80 || /[\\r\\n\\0]/.test(displayName)) throw new Error("Speaker display names must contain 1–80 characters and no line breaks.");
+  if (!id || id.length > 80 || /[\r\n\0]/.test(id)) throw new Error("Speaker profile IDs must contain 1–80 characters and no line breaks.");
+  if (!displayName || displayName.length > 80 || /[\r\n\0]/.test(displayName)) throw new Error("Speaker display names must contain 1–80 characters and no line breaks.");
   if (role !== undefined && role.length > 80) throw new Error("Speaker role must be at most 80 characters.");
   if (color !== undefined && color && !SAFE_COLOR.test(color)) throw new Error("Speaker color must be a six-digit hexadecimal color.");
   if (voiceNotes !== undefined && voiceNotes.length > 1000) throw new Error("Speaker voice notes must be at most 1000 characters.");
@@ -59,7 +59,7 @@ export function parseTranscriptSpeakerProfileLibrary(input: string | unknown): T
 
 /** Serializes a validated, portable speaker-profile sidecar. */
 export function formatTranscriptSpeakerProfileLibrary(profiles: readonly unknown[]): string {
-  return JSON.stringify(createTranscriptSpeakerProfileLibrary(profiles), null, 2) + "\\n";
+  return JSON.stringify(createTranscriptSpeakerProfileLibrary(profiles), null, 2) + "\n";
 }
 
 /** Adds or replaces one profile by stable speaker ID, preserving other profiles. */
