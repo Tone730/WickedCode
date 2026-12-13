@@ -131,6 +131,7 @@ export function ModelHubPage(props: {
     setVirusTotalApiKey(input: { apiKey: string }): Promise<{ configured: boolean }>;
     getVirusTotalApiKeyStatus(input: Record<string, never>): Promise<{ configured: boolean }>;
     lookupThreatIntel(input: { provider: "virustotal" | "malwarebazaar"; hash: string }): Promise<{ provider: string; query: string; found: boolean; verdict?: string; detections?: number; totalEngines?: number; fileName?: string; fileType?: string; firstSeen?: string; lastSeen?: string; permalink?: string; tags: string[]; message?: string }>;
+    lookupNvdCve(input: { cveId: string }): Promise<{ cveId: string; found: boolean; description?: string; severity?: string; score?: number; vector?: string; published?: string; lastModified?: string; weaknesses: string[]; references: string[] }>;
     createBinaryAuditPlan(input: { fileName: string; format?: string; architecture?: string; target?: "application" | "firmware" | "library" | "unknown"; entryPoint?: string; imports?: string[] }): Promise<{ fileName: string; target: string; summary: string; tasks: { id: string; title: string; purpose: string; evidence: string[]; recommendedTools: string[] }[]; reportSections: string[]; authorizationNote: string }>;
     createBinaryAuditReport(input: { plan: { fileName: string; format?: string; architecture?: string; target?: "application" | "firmware" | "library" | "unknown"; entryPoint?: string }; findings: { id: string; title: string; severity: "info" | "low" | "moderate" | "high" | "critical"; confidence: "low" | "medium" | "high"; status: "needs-review" | "confirmed" | "false-positive"; address?: string; description: string; evidence: string[]; impact?: string; recommendation?: string }[] }): Promise<string>;
     setIdaProMcp(input: { enabled: boolean; port: number; endpointPath: "/mcp" | "/sse" }): Promise<UnrealMcpResult & { endpointPath: "/mcp" | "/sse" }>;
@@ -197,6 +198,9 @@ export function ModelHubPage(props: {
   const [threatIntelProvider, setThreatIntelProvider] = createSignal<"virustotal" | "malwarebazaar">("virustotal");
   const [threatIntelBusy, setThreatIntelBusy] = createSignal(false);
   const [threatIntelResult, setThreatIntelResult] = createSignal<Awaited<ReturnType<ReturnType<typeof getRouter>["lookupThreatIntel"]>> | undefined>();
+  const [cveId, setCveId] = createSignal("");
+  const [cveBusy, setCveBusy] = createSignal(false);
+  const [cveResult, setCveResult] = createSignal<{ cveId: string; found: boolean; description?: string; severity?: string; score?: number; vector?: string; published?: string; lastModified?: string; weaknesses: string[]; references: string[] } | undefined>();
   const [binaryAuditFile, setBinaryAuditFile] = createSignal("");
   const [binaryAuditFormat, setBinaryAuditFormat] = createSignal("");
   const [binaryAuditArchitecture, setBinaryAuditArchitecture] = createSignal("");
@@ -1200,6 +1204,19 @@ export function ModelHubPage(props: {
       setComfyUiWorkflowMessage(cause instanceof Error ? cause.message : "Workflow submission failed.");
     } finally {
       setComfyUiWorkflowSubmitBusy(false);
+    }
+  };
+
+  const runCveLookup = async () => {
+    if (cveBusy()) return;
+    setCveBusy(true);
+    setCveResult(undefined);
+    try {
+      setCveResult(await getRouter().lookupNvdCve({ cveId: cveId().trim() }));
+    } catch (cause) {
+      setMcpMessage(cause instanceof Error ? cause.message : "NVD CVE lookup failed.");
+    } finally {
+      setCveBusy(false);
     }
   };
 
@@ -2333,6 +2350,17 @@ export function ModelHubPage(props: {
           <input aria-label="File hash" placeholder="MD5, SHA-1, or SHA-256 hash" value={threatIntelHash()} onInput={(event) => setThreatIntelHash(event.currentTarget.value)} />
           <ctx.ui.Button variant="submit" busy={threatIntelBusy()} disabled={threatIntelBusy() || !threatIntelHash().trim()} onClick={() => void runThreatIntelLookup()}>Look up hash</ctx.ui.Button>
         </div>
+        <div class="wicked-hub-tool-filters">
+          <input aria-label="CVE identifier" placeholder="CVE-2024-1234" value={cveId()} onInput={(event) => setCveId(event.currentTarget.value)} />
+          <ctx.ui.Button variant="neutral" busy={cveBusy()} disabled={cveBusy() || !cveId().trim()} onClick={() => void runCveLookup()}>Look up CVE in NVD</ctx.ui.Button>
+        </div>
+        <Show when={cveResult()}>{(result) => <div class="wicked-hub-runtime-status">
+          <strong>{result().cveId} · {result().severity ?? (result().found ? "Severity unavailable" : "Not found")}</strong>
+          <Show when={result().score !== undefined}><p>CVSS: {result().score} · {result().vector}</p></Show>
+          <p>{result().description ?? "No English description returned."}</p>
+          <Show when={result().weaknesses.length > 0}><p>Weaknesses: {result().weaknesses.join(", ")}</p></Show>
+          <ul>{result().references.map((url) => <li><a href={url} target="_blank" rel="noreferrer">{url}</a></li>)}</ul>
+        </div>}</Show>
         <Show when={threatIntelResult()}>{(result) => <div class="wicked-hub-runtime-status">
           <strong>{result().provider}: {result().verdict ?? (result().found ? "Found" : "No match")}</strong>
           <p>{result().query} · {result().fileName ?? "Unknown filename"} · {result().fileType ?? "Unknown file type"}</p>
