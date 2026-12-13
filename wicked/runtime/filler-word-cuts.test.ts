@@ -314,6 +314,25 @@ describe("versioned JSON transcript sidecar parsing", () => {
 });
 
 
+describe("speaker-aware caption exports", () => {
+  const words = [
+    { text: "Hello", startSeconds: 0, endSeconds: 0.4, speaker: "Host" },
+    { text: "there.", startSeconds: 0.4, endSeconds: 0.8, speaker: "Host" },
+    { text: "Welcome", startSeconds: 1, endSeconds: 1.4, speaker: "Guest" },
+  ];
+  test("labels caption cues and starts a new cue when the speaker changes", () => {
+    const vtt = formatTranscriptAsWebVtt(words, { includeSpeakerLabels: true });
+    expect(vtt).toContain("[Host] Hello there.");
+    expect(vtt).toContain("[Guest] Welcome");
+    expect(vtt.match(/ --> /g)?.length).toBe(2);
+  });
+  test("keeps speaker labels optional for compatibility", () => {
+    const vtt = formatTranscriptAsWebVtt(words);
+    expect(vtt).not.toContain("[Host]");
+    expect(vtt).toContain("Hello there.");
+  });
+});
+
 describe("word-level transcript editing", () => {
   const words = [
     { text: "Hello", startSeconds: 0, endSeconds: 0.4 },
