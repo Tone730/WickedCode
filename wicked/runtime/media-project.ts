@@ -408,6 +408,28 @@ export function snapMediaTimelineClipStart(
 }
 
 /** Compiles a validated timeline into an argv-only FFmpeg render plan. Full-length SRT tracks are muxed as selectable MP4 subtitles. */
+/** Builds an FFmpeg expression for clip-relative automation. Commas are escaped for filtergraph syntax. */
+function mediaAutomationExpression(
+  keyframes: readonly MediaAutomationKeyframe[],
+  fallbackValue: number,
+): string {
+  if (keyframes.length === 0) return String(fallbackValue);
+  const number = (value: number) => String(Number(value.toFixed(6)));
+  let expression = number(keyframes[keyframes.length - 1].value);
+  for (let index = keyframes.length - 2; index >= 0; index -= 1) {
+    const left = keyframes[index];
+    const right = keyframes[index + 1];
+    const slope = (right.value - left.value) / (right.timeSeconds - left.timeSeconds);
+    const interpolated = number(left.value) + "+(t-" + number(left.timeSeconds) + ")*" + number(slope);
+    expression = "if(lt(t\\," + number(right.timeSeconds) + ")\\," + interpolated + "\\," + expression + ")";
+  }
+  if (keyframes[0].timeSeconds > 0) {
+    expression = "if(lt(t\\," + number(keyframes[0].timeSeconds) + ")\\," +
+      number(keyframes[0].value) + "\\," + expression + ")";
+  }
+  return expression;
+}
+
 export function createMediaTimelineRenderPlan(
   durationSeconds: number,
   tracks: readonly MediaTimelineTrack[],
@@ -465,7 +487,8 @@ export function createMediaTimelineRenderPlan(
     const label = "a" + audioIndex;
     const delay = Math.round(input.clip.startSeconds * 1000);
     const gain = input.clip.gain ?? 1;
-    const audioFilters = ["atrim=duration=" + input.clip.durationSeconds, "asetpts=PTS-STARTPTS", "adelay=" + delay + "|" + delay, "volume=" + gain];
+    const gainExpression = mediaAutomationExpression(input.clip.gainKeyframes ?? [], gain);
+    const audioFilters = ["atrim=duration=" + input.clip.durationSeconds, "asetpts=PTS-STARTPTS", "volume='" + gainExpression + "':eval=frame", "adelay=" + delay + "|" + delay];
     if (input.clip.fadeInSeconds) audioFilters.push("afade=t=in:st=0:d=" + input.clip.fadeInSeconds);
     if (input.clip.fadeOutSeconds) audioFilters.push("afade=t=out:st=" + (input.clip.durationSeconds - input.clip.fadeOutSeconds) + ":d=" + input.clip.fadeOutSeconds);
     filters.push("[" + input.index + ":a]" + audioFilters.join(",") + "[" + label + "]");
