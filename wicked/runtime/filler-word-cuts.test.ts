@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createFillerWordCutPlan, editTranscriptWords, formatTranscriptAsJson, parseTranscriptJson } from "./filler-word-cuts";
+import { createFillerWordCutPlan, editTranscriptWords, formatTranscriptAsJson, parseTranscriptJson, listTranscriptSpeakers, renameTranscriptSpeaker, mergeTranscriptSpeakers } from "./filler-word-cuts";
 
 describe("transcript filler-word cut suggestions", () => {
   test("finds default filler words and preserves surrounding speech", () => {
