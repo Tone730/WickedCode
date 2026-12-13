@@ -148,7 +148,7 @@ export function searchTranscriptWords(words: readonly TranscriptWord[], query: s
   return matches;
 }
 
-export type TranscriptCaptionOptions = { maxWordsPerCue?: number; maxCueSeconds?: number; maxCharactersPerCue?: number; breakOnPunctuation?: boolean };
+export type TranscriptCaptionOptions = { maxWordsPerCue?: number; maxCueSeconds?: number; maxCharactersPerCue?: number; timeOffsetSeconds?: number; breakOnPunctuation?: boolean };
 
 /** Converts word-level ASR timestamps into reviewable WebVTT caption cues. */
 export function formatTranscriptAsWebVtt(words: readonly TranscriptWord[], options: TranscriptCaptionOptions = {}): string {
@@ -156,18 +156,27 @@ export function formatTranscriptAsWebVtt(words: readonly TranscriptWord[], optio
   const maxWords = options.maxWordsPerCue ?? 8;
   const maxSeconds = options.maxCueSeconds ?? 5;
   const maxCharacters = options.maxCharactersPerCue ?? 42;
+  const timeOffset = options.timeOffsetSeconds ?? 0;
   const breakOnPunctuation = options.breakOnPunctuation ?? true;
   if (!Number.isInteger(maxWords) || maxWords < 1 || maxWords > 30) throw new Error("Caption words per cue must be between 1 and 30.");
   if (!Number.isFinite(maxSeconds) || maxSeconds < 0.5 || maxSeconds > 15) throw new Error("Caption cue duration must be between 0.5 and 15 seconds.");
   if (!Number.isInteger(maxCharacters) || maxCharacters < 10 || maxCharacters > 120) throw new Error("Caption characters per cue must be between 10 and 120.");
+  if (!Number.isFinite(timeOffset) || timeOffset < -30 || timeOffset > 30) throw new Error("Caption time offset must be between -30 and 30 seconds.");
   const ordered = words.map((word) => {
     if (typeof word.text !== "string" || !word.text.trim() || word.text.length > 500 ||
       !Number.isFinite(word.startSeconds) || !Number.isFinite(word.endSeconds) ||
       word.startSeconds < 0 || word.endSeconds <= word.startSeconds) {
       throw new Error("Caption words must have non-empty text and positive timestamps.");
     }
-    return { ...word, text: word.text.replaceAll(String.fromCharCode(13), " ").replaceAll(String.fromCharCode(10), " ").trim() };
-  }).sort((a, b) => a.startSeconds - b.startSeconds);
+    return {
+      ...word,
+      startSeconds: word.startSeconds + timeOffset,
+      endSeconds: word.endSeconds + timeOffset,
+      text: word.text.replaceAll(String.fromCharCode(13), " ").replaceAll(String.fromCharCode(10), " ").trim(),
+    };
+  }).filter((word) => word.endSeconds > 0)
+    .map((word) => ({ ...word, startSeconds: Math.max(0, word.startSeconds) }))
+    .sort((a, b) => a.startSeconds - b.startSeconds);
   const cues: string[] = [];
   let group: typeof ordered = [];
   const flush = () => {
