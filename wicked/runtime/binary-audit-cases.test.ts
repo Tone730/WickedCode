@@ -53,7 +53,7 @@ describe("binary audit case library", () => {
 
   test("rejects malformed, unsupported, and oversized case exports", async () => {
     const library = createBinaryAuditCaseLibrary(memory());
-    await expect(library.importCase("{")).rejects.toThrow("valid JSON");
+    await expect(library.importCase("{bad")).rejects.toThrow("valid JSON");
     await expect(library.importCase(JSON.stringify({ schemaVersion: 99, auditCase: {} }))).rejects.toThrow("Unsupported");
     await expect(library.importCase("x".repeat(2_000_001))).rejects.toThrow("2 MB");
   });
