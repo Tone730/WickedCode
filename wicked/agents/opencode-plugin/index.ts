@@ -619,7 +619,7 @@ export default definePlugin({
             const record = generationRecordFromComfyUiJob(job, observedAt);
             if (record) generationHistory.save(record);
           }
-          await ctx.storage.set(GENERATION_HISTORY_STORAGE_KEY, generationHistory.list({ limit: 200 }).map((record) => JSON.parse(JSON.stringify(record))));
+          await ctx.storage.set(GENERATION_HISTORY_STORAGE_KEY, generationHistory.list({ limit: 500 }).map((record) => JSON.parse(JSON.stringify(record))));
           const jobs = observed.slice(0, 20).map((job) => ({
             promptId: job.promptId,
             state: job.state,
