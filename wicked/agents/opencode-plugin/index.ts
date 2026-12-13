@@ -59,6 +59,7 @@ const ROBLOX_MCP_STORAGE_KEY = "roblox-studio-mcp-enabled";
 const UNREAL_MCP_STORAGE_KEY = "unreal-mcp-settings";
 const IDA_MCP_STORAGE_KEY = "ida-pro-mcp-settings";
 const VIRUSTOTAL_API_KEY_STORAGE = "wicked-virustotal-api-key";
+const MALWAREBAZAAR_API_KEY_STORAGE = "wicked-malwarebazaar-api-key";
 const GHIDRA_MCP_STORAGE_KEY = "ghidra-mcp-settings";
 const ELEVENLABS_MCP_STORAGE_KEY = "elevenlabs-mcp-enabled";
 const ELEVENLABS_MCP_SERVER_URL = "https://api.elevenlabs.io/v1/mcp";
@@ -861,13 +862,21 @@ export default definePlugin({
         return { configured: !!apiKey };
       },
       getVirusTotalApiKeyStatus: async () => ({ configured: !!(await ctx.storage.get(VIRUSTOTAL_API_KEY_STORAGE)) }),
+      setMalwareBazaarApiKey: async (input: unknown) => {
+        const apiKey = (input as { apiKey: string }).apiKey.trim();
+        if (apiKey.length > 512) throw new Error("MalwareBazaar Auth-Key is too long.");
+        if (apiKey) await ctx.storage.set(MALWAREBAZAAR_API_KEY_STORAGE, apiKey);
+        else await ctx.storage.remove(MALWAREBAZAAR_API_KEY_STORAGE);
+        return { configured: !!apiKey };
+      },
+      getMalwareBazaarApiKeyStatus: async () => ({ configured: !!(await ctx.storage.get(MALWAREBAZAAR_API_KEY_STORAGE)) }),
       lookupNvdCve: async (input: unknown, context: { signal: AbortSignal }) => {
         const value = input as { cveId: string };
         return lookupNvdCve(value.cveId, { signal: context.signal });
       },
       lookupThreatIntel: async (input: unknown, context: { signal: AbortSignal }) => {
         const value = input as { provider: "virustotal" | "malwarebazaar"; hash: string };
-        const apiKey = value.provider === "virustotal" ? await ctx.storage.get(VIRUSTOTAL_API_KEY_STORAGE) as string | undefined : undefined;
+        const apiKey = value.provider === "virustotal" ? await ctx.storage.get(VIRUSTOTAL_API_KEY_STORAGE) as string | undefined : await ctx.storage.get(MALWAREBAZAAR_API_KEY_STORAGE) as string | undefined;
         return lookupThreatIntel({ provider: value.provider, hash: value.hash, apiKey, signal: context.signal });
       },
       getGhidraMcp: async () => {
