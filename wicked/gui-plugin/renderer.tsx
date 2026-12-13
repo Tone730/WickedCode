@@ -126,6 +126,8 @@ export function ModelHubPage(props: {
     setRobloxStudioMcp(input: { enabled: boolean }): Promise<McpResult>;
     getUnrealMcp(input: Record<string, never>): Promise<UnrealMcpResult>;
     getIdaProMcp(input: Record<string, never>): Promise<UnrealMcpResult & { endpointPath: "/mcp" | "/sse" }>;
+    getGhidraMcp(input: Record<string, never>): Promise<UnrealMcpResult>;
+    setGhidraMcp(input: { enabled: boolean; port: number }): Promise<UnrealMcpResult>;
     setVirusTotalApiKey(input: { apiKey: string }): Promise<{ configured: boolean }>;
     getVirusTotalApiKeyStatus(input: Record<string, never>): Promise<{ configured: boolean }>;
     lookupThreatIntel(input: { provider: "virustotal" | "malwarebazaar"; hash: string }): Promise<{ provider: string; query: string; found: boolean; verdict?: string; detections?: number; totalEngines?: number; fileName?: string; fileType?: string; firstSeen?: string; lastSeen?: string; permalink?: string; tags: string[]; message?: string }>;
@@ -185,6 +187,8 @@ export function ModelHubPage(props: {
   const [robloxMcpEnabled, setRobloxMcpEnabled] = createSignal(false);
   const [unrealMcpEnabled, setUnrealMcpEnabled] = createSignal(false);
   const [idaMcpEnabled, setIdaMcpEnabled] = createSignal(false);
+  const [ghidraMcpEnabled, setGhidraMcpEnabled] = createSignal(false);
+  const [ghidraMcpPort, setGhidraMcpPort] = createSignal("8081");
   const [idaMcpPort, setIdaMcpPort] = createSignal("13337");
   const [idaMcpEndpointPath, setIdaMcpEndpointPath] = createSignal<"/mcp" | "/sse">("/mcp");
   const [virusTotalApiKey, setVirusTotalApiKey] = createSignal("");
@@ -1226,11 +1230,12 @@ export function ModelHubPage(props: {
 
   const syncEditorMcp = async () => {
     try {
-      const [roblox, unreal, elevenLabs, ida, vtStatus] = await Promise.all([
+      const [roblox, unreal, elevenLabs, ida, ghidra, vtStatus] = await Promise.all([
         getRouter().getRobloxStudioMcp({}),
         getRouter().getUnrealMcp({}),
         getRouter().getElevenLabsMcp({}),
         getRouter().getIdaProMcp({}),
+        getRouter().getGhidraMcp({}),
         getRouter().getVirusTotalApiKeyStatus({}),
       ]);
       setRobloxMcpEnabled(roblox.enabled);
@@ -1240,6 +1245,8 @@ export function ModelHubPage(props: {
       setIdaMcpEnabled(ida.enabled);
       setIdaMcpPort(String(ida.port));
       setIdaMcpEndpointPath(ida.endpointPath);
+      setGhidraMcpEnabled(ghidra.enabled);
+      setGhidraMcpPort(String(ghidra.port));
       setVirusTotalConfigured(vtStatus.configured);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not read game-editor MCP settings.");
@@ -1310,6 +1317,26 @@ export function ModelHubPage(props: {
     } catch (cause) {
       setMcpMessage(cause instanceof Error ? cause.message : "Could not build binary audit plan.");
     } finally { setBinaryAuditBusy(false); }
+  };
+
+  const toggleGhidraMcp = async () => {
+    if (mcpBusy()) return;
+    const port = Number(ghidraMcpPort());
+    if (!Number.isInteger(port) || port < 1024 || port > 65535) {
+      setMcpMessage("Use a loopback Ghidra MCP port between 1024 and 65535.");
+      return;
+    }
+    setMcpBusy("ghidra");
+    setMcpMessage("");
+    try {
+      const result = await getRouter().setGhidraMcp({ enabled: !ghidraMcpEnabled(), port });
+      setGhidraMcpEnabled(result.enabled);
+      setMcpMessage(result.message ?? "Ghidra MCP settings updated.");
+    } catch (cause) {
+      setMcpMessage(cause instanceof Error ? cause.message : "Could not update Ghidra MCP.");
+    } finally {
+      setMcpBusy("");
+    }
   };
 
   const toggleIdaMcp = async () => {
@@ -2315,6 +2342,12 @@ export function ModelHubPage(props: {
         </div>}</Show>
       </ctx.ui.SettingsSection>
       <ctx.ui.SettingsSection title="Binary analysis integrations" footer="IDA Pro MCP is an optional local MCP bridge. Keep the listener bound to loopback; inspect the server’s advertised tools before use. The older SourceForge IDA-Pro-Code archive is documented separately and is not bundled.">
+        <div class="wicked-hub-mcp-row">
+          <div><strong>Ghidra MCP</strong><p>{ghidraMcpEnabled() ? "Loopback MCP endpoint registered" : "Not registered"}</p></div>
+          <label class="wicked-hub-mcp-port"><span>Local port</span><input type="number" min="1024" max="65535" value={ghidraMcpPort()} onInput={(event) => setGhidraMcpPort(event.currentTarget.value)} /></label>
+          <ctx.ui.Button variant="neutral" busy={mcpBusy() === "ghidra"} disabled={!!mcpBusy()} onClick={() => void toggleGhidraMcp()}>{ghidraMcpEnabled() ? "Disable" : "Enable"}</ctx.ui.Button>
+        </div>
+        <p class="wicked-hub-runtime-status">Streamable HTTP endpoint: http://127.0.0.1:{ghidraMcpPort()}/mcp · Configure Ghidra MCP bridge with Streamable HTTP on the same loopback port.</p>
         <div class="wicked-hub-mcp-row">
           <div>
             <strong>IDA Pro MCP</strong>
