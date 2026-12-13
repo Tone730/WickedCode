@@ -163,7 +163,7 @@ export function formatTranscriptAsWebVtt(words: readonly TranscriptWord[], optio
       word.startSeconds < 0 || word.endSeconds <= word.startSeconds) {
       throw new Error("Caption words must have non-empty text and positive timestamps.");
     }
-    return { ...word, text: word.text.replace(/[\\r\\n]+/g, " ").trim() };
+    return { ...word, text: word.text.replaceAll(String.fromCharCode(13), " ").replaceAll(String.fromCharCode(10), " ").trim() };
   }).sort((a, b) => a.startSeconds - b.startSeconds);
   const cues: string[] = [];
   let group: typeof ordered = [];
