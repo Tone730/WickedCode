@@ -129,7 +129,7 @@ describe("punctuation-aware caption grouping", () => {
       { text: "are", startSeconds: 0.9, endSeconds: 1.0 },
       { text: "you?", startSeconds: 1.1, endSeconds: 1.4 },
     ];
-    expect(formatTranscriptAsWebVtt(words)).toContain("Hello.\\n\\n00:00:00.600");
+    expect(formatTranscriptAsWebVtt(words)).toContain("Hello.\n\n00:00:00.600");
     expect(formatTranscriptAsWebVtt(words, { breakOnPunctuation: false })).toContain("Hello. How are you?");
   });
 });
