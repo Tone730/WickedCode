@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createMediaTimelineProjectLibrary, type SavedMediaTimelineProject } from "./media-project-library";
+import { createMediaTimelineProjectLibrary, createMediaTimelineRecoveryStore, type SavedMediaTimelineProject } from "./media-project-library";
 
 function memoryStorage(initial: unknown = []) {
   let value = initial;
@@ -38,5 +38,33 @@ describe("media timeline project library", () => {
     await expect(library.save({ name: " ", durationSeconds: 20, tracks })).rejects.toThrow("Project name");
     await expect(library.save({ id: "missing", name: "Missing", durationSeconds: 20, tracks })).rejects.toThrow("not found");
     await expect(library.save({ name: "Bad timeline", durationSeconds: 0, tracks })).rejects.toThrow("duration");
+  });
+});
+
+
+describe("media timeline recovery snapshots", () => {
+  test("saves, restores, and clears the latest recovery snapshot", async () => {
+    let value: unknown;
+    const store = createMediaTimelineRecoveryStore({
+      load: async () => value,
+      save: async (next) => { value = next; },
+      clear: async () => { value = undefined; },
+    });
+    const tracks = [{ id: "video-1", kind: "video" as const, clips: [] }];
+    expect(await store.load()).toBeUndefined();
+    const saved = await store.save({ name: "Draft", durationSeconds: 15, tracks, now: 500 });
+    expect(saved.updatedAt).toBe(500);
+    expect((await store.load())?.timeline).toEqual(saved.timeline);
+    await store.clear();
+    expect(await store.load()).toBeUndefined();
+  });
+
+  test("ignores a corrupted recovery snapshot", async () => {
+    const store = createMediaTimelineRecoveryStore({
+      load: async () => ({ id: "bad", name: "", createdAt: -1 }),
+      save: async () => {},
+      clear: async () => {},
+    });
+    expect(await store.load()).toBeUndefined();
   });
 });
