@@ -86,6 +86,28 @@ describe("media timeline template library", () => {
     expect((await library.list())).toHaveLength(1);
   });
 
+  test("duplicates a template independently without copying media content", async () => {
+    let value: unknown = [];
+    const library = createMediaTimelineTemplateLibrary({
+      load: async () => value,
+      save: async (next) => { value = [...next]; },
+    });
+    const original = await library.save({
+      name: "Vertical short",
+      durationSeconds: 40,
+      tracks: [{ id: "video", kind: "video", clips: [{ id: "clip-private", source: "/private/source.mp4", startSeconds: 0, sourceOffsetSeconds: 0, durationSeconds: 8 }] }],
+      now: 100,
+    });
+    const copy = await library.duplicate({ id: original.id, now: 200 });
+    expect(copy.id).not.toBe(original.id);
+    expect(copy.name).toBe("Vertical short copy");
+    expect(copy.createdAt).toBe(200);
+    expect(copy.tracks).toEqual([{ id: "video", kind: "video" }]);
+    expect(JSON.stringify(copy)).not.toContain("/private/source.mp4");
+    expect(await library.list()).toHaveLength(2);
+    await expect(library.duplicate({ id: "missing" })).rejects.toThrow("not found");
+  });
+
   test("updates and removes templates, recovers valid entries, and rejects invalid input", async () => {
     let value: unknown = [
       { id: "bad id", name: "Invalid", createdAt: 1, updatedAt: 1, durationSeconds: 10, tracks: [{ id: "v", kind: "video" }] },
