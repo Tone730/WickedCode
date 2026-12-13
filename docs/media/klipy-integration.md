@@ -1,16 +1,17 @@
 # KLIPY media integration
 
-Wicked Code includes an optional, provider-neutral KLIPY search adapter for GIFs, stickers, memes, and clips.
+Wicked Code now includes a Model Hub search panel backed by a local plugin RPC.
 
-- Uses KLIPY's documented `/api/v1/{app_key}/{kind}/search` route.
-- Configure the app key outside source control; never commit a production key.
-- The adapter supports injected fetch, pagination, customer ID, locale, and a configurable HTTPS API host for tests.
-- Returned media URLs are accepted only when they use HTTPS and contain no embedded credentials.
-- The integration does not enable KLIPY Ads. Ads are optional according to KLIPY's developer documentation.
-- Display the KLIPY attribution/branding required by its partner guidelines before shipping a user-facing picker.
+- Configure a KLIPY app key in Model Hub. The key is stored in local plugin storage and is never returned to the UI.
+- Search results can be requested as GIFs, stickers, memes, or clips; pagination is bounded and requests can be cancelled.
+- The documented GIF search route is `/api/v1/{app_key}/gifs/search`. The adapter generalizes the route for other media kinds, but those provider routes still require confirmation against a production KLIPY account before relying on them.
+- Returned preview and media URLs are accepted only when they use HTTPS and contain no embedded credentials.
+- Search is read-only: Wicked Code does not download, publish, or automatically insert selected media into a timeline.
+- Before shipping a user-facing picker or distributing KLIPY media, implement and verify the attribution/branding required by KLIPY partner guidelines. The current panel is an integration preview, not a release-ready branded picker.
+- KLIPY Ads are not enabled by this integration. Ads are optional according to KLIPY's developer documentation.
 - Test keys are limited to 100 API calls per hour; request production access through the KLIPY Partner Panel before launch.
 
-The adapter is a provider foundation, not yet a finished GUI picker or an automatic media downloader. Users must explicitly choose an item before using it in a timeline.
+No live KLIPY API key is configured in CI, so provider connectivity and production response formats have not been live-tested.
 
 References:
 - https://klipy.com/developers
