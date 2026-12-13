@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { validateMediaAutomationKeyframes, evaluateMediaAutomation, setMediaTimelineClipAutomation, parseMediaQualityReport, assessMediaQuality, createMediaProjectPlan, createMediaTimeline, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, snapMediaTimelineClipStart, moveMediaTimelineSelection, rippleDeleteMediaTimelineClip, slipMediaTimelineClip, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, assessMediaPresetQuality } from "./media-project";
+import { validateMediaAutomationKeyframes, evaluateMediaAutomation, setMediaTimelineClipAutomation, parseMediaQualityReport, assessMediaQuality, createMediaProjectPlan, createMediaTimeline, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, snapMediaTimelineClipStart, moveMediaTimelineSelection, rippleDeleteMediaTimelineClip, slipMediaTimelineClip, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, assessMediaPresetQuality, parseAndAssessMediaPresetQuality } from "./media-project";
 
 describe("timeline source slip", () => {
   const tracks = [{ id: "video-1", kind: "video" as const, clips: [
@@ -448,5 +448,32 @@ describe("media preset quality integration", () => {
       durationSeconds: 45, width: 1080, height: 1920, frameRate: 30,
       includeVoiceover: false, includeMusic: false, includeCaptions: false,
     }, 181)).toThrow("180 seconds");
+  });
+});
+
+
+describe("combined FFprobe preset assessment", () => {
+  test("parses FFprobe output and returns report plus preset assessment", () => {
+    const result = parseAndAssessMediaPresetQuality(JSON.stringify({
+      format: { duration: "30", format_name: "mp4" },
+      streams: [
+        { index: 0, codec_type: "video", codec_name: "h264", width: 1080, height: 1920, r_frame_rate: "30/1" },
+        { index: 1, codec_type: "audio", codec_name: "aac" },
+        { index: 2, codec_type: "subtitle", codec_name: "mov_text" },
+      ],
+    }), {
+      durationSeconds: 30, width: 1080, height: 1920, frameRate: 30,
+      includeVoiceover: true, includeMusic: false, includeCaptions: true,
+    });
+    expect(result.report.container).toBe("mp4");
+    expect(result.report.videoStreams).toBe(1);
+    expect(result.assessment).toEqual({ passed: true, issues: [] });
+  });
+
+  test("rejects malformed FFprobe JSON rather than returning a misleading pass", () => {
+    expect(() => parseAndAssessMediaPresetQuality("not-json", {
+      durationSeconds: 30, width: 1080, height: 1920, frameRate: 30,
+      includeVoiceover: false, includeMusic: false, includeCaptions: false,
+    })).toThrow("valid JSON");
   });
 });
