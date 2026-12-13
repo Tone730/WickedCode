@@ -1137,12 +1137,7 @@ export default definePlugin({
             if (!relativePath || relativePath === "." || relativePath.startsWith("..") || isAbsolute(relativePath)) {
               throw new Error("Input media must be a file inside the current workspace.");
             }
-            const scriptPath = await realpath(join(root, "wicked/runtime/faster-whisper-transcribe.py"));
-            const scriptRelativePath = relative(root, scriptPath);
-            if (!scriptRelativePath || scriptRelativePath.startsWith("..") || isAbsolute(scriptRelativePath)) {
-              throw new Error("Transcription script must remain inside the current workspace.");
-            }
-            const command = createFasterWhisperCommand(scriptPath, mediaPath, {
+            const command = createFasterWhisperCommand(mediaPath, {
               model: input.model,
               language: input.language,
               computeType: input.computeType,
