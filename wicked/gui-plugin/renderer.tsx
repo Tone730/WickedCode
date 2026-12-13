@@ -127,6 +127,7 @@ export function ModelHubPage(props: {
     getUnrealMcp(input: Record<string, never>): Promise<UnrealMcpResult>;
     getIdaProMcp(input: Record<string, never>): Promise<UnrealMcpResult>;
     createBinaryAuditPlan(input: { fileName: string; format?: string; architecture?: string; target?: "application" | "firmware" | "library" | "unknown"; entryPoint?: string; imports?: string[] }): Promise<{ fileName: string; target: string; summary: string; tasks: { id: string; title: string; purpose: string; evidence: string[] }[]; reportSections: string[]; authorizationNote: string }>;
+    createBinaryAuditReport(input: { plan: { fileName: string; format?: string; architecture?: string; target?: "application" | "firmware" | "library" | "unknown"; entryPoint?: string }; findings: { id: string; title: string; severity: "info" | "low" | "moderate" | "high" | "critical"; confidence: "low" | "medium" | "high"; status: "needs-review" | "confirmed" | "false-positive"; address?: string; description: string; evidence: string[]; impact?: string; recommendation?: string }[] }): Promise<string>;
     setIdaProMcp(input: { enabled: boolean; port: number }): Promise<UnrealMcpResult>;
     getElevenLabsMcp(input: Record<string, never>): Promise<ElevenLabsMcpResult>;
     getComfyUiStatus(input: Record<string, never>): Promise<ComfyUiDashboard>;
@@ -190,6 +191,8 @@ export function ModelHubPage(props: {
   const [binaryAuditImports, setBinaryAuditImports] = createSignal("");
   const [binaryAuditPlan, setBinaryAuditPlan] = createSignal<Awaited<ReturnType<ReturnType<typeof getRouter>["createBinaryAuditPlan"]>> | undefined>();
   const [binaryAuditBusy, setBinaryAuditBusy] = createSignal(false);
+  const [binaryAuditFindingsJson, setBinaryAuditFindingsJson] = createSignal("[]");
+  const [binaryAuditReport, setBinaryAuditReport] = createSignal("");
   const [elevenLabsMcpEnabled, setElevenLabsMcpEnabled] = createSignal(false);
   const [comfyUiDashboard, setComfyUiDashboard] = createSignal<ComfyUiDashboard>();
   const [comfyUiBusy, setComfyUiBusy] = createSignal(false);
@@ -1235,6 +1238,23 @@ export function ModelHubPage(props: {
     }
   };
 
+  const buildBinaryAuditReport = async () => {
+    const plan = binaryAuditPlan();
+    if (!plan || binaryAuditBusy()) return;
+    setBinaryAuditBusy(true);
+    try {
+      const findings = JSON.parse(binaryAuditFindingsJson());
+      if (!Array.isArray(findings)) throw new Error("Findings must be a JSON array.");
+      const report = await getRouter().createBinaryAuditReport({
+        plan: { fileName: plan.fileName, target: plan.target as "application" | "firmware" | "library" | "unknown", ...(binaryAuditFormat().trim() ? { format: binaryAuditFormat().trim() } : {}), ...(binaryAuditArchitecture().trim() ? { architecture: binaryAuditArchitecture().trim() } : {}), ...(binaryAuditEntryPoint().trim() ? { entryPoint: binaryAuditEntryPoint().trim() } : {}) },
+        findings,
+      });
+      setBinaryAuditReport(report);
+    } catch (cause) {
+      setMcpMessage(cause instanceof Error ? cause.message : "Could not generate binary audit report.");
+    } finally { setBinaryAuditBusy(false); }
+  };
+
   const buildBinaryAuditPlan = async () => {
     const fileName = binaryAuditFile().trim();
     if (!fileName || binaryAuditBusy()) return;
@@ -2270,6 +2290,15 @@ export function ModelHubPage(props: {
             <strong>Report sections</strong>
             <ol><For each={binaryAuditPlan()?.reportSections ?? []}>{(item) => <li>{item}</li>}</For></ol>
             <p>{binaryAuditPlan()?.authorizationNote}</p>
+            <details class="wicked-hub-game-mcp-card">
+              <summary><strong>Record findings and generate report</strong><span>JSON evidence log</span></summary>
+              <p>Paste analyst-reviewed findings. Every finding must include at least one evidence reference such as an address, cross-reference, decompiler excerpt, or tool result.</p>
+              <textarea aria-label="Binary audit findings JSON" rows={10} value={binaryAuditFindingsJson()} onInput={(event) => setBinaryAuditFindingsJson(event.currentTarget.value)} />
+              <ctx.ui.Button variant="neutral" busy={binaryAuditBusy()} onClick={() => void buildBinaryAuditReport()}>Generate report</ctx.ui.Button>
+              <Show when={binaryAuditReport()}>
+                <textarea aria-label="Generated binary audit report" rows={18} readOnly value={binaryAuditReport()} />
+              </Show>
+            </details>
           </div>
         </Show>
         <Show when={mcpMessage()}><p class="wicked-hub-runtime-status">{mcpMessage()}</p></Show>
