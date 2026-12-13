@@ -170,7 +170,7 @@ export function formatTranscriptAsWebVtt(words: readonly TranscriptWord[], optio
   const flush = () => {
     if (!group.length) return;
     const start = group[0].startSeconds;
-    const end = Math.max(group[group.length - 1].endSeconds, start + 0.1);
+    const end = Math.max(...group.map((word) => word.endSeconds), start + 0.1);
     cues.push(formatVttTime(start) + " --> " + formatVttTime(end) + "\\n" +
       group.map((word) => word.text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")).join(" "));
     group = [];
