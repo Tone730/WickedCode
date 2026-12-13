@@ -125,10 +125,10 @@ export function ModelHubPage(props: {
     getRobloxStudioMcp(input: Record<string, never>): Promise<McpResult>;
     setRobloxStudioMcp(input: { enabled: boolean }): Promise<McpResult>;
     getUnrealMcp(input: Record<string, never>): Promise<UnrealMcpResult>;
-    getIdaProMcp(input: Record<string, never>): Promise<UnrealMcpResult>;
+    getIdaProMcp(input: Record<string, never>): Promise<UnrealMcpResult & { endpointPath: "/mcp" | "/sse" }>;
     createBinaryAuditPlan(input: { fileName: string; format?: string; architecture?: string; target?: "application" | "firmware" | "library" | "unknown"; entryPoint?: string; imports?: string[] }): Promise<{ fileName: string; target: string; summary: string; tasks: { id: string; title: string; purpose: string; evidence: string[]; recommendedTools: string[] }[]; reportSections: string[]; authorizationNote: string }>;
     createBinaryAuditReport(input: { plan: { fileName: string; format?: string; architecture?: string; target?: "application" | "firmware" | "library" | "unknown"; entryPoint?: string }; findings: { id: string; title: string; severity: "info" | "low" | "moderate" | "high" | "critical"; confidence: "low" | "medium" | "high"; status: "needs-review" | "confirmed" | "false-positive"; address?: string; description: string; evidence: string[]; impact?: string; recommendation?: string }[] }): Promise<string>;
-    setIdaProMcp(input: { enabled: boolean; port: number }): Promise<UnrealMcpResult>;
+    setIdaProMcp(input: { enabled: boolean; port: number; endpointPath: "/mcp" | "/sse" }): Promise<UnrealMcpResult & { endpointPath: "/mcp" | "/sse" }>;
     getElevenLabsMcp(input: Record<string, never>): Promise<ElevenLabsMcpResult>;
     getComfyUiStatus(input: Record<string, never>): Promise<ComfyUiDashboard>;
     getComfyUiCatalog(input: Record<string, never>): Promise<ComfyUiCatalog>;
@@ -183,6 +183,7 @@ export function ModelHubPage(props: {
   const [unrealMcpEnabled, setUnrealMcpEnabled] = createSignal(false);
   const [idaMcpEnabled, setIdaMcpEnabled] = createSignal(false);
   const [idaMcpPort, setIdaMcpPort] = createSignal("13337");
+  const [idaMcpEndpointPath, setIdaMcpEndpointPath] = createSignal<"/mcp" | "/sse">("/mcp");
   const [binaryAuditFile, setBinaryAuditFile] = createSignal("");
   const [binaryAuditFormat, setBinaryAuditFormat] = createSignal("");
   const [binaryAuditArchitecture, setBinaryAuditArchitecture] = createSignal("");
@@ -1203,6 +1204,7 @@ export function ModelHubPage(props: {
       setElevenLabsMcpEnabled(elevenLabs.enabled);
       setIdaMcpEnabled(ida.enabled);
       setIdaMcpPort(String(ida.port));
+      setIdaMcpEndpointPath(ida.endpointPath);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not read game-editor MCP settings.");
     }
@@ -1284,7 +1286,7 @@ export function ModelHubPage(props: {
     setMcpBusy("ida");
     setMcpMessage("");
     try {
-      const result = await getRouter().setIdaProMcp({ enabled: !idaMcpEnabled(), port });
+      const result = await getRouter().setIdaProMcp({ enabled: !idaMcpEnabled(), port, endpointPath: idaMcpEndpointPath() });
       setIdaMcpEnabled(result.enabled);
       setMcpMessage(result.message ?? "IDA Pro MCP settings updated.");
     } catch (cause) {
@@ -2269,9 +2271,10 @@ export function ModelHubPage(props: {
             <span>Local port</span>
             <input type="number" min="1024" max="65535" value={idaMcpPort()} onInput={(event) => setIdaMcpPort(event.currentTarget.value)} />
           </label>
+          <label class="wicked-hub-mcp-port"><span>Endpoint</span><select value={idaMcpEndpointPath()} onChange={(event) => setIdaMcpEndpointPath(event.currentTarget.value as "/mcp" | "/sse")}><option value="/mcp">Streamable HTTP (/mcp)</option><option value="/sse">Legacy SSE (/sse)</option></select></label>
           <ctx.ui.Button variant="neutral" busy={mcpBusy() === "ida"} disabled={!!mcpBusy()} onClick={() => void toggleIdaMcp()}>{idaMcpEnabled() ? "Disable" : "Enable"}</ctx.ui.Button>
         </div>
-        <p class="wicked-hub-runtime-status">Default endpoint: http://127.0.0.1:13337/mcp · Requires a separately installed IDA Pro MCP server and a compatible IDA Pro installation.</p>
+        <p class="wicked-hub-runtime-status">Endpoint preview: http://127.0.0.1:{port}{idaMcpEndpointPath()} · Requires a separately installed IDA Pro MCP server and a compatible IDA Pro installation.</p>
         <div class="wicked-hub-tool-filters">
           <input aria-label="Binary file name" placeholder="Binary file name (e.g. firmware.bin)" value={binaryAuditFile()} onInput={(event) => setBinaryAuditFile(event.currentTarget.value)} />
           <input aria-label="Binary format" placeholder="Format (PE, ELF, Mach-O...)" value={binaryAuditFormat()} onInput={(event) => setBinaryAuditFormat(event.currentTarget.value)} />
