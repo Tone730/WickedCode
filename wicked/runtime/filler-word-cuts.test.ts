@@ -100,6 +100,17 @@ describe("WebVTT caption generation", () => {
       { text: "two", startSeconds: 1, endSeconds: 1.2 },
     ], { maxCueSeconds: 0.5 })).toContain("00:00:01.000 -->");
   });
+  test("applies caption sync offsets and clips cues before zero", () => {
+    const words = [
+      { text: "early", startSeconds: 0.1, endSeconds: 0.4 },
+      { text: "later", startSeconds: 1, endSeconds: 1.4 },
+    ];
+    expect(formatTranscriptAsWebVtt(words, { timeOffsetSeconds: -0.5 })).toContain("00:00:00.000 --> 00:00:00.900");
+    expect(formatTranscriptAsWebVtt(words, { timeOffsetSeconds: 0.5 })).toContain("00:00:00.600 --> 00:00:00.900");
+  });
+  test("rejects offsets outside the supported range", () => {
+    expect(() => formatTranscriptAsWebVtt([], { timeOffsetSeconds: 31 })).toThrow("between -30 and 30");
+  });
   test("starts a new cue when the character budget would be exceeded", () => {
     const result = formatTranscriptAsWebVtt([
       { text: "Short", startSeconds: 0, endSeconds: 0.3 },
