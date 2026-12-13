@@ -230,14 +230,14 @@ describe("CSV transcript export", () => {
     expect(formatTranscriptAsCsv([
       { text: "second", startSeconds: 1.2, endSeconds: 1.55 },
       { text: "first", startSeconds: 0.1, endSeconds: 0.4567 },
-    ])).toBe('start_seconds,end_seconds,text\\n0.100,0.457,"first"\\n1.200,1.550,"second"\\n');
+    ])).toBe('start_seconds,end_seconds,text\n0.100,0.457,"first"\n1.200,1.550,"second"\n');
   });
   test("escapes quotes and flattens embedded line separators", () => {
-    expect(formatTranscriptAsCsv([{ text: 'say "hello"\\nagain', startSeconds: 0, endSeconds: 1 }]))
-      .toBe('start_seconds,end_seconds,text\\n0.000,1.000,"say ""hello"" again"\\n');
+    expect(formatTranscriptAsCsv([{ text: 'say "hello"\nagain', startSeconds: 0, endSeconds: 1 }]))
+      .toBe('start_seconds,end_seconds,text\n0.000,1.000,"say ""hello"" again"\n');
   });
   test("rejects invalid timestamps and returns a header for empty input", () => {
-    expect(formatTranscriptAsCsv([])).toBe("start_seconds,end_seconds,text\\n");
+    expect(formatTranscriptAsCsv([])).toBe("start_seconds,end_seconds,text\n");
     expect(() => formatTranscriptAsCsv([{ text: "bad", startSeconds: 2, endSeconds: 1 }])).toThrow("positive timestamps");
   });
 });
