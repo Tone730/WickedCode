@@ -8,7 +8,7 @@ import { AgentRouterRpc } from "./rpc-contract";
 import { createMediaProjectPlan, createMediaTimeline, moveMediaTimelineTrack, setMediaTimelineClipAutomation, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, rippleDeleteMediaTimelineClip, slipMediaTimelineClip, snapMediaTimelineClipStart, moveMediaTimelineSelection, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, exportMediaTimelineProject, importMediaTimelineProject, type MediaTimelineTrack, type MediaTrackKind } from "../runtime/media-project";
 import { createAudioWaveformPlan } from "../runtime/media-pipeline";
 import { parseSilenceDetectionLog, createSmartCutSegments } from "../runtime/smart-cut";
-import { createFillerWordCutPlan, formatTranscriptAsAss, formatTranscriptAsSrt, formatTranscriptAsWebVtt, parseWhisperWordTimestamps, searchTranscriptWords, type FillerCutPlan } from "../runtime/filler-word-cuts";
+import { createFillerWordCutPlan, formatTranscriptAsAss, formatTranscriptAsSrt, formatTranscriptAsWebVtt, parseWhisperWordTimestamps, searchTranscriptWords, formatTranscriptAsPlainText, type FillerCutPlan } from "../runtime/filler-word-cuts";
 import { OperatorIpc } from "./operator-ipc";
 import { listComfyUiWorkflowEditableInputs, listComfyUiWorkflowModelInputs, updateComfyUiWorkflowInput, updateComfyUiWorkflowModelInput } from "../runtime/comfyui-workflow";
 import { exportComfyUiWorkflowBundle, importComfyUiWorkflowBundle, mergeComfyUiWorkflowPresets } from "../runtime/comfyui-workflow-library";
@@ -322,6 +322,8 @@ export function ModelHubPage(props: {
   const [smartCutSegments, setSmartCutSegments] = createSignal<Array<{ startSeconds: number; endSeconds: number; durationSeconds: number }>>([]);
   const [smartCutError, setSmartCutError] = createSignal("");
   const [fillerTranscriptJson, setFillerTranscriptJson] = createSignal("");
+  const [fillerPlainText, setFillerPlainText] = createSignal("");
+  const [fillerPlainTextTimestamps, setFillerPlainTextTimestamps] = createSignal(false);
   const [fillerCutPlan, setFillerCutPlan] = createSignal<FillerCutPlan>();
   const [fillerCutError, setFillerCutError] = createSignal("");
   const [fillerCutPadding, setFillerCutPadding] = createSignal("0.04");
@@ -695,6 +697,30 @@ export function ModelHubPage(props: {
   const [fillerCaptionTimeOffset, setFillerCaptionTimeOffset] = createSignal("0");
   const [fillerCaptionBreakPunctuation, setFillerCaptionBreakPunctuation] = createSignal(true);
   const transcriptCaptionOptions = () => ({ maxWordsPerCue: Number(fillerCaptionMaxWords()), maxCueSeconds: Number(fillerCaptionMaxSeconds()), maxCharactersPerCue: Number(fillerCaptionMaxCharacters()), timeOffsetSeconds: Number(fillerCaptionTimeOffset()), breakOnPunctuation: fillerCaptionBreakPunctuation() });
+  const generatePlainTextTranscript = () => {
+    try {
+      const source = fillerTranscriptJson();
+      if (!source.trim() || source.length > 5_000_000) throw new Error("Paste word-level transcript JSON (maximum 5 MB).");
+      const words = parseWhisperWordTimestamps(JSON.parse(source));
+      setFillerPlainText(formatTranscriptAsPlainText(words, { includeTimestamps: fillerPlainTextTimestamps() }));
+      setFillerCaptionError("");
+      setMediaTimelineMessage("Generated plain-text transcript from " + words.length + " timestamped words.");
+    } catch (cause) {
+      setFillerPlainText("");
+      setFillerCaptionError(cause instanceof Error ? cause.message : "Could not generate plain-text transcript.");
+    }
+  };
+  const downloadPlainTextTranscript = () => {
+    const transcript = fillerPlainText();
+    if (!transcript) return;
+    const url = URL.createObjectURL(new Blob([transcript], { type: "text/plain;charset=utf-8" }));
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "wicked-transcript.txt";
+    anchor.click();
+    URL.revokeObjectURL(url);
+    setMediaTimelineMessage("Plain-text transcript downloaded.");
+  };
   const generateTranscriptCaptions = () => {
     try {
       const source = fillerTranscriptJson();
@@ -2510,6 +2536,12 @@ export function ModelHubPage(props: {
               <button type="button" onClick={analyzeFillerWordCuts} disabled={!fillerTranscriptJson().trim()}>Analyze transcript</button>
               <button type="button" onClick={applyFillerWordCuts} disabled={!fillerCutPlan()?.keepSegments.length || !mediaSource().trim()}>Add montage track</button>
             </div>
+            <div class="wicked-media-options">
+              <label class="wicked-media-checkbox"><input type="checkbox" checked={fillerPlainTextTimestamps()} onChange={(event) => setFillerPlainTextTimestamps(event.currentTarget.checked)} /> Include timestamps in plain-text transcript</label>
+              <button type="button" onClick={generatePlainTextTranscript} disabled={!fillerTranscriptJson().trim()}>Generate plain-text transcript</button>
+              <button type="button" onClick={downloadPlainTextTranscript} disabled={!fillerPlainText()}>Download .txt</button>
+            </div>
+            <label>Plain-text transcript preview<textarea rows={5} value={fillerPlainText()} readOnly /></label>
             <div class="wicked-media-form-grid">
               <label>Maximum words per caption<input type="number" min="1" max="30" step="1" value={fillerCaptionMaxWords()} onInput={(event) => setFillerCaptionMaxWords(event.currentTarget.value)} /></label>
               <label>Maximum caption duration (seconds)<input type="number" min="0.5" max="15" step="0.5" value={fillerCaptionMaxSeconds()} onInput={(event) => setFillerCaptionMaxSeconds(event.currentTarget.value)} /></label>
