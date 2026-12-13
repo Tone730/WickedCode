@@ -647,7 +647,7 @@ export function parseMediaQualityReport(output: string): MediaQualityReport {
     };
   });
   const durationSeconds = rawDuration === undefined
-    ? (streamDurations.length ? Math.max(...streamDurations) : null)
+    ? (streamDurations.length ? streamDurations.reduce((maximum, value) => Math.max(maximum, value), 0) : null)
     : Number(rawDuration);
   if (durationSeconds !== null && (!Number.isFinite(durationSeconds) || durationSeconds < 0)) {
     throw new Error("FFprobe format duration must be a non-negative number.");
