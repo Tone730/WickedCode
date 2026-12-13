@@ -2509,6 +2509,15 @@ export function ModelHubPage(props: {
               <button type="button" onClick={generateTranscriptSrt} disabled={!fillerTranscriptJson().trim()}>Generate SubRip captions</button>
               <button type="button" onClick={downloadTranscriptSrt} disabled={!fillerCaptionSrt()}>Download .srt</button>
             </div>
+            <div class="wicked-media-form-grid">
+              <label>ASS font family<input value={fillerAssFont()} onInput={(event) => setFillerAssFont(event.currentTarget.value)} maxlength="80" /></label>
+              <label>ASS font size<input type="number" min="12" max="120" step="1" value={fillerAssFontSize()} onInput={(event) => setFillerAssFontSize(event.currentTarget.value)} /></label>
+              <label>ASS subtitle position<select value={fillerAssAlignment()} onChange={(event) => setFillerAssAlignment(event.currentTarget.value)}>
+                <option value="1">Bottom left</option><option value="2">Bottom center</option><option value="3">Bottom right</option>
+                <option value="4">Middle left</option><option value="5">Middle center</option><option value="6">Middle right</option>
+                <option value="7">Top left</option><option value="8">Top center</option><option value="9">Top right</option>
+              </select></label>
+            </div>
             <div class="wicked-media-options">
               <button type="button" onClick={generateTranscriptAss} disabled={!fillerTranscriptJson().trim()}>Generate styled ASS subtitles</button>
               <button type="button" onClick={downloadTranscriptAss} disabled={!fillerCaptionAss()}>Download .ass</button>
