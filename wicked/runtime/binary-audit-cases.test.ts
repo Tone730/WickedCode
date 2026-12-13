@@ -15,12 +15,14 @@ const finding: BinaryAuditFinding = {
 describe("binary audit case library", () => {
   test("creates, lists, retrieves, updates, and removes cases", async () => {
     const library = createBinaryAuditCaseLibrary(memory());
-    const created = await library.save({ name: "Initial review", plan, findings: [finding], now: 100 });
+    const created = await library.save({ name: "Initial review", plan, findings: [finding], notes: ["Initial analyst note"], report: "Initial report", now: 100 });
     expect(created.id).toMatch(/^audit-/);
     expect((await library.get(created.id))?.findings).toHaveLength(1);
     const updated = await library.save({ id: created.id, name: "Reviewed sample", plan, findings: [], notes: ["Checked metadata"], now: 200 });
     expect(updated.createdAt).toBe(100);
     expect(updated.updatedAt).toBe(200);
+    expect(updated.notes).toEqual(["Initial analyst note"]);
+    expect(updated.report).toBe("Initial report");
     expect((await library.list())[0].name).toBe("Reviewed sample");
     expect(await library.remove(created.id)).toEqual([]);
   });
