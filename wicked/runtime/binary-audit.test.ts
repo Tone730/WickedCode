@@ -8,12 +8,15 @@ describe("binary audit planning", () => {
     expect(plan.tasks[1].purpose).toContain("CreateFileW");
     expect(plan.tasks[2].recommendedTools).toContain("callgraph");
     expect(plan.tasks[4].recommendedTools).toContain("analyze_funcs");
+    expect(plan.tasks[1].recommendedTools).toContain("yara-x");
+    expect(plan.tasks[4].recommendedTools).toContain("Frida (authorized runtime observation)");
     expect(plan.reportSections).toContain("Findings with addresses and supporting evidence");
   });
   test("tailors focus to firmware and records entry point", () => {
     const plan = createBinaryAuditPlan({ fileName: "image.bin", target: "firmware", entryPoint: "0x80001000" });
     expect(plan.summary).toContain("entry 0x80001000");
     expect(plan.tasks[4].purpose).toContain("boot flow");
+    expect(plan.tasks[0].recommendedTools).toContain("binwalk");
   });
   test("rejects malformed inputs and unknown target values", () => {
     expect(() => createBinaryAuditPlan({ fileName: "" })).toThrow();
