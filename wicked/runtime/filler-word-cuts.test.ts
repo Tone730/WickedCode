@@ -100,6 +100,19 @@ describe("WebVTT caption generation", () => {
       { text: "two", startSeconds: 1, endSeconds: 1.2 },
     ], { maxCueSeconds: 0.5 })).toContain("00:00:01.000 -->");
   });
+  test("starts a new cue when the character budget would be exceeded", () => {
+    const result = formatTranscriptAsWebVtt([
+      { text: "Short", startSeconds: 0, endSeconds: 0.3 },
+      { text: "caption", startSeconds: 0.4, endSeconds: 0.8 },
+      { text: "continues", startSeconds: 1, endSeconds: 1.5 },
+    ], { maxCharactersPerCue: 12, breakOnPunctuation: false });
+    expect(result).toContain("Short caption");
+    expect(result).toContain("00:00:01.000 -->");
+  });
+  test("validates the character budget", () => {
+    expect(() => formatTranscriptAsWebVtt([], { maxCharactersPerCue: 9 })).toThrow("between 10 and 120");
+    expect(() => formatTranscriptAsWebVtt([], { maxCharactersPerCue: 121 })).toThrow("between 10 and 120");
+  });
   test("rejects invalid cue settings and malformed words", () => {
     expect(() => formatTranscriptAsWebVtt([], { maxWordsPerCue: 0 })).toThrow("between 1 and 30");
     expect(() => formatTranscriptAsWebVtt([], { maxCueSeconds: 20 })).toThrow("between 0.5 and 15");
