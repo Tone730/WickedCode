@@ -881,6 +881,14 @@ export default definePlugin({
         const value = input as { id: string };
         return { cases: await createBinaryAuditCaseLibrary(ctx.storage).remove(value.id) };
       },
+      exportBinaryAuditCase: async (input: unknown) => {
+        const value = input as { id: string };
+        return { source: await createBinaryAuditCaseLibrary(ctx.storage).exportCase(value.id) };
+      },
+      importBinaryAuditCase: async (input: unknown) => {
+        const value = input as { source: string };
+        return { auditCase: await createBinaryAuditCaseLibrary(ctx.storage).importCase(value.source) };
+      },
       createBinaryAuditPlan: async (input: unknown) => createBinaryAuditPlan(input as Parameters<typeof createBinaryAuditPlan>[0]),
       createBinaryAuditReport: async (input: unknown) => createBinaryAuditReport(input as Parameters<typeof createBinaryAuditReport>[0]),
       setKlipyAppKey: async (input: unknown) => {
