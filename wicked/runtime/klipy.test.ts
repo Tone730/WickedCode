@@ -27,6 +27,18 @@ describe("KLIPY media search adapter", () => {
     await expect(searchKlipyMedia({ appKey: "key", query: "x", page: 0 })).rejects.toThrow("pagination");
     await expect(searchKlipyMedia({ appKey: "key", query: "x", baseUrl: "http://localhost" })).rejects.toThrow("HTTPS");
   });
+  test("forwards cancellation to the fetch request", async () => {
+    const controller = new AbortController();
+    let receivedSignal: AbortSignal | undefined;
+    await searchKlipyMedia({
+      appKey: "key", query: "x", signal: controller.signal,
+      fetcher: async (_input, init) => {
+        receivedSignal = init?.signal as AbortSignal | undefined;
+        return new Response(JSON.stringify({ results: [] }), { status: 200 });
+      },
+    });
+    expect(receivedSignal).toBe(controller.signal);
+  });
   test("surfaces API errors and malformed JSON", async () => {
     await expect(searchKlipyMedia({ appKey: "key", query: "x", fetcher: async () => new Response("", { status: 429 }) })).rejects.toThrow("429");
     await expect(searchKlipyMedia({ appKey: "key", query: "x", fetcher: async () => new Response("nope", { status: 200 }) })).rejects.toThrow("invalid JSON");
