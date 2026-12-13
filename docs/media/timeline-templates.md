@@ -28,3 +28,14 @@ The template library is stored in plugin storage and supports up to 30 templates
 Select a saved template and choose **Export template JSON** to place its portable bundle in the template JSON editor. Copy that text to share it. To import a shared bundle, paste it into the same editor and choose **Import template JSON**. Imported templates are added to the saved template library and selected, but are not applied automatically.
 
 Bundles use schema version 1 and the `wicked-media-timeline-template` kind. Imports validate the format, duration, track count, track types, and unique track IDs before saving. Input is limited to 64 KiB. Bundles contain only template names, duration, and track IDs/types; they never include clip records, captions, or local media paths.
+
+
+## Built-in starter layouts
+
+Use **Add starter layouts** in the timeline editor to seed a library with three reusable empty layouts:
+
+- **Vertical Short · 60s** — main video, overlay video, voiceover, music, and captions.
+- **Quick Tutorial · 90s** — screen recording, camera, narration, music, and captions.
+- **Podcast · 120s** — two camera tracks, two voice tracks, music, and captions.
+
+Existing templates with the same names are left untouched, so running the action again does not create duplicates. Starter layouts contain no media clips or local source paths. Applying a layout replaces the current track structure; save the current project first if it should be retained.
