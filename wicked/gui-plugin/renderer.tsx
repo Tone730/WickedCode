@@ -8,7 +8,7 @@ import { AgentRouterRpc } from "./rpc-contract";
 import { createMediaProjectPlan, createMediaTimeline, moveMediaTimelineTrack, setMediaTimelineClipAutomation, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, rippleDeleteMediaTimelineClip, slipMediaTimelineClip, snapMediaTimelineClipStart, moveMediaTimelineSelection, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, exportMediaTimelineProject, importMediaTimelineProject, type MediaTimelineTrack, type MediaTrackKind } from "../runtime/media-project";
 import { createAudioWaveformPlan } from "../runtime/media-pipeline";
 import { parseSilenceDetectionLog, createSmartCutSegments } from "../runtime/smart-cut";
-import { createFillerWordCutPlan, parseWhisperWordTimestamps, searchTranscriptWords, type FillerCutPlan } from "../runtime/filler-word-cuts";
+import { createFillerWordCutPlan, formatTranscriptAsWebVtt, parseWhisperWordTimestamps, searchTranscriptWords, type FillerCutPlan } from "../runtime/filler-word-cuts";
 import { OperatorIpc } from "./operator-ipc";
 import { listComfyUiWorkflowEditableInputs, listComfyUiWorkflowModelInputs, updateComfyUiWorkflowInput, updateComfyUiWorkflowModelInput } from "../runtime/comfyui-workflow";
 import { exportComfyUiWorkflowBundle, importComfyUiWorkflowBundle, mergeComfyUiWorkflowPresets } from "../runtime/comfyui-workflow-library";
@@ -327,6 +327,8 @@ export function ModelHubPage(props: {
   const [fillerCutPadding, setFillerCutPadding] = createSignal("0.04");
   const [fillerCutMergeGap, setFillerCutMergeGap] = createSignal("0.18");
   const [fillerCutWords, setFillerCutWords] = createSignal("um, uh, erm, er, ah");
+  const [fillerCaptionVtt, setFillerCaptionVtt] = createSignal("");
+  const [fillerCaptionError, setFillerCaptionError] = createSignal("");
   const [fillerCutSearch, setFillerCutSearch] = createSignal("");
   const fillerTranscriptMatches = createMemo(() => {
     const query = fillerCutSearch().trim();
@@ -686,6 +688,31 @@ export function ModelHubPage(props: {
       setFillerCutError(cause instanceof Error ? cause.message : "Could not analyze transcript timestamps.");
     }
   };
+  const generateTranscriptCaptions = () => {
+    try {
+      const source = fillerTranscriptJson();
+      if (!source.trim() || source.length > 5_000_000) throw new Error("Paste word-level transcript JSON (maximum 5 MB).");
+      const words = parseWhisperWordTimestamps(JSON.parse(source));
+      setFillerCaptionVtt(formatTranscriptAsWebVtt(words));
+      setFillerCaptionError("");
+      setMediaTimelineMessage("Generated WebVTT captions from " + words.length + " timestamped words.");
+    } catch (cause) {
+      setFillerCaptionVtt("");
+      setFillerCaptionError(cause instanceof Error ? cause.message : "Could not generate caption file.");
+    }
+  };
+  const downloadTranscriptCaptions = () => {
+    const vtt = fillerCaptionVtt();
+    if (!vtt) return;
+    const url = URL.createObjectURL(new Blob([vtt], { type: "text/vtt;charset=utf-8" }));
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "wicked-transcript-captions.vtt";
+    anchor.click();
+    URL.revokeObjectURL(url);
+    setMediaTimelineMessage("WebVTT caption file downloaded.");
+  };
+
   const applyFillerWordCuts = () => {
     const plan = fillerCutPlan();
     const source = mediaSource().trim();
@@ -2419,6 +2446,12 @@ export function ModelHubPage(props: {
               <button type="button" onClick={analyzeFillerWordCuts} disabled={!fillerTranscriptJson().trim()}>Analyze transcript</button>
               <button type="button" onClick={applyFillerWordCuts} disabled={!fillerCutPlan()?.keepSegments.length || !mediaSource().trim()}>Add montage track</button>
             </div>
+            <div class="wicked-media-options">
+              <button type="button" onClick={generateTranscriptCaptions} disabled={!fillerTranscriptJson().trim()}>Generate WebVTT captions</button>
+              <button type="button" onClick={downloadTranscriptCaptions} disabled={!fillerCaptionVtt()}>Download .vtt</button>
+            </div>
+            <Show when={fillerCaptionError()}><p role="alert">{fillerCaptionError()}</p></Show>
+            <Show when={fillerCaptionVtt()}><label>Generated WebVTT preview<textarea rows={7} readOnly value={fillerCaptionVtt()} /></label></Show>
             <Show when={fillerCutError()}><p role="alert">{fillerCutError()}</p></Show>
             <Show when={fillerCutPlan()}>
               {(plan) => <>
