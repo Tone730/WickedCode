@@ -17,3 +17,6 @@ Reference: https://github.com/noah-thing/openroll
 Media Studio includes a Smart Cut panel. Paste the source's FFmpeg `silencedetect` log, set leading/trailing padding and minimum kept-segment length, then analyze to review proposed keep-ranges. The **Add montage track** action creates a separate video track that references the same source with compressed timeline positions and original source offsets. Existing tracks and source files are not rewritten or deleted. Review track alignment and audio synchronization before rendering.
 
 This is a manual-log workflow: Wicked Code does not yet launch FFmpeg's silence detector automatically, identify filler words, or perform speech-to-text alignment. The silence log must correspond to the configured source duration.
+
+
+The Media Studio panel also exposes the silence-gap merge threshold (default 0.08 seconds), allowing near-adjacent detected pauses to be treated as one silence interval.
