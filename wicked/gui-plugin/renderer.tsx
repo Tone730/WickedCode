@@ -1846,8 +1846,8 @@ export function ModelHubPage(props: {
 
   const deleteBinaryAuditCase = async (id: string) => {
     try {
-      const result = await getRouter().removeBinaryAuditCase({ id });
-      setBinaryAuditCases(result.cases);
+      await getRouter().removeBinaryAuditCase({ id });
+      await refreshBinaryAuditCases();
       if (binaryAuditCaseId() === id) setBinaryAuditCaseId("");
     } catch (cause) {
       setMcpMessage(cause instanceof Error ? cause.message : "Could not delete Binary Audit case.");
