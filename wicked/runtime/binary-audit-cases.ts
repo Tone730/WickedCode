@@ -81,7 +81,8 @@ export function createBinaryAuditCaseLibrary(storage: BinaryAuditCaseStorage) {
     },
     async get(id: string): Promise<BinaryAuditCase | undefined> {
       if (typeof id !== "string" || !ID_PATTERN.test(id)) throw new Error("Binary audit case ID is invalid.");
-      return (await this.list()).find((item) => item.id === id);
+      const item = (await read()).find((entry) => entry.id === id);
+      return item ? { ...item, plan: { ...item.plan }, findings: item.findings.map((f) => ({ ...f, evidence: [...f.evidence] })), notes: [...item.notes] } : undefined;
     },
     async save(input: { id?: string; name: string; plan: BinaryAuditInput; findings?: BinaryAuditFinding[]; notes?: string[]; now?: number }): Promise<BinaryAuditCase> {
       if (!input || typeof input.name !== "string" || !input.name.trim() || input.name.length > 100) throw new Error("Case name must be 1–100 characters.");
