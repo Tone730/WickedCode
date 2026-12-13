@@ -7,6 +7,7 @@ import { readProviderModels, type ModelOption } from "./inventory";
 import { AgentRouterRpc } from "./rpc-contract";
 import { createMediaProjectPlan, createMediaTimeline, moveMediaTimelineTrack, setMediaTimelineClipAutomation, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, rippleDeleteMediaTimelineClip, slipMediaTimelineClip, snapMediaTimelineClipStart, moveMediaTimelineSelection, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, exportMediaTimelineProject, importMediaTimelineProject, type MediaTimelineTrack, type MediaTrackKind } from "../runtime/media-project";
 import { createAudioWaveformPlan } from "../runtime/media-pipeline";
+import { getCaptionStylePreset, listCaptionStylePresets } from "../runtime/caption-style-presets";
 import { parseSilenceDetectionLog, createSmartCutSegments } from "../runtime/smart-cut";
 import { createFillerWordCutPlan, editTranscriptWords, listTranscriptSpeakers, renameTranscriptSpeaker, mergeTranscriptSpeakers, formatTranscriptAsAss, formatTranscriptAsSrt, formatTranscriptAsWebVtt, parseWhisperWordTimestamps, searchTranscriptWords, formatTranscriptAsPlainText, formatTranscriptAsCsv, formatTranscriptAsJson, parseTranscriptJson, type FillerCutPlan } from "../runtime/filler-word-cuts";
 import { OperatorIpc } from "./operator-ipc";
@@ -807,6 +808,25 @@ export function ModelHubPage(props: {
     }
   };
   const [fillerCaptionAss, setFillerCaptionAss] = createSignal("");
+  const [fillerCaptionPreset, setFillerCaptionPreset] = createSignal("clean");
+  const applyCaptionStylePreset = (id: string) => {
+    try {
+      const preset = getCaptionStylePreset(id);
+      setFillerCaptionPreset(id);
+      setFillerCaptionMaxWords(String(preset.maxWordsPerCue));
+      setFillerCaptionMaxSeconds(String(preset.maxCueSeconds));
+      setFillerCaptionMaxCharacters(String(preset.maxCharactersPerCue));
+      setFillerCaptionBreakPunctuation(preset.breakOnPunctuation);
+      setFillerCaptionIncludeSpeakers(preset.includeSpeakerLabels);
+      setFillerAssFont(preset.fontName);
+      setFillerAssFontSize(String(preset.fontSize));
+      setFillerAssAlignment(String(preset.alignment));
+      setFillerAssOutline(String(preset.outline));
+      setFillerAssShadow(String(preset.shadow));
+      setFillerAssMargin(String(preset.marginVertical));
+      setMediaTimelineMessage("Applied caption preset: " + preset.name + ". You can customize any setting before export.");
+    } catch (cause) { setFillerCaptionError(cause instanceof Error ? cause.message : "Could not apply caption preset."); }
+  };
   const [fillerAssFont, setFillerAssFont] = createSignal("Arial");
   const [fillerAssFontSize, setFillerAssFontSize] = createSignal("48");
   const [fillerAssAlignment, setFillerAssAlignment] = createSignal("2");
@@ -2673,6 +2693,7 @@ export function ModelHubPage(props: {
               <button type="button" onClick={generateTranscriptSrt} disabled={!fillerTranscriptJson().trim()}>Generate SubRip captions</button>
               <button type="button" onClick={downloadTranscriptSrt} disabled={!fillerCaptionSrt()}>Download .srt</button>
             </div>
+            <label>Caption style preset<select value={fillerCaptionPreset()} onChange={(event) => applyCaptionStylePreset(event.currentTarget.value)}><For each={listCaptionStylePresets()}>{(preset) => <option value={preset.id}>{preset.name} · {preset.description}</option>}</For></select></label>
             <div class="wicked-media-form-grid">
               <label>ASS font family<input value={fillerAssFont()} onInput={(event) => setFillerAssFont(event.currentTarget.value)} maxlength="80" /></label>
               <label>ASS font size<input type="number" min="12" max="120" step="1" value={fillerAssFontSize()} onInput={(event) => setFillerAssFontSize(event.currentTarget.value)} /></label>
