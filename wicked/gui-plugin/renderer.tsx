@@ -126,7 +126,7 @@ export function ModelHubPage(props: {
     setRobloxStudioMcp(input: { enabled: boolean }): Promise<McpResult>;
     getUnrealMcp(input: Record<string, never>): Promise<UnrealMcpResult>;
     getIdaProMcp(input: Record<string, never>): Promise<UnrealMcpResult>;
-    createBinaryAuditPlan(input: { fileName: string; format?: string; architecture?: string; target?: "application" | "firmware" | "library" | "unknown"; entryPoint?: string; imports?: string[] }): Promise<{ fileName: string; target: string; summary: string; tasks: { id: string; title: string; purpose: string; evidence: string[] }[]; reportSections: string[]; authorizationNote: string }>;
+    createBinaryAuditPlan(input: { fileName: string; format?: string; architecture?: string; target?: "application" | "firmware" | "library" | "unknown"; entryPoint?: string; imports?: string[] }): Promise<{ fileName: string; target: string; summary: string; tasks: { id: string; title: string; purpose: string; evidence: string[]; recommendedTools: string[] }[]; reportSections: string[]; authorizationNote: string }>;
     createBinaryAuditReport(input: { plan: { fileName: string; format?: string; architecture?: string; target?: "application" | "firmware" | "library" | "unknown"; entryPoint?: string }; findings: { id: string; title: string; severity: "info" | "low" | "moderate" | "high" | "critical"; confidence: "low" | "medium" | "high"; status: "needs-review" | "confirmed" | "false-positive"; address?: string; description: string; evidence: string[]; impact?: string; recommendation?: string }[] }): Promise<string>;
     setIdaProMcp(input: { enabled: boolean; port: number }): Promise<UnrealMcpResult>;
     getElevenLabsMcp(input: Record<string, never>): Promise<ElevenLabsMcpResult>;
@@ -2286,7 +2286,7 @@ export function ModelHubPage(props: {
         <Show when={binaryAuditPlan()}>
           <div class="wicked-hub-game-mcp-catalog">
             <strong>{binaryAuditPlan()?.summary}</strong>
-            <For each={binaryAuditPlan()?.tasks ?? []}>{(task) => <details class="wicked-hub-game-mcp-card"><summary><strong>{task.title}</strong><span>{task.id}</span></summary><p>{task.purpose}</p><strong>Evidence to collect</strong><ul><For each={task.evidence}>{(item) => <li>{item}</li>}</For></ul></details>}</For>
+            <For each={binaryAuditPlan()?.tasks ?? []}>{(task) => <details class="wicked-hub-game-mcp-card"><summary><strong>{task.title}</strong><span>{task.id}</span></summary><p>{task.purpose}</p><strong>Evidence to collect</strong><ul><For each={task.evidence}>{(item) => <li>{item}</li>}</For></ul><strong>Suggested IDA MCP tools</strong><ul><For each={task.recommendedTools}>{(tool) => <li><code>{tool}</code></li>}</For></ul></details>}</For>
             <strong>Report sections</strong>
             <ol><For each={binaryAuditPlan()?.reportSections ?? []}>{(item) => <li>{item}</li>}</For></ol>
             <p>{binaryAuditPlan()?.authorizationNote}</p>
