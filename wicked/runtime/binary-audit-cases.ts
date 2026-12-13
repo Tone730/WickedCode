@@ -9,6 +9,7 @@ export interface BinaryAuditCase {
   findings: BinaryAuditFinding[];
   notes: string[];
   report?: string;
+  reviewStatus: "not-reviewed" | "in-review" | "reviewed";
 }
 
 export interface BinaryAuditCaseStorage {
@@ -58,6 +59,7 @@ function validateCase(value: unknown): BinaryAuditCase {
   });
   if (!Array.isArray(item.notes) || item.notes.length > MAX_NOTES || item.notes.some((note) => typeof note !== "string" || note.length > MAX_NOTE_LENGTH)) throw new Error("Case notes are invalid.");
   if (item.report !== undefined && (typeof item.report !== "string" || item.report.length > MAX_REPORT_LENGTH)) throw new Error("Case report is invalid.");
+  if (item.reviewStatus !== undefined && !["not-reviewed", "in-review", "reviewed"].includes(String(item.reviewStatus))) throw new Error("Case review status is invalid.");
   return {
     id: item.id,
     name: item.name.trim(),
@@ -67,6 +69,7 @@ function validateCase(value: unknown): BinaryAuditCase {
     findings,
     notes: [...item.notes] as string[],
     ...(typeof item.report === "string" ? { report: item.report } : {}),
+    reviewStatus: (item.reviewStatus ?? "not-reviewed") as BinaryAuditCase["reviewStatus"],
   };
 }
 
@@ -96,7 +99,7 @@ export function createBinaryAuditCaseLibrary(storage: BinaryAuditCaseStorage) {
       const item = (await read()).find((entry) => entry.id === id);
       return item ? { ...item, plan: { ...item.plan }, findings: item.findings.map((f) => ({ ...f, evidence: [...f.evidence] })), notes: [...item.notes], ...(item.report ? { report: item.report } : {}) } : undefined;
     },
-    async save(input: { id?: string; name: string; plan: BinaryAuditInput; findings?: BinaryAuditFinding[]; notes?: string[]; report?: string; now?: number }): Promise<BinaryAuditCase> {
+    async save(input: { id?: string; name: string; plan: BinaryAuditInput; findings?: BinaryAuditFinding[]; notes?: string[]; report?: string; reviewStatus?: BinaryAuditCase["reviewStatus"]; now?: number }): Promise<BinaryAuditCase> {
       if (!input || typeof input.name !== "string" || !input.name.trim() || input.name.length > 100) throw new Error("Case name must be 1–100 characters.");
       const current = await read();
       const now = input.now ?? Date.now();
@@ -107,7 +110,7 @@ export function createBinaryAuditCaseLibrary(storage: BinaryAuditCaseStorage) {
       const id = existing?.id ?? "audit-" + now.toString(36) + "-" + Math.random().toString(36).slice(2, 10);
       const auditCase = validateCase({
         id, name: input.name, createdAt: existing?.createdAt ?? now, updatedAt: now,
-        plan: input.plan, findings: input.findings ?? existing?.findings ?? [], notes: input.notes ?? existing?.notes ?? [], report: input.report ?? existing?.report,
+        plan: input.plan, findings: input.findings ?? existing?.findings ?? [], notes: input.notes ?? existing?.notes ?? [], report: input.report ?? existing?.report, reviewStatus: input.reviewStatus ?? existing?.reviewStatus ?? "not-reviewed",
       });
       const next = [auditCase, ...current.filter((item) => item.id !== id)].slice(0, MAX_CASES);
       await storage.set(STORAGE_KEY, next);
@@ -129,7 +132,7 @@ export function createBinaryAuditCaseLibrary(storage: BinaryAuditCaseStorage) {
       if (current.length >= MAX_CASES) throw new Error("Binary audit case library is full.");
       const now = Date.now();
       const id = current.some((item) => item.id === imported.id) ? "audit-" + now.toString(36) + "-" + Math.random().toString(36).slice(2, 10) : imported.id;
-      const auditCase = validateCase({ ...imported, id, createdAt: now, updatedAt: now });
+      const auditCase = validateCase({ ...imported, id, createdAt: now, updatedAt: now, reviewStatus: imported.reviewStatus });
       await storage.set(STORAGE_KEY, [auditCase, ...current]);
       return auditCase;
     },
