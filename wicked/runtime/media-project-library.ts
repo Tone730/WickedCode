@@ -339,3 +339,58 @@ export function createMediaTimelineRevisionHistory(storage: MediaTimelineRevisio
 
   return { list, capture, removeProject };
 }
+
+
+export type MediaTimelineTemplateBundle = {
+  schemaVersion: 1;
+  kind: "wicked-media-timeline-template";
+  name: string;
+  durationSeconds: number;
+  tracks: Array<{ id: string; kind: "video" | "audio" | "caption" }>;
+};
+
+const MAX_TEMPLATE_BUNDLE_BYTES = 64 * 1024;
+
+/** Exports only the reusable layout; no clip content or media paths are included. */
+export function exportMediaTimelineTemplate(template: SavedMediaTimelineTemplate): string {
+  const valid = validateTemplate(template);
+  const bundle: MediaTimelineTemplateBundle = {
+    schemaVersion: 1,
+    kind: "wicked-media-timeline-template",
+    name: valid.name,
+    durationSeconds: valid.durationSeconds,
+    tracks: valid.tracks.map((track) => ({ ...track })),
+  };
+  const json = JSON.stringify(bundle, null, 2);
+  if (new TextEncoder().encode(json).byteLength > MAX_TEMPLATE_BUNDLE_BYTES) {
+    throw new Error("Template export exceeds the 64 KiB size limit.");
+  }
+  return json;
+}
+
+/** Parses a portable template and validates its complete layout before it can be saved. */
+export function importMediaTimelineTemplate(source: string): Omit<SavedMediaTimelineTemplate, "id" | "createdAt" | "updatedAt"> {
+  if (typeof source !== "string" || new TextEncoder().encode(source).byteLength > MAX_TEMPLATE_BUNDLE_BYTES) {
+    throw new Error("Template import must be valid text no larger than 64 KiB.");
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(source);
+  } catch {
+    throw new Error("Template import is not valid JSON.");
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Template bundle must be an object.");
+  const bundle = parsed as Record<string, unknown>;
+  if (bundle.schemaVersion !== 1 || bundle.kind !== "wicked-media-timeline-template") {
+    throw new Error("Unsupported timeline template bundle format.");
+  }
+  const valid = validateTemplate({
+    id: "imported-template",
+    name: bundle.name,
+    createdAt: 0,
+    updatedAt: 0,
+    durationSeconds: bundle.durationSeconds,
+    tracks: bundle.tracks,
+  });
+  return { name: valid.name, durationSeconds: valid.durationSeconds, tracks: valid.tracks };
+}
