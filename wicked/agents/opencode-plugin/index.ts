@@ -620,11 +620,19 @@ export default definePlugin({
             if (record) generationHistory.save(record);
           }
           await ctx.storage.set(GENERATION_HISTORY_STORAGE_KEY, generationHistory.list({ limit: 500 }).map((record) => JSON.parse(JSON.stringify(record))));
-          const jobs = observed.slice(0, 20).map((job) => ({
+          const liveJobs = observed.slice(0, 20).map((job) => ({
             promptId: job.promptId,
             state: job.state,
             outputs: job.outputs.slice(0, 12).map((asset) => ({ filename: asset.filename, mediaKind: asset.mediaKind, viewPath: asset.viewPath })),
           }));
+          const seenJobIds = new Set<string>();
+          const jobs = [...liveJobs, ...generationHistory.list({ limit: 100 }).map(toStatusJob)]
+            .filter((job) => {
+              if (seenJobIds.has(job.promptId)) return false;
+              seenJobIds.add(job.promptId);
+              return true;
+            })
+            .slice(0, 100);
           return { available: true, message: "Connected to local ComfyUI.", running: queue.running.length, pending: queue.pending.length, jobs };
         } catch {
           return {
@@ -632,7 +640,7 @@ export default definePlugin({
             message: "ComfyUI is not reachable at http://127.0.0.1:8188. Showing previously observed generations.",
             running: 0,
             pending: 0,
-            jobs: generationHistory.list({ limit: 20 }).map(toStatusJob),
+            jobs: generationHistory.list({ limit: 100 }).map(toStatusJob),
           };
         }
       },
