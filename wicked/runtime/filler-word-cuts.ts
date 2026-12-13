@@ -275,7 +275,7 @@ export function searchTranscriptWords(words: readonly TranscriptWord[], query: s
   return matches;
 }
 
-export type TranscriptCaptionOptions = { maxWordsPerCue?: number; maxCueSeconds?: number; maxCharactersPerCue?: number; timeOffsetSeconds?: number; breakOnPunctuation?: boolean; includeSpeakerLabels?: boolean };
+export type TranscriptSpeakerDisplayNames = Readonly<Record<string, string>>;\nexport type TranscriptCaptionOptions = { maxWordsPerCue?: number; maxCueSeconds?: number; maxCharactersPerCue?: number; timeOffsetSeconds?: number; breakOnPunctuation?: boolean; includeSpeakerLabels?: boolean; speakerDisplayNames?: TranscriptSpeakerDisplayNames };
 
 /** Converts word-level ASR timestamps into reviewable WebVTT caption cues. */
 export function formatTranscriptAsWebVtt(words: readonly TranscriptWord[], options: TranscriptCaptionOptions = {}): string {
@@ -310,7 +310,7 @@ export function formatTranscriptAsWebVtt(words: readonly TranscriptWord[], optio
     if (!group.length) return;
     const start = group[0].startSeconds;
     const end = Math.max(...group.map((word) => word.endSeconds), start + 0.1);
-    const speakerPrefix = options.includeSpeakerLabels && group[0].speaker ? "[" + group[0].speaker.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") + "] " : "";
+    const speakerId = group[0].speaker;\n    const speakerLabel = speakerId ? (options.speakerDisplayNames?.[speakerId] ?? speakerId) : "";\n    const speakerPrefix = options.includeSpeakerLabels && speakerLabel ? "[" + speakerLabel.replace(/[\\r\\n\\0]/g, " ").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") + "] " : "";
     cues.push(formatVttTime(start) + " --> " + formatVttTime(end) + "\n" + speakerPrefix +
       group.map((word) => word.text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")).join(" "));
     group = [];
@@ -403,7 +403,7 @@ export function formatTranscriptAsAss(
   ].join("\n");
 }
 
-export type TranscriptTextOptions = { includeTimestamps?: boolean; includeSpeakerLabels?: boolean };
+export type TranscriptTextOptions = { includeTimestamps?: boolean; includeSpeakerLabels?: boolean; speakerDisplayNames?: TranscriptSpeakerDisplayNames };
 
 /** Formats validated word timestamps as a readable plain-text transcript. */
 export function formatTranscriptAsPlainText(words: readonly TranscriptWord[], options: TranscriptTextOptions = {}): string {
@@ -417,7 +417,7 @@ export function formatTranscriptAsPlainText(words: readonly TranscriptWord[], op
     const text = word.text.replace(/[\r\n\t]+/g, " ").trim();
     return { ...word, text };
   }).sort((a, b) => a.startSeconds - b.startSeconds);
-  const formatWord = (word: typeof ordered[number]) => (options.includeSpeakerLabels && word.speaker ? "[" + word.speaker + "] " : "") + word.text;
+  const formatWord = (word: typeof ordered[number]) => {\n    const speakerLabel = word.speaker ? (options.speakerDisplayNames?.[word.speaker] ?? word.speaker) : "";\n    const safeLabel = speakerLabel.replace(/[\\r\\n\\0]/g, " ");\n    return (options.includeSpeakerLabels && safeLabel ? "[" + safeLabel + "] " : "") + word.text;\n  };
   if (!options.includeTimestamps) return ordered.map(formatWord).join(" ").trim() + (ordered.length ? "\n" : "");
   return ordered.map((word) => "[" + formatVttTime(word.startSeconds) + "] " + formatWord(word)).join("\n") + (ordered.length ? "\n" : "");
 }
