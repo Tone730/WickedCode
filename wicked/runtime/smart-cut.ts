@@ -59,9 +59,9 @@ export function createSmartCutSegments(
   const kept: SmartCutSegment[] = [];
   let cursor = 0;
   for (const item of merged) {
-    if (item.startSeconds - cursor >= minimumClip) kept.push({ startSeconds: cursor, endSeconds: item.startSeconds, durationSeconds: item.startSeconds - cursor });
+    if (item.startSeconds - cursor >= minimumClip) kept.push({ startSeconds: Number(cursor.toFixed(6)), endSeconds: Number(item.startSeconds.toFixed(6)), durationSeconds: Number((item.startSeconds - cursor).toFixed(6)) });
     cursor = Math.max(cursor, item.endSeconds);
   }
-  if (durationSeconds - cursor >= minimumClip) kept.push({ startSeconds: cursor, endSeconds: durationSeconds, durationSeconds: durationSeconds - cursor });
+  if (durationSeconds - cursor >= minimumClip) kept.push({ startSeconds: Number(cursor.toFixed(6)), endSeconds: Number(durationSeconds.toFixed(6)), durationSeconds: Number((durationSeconds - cursor).toFixed(6)) });
   return kept;
 }
