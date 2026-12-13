@@ -41,7 +41,7 @@ import { AgentLoopGuard } from "../agent-loop-guard";
 import { createCustomAgentRegistry } from "../../runtime/custom-agent-registry";
 import { resolveCustomAgentModel } from "../../runtime/custom-agent";
 import { inspectComfyUiWorkflow, parseComfyUiWorkflow } from "../../runtime/comfyui-workflow";
-import { createMediaTimelineProjectLibrary, createMediaTimelineRecoveryStore, createMediaTimelineRevisionHistory, createMediaTimelineTemplateLibrary } from "../../runtime/media-project-library";
+import { createMediaTimelineProjectLibrary, createMediaTimelineRecoveryStore, createMediaTimelineRevisionHistory, createMediaTimelineTemplateLibrary, exportMediaTimelineTemplate, importMediaTimelineTemplate } from "../../runtime/media-project-library";
 
 
 // Reproduce the upstream tagged tool failure shape without importing an unexported schema subpath.
@@ -335,6 +335,20 @@ export default definePlugin({
       },
       listMediaTimelineProjects: async () => ({ projects: (await mediaProjectLibrary.list()).filter((project) => project.id !== "recovery-latest"), recovery: (await mediaRecoveryStore.load()) ?? null }),
       listMediaTimelineTemplates: async () => ({ templates: await mediaTimelineTemplateLibrary.list() }),
+      exportMediaTimelineTemplate: async (input: unknown) => {
+        const value = input as { id?: unknown };
+        if (typeof value.id !== "string") throw new Error("Template ID is required.");
+        const template = (await mediaTimelineTemplateLibrary.list()).find((item) => item.id === value.id);
+        if (!template) throw new Error("Timeline template was not found.");
+        return { json: exportMediaTimelineTemplate(template) };
+      },
+      importMediaTimelineTemplate: async (input: unknown) => {
+        const value = input as { source?: unknown };
+        if (typeof value.source !== "string") throw new Error("Template JSON text is required.");
+        const imported = importMediaTimelineTemplate(value.source);
+        const template = await mediaTimelineTemplateLibrary.save(imported);
+        return { imported: true, template };
+      },
       saveMediaTimelineTemplate: async (input: unknown) => {
         const value = input as { id?: unknown; name?: unknown; durationSeconds?: unknown; tracks?: unknown };
         if (value.id !== undefined && typeof value.id !== "string") throw new Error("Template ID is invalid.");
