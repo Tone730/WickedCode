@@ -95,3 +95,6 @@ Correlation is intentionally not a verdict. A shared numeric address can mean di
 Binary Audit cases can be saved through the server RPC library and reopened after a restart. A case stores its name, audit plan, up to 100 findings, up to 100 analyst notes, and creation/update timestamps. The library keeps at most 50 cases, validates IDs and field sizes, returns newest-updated cases first, and skips malformed individual records so other cases remain accessible. Updating a case preserves its original creation time; deleting a case removes only that case.
 
 Case storage is local to the OpenCode plugin storage backend. Export/backup and cross-device synchronization are not implied. Findings retain their analyst-supplied severity, confidence, and status; saving a case does not validate a security conclusion.
+
+
+Case notes and the generated report are retained when saving and reopening a case. The case panel supports version-1 JSON export and import for moving a single case between local installations. Import validates the schema, identifiers, plan metadata, findings, notes, report size, and collection limits; it assigns a fresh local timestamp and a new ID if the imported ID already exists. Treat exported case files as untrusted data and review findings before relying on them. Import does not execute files, scanner commands, or report content.
