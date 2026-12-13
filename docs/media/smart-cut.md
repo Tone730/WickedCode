@@ -83,3 +83,8 @@ The JSON sidecar parser accepts the exported `version: 1` schema and validates e
 ## Word-level transcript editing
 
 The transcript runtime exposes index-based edit operations for correcting recognized text, adjusting individual word start/end times, and removing unwanted words. Edits are applied to a copy of the transcript, validated as a batch, and rejected if indexes are duplicated or invalid, text is empty/too long, timestamps are invalid, or a removal is combined with field changes. The original transcript remains unchanged. These operations are intended as the safe editing foundation for the Media Studio transcript editor.
+
+
+## Speaker labels
+
+Word-level transcript entries may include an optional `speaker` label. Whisper-style imports that provide `speaker` or `speaker_id` retain that value, and versioned JSON exports round-trip it. The Media Studio editor can assign, change, or clear a label on each word. Labels are limited to 80 characters and cannot contain line breaks. Speaker labels are metadata only: they do not claim to perform speaker diarization, and the editor does not infer who is speaking.
