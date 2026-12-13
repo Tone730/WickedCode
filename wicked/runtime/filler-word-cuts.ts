@@ -154,6 +154,56 @@ export function parseTranscriptJson(input: string | unknown): TranscriptWord[] {
   return words;
 }
 
+export type TranscriptWordEdit = {
+  index: number;
+  text?: string;
+  startSeconds?: number;
+  endSeconds?: number;
+  remove?: boolean;
+};
+
+/** Applies validated, index-based transcript edits atomically without mutating the source array. */
+export function editTranscriptWords(
+  words: readonly TranscriptWord[],
+  edits: readonly TranscriptWordEdit[],
+): TranscriptWord[] {
+  if (words.length > 100_000 || edits.length > 100_000) {
+    throw new Error("Transcript edit contains too many entries.");
+  }
+  const byIndex = new Map<number, TranscriptWordEdit>();
+  for (const edit of edits) {
+    if (!Number.isInteger(edit.index) || edit.index < 0 || edit.index >= words.length) {
+      throw new Error("Transcript edit index is outside the word list.");
+    }
+    if (byIndex.has(edit.index)) throw new Error("A transcript word can only be edited once per operation.");
+    if (edit.remove !== undefined && typeof edit.remove !== "boolean") {
+      throw new Error("Transcript remove flag must be boolean.");
+    }
+    if (edit.remove && (edit.text !== undefined || edit.startSeconds !== undefined || edit.endSeconds !== undefined)) {
+      throw new Error("A removed transcript word cannot also contain field edits.");
+    }
+    byIndex.set(edit.index, edit);
+  }
+  return words.flatMap((word, index) => {
+    const edit = byIndex.get(index);
+    if (!edit) return [{ ...word }];
+    if (edit.remove) return [];
+    const updated = {
+      text: edit.text === undefined ? word.text : edit.text,
+      startSeconds: edit.startSeconds === undefined ? word.startSeconds : edit.startSeconds,
+      endSeconds: edit.endSeconds === undefined ? word.endSeconds : edit.endSeconds,
+    };
+    if (typeof updated.text !== "string" || !updated.text.trim() || updated.text.length > 500) {
+      throw new Error("Edited transcript text must contain 1–500 characters.");
+    }
+    if (!Number.isFinite(updated.startSeconds) || !Number.isFinite(updated.endSeconds) ||
+      updated.startSeconds < 0 || updated.endSeconds <= updated.startSeconds) {
+      throw new Error("Edited transcript words must have positive, valid timestamps.");
+    }
+    return [updated];
+  });
+}
+
 export type TranscriptSearchMatch = TranscriptWord & { index: number };
 
 /** Finds timestamped transcript words without changing their original order. */
