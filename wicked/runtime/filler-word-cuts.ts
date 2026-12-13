@@ -179,7 +179,7 @@ export function formatTranscriptAsWebVtt(words: readonly TranscriptWord[], optio
   for (const word of ordered) {
     if (group.length && (group.length >= maxWords || word.endSeconds - group[0].startSeconds > maxSeconds)) flush();
     group.push(word);
-    if (breakOnPunctuation && /[.!?][”’"'”)}\\]]*$/.test(word.text)) flush();
+    if (breakOnPunctuation && /[.!?]["'”’)}\]]*$/.test(word.text)) flush();
   }
   flush();
   return "WEBVTT\\n\\n" + cues.join("\\n\\n") + (cues.length ? "\\n" : "");
