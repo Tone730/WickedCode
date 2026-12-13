@@ -267,6 +267,23 @@ const RobloxMcpResult = {
   required: ["enabled", "message"],
 } as const;
 
+const IdaProMcpToggle = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    enabled: { type: "boolean" },
+    port: { type: "integer", minimum: 1024, maximum: 65535 },
+  },
+  required: ["enabled", "port"],
+} as const;
+
+const IdaProMcpResult = {
+  type: "object",
+  additionalProperties: false,
+  properties: { enabled: { type: "boolean" }, port: { type: "integer" }, message: { type: "string" } },
+  required: ["enabled", "port", "message"],
+} as const;
+
 const UnrealMcpToggle = {
   type: "object",
   additionalProperties: false,
@@ -623,6 +640,14 @@ export const AgentRouterRpc = {
     setElevenLabsMcp: {
       input: ElevenLabsMcpToggle,
       output: ElevenLabsMcpResult,
+    },
+    getIdaProMcp: {
+      input: { type: "object", additionalProperties: false, properties: {} },
+      output: IdaProMcpResult,
+    },
+    setIdaProMcp: {
+      input: IdaProMcpToggle,
+      output: IdaProMcpResult,
     },
     getUnrealMcp: {
       input: { type: "object", additionalProperties: false, properties: {} },
