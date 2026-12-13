@@ -196,12 +196,12 @@ function formatVttTime(seconds: number): string {
 /** Converts word-level timestamps to SubRip (.srt) captions. */
 export function formatTranscriptAsSrt(words: readonly TranscriptWord[], options: TranscriptCaptionOptions = {}): string {
   const vtt = formatTranscriptAsWebVtt(words, options);
-  const cues = vtt.replace(/^WEBVTT\\s*\\n/, "").trim();
+  const body = vtt.startsWith("WEBVTT\n\n") ? vtt.slice(8) : vtt;
+  const cues = body.trim();
   if (!cues) return "";
-  return cues.split(/\\n\\s*\\n/).map((cue, index) => {
-    const lines = cue.split("\\n");
+  return cues.split(/\n\n/).map((cue, index) => {
+    const lines = cue.split("\n");
     const timing = lines.shift() ?? "";
-    return String(index + 1) + "\\n" + timing.replace(/\\./g, ",") + "\\n" + lines.join("\\n");
-  }).join("\\n\\n") + "\\n";
+    return String(index + 1) + "\n" + timing.replace(/\./g, ",") + "\n" + lines.join("\n");
+  }).join("\n\n") + "\n";
 }
-
