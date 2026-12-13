@@ -34,6 +34,7 @@ import { createClipBatchPlan, createGifPlan, createShortFormPlan } from "../../r
 import { createMediaProjectPlan, createMediaTimeline, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, parseMediaQualityReport } from "../../runtime/media-project";
 import { createComfyUiClient } from "../../runtime/comfyui";
 import { parseComfyUiHistory, parseComfyUiQueue } from "../../runtime/comfyui-jobs";
+import { createGenerationHistory, generationRecordFromComfyUiJob, type GenerationRecord } from "../../runtime/generation-history";
 import { parseComfyUiModelCatalog } from "../../runtime/comfyui-models";
 import { discoverProjectInstructions } from "../../runtime/project-instructions";
 import { AgentLoopGuard } from "../agent-loop-guard";
@@ -49,6 +50,7 @@ class WickedLoopToolError extends Schema.TaggedError<WickedLoopToolError>()("Too
 }) {}
 
 const STORAGE_KEY = "agent-model-assignments";
+const GENERATION_HISTORY_STORAGE_KEY = "wicked-generation-history";
 const ROBLOX_MCP_STORAGE_KEY = "roblox-studio-mcp-enabled";
 const UNREAL_MCP_STORAGE_KEY = "unreal-mcp-settings";
 const ELEVENLABS_MCP_STORAGE_KEY = "elevenlabs-mcp-enabled";
@@ -582,24 +584,48 @@ export default definePlugin({
         return { submitted: true, promptId: (result as { prompt_id: string }).prompt_id };
       },
       getComfyUiStatus: async () => {
+        const stored = await ctx.storage.get(GENERATION_HISTORY_STORAGE_KEY);
+        let generationHistory = createGenerationHistory(Array.isArray(stored) ? stored as GenerationRecord[] : []);
+        const toStatusJob = (record: GenerationRecord) => ({
+          promptId: record.id.replace(/^comfyui-/, ""),
+          state: record.state === "queued" ? "pending" as const : record.state === "cancelled" ? "unknown" as const : record.state,
+          outputs: record.artifacts.slice(0, 12).map((asset) => ({
+            filename: asset.label,
+            mediaKind: asset.kind === "gif" ? "animated" as const : asset.kind,
+            viewPath: asset.uri,
+          })),
+        });
         try {
           const client = createComfyUiClient();
           const [queuePayload, historyPayload] = await Promise.all([client.getQueue(), client.getRecentHistory(12)]);
           const queue = parseComfyUiQueue(queuePayload);
           const history = parseComfyUiHistory(historyPayload);
           const seen = new Set<string>();
-          const jobs = [...queue.running, ...queue.pending, ...history.jobs].filter((job) => {
+          const observed = [...queue.running, ...queue.pending, ...history.jobs].filter((job) => {
             if (seen.has(job.promptId)) return false;
             seen.add(job.promptId);
             return true;
-          }).slice(0, 20).map((job) => ({
+          });
+          const observedAt = Date.now();
+          for (const job of observed) {
+            const record = generationRecordFromComfyUiJob(job, observedAt);
+            if (record) generationHistory.save(record);
+          }
+          await ctx.storage.set(GENERATION_HISTORY_STORAGE_KEY, generationHistory.list({ limit: 200 }).map((record) => JSON.parse(JSON.stringify(record))));
+          const jobs = observed.slice(0, 20).map((job) => ({
             promptId: job.promptId,
             state: job.state,
             outputs: job.outputs.slice(0, 12).map((asset) => ({ filename: asset.filename, mediaKind: asset.mediaKind, viewPath: asset.viewPath })),
           }));
           return { available: true, message: "Connected to local ComfyUI.", running: queue.running.length, pending: queue.pending.length, jobs };
         } catch {
-          return { available: false, message: "ComfyUI is not reachable at http://127.0.0.1:8188. Start ComfyUI locally and refresh.", running: 0, pending: 0, jobs: [] };
+          return {
+            available: false,
+            message: "ComfyUI is not reachable at http://127.0.0.1:8188. Showing previously observed generations.",
+            running: 0,
+            pending: 0,
+            jobs: generationHistory.list({ limit: 20 }).map(toStatusJob),
+          };
         }
       },
       getUnrealMcp: async () => {
