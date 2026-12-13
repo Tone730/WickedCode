@@ -144,7 +144,14 @@ export function parseTranscriptJson(input: string | unknown): TranscriptWord[] {
   const root = value as Record<string, unknown>;
   if (root.version !== 1) throw new Error("Unsupported transcript sidecar version; expected version 1.");
   if (!Array.isArray(root.words)) throw new Error("Transcript sidecar must contain a words array.");
-  return parseWhisperWordTimestamps({ words: root.words });
+  const words = parseWhisperWordTimestamps({ words: root.words });
+  for (const word of words) {
+    if (!word.text.trim() || word.text.length > 500 || !Number.isFinite(word.startSeconds) ||
+      !Number.isFinite(word.endSeconds) || word.startSeconds < 0 || word.endSeconds <= word.startSeconds) {
+      throw new Error("Transcript words must have non-empty text and positive timestamps.");
+    }
+  }
+  return words;
 }
 
 export type TranscriptSearchMatch = TranscriptWord & { index: number };
