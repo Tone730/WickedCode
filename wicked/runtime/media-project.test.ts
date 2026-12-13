@@ -232,6 +232,22 @@ describe("media quality-check planner", () => {
     expect(report.streams[1].sampleRate).toBe(48000);
   });
 
+  test("falls back to the longest stream duration when container duration is absent", () => {
+    const report = parseMediaQualityReport(JSON.stringify({
+      streams: [
+        { index: 0, codec_type: "video", codec_name: "h264", duration: "9.75" },
+        { index: 1, codec_type: "audio", codec_name: "aac", duration: "10.25" },
+      ],
+    }));
+    expect(report.durationSeconds).toBe(10.25);
+  });
+
+  test("rejects invalid stream durations", () => {
+    expect(() => parseMediaQualityReport(JSON.stringify({
+      streams: [{ index: 0, codec_type: "video", codec_name: "h264", duration: "unknown" }],
+    }))).toThrow("invalid duration");
+  });
+
   test("rejects malformed JSON, invalid duration, and malformed streams", () => {
     expect(() => parseMediaQualityReport("{")).toThrow("valid JSON");
     expect(() => parseMediaQualityReport(JSON.stringify({ format: { duration: "NaN" } }))).toThrow("duration");
