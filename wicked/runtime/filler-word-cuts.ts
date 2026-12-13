@@ -111,7 +111,7 @@ export function parseWhisperWordTimestamps(input: unknown): TranscriptWord[] {
       return Array.isArray(words) ? words : [];
     })
     : undefined);
-  if (!entries) throw new Error("No word-level timestamps found. Request verbose JSON with word timestamps from the speech recognizer.");
+  if (!entries || (direct === undefined && entries.length === 0)) throw new Error("No word-level timestamps found. Request verbose JSON with word timestamps from the speech recognizer.");
   if (entries.length > 100_000) throw new Error("Transcript contains too many word entries.");
   return entries.map((entry) => {
     if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
