@@ -155,6 +155,103 @@ export function createMediaTimelineRecoveryStore(storage: MediaTimelineRecoveryS
 }
 
 
+export type SavedMediaTimelineTemplate = {
+  id: string;
+  name: string;
+  createdAt: number;
+  updatedAt: number;
+  durationSeconds: number;
+  tracks: Array<{ id: string; kind: "video" | "audio" | "caption" }>;
+};
+
+export type MediaTimelineTemplateStorage = {
+  load(): Promise<unknown>;
+  save(value: readonly SavedMediaTimelineTemplate[]): Promise<void>;
+};
+
+const MAX_TEMPLATES = 30;
+
+function validateTemplate(value: unknown): SavedMediaTimelineTemplate {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Template must be an object.");
+  const item = value as Record<string, unknown>;
+  if (typeof item.id !== "string" || !ID_PATTERN.test(item.id)) throw new Error("Template ID is invalid.");
+  if (typeof item.name !== "string" || !item.name.trim() || item.name.length > MAX_NAME_LENGTH) throw new Error("Template name is invalid.");
+  for (const field of ["createdAt", "updatedAt"] as const) {
+    if (typeof item[field] !== "number" || !Number.isFinite(item[field]) || item[field] < 0) throw new Error("Template timestamp is invalid.");
+  }
+  if (typeof item.durationSeconds !== "number" || !Number.isFinite(item.durationSeconds) || item.durationSeconds < 1 || item.durationSeconds > 180) throw new Error("Template duration is invalid.");
+  if (!Array.isArray(item.tracks) || item.tracks.length < 1 || item.tracks.length > 16) throw new Error("Template must contain between 1 and 16 tracks.");
+  const ids = new Set<string>();
+  const tracks = item.tracks.map((entry) => {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new Error("Template track is invalid.");
+    const track = entry as Record<string, unknown>;
+    if (typeof track.id !== "string" || !ID_PATTERN.test(track.id) || ids.has(track.id)) throw new Error("Template track IDs must be unique and valid.");
+    if (track.kind !== "video" && track.kind !== "audio" && track.kind !== "caption") throw new Error("Template track kind is invalid.");
+    ids.add(track.id);
+    return { id: track.id, kind: track.kind };
+  });
+  return { id: item.id, name: item.name.trim(), createdAt: item.createdAt as number, updatedAt: item.updatedAt as number, durationSeconds: item.durationSeconds, tracks };
+}
+
+/** Stores reusable empty track layouts; source media and clip content are never copied into templates. */
+export function createMediaTimelineTemplateLibrary(storage: MediaTimelineTemplateStorage) {
+  async function read(): Promise<SavedMediaTimelineTemplate[]> {
+    const stored = await storage.load();
+    if (!Array.isArray(stored)) return [];
+    const valid: SavedMediaTimelineTemplate[] = [];
+    const ids = new Set<string>();
+    for (const entry of stored.slice(0, MAX_TEMPLATES)) {
+      try {
+        const template = validateTemplate(entry);
+        if (ids.has(template.id)) continue;
+        ids.add(template.id);
+        valid.push(template);
+      } catch {
+        // Recover valid templates even if one stored entry is damaged.
+      }
+    }
+    return valid.sort((a, b) => b.updatedAt - a.updatedAt);
+  }
+
+  async function list(): Promise<SavedMediaTimelineTemplate[]> {
+    return (await read()).map((template) => ({ ...template, tracks: template.tracks.map((track) => ({ ...track })) }));
+  }
+
+  async function save(input: { id?: string; name: string; durationSeconds: number; tracks: readonly MediaTimelineTrack[]; now?: number }): Promise<SavedMediaTimelineTemplate> {
+    if (typeof input.name !== "string" || !input.name.trim() || input.name.length > MAX_NAME_LENGTH) throw new Error("Template name must be 1–80 characters.");
+    const templates = await read();
+    const now = input.now ?? Date.now();
+    if (!Number.isFinite(now) || now < 0) throw new Error("Template timestamp is invalid.");
+    const existing = input.id ? templates.find((template) => template.id === input.id) : undefined;
+    if (input.id && !existing) throw new Error("Template was not found.");
+    if (!existing && templates.length >= MAX_TEMPLATES) throw new Error("Template library is full.");
+    const timeline = createMediaTimeline(input.durationSeconds, input.tracks);
+    const template: SavedMediaTimelineTemplate = {
+      id: existing?.id ?? "template-" + now.toString(36) + "-" + Math.random().toString(36).slice(2, 10),
+      name: input.name.trim(), createdAt: existing?.createdAt ?? now, updatedAt: now,
+      durationSeconds: timeline.durationSeconds,
+      tracks: timeline.tracks.map((track) => ({ id: track.id, kind: track.kind })),
+    };
+    await storage.save([template, ...templates.filter((item) => item.id !== template.id)].slice(0, MAX_TEMPLATES));
+    return template;
+  }
+
+  async function remove(id: string): Promise<boolean> {
+    const templates = await read();
+    const next = templates.filter((template) => template.id !== id);
+    if (next.length === templates.length) return false;
+    await storage.save(next);
+    return true;
+  }
+
+  function apply(template: SavedMediaTimelineTemplate): { durationSeconds: number; tracks: MediaTimelineTrack[] } {
+    const valid = validateTemplate(template);
+    return createMediaTimeline(valid.durationSeconds, valid.tracks.map((track) => ({ ...track, clips: [] })));
+  }
+
+  return { list, save, remove, apply };
+}
+
 export type MediaTimelineProjectRevision = {
   id: string;
   projectId: string;
