@@ -15,7 +15,7 @@ const finding: BinaryAuditFinding = {
 describe("binary audit case library", () => {
   test("creates, lists, retrieves, updates, and removes cases", async () => {
     const library = createBinaryAuditCaseLibrary(memory());
-    const created = await library.save({ name: "Initial review", plan, findings: [finding], notes: ["Initial analyst note"], report: "Initial report", now: 100 });
+    const created = await library.save({ name: "Initial review", plan, findings: [finding], notes: ["Initial analyst note"], report: "Initial report", reviewStatus: "in-review", now: 100 });
     expect(created.id).toMatch(/^audit-/);
     expect((await library.get(created.id))?.findings).toHaveLength(1);
     const updated = await library.save({ id: created.id, name: "Reviewed sample", plan, findings: [], now: 200 });
@@ -23,6 +23,7 @@ describe("binary audit case library", () => {
     expect(updated.updatedAt).toBe(200);
     expect(updated.notes).toEqual(["Initial analyst note"]);
     expect(updated.report).toBe("Initial report");
+    expect(updated.reviewStatus).toBe("in-review");
     expect((await library.list())[0].name).toBe("Reviewed sample");
     expect(await library.remove(created.id)).toEqual([]);
   });
@@ -50,6 +51,7 @@ describe("binary audit case library", () => {
     expect(imported.id).not.toBe(saved.id);
     expect(imported.notes).toEqual(["Manual review"]);
     expect(imported.report).toBe("Audit report");
+    expect(imported.reviewStatus).toBe("not-reviewed");
     expect(imported.findings[0].id).toBe("F-1");
   });
 
@@ -58,6 +60,11 @@ describe("binary audit case library", () => {
     await expect(library.importCase("{bad")).rejects.toThrow("valid JSON");
     await expect(library.importCase(JSON.stringify({ schemaVersion: 99, auditCase: {} }))).rejects.toThrow("Unsupported");
     await expect(library.importCase("x".repeat(2_000_001))).rejects.toThrow("2 MB");
+  });
+
+  test("rejects invalid case review status", async () => {
+    const library = createBinaryAuditCaseLibrary(memory());
+    await expect(library.save({ name: "Invalid status", plan, reviewStatus: "approved" as never })).rejects.toThrow("review status");
   });
 
   test("rejects updates to missing cases and unsafe identifiers", async () => {
