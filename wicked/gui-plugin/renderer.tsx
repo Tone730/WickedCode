@@ -165,6 +165,9 @@ export function ModelHubPage(props: {
   const [elevenLabsMcpEnabled, setElevenLabsMcpEnabled] = createSignal(false);
   const [comfyUiDashboard, setComfyUiDashboard] = createSignal<ComfyUiDashboard>();
   const [comfyUiBusy, setComfyUiBusy] = createSignal(false);
+  const [comfyUiHistoryQuery, setComfyUiHistoryQuery] = createSignal("");
+  const [comfyUiHistoryState, setComfyUiHistoryState] = createSignal("all");
+  const [comfyUiHistoryKind, setComfyUiHistoryKind] = createSignal("all");
   const [comfyUiCatalog, setComfyUiCatalog] = createSignal<ComfyUiCatalog>();
   const [comfyUiCatalogBusy, setComfyUiCatalogBusy] = createSignal(false);
   const [comfyUiCatalogKind, setComfyUiCatalogKind] = createSignal("all");
@@ -677,6 +680,18 @@ export function ModelHubPage(props: {
       setComfyUiBusy(false);
     }
   };
+
+  const visibleComfyUiHistory = createMemo(() => {
+    const query = comfyUiHistoryQuery().trim().toLocaleLowerCase();
+    return (comfyUiDashboard()?.jobs ?? []).filter((job) => {
+      const matchesQuery = !query || job.promptId.toLocaleLowerCase().includes(query) ||
+        job.outputs.some((asset) => asset.filename.toLocaleLowerCase().includes(query));
+      const matchesState = comfyUiHistoryState() === "all" || job.state === comfyUiHistoryState();
+      const matchesKind = comfyUiHistoryKind() === "all" ||
+        job.outputs.some((asset) => asset.mediaKind === comfyUiHistoryKind());
+      return matchesQuery && matchesState && matchesKind;
+    });
+  });
 
   const refreshComfyUiCatalog = async () => {
     if (comfyUiCatalogBusy()) return;
@@ -1443,8 +1458,19 @@ export function ModelHubPage(props: {
         <div class="wicked-media-track">
           <div class="wicked-media-output-heading"><strong>Recent generation history</strong><span>{comfyUiDashboard()?.jobs.length ?? 0} jobs</span></div>
           <p>Recent ComfyUI queue and history entries. Preview links stay on the local ComfyUI service.</p>
+          <div class="wicked-media-options">
+            <input aria-label="Search generation history" value={comfyUiHistoryQuery()} onInput={(event) => setComfyUiHistoryQuery(event.currentTarget.value)} placeholder="Search prompt ID or output filename…" />
+            <select aria-label="Filter generation history by state" value={comfyUiHistoryState()} onChange={(event) => setComfyUiHistoryState(event.currentTarget.value)}>
+              <option value="all">All states</option><option value="running">Running</option><option value="pending">Queued</option><option value="completed">Completed</option><option value="failed">Failed</option><option value="unknown">Other</option>
+            </select>
+            <select aria-label="Filter generation history by media type" value={comfyUiHistoryKind()} onChange={(event) => setComfyUiHistoryKind(event.currentTarget.value)}>
+              <option value="all">All media</option><option value="image">Images</option><option value="video">Video</option><option value="animated">GIFs</option><option value="audio">Audio</option>
+            </select>
+            <span>{visibleComfyUiHistory().length} matching · {comfyUiDashboard()?.jobs.length ?? 0} loaded</span>
+          </div>
           <Show when={(comfyUiDashboard()?.jobs.length ?? 0) > 0} fallback={<p>No recent local generation jobs were returned. Refresh after running a workflow.</p>}>
-            <div class="wicked-media-options"><For each={comfyUiDashboard()?.jobs ?? []}>{(job) => <div class="wicked-media-track">
+            <Show when={visibleComfyUiHistory().length > 0} fallback={<p>No generations match these filters.</p>}>
+            <div class="wicked-media-options"><For each={visibleComfyUiHistory()}>{(job) => <div class="wicked-media-track">
               <div class="wicked-media-output-heading"><strong>{job.state.toUpperCase()}</strong><span>{job.promptId}</span></div>
               <Show when={job.outputs.length > 0}><div class="wicked-media-options"><For each={job.outputs}>{(asset) => <div class="wicked-media-track">
                 <a href={"http://127.0.0.1:8188" + asset.viewPath} target="_blank" rel="noopener noreferrer">{asset.mediaKind.toUpperCase()} · {asset.filename}</a>
@@ -1459,6 +1485,7 @@ export function ModelHubPage(props: {
                 </Show>
               </div>}</For></div></Show>
             </div>}</For></div>
+            </Show>
           </Show>
         </div>
         <div class="wicked-media-track">
