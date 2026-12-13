@@ -1847,10 +1847,9 @@ export function ModelHubPage(props: {
     setBinaryAuditEntryPoint(item.plan.entryPoint ?? "");
     setBinaryAuditImports((item.plan.imports ?? []).join(", "));
     setBinaryAuditFindingsJson(JSON.stringify(item.findings, null, 2));
-    setBinaryAuditCaseNotes(item.notes.join("\\n"));
-    setBinaryAuditReport(item.report ?? "");
+    setBinaryAuditCaseNotes(item.notes.join("\n"));
     setBinaryAuditPlan({ fileName: item.plan.fileName, target: item.plan.target ?? "unknown", summary: "Reopened saved Binary Audit case.", tasks: [], reportSections: [], authorizationNote: "Use only binaries you own or are explicitly authorized to assess." });
-    setBinaryAuditReport("");
+    setBinaryAuditReport(item.report ?? "");
   };
 
   const exportBinaryAuditCase = async (id: string) => {
