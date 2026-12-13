@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createMediaTimelineProjectLibrary, createMediaTimelineRecoveryStore, type SavedMediaTimelineProject } from "./media-project-library";
+import { createMediaTimelineProjectLibrary, createMediaTimelineRecoveryStore, createMediaTimelineRevisionHistory, type SavedMediaTimelineProject } from "./media-project-library";
 
 function memoryStorage(initial: unknown = []) {
   let value = initial;
@@ -66,5 +66,46 @@ describe("media timeline recovery snapshots", () => {
       clear: async () => {},
     });
     expect(await store.load()).toBeUndefined();
+  });
+});
+
+
+describe("media timeline revision history", () => {
+  test("captures project revisions and keeps them isolated by project", async () => {
+    let value: unknown[] = [];
+    const history = createMediaTimelineRevisionHistory({
+      load: async () => value,
+      save: async (next) => { value = [...next]; },
+    });
+    const project: SavedMediaTimelineProject = {
+      id: "project-1", name: "Edit", createdAt: 10, updatedAt: 20,
+      timeline: { durationSeconds: 20, tracks: [{ id: "video-1", kind: "video", clips: [] }] },
+    };
+    await history.capture(project, 30);
+    await history.capture({ ...project, name: "Edit v2", timeline: { ...project.timeline, durationSeconds: 25 } }, 40);
+    const revisions = await history.list(project.id);
+    expect(revisions).toHaveLength(2);
+    expect(revisions[0]?.savedAt).toBe(40);
+    expect(revisions[1]?.timeline.durationSeconds).toBe(20);
+    expect(await history.list("project-2")).toHaveLength(0);
+    await history.removeProject(project.id);
+    expect(await history.list(project.id)).toHaveLength(0);
+  });
+
+  test("bounds history to the latest 15 revisions per project", async () => {
+    let value: unknown[] = [];
+    const history = createMediaTimelineRevisionHistory({
+      load: async () => value,
+      save: async (next) => { value = [...next]; },
+    });
+    const project: SavedMediaTimelineProject = {
+      id: "project-1", name: "Edit", createdAt: 1, updatedAt: 1,
+      timeline: { durationSeconds: 20, tracks: [{ id: "video-1", kind: "video", clips: [] }] },
+    };
+    for (let index = 1; index <= 18; index++) await history.capture(project, index);
+    const revisions = await history.list(project.id);
+    expect(revisions).toHaveLength(15);
+    expect(revisions[0]?.savedAt).toBe(18);
+    expect(revisions[14]?.savedAt).toBe(4);
   });
 });
