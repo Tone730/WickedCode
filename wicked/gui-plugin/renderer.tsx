@@ -2274,7 +2274,7 @@ export function ModelHubPage(props: {
           <label class="wicked-hub-mcp-port"><span>Endpoint</span><select value={idaMcpEndpointPath()} onChange={(event) => setIdaMcpEndpointPath(event.currentTarget.value as "/mcp" | "/sse")}><option value="/mcp">Streamable HTTP (/mcp)</option><option value="/sse">Legacy SSE (/sse)</option></select></label>
           <ctx.ui.Button variant="neutral" busy={mcpBusy() === "ida"} disabled={!!mcpBusy()} onClick={() => void toggleIdaMcp()}>{idaMcpEnabled() ? "Disable" : "Enable"}</ctx.ui.Button>
         </div>
-        <p class="wicked-hub-runtime-status">Endpoint preview: http://127.0.0.1:{port}{idaMcpEndpointPath()} · Requires a separately installed IDA Pro MCP server and a compatible IDA Pro installation.</p>
+        <p class="wicked-hub-runtime-status">Endpoint preview: http://127.0.0.1:{idaMcpPort()}{idaMcpEndpointPath()} · Requires a separately installed IDA Pro MCP server and a compatible IDA Pro installation.</p>
         <div class="wicked-hub-tool-filters">
           <input aria-label="Binary file name" placeholder="Binary file name (e.g. firmware.bin)" value={binaryAuditFile()} onInput={(event) => setBinaryAuditFile(event.currentTarget.value)} />
           <input aria-label="Binary format" placeholder="Format (PE, ELF, Mach-O...)" value={binaryAuditFormat()} onInput={(event) => setBinaryAuditFormat(event.currentTarget.value)} />
