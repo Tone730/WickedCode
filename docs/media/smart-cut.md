@@ -40,3 +40,17 @@ Media Studio's transcript Smart Cut panel accepts Whisper/faster-whisper verbose
 ## Local speech recognition
 
 The agent tool `wicked_smart_cut_transcribe` can generate word-level timestamps using Faster-Whisper on the local machine. Install the `uv` Python runner. Wicked Code invokes a fixed built-in transcription command through `uv run --with faster-whisper`, which creates or reuses an isolated cached environment for the optional dependency. The tool supports tiny, base, small, medium, large-v3, and distil-large-v3 models; CPU int8 is the default, while CUDA/float16 can be selected when the local environment supports it. The first run may download the Faster-Whisper package and model weights from their configured package/model sources. Audio inference runs locally; the tool does not upload media. It requires the media file to be inside the active workspace and uses Wicked Operator plus OpenCode's native command approval. The tool returns a `{ words: [{ word, start, end }] }` transcript shape accepted by Media Studio's transcript parser. This optional dependency is not bundled with Wicked Code.
+
+## Local word-level transcription
+
+The agent tool `wicked_smart_cut_transcribe` runs Faster-Whisper locally and returns a `transcript.words` array with word text and start/end timestamps. It does not upload media. The media path must resolve to a file inside the active workspace, and execution uses Wicked Operator's command policy plus the host's native command approval.
+
+The tool invokes `uv run --with faster-whisper`, so install `uv` and ensure it is on PATH. `uv` provisions the Python environment and package; the first invocation may also download model weights. Available model choices are `tiny`, `base`, `small` (default), `medium`, `large-v3`, and `distil-large-v3`. You can optionally specify a language code, compute type (`int8`, `float16`, `int8_float16`, or `float32`), and device (`auto`, `cpu`, or `cuda`). CPU with `int8` is the conservative default.
+
+Example request to the Wicked agent:
+
+```text
+Run wicked_smart_cut_transcribe on media/interview.mp4 using model small, language en, device cpu, and computeType int8. Return the transcript JSON.
+```
+
+Paste the returned `transcript` object into Media Studio's word-level transcript JSON field, analyze the suggested filler-word cuts, and review them before adding a separate montage track. The tool currently returns transcript data to the agent; it does not directly populate the Media Studio field.
