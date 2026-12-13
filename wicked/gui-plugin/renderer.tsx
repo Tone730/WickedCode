@@ -372,7 +372,7 @@ export function ModelHubPage(props: {
   const fillerTranscriptMatches = createMemo(() => {
     const query = fillerCutSearch().trim();
     if (!query) return [];
-    try { return searchTranscriptWords(parseWhisperWordTimestamps(JSON.parse(fillerTranscriptJson())), query, 50); }
+    try { return searchTranscriptWords(parseTranscriptSource(fillerTranscriptJson()), query, 50); }
     catch { return []; }
   });
   const [mediaTracks, setMediaTracks] = createSignal<MediaTimelineTrack[]>([
@@ -712,8 +712,7 @@ export function ModelHubPage(props: {
     try {
       const source = fillerTranscriptJson();
       if (!source.trim() || source.length > 5_000_000) throw new Error("Paste word-level transcript JSON (maximum 5 MB).");
-      const parsed: unknown = JSON.parse(source);
-      const words = parseWhisperWordTimestamps(parsed);
+      const words = parseTranscriptSource(source);
       const plan = createFillerWordCutPlan(Number(mediaDuration()), words, {
         paddingSeconds: Number(fillerCutPadding()),
         mergeGapSeconds: Number(fillerCutMergeGap()),
