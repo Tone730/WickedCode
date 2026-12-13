@@ -97,7 +97,7 @@ export function createGenerationHistory(initial: readonly GenerationRecord[] = [
         ...item,
         createdAt: previous.createdAt,
         // A late queue snapshot must not roll a completed/failed job back to running.
-        state: terminal(previous.state) ? previous.state : item.state,
+        state: terminal(previous.state) && !terminal(item.state) ? previous.state : item.state,
         artifacts: item.artifacts.length ? item.artifacts : previous.artifacts,
         error: item.error ?? previous.error,
       }) : item;
