@@ -256,7 +256,7 @@ export function createMediaTimeline(durationSeconds: number, tracks: readonly Me
       if (track.kind !== "video" && clip.transitionInSeconds !== undefined) throw new Error("Only video clips can have visual transitions.");
       return { ...clip, source };
     }).sort((a, b) => a.startSeconds - b.startSeconds || a.id.localeCompare(b.id));
-    return { id: track.id, kind: track.kind, clips };
+    return { id: track.id, kind: track.kind, ...(track.gain === undefined ? {} : { gain: track.gain }), clips };
   });
   return { durationSeconds, tracks: normalized };
 }
