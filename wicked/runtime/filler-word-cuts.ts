@@ -156,6 +156,50 @@ export function parseTranscriptJson(input: string | unknown): TranscriptWord[] {
   return words;
 }
 
+export type TranscriptSpeaker = { id: string; wordCount: number; startSeconds: number; endSeconds: number };
+
+/** Returns stable, first-appearance speaker summaries for transcript-level speaker controls. */
+export function listTranscriptSpeakers(words: readonly TranscriptWord[]): TranscriptSpeaker[] {
+  if (words.length > 100_000) throw new Error("Transcript contains too many word entries.");
+  const speakers = new Map<string, TranscriptSpeaker>();
+  for (const word of words) {
+    if (word.speaker === undefined || !word.speaker.trim()) continue;
+    const id = word.speaker.trim();
+    if (id.length > 80 || /[\r\n\u0000]/.test(id)) throw new Error("Transcript speaker labels must be at most 80 characters and contain no line breaks.");
+    if (!Number.isFinite(word.startSeconds) || !Number.isFinite(word.endSeconds) || word.startSeconds < 0 || word.endSeconds <= word.startSeconds) {
+      throw new Error("Transcript words must have valid timestamps.");
+    }
+    const existing = speakers.get(id);
+    if (existing) {
+      existing.wordCount++;
+      existing.startSeconds = Math.min(existing.startSeconds, word.startSeconds);
+      existing.endSeconds = Math.max(existing.endSeconds, word.endSeconds);
+    } else {
+      speakers.set(id, { id, wordCount: 1, startSeconds: word.startSeconds, endSeconds: word.endSeconds });
+    }
+  }
+  return [...speakers.values()];
+}
+
+/** Renames one speaker consistently across every word, without mutating the input. */
+export function renameTranscriptSpeaker(words: readonly TranscriptWord[], from: string, to: string): TranscriptWord[] {
+  const source = from.trim();
+  const target = to.trim();
+  if (!source || !target || target.length > 80 || /[\r\n\u0000]/.test(target)) {
+    throw new Error("Speaker names must contain 1–80 characters and no line breaks.");
+  }
+  if (words.length > 100_000) throw new Error("Transcript contains too many word entries.");
+  return words.map((word) => word.speaker?.trim() === source ? { ...word, speaker: target } : { ...word });
+}
+
+/** Merges all words from one speaker into another speaker identity. */
+export function mergeTranscriptSpeakers(words: readonly TranscriptWord[], from: string, into: string): TranscriptWord[] {
+  const source = from.trim();
+  const target = into.trim();
+  if (!source || !target || source === target) throw new Error("Choose two different, non-empty speaker names.");
+  return renameTranscriptSpeaker(words, source, target);
+}
+
 export type TranscriptWordEdit = {
   index: number;
   text?: string;
