@@ -340,6 +340,16 @@ function formatVttTime(seconds: number): string {
 
 /** Converts word-level timestamps to SubRip (.srt) captions. */
 export function formatTranscriptAsSrt(words: readonly TranscriptWord[], options: TranscriptCaptionOptions = {}): string {
+  const speakerColorByLabel = new Map<string, string>();
+  const labelCounts = new Map<string, number>();
+  for (const [speakerId, color] of Object.entries(options.speakerColors ?? {})) {
+    if (!/^#[0-9a-fA-F]{6}$/.test(color)) throw new Error("Speaker colors must use six-digit hexadecimal colors.");
+    const label = (options.speakerDisplayNames?.[speakerId] ?? speakerId)
+      .replace(/[\r\n\0]/g, " ").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    labelCounts.set(label, (labelCounts.get(label) ?? 0) + 1);
+    speakerColorByLabel.set(label, color);
+  }
+  for (const [label, count] of labelCounts) if (count > 1) speakerColorByLabel.delete(label);
   const vtt = formatTranscriptAsWebVtt(words, options);
   const separator = vtt.indexOf("\n\n");
   const body = separator >= 0 ? vtt.slice(separator + 2) : vtt;
@@ -355,6 +365,8 @@ export function formatTranscriptAsSrt(words: readonly TranscriptWord[], options:
 
 /** Converts word-level timestamps into styled Advanced SubStation Alpha subtitles. */
 export type AssSubtitleStyleOptions = {
+  /** Optional speaker ID to #RRGGBB mappings from reusable speaker profiles. */
+  speakerColors?: Readonly<Record<string, string>>;
   fontName?: string;
   fontSize?: number;
   alignment?: number;
@@ -392,7 +404,14 @@ export function formatTranscriptAsAss(
     if (!match) throw new Error("Could not parse generated caption timing.");
     const assTime = (h: string, m: string, s: string, ms: string) =>
       h + ":" + m + ":" + s + "." + String(Math.floor(Number(ms) / 10)).padStart(2, "0");
-    const text = lines.join("\\N").replace(/\\/g, "\\\\").replace(/{/g, "\\{").replace(/}/g, "\\}");
+    let text = lines.join("\\N").replace(/\\/g, "\\\\").replace(/{/g, "\\{").replace(/}/g, "\\}");
+    const speakerMatch = /^\[([^\]\r\n]{1,80})\] /.exec(text);
+    const color = speakerMatch ? speakerColorByLabel.get(speakerMatch[1]) : undefined;
+    if (speakerMatch && color && options.includeSpeakerLabels) {
+      const hex = color.slice(1);
+      const assColor = "&H00" + hex.slice(4, 6) + hex.slice(2, 4) + hex.slice(0, 2);
+      text = "{\\c" + assColor + "}" + speakerMatch[0] + "{\\r}" + text.slice(speakerMatch[0].length);
+    }
     return "Dialogue: 0," + assTime(match[1], match[2], match[3], match[4]) + "," +
       assTime(match[5], match[6], match[7], match[8]) + ",Default,,0,0,0,," + text;
   }) : [];
