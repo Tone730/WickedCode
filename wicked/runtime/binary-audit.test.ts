@@ -19,3 +19,28 @@ describe("binary audit planning", () => {
     expect(() => createBinaryAuditPlan({ fileName: "x".repeat(261) })).toThrow();
   });
 });
+
+
+describe("binary audit report generation", () => {
+  const plan = { fileName: "sample.exe", format: "PE", architecture: "x64", target: "application" as const };
+  test("creates a report with finding counts and supporting evidence", () => {
+    const report = createBinaryAuditReport({ plan, findings: [{
+      id: "F-001", title: "Unbounded input copy", severity: "high", confidence: "medium", status: "needs-review",
+      address: "0x401000", description: "Review the copy length against the destination buffer.",
+      evidence: ["0x401000: decompiler excerpt", "xref from 0x402100"], impact: "Potential memory corruption.",
+      recommendation: "Validate input length and destination capacity.",
+    }] });
+    expect(report).toContain("**Needs review:** 1");
+    expect(report).toContain("0x401000: decompiler excerpt");
+    expect(report).toContain("not independently verified");
+  });
+  test("rejects duplicate IDs, missing evidence, and invalid severity", () => {
+    const finding = { id: "F1", title: "Finding", severity: "low" as const, confidence: "high" as const, status: "confirmed" as const, description: "Description", evidence: ["address 0x1000"] };
+    expect(() => createBinaryAuditReport({ plan, findings: [finding, finding] })).toThrow("unique");
+    expect(() => createBinaryAuditReport({ plan, findings: [{ ...finding, evidence: [] }] })).toThrow("evidence");
+    expect(() => createBinaryAuditReport({ plan, findings: [{ ...finding, severity: "extreme" as never }] })).toThrow("severity");
+  });
+  test("warns when no findings have been recorded", () => {
+    expect(createBinaryAuditReport({ plan, findings: [] })).toContain("not evidence that the binary is free");
+  });
+});
