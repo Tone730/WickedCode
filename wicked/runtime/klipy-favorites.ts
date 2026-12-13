@@ -47,7 +47,8 @@ export function createKlipyFavoritesLibrary(storage: KlipyFavoritesStorage) {
       }
       const current = await this.list();
       const saved: SavedKlipyMedia = { ...item, savedAt: now };
-      const next = [saved, ...current.filter((entry) => entry.id !== item.id)].slice(0, MAX_FAVORITES);
+      const next = normalize([saved, ...current.filter((entry) => entry.id !== item.id)]).slice(0, MAX_FAVORITES);
+      if (next[0]?.id !== item.id) throw new Error("KLIPY favorite contains invalid metadata or an unsafe URL.");
       await storage.set(KEY, next);
       return next;
     },
