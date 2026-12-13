@@ -7,12 +7,10 @@ export type FasterWhisperOptions = {
 
 export type FasterWhisperCommand = { executable: "uv"; args: string[] };
 
-/** Build an approval-gated uv invocation for the bundled, fixed transcription script. */
-export function createFasterWhisperCommand(scriptPath: string, inputPath: string, options: FasterWhisperOptions = {}): FasterWhisperCommand {
-  for (const [label, value] of [["Transcription script", scriptPath], ["Input media", inputPath]] as const) {
-    if (typeof value !== "string" || value.length === 0 || value.length > 4096 || value.includes("\0")) {
-      throw new Error(label + " path is invalid.");
-    }
+/** Build a fixed, approval-gated uv invocation; user values are argv data, never code. */
+export function createFasterWhisperCommand(inputPath: string, options: FasterWhisperOptions = {}): FasterWhisperCommand {
+  if (typeof inputPath !== "string" || inputPath.length === 0 || inputPath.length > 4096 || inputPath.includes("\0")) {
+    throw new Error("Input media path is invalid.");
   }
   const model = options.model ?? "small";
   if (!["tiny", "base", "small", "medium", "large-v3", "distil-large-v3"].includes(model)) {
@@ -26,8 +24,21 @@ export function createFasterWhisperCommand(scriptPath: string, inputPath: string
   if (!["auto", "cpu", "cuda"].includes(device)) throw new Error("Unsupported Faster-Whisper device.");
   const language = options.language ?? "";
   if (language && !/^[a-z]{2,3}(?:-[A-Z]{2})?$/.test(language)) throw new Error("Language must be a short language code such as en or en-US.");
+  const script = [
+    "import json, sys",
+    "from faster_whisper import WhisperModel",
+    "audio_path, model_size, language, compute_type, device = sys.argv[1:6]",
+    "model = WhisperModel(model_size, device=device, compute_type=compute_type)",
+    "segments, info = model.transcribe(audio_path, language=language or None, word_timestamps=True, vad_filter=True)",
+    "words = []",
+    "for segment in segments:",
+    "    for word in (segment.words or []):",
+    "        if len(words) >= 100000: raise RuntimeError('Transcript exceeds 100000 words')",
+    "        words.append({'word': word.word, 'start': word.start, 'end': word.end})",
+    "print('WICKED_TRANSCRIPT_JSON:' + json.dumps({'language': info.language, 'words': words}, ensure_ascii=False, allow_nan=False))",
+  ].join("\n");
   return {
     executable: "uv",
-    args: ["run", "--with", "faster-whisper", "python", scriptPath, inputPath, model, language, computeType, device],
+    args: ["run", "--with", "faster-whisper", "python", "-c", script, inputPath, model, language, computeType, device],
   };
 }
