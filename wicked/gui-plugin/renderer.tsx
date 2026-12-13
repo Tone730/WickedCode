@@ -8,7 +8,7 @@ import { AgentRouterRpc } from "./rpc-contract";
 import { createMediaProjectPlan, createMediaTimeline, moveMediaTimelineTrack, setMediaTimelineClipAutomation, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, rippleDeleteMediaTimelineClip, slipMediaTimelineClip, snapMediaTimelineClipStart, moveMediaTimelineSelection, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, exportMediaTimelineProject, importMediaTimelineProject, type MediaTimelineTrack, type MediaTrackKind } from "../runtime/media-project";
 import { createAudioWaveformPlan } from "../runtime/media-pipeline";
 import { parseSilenceDetectionLog, createSmartCutSegments } from "../runtime/smart-cut";
-import { createFillerWordCutPlan, parseWhisperWordTimestamps, type FillerCutPlan } from "../runtime/filler-word-cuts";
+import { createFillerWordCutPlan, parseWhisperWordTimestamps, searchTranscriptWords, type FillerCutPlan } from "../runtime/filler-word-cuts";
 import { OperatorIpc } from "./operator-ipc";
 import { listComfyUiWorkflowEditableInputs, listComfyUiWorkflowModelInputs, updateComfyUiWorkflowInput, updateComfyUiWorkflowModelInput } from "../runtime/comfyui-workflow";
 import { exportComfyUiWorkflowBundle, importComfyUiWorkflowBundle, mergeComfyUiWorkflowPresets } from "../runtime/comfyui-workflow-library";
@@ -327,6 +327,13 @@ export function ModelHubPage(props: {
   const [fillerCutPadding, setFillerCutPadding] = createSignal("0.04");
   const [fillerCutMergeGap, setFillerCutMergeGap] = createSignal("0.18");
   const [fillerCutWords, setFillerCutWords] = createSignal("um, uh, erm, er, ah");
+  const [fillerCutSearch, setFillerCutSearch] = createSignal("");
+  const fillerTranscriptMatches = createMemo(() => {
+    const query = fillerCutSearch().trim();
+    if (!query) return [];
+    try { return searchTranscriptWords(parseWhisperWordTimestamps(JSON.parse(fillerTranscriptJson())), query, 50); }
+    catch { return []; }
+  });
   const [mediaTracks, setMediaTracks] = createSignal<MediaTimelineTrack[]>([
     { id: "video-1", kind: "video", clips: [] },
     { id: "audio-1", kind: "audio", clips: [] },
@@ -2416,6 +2423,11 @@ export function ModelHubPage(props: {
             <Show when={fillerCutPlan()}>
               {(plan) => <>
                 <p>{plan().cuts.length} suggested cuts · {plan().removedSeconds.toFixed(2)}s removed · {plan().keptSeconds.toFixed(2)}s kept.</p>
+                <label>Find a word in this transcript<input value={fillerCutSearch()} onInput={(event) => setFillerCutSearch(event.currentTarget.value)} placeholder="Search transcript words…" /></label>
+                <Show when={fillerCutSearch().trim()}>
+                  <p>{fillerTranscriptMatches().length} matching words shown (maximum 50). Select a result to move the timeline playhead to its timestamp.</p>
+                  <ul><For each={fillerTranscriptMatches()}>{(match) => <li><button type="button" onClick={() => setMediaPlayhead(match.startSeconds)}>{match.text} · {match.startSeconds.toFixed(2)}s</button></li>}</For></ul>
+                </Show>
                 <ol><For each={plan().cuts}>{(cut) => <li>{cut.startSeconds.toFixed(2)}s–{cut.endSeconds.toFixed(2)}s · {cut.words.join(", ")}</li>}</For></ol>
               </>}
             </Show>
