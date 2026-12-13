@@ -62,7 +62,7 @@ describe("NVD CVE API lookup", () => {
   test("normalizes CVSS, description, weaknesses, and HTTPS references", async () => {
     const result = await lookupNvdCve("cve-2024-1234", {
       fetcher: async (input) => {
-        expect(String(input)).toContain("cveId=CVE-2024-1234");
+        expect(String(input)).toContain("cveIds=CVE-2024-1234");
         return new Response(JSON.stringify({ vulnerabilities: [{ cve: {
           published: "2024-01-01T00:00:00.000",
           lastModified: "2024-01-02T00:00:00.000",
