@@ -115,6 +115,8 @@ export type MediaTimelineClip = {
 export type MediaTimelineTrack = {
   id: string;
   kind: MediaTrackKind;
+  /** Track-wide audio gain multiplier, applied after clip automation. */
+  gain?: number;
   clips: readonly MediaTimelineClip[];
 };
 export type MediaTimeline = {
@@ -509,7 +511,8 @@ export function createMediaTimelineRenderPlan(
     const label = "a" + audioIndex;
     const delay = Math.round(input.clip.startSeconds * 1000);
     const gain = input.clip.gain ?? 1;
-    const gainExpression = mediaAutomationExpression(input.clip.gainKeyframes ?? [], gain);
+    const trackGain = timeline.tracks.find((track) => track.kind === "audio" && track.clips.some((clip) => clip.id === input.clip.id))?.gain ?? 1;
+    const gainExpression = "(" + mediaAutomationExpression(input.clip.gainKeyframes ?? [], gain) + ")*" + trackGain;
     const audioFilters = ["atrim=duration=" + input.clip.durationSeconds, "asetpts=PTS-STARTPTS", "volume='" + gainExpression + "':eval=frame", "adelay=" + delay + "|" + delay];
     if (input.clip.fadeInSeconds) audioFilters.push("afade=t=in:st=0:d=" + input.clip.fadeInSeconds);
     if (input.clip.fadeOutSeconds) audioFilters.push("afade=t=out:st=" + (input.clip.durationSeconds - input.clip.fadeOutSeconds) + ":d=" + input.clip.fadeOutSeconds);
@@ -680,7 +683,7 @@ export function getMediaTimelinePreviewAtTime(
       const clipTime = timeSeconds - clip.startSeconds;
       const gain = track.kind === "audio" && clip.gainKeyframes?.length
         ? evaluateMediaAutomation(clip.gainKeyframes, clipTime, clip.gain ?? 1)
-        : clip.gain;
+        : (clip.gain ?? 1) * (track.gain ?? 1);
       const opacity = track.kind === "video" && clip.opacityKeyframes?.length
         ? evaluateMediaAutomation(clip.opacityKeyframes, clipTime, 1)
         : undefined;
