@@ -231,7 +231,7 @@ export function searchTranscriptWords(words: readonly TranscriptWord[], query: s
   return matches;
 }
 
-export type TranscriptCaptionOptions = { maxWordsPerCue?: number; maxCueSeconds?: number; maxCharactersPerCue?: number; timeOffsetSeconds?: number; breakOnPunctuation?: boolean };
+export type TranscriptCaptionOptions = { maxWordsPerCue?: number; maxCueSeconds?: number; maxCharactersPerCue?: number; timeOffsetSeconds?: number; breakOnPunctuation?: boolean; includeSpeakerLabels?: boolean };
 
 /** Converts word-level ASR timestamps into reviewable WebVTT caption cues. */
 export function formatTranscriptAsWebVtt(words: readonly TranscriptWord[], options: TranscriptCaptionOptions = {}): string {
@@ -266,13 +266,14 @@ export function formatTranscriptAsWebVtt(words: readonly TranscriptWord[], optio
     if (!group.length) return;
     const start = group[0].startSeconds;
     const end = Math.max(...group.map((word) => word.endSeconds), start + 0.1);
-    cues.push(formatVttTime(start) + " --> " + formatVttTime(end) + "\n" +
+    const speakerPrefix = options.includeSpeakerLabels && group[0].speaker ? "[" + group[0].speaker.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") + "] " : "";
+    cues.push(formatVttTime(start) + " --> " + formatVttTime(end) + "\n" + speakerPrefix +
       group.map((word) => word.text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")).join(" "));
     group = [];
   };
   for (const word of ordered) {
     const currentCharacters = group.reduce((total, item) => total + item.text.length, 0) + Math.max(0, group.length - 1);
-    if (group.length && (group.length >= maxWords || word.endSeconds - group[0].startSeconds > maxSeconds || currentCharacters + 1 + word.text.length > maxCharacters)) flush();
+    if (group.length && ((options.includeSpeakerLabels && word.speaker !== group[0].speaker) || group.length >= maxWords || word.endSeconds - group[0].startSeconds > maxSeconds || currentCharacters + 1 + word.text.length > maxCharacters)) flush();
     group.push(word);
     if (breakOnPunctuation && /[.!?]["'”’)}\]]*$/.test(word.text)) flush();
   }
