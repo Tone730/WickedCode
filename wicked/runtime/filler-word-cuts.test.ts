@@ -273,7 +273,7 @@ describe("JSON transcript export", () => {
         { text: "later", startSeconds: 1.123457, endSeconds: 1.5 },
       ],
     });
-    expect(json.endsWith("\\n")).toBe(true);
+    expect(json.endsWith("\n")).toBe(true);
   });
   test("returns an empty versioned transcript and rejects invalid words", () => {
     expect(JSON.parse(formatTranscriptAsJson([]))).toEqual({ version: 1, words: [] });
