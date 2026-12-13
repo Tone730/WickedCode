@@ -8,7 +8,7 @@ import { AgentRouterRpc } from "./rpc-contract";
 import { createMediaProjectPlan, createMediaTimeline, moveMediaTimelineTrack, setMediaTimelineClipAutomation, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, rippleDeleteMediaTimelineClip, slipMediaTimelineClip, snapMediaTimelineClipStart, moveMediaTimelineSelection, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, exportMediaTimelineProject, importMediaTimelineProject, type MediaTimelineTrack, type MediaTrackKind } from "../runtime/media-project";
 import { createAudioWaveformPlan } from "../runtime/media-pipeline";
 import { parseSilenceDetectionLog, createSmartCutSegments } from "../runtime/smart-cut";
-import { createFillerWordCutPlan, formatTranscriptAsWebVtt, parseWhisperWordTimestamps, searchTranscriptWords, type FillerCutPlan } from "../runtime/filler-word-cuts";
+import { createFillerWordCutPlan, formatTranscriptAsSrt, formatTranscriptAsWebVtt, parseWhisperWordTimestamps, searchTranscriptWords, type FillerCutPlan } from "../runtime/filler-word-cuts";
 import { OperatorIpc } from "./operator-ipc";
 import { listComfyUiWorkflowEditableInputs, listComfyUiWorkflowModelInputs, updateComfyUiWorkflowInput, updateComfyUiWorkflowModelInput } from "../runtime/comfyui-workflow";
 import { exportComfyUiWorkflowBundle, importComfyUiWorkflowBundle, mergeComfyUiWorkflowPresets } from "../runtime/comfyui-workflow-library";
@@ -328,6 +328,7 @@ export function ModelHubPage(props: {
   const [fillerCutMergeGap, setFillerCutMergeGap] = createSignal("0.18");
   const [fillerCutWords, setFillerCutWords] = createSignal("um, uh, erm, er, ah");
   const [fillerCaptionVtt, setFillerCaptionVtt] = createSignal("");
+  const [fillerCaptionSrt, setFillerCaptionSrt] = createSignal("");
   const [fillerCaptionError, setFillerCaptionError] = createSignal("");
   const [fillerCutSearch, setFillerCutSearch] = createSignal("");
   const fillerTranscriptMatches = createMemo(() => {
@@ -701,6 +702,31 @@ export function ModelHubPage(props: {
       setFillerCaptionError(cause instanceof Error ? cause.message : "Could not generate caption file.");
     }
   };
+  const generateTranscriptSrt = () => {
+    try {
+      const source = fillerTranscriptJson();
+      if (!source.trim() || source.length > 5_000_000) throw new Error("Paste word-level transcript JSON (maximum 5 MB).");
+      const words = parseWhisperWordTimestamps(JSON.parse(source));
+      setFillerCaptionSrt(formatTranscriptAsSrt(words));
+      setFillerCaptionError("");
+      setMediaTimelineMessage("Generated SubRip captions from " + words.length + " timestamped words.");
+    } catch (cause) {
+      setFillerCaptionSrt("");
+      setFillerCaptionError(cause instanceof Error ? cause.message : "Could not generate SubRip caption file.");
+    }
+  };
+  const downloadTranscriptSrt = () => {
+    const srt = fillerCaptionSrt();
+    if (!srt) return;
+    const url = URL.createObjectURL(new Blob([srt], { type: "application/x-subrip;charset=utf-8" }));
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "wicked-transcript-captions.srt";
+    anchor.click();
+    URL.revokeObjectURL(url);
+    setMediaTimelineMessage("SubRip caption file downloaded.");
+  };
+
   const downloadTranscriptCaptions = () => {
     const vtt = fillerCaptionVtt();
     if (!vtt) return;
@@ -2450,6 +2476,11 @@ export function ModelHubPage(props: {
               <button type="button" onClick={generateTranscriptCaptions} disabled={!fillerTranscriptJson().trim()}>Generate WebVTT captions</button>
               <button type="button" onClick={downloadTranscriptCaptions} disabled={!fillerCaptionVtt()}>Download .vtt</button>
             </div>
+            <div class="wicked-media-options">
+              <button type="button" onClick={generateTranscriptSrt} disabled={!fillerTranscriptJson().trim()}>Generate SubRip captions</button>
+              <button type="button" onClick={downloadTranscriptSrt} disabled={!fillerCaptionSrt()}>Download .srt</button>
+            </div>
+            <Show when={fillerCaptionSrt()}><label>Generated SubRip preview<textarea rows={7} readOnly value={fillerCaptionSrt()} /></label></Show>
             <Show when={fillerCaptionError()}><p role="alert">{fillerCaptionError()}</p></Show>
             <Show when={fillerCaptionVtt()}><label>Generated WebVTT preview<textarea rows={7} readOnly value={fillerCaptionVtt()} /></label></Show>
             <Show when={fillerCutError()}><p role="alert">{fillerCutError()}</p></Show>
