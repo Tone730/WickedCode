@@ -266,6 +266,7 @@ export function ModelHubPage(props: {
   const [selectedSavedMediaProject, setSelectedSavedMediaProject] = createSignal("");
   const [savedMediaTemplates, setSavedMediaTemplates] = createSignal<SavedMediaTimelineTemplate[]>([]);
   const [selectedMediaTemplate, setSelectedMediaTemplate] = createSignal("");
+  const [mediaTemplateName, setMediaTemplateName] = createSignal("");
   const [mediaTemplateJson, setMediaTemplateJson] = createSignal("");
   const [savedMediaRevisions, setSavedMediaRevisions] = createSignal<SavedMediaTimelineRevision[]>([]);
   const [selectedMediaRevision, setSelectedMediaRevision] = createSignal("");
@@ -349,6 +350,31 @@ export function ModelHubPage(props: {
     setMediaPlayhead(0);
     setMediaTitle(template.name.replace(/ layout$/, ""));
     setMediaTimelineMessage("Applied template scaffold with empty tracks. Existing timeline content was replaced; add your media clips.");
+  };
+  const renameMediaTimelineTemplate = async () => {
+    const template = savedMediaTemplates().find((item) => item.id === selectedMediaTemplate());
+    const name = mediaTemplateName().trim();
+    if (!template) return;
+    if (!name || name.length > 80) {
+      setMediaTimelineMessage("Enter a template name between 1 and 80 characters.");
+      return;
+    }
+    setMediaProjectLibraryBusy(true);
+    try {
+      const result = await getRouter().saveMediaTimelineTemplate({
+        id: template.id,
+        name,
+        durationSeconds: template.durationSeconds,
+        tracks: template.tracks.map((track) => ({ ...track, clips: [] })),
+      });
+      setSavedMediaTemplates((current) => [result.template, ...current.filter((item) => item.id !== result.template.id)]);
+      setMediaTemplateName(result.template.name);
+      setMediaTimelineMessage("Renamed template. Its track layout and creation history were preserved.");
+    } catch (cause) {
+      setMediaTimelineMessage(cause instanceof Error ? cause.message : "Could not rename timeline template.");
+    } finally {
+      setMediaProjectLibraryBusy(false);
+    }
   };
   const duplicateMediaTimelineTemplate = async () => {
     const id = selectedMediaTemplate();
@@ -1960,10 +1986,12 @@ export function ModelHubPage(props: {
                 <button type="button" onClick={() => void saveCurrentMediaProject()} disabled={mediaProjectLibraryBusy()}>Save project</button>
                 <button type="button" onClick={() => void saveMediaTimelineTemplate()} disabled={mediaProjectLibraryBusy()}>Save layout template</button>
                 <button type="button" onClick={() => void refreshMediaTimelineTemplates()} disabled={mediaProjectLibraryBusy()}>Load templates</button>
-                <select aria-label="Saved timeline templates" value={selectedMediaTemplate()} onChange={(event) => setSelectedMediaTemplate(event.currentTarget.value)}>
+                <select aria-label="Saved timeline templates" value={selectedMediaTemplate()} onChange={(event) => { const id = event.currentTarget.value; setSelectedMediaTemplate(id); setMediaTemplateName(savedMediaTemplates().find((item) => item.id === id)?.name ?? ""); }}>
                   <option value="">Templates ({savedMediaTemplates().length})</option>
                   <For each={savedMediaTemplates()}>{(template) => <option value={template.id}>{template.name} · {template.tracks.length} tracks · {template.durationSeconds}s</option>}</For>
                 </select>
+                <input aria-label="Template name" value={mediaTemplateName()} maxLength={80} onInput={(event) => setMediaTemplateName(event.currentTarget.value)} placeholder="Selected template name" disabled={!selectedMediaTemplate() || mediaProjectLibraryBusy()} />
+                <button type="button" onClick={() => void renameMediaTimelineTemplate()} disabled={!selectedMediaTemplate() || !mediaTemplateName().trim() || mediaProjectLibraryBusy()}>Rename template</button>
                 <button type="button" onClick={applyMediaTimelineTemplate} disabled={!selectedMediaTemplate() || mediaProjectLibraryBusy()}>Apply template</button>
                 <button type="button" onClick={() => void duplicateMediaTimelineTemplate()} disabled={!selectedMediaTemplate() || mediaProjectLibraryBusy()}>Duplicate template</button>
                 <button type="button" onClick={() => void deleteMediaTimelineTemplate()} disabled={!selectedMediaTemplate() || mediaProjectLibraryBusy()}>Delete template</button>
