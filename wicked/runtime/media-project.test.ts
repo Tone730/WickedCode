@@ -244,6 +244,21 @@ describe("media quality-check planner", () => {
 });
 
 describe("multitrack FFmpeg export planner", () => {
+  test("renders clip-relative gain keyframes as a per-frame FFmpeg volume expression", () => {
+    const plan = createMediaTimelineRenderPlan(10, [{
+      id: "audio", kind: "audio", clips: [{
+        id: "voice", source: "voice.wav", startSeconds: 2, sourceOffsetSeconds: 0,
+        durationSeconds: 6, gain: 0.8,
+        gainKeyframes: [{ timeSeconds: 0, value: 0.2 }, { timeSeconds: 2, value: 1 }, { timeSeconds: 6, value: 0.4 }],
+      }],
+    }, {
+      id: "video", kind: "video", clips: [{ id: "picture", source: "picture.mp4", startSeconds: 0, sourceOffsetSeconds: 0, durationSeconds: 10 }],
+    }], "automated.mp4");
+    const graph = plan.args[plan.args.indexOf("-filter_complex") + 1];
+    expect(graph).toContain("volume='if(lt(t\\,2)\\,0.2\\,if(lt(t\\,6)\\,1+(t-2)*-0.15\\,0.4))':eval=frame");
+    expect(graph).toContain("adelay=2000|2000");
+  });
+
   test("adds alpha-based video transition-in filters", () => {
     const plan = createMediaTimelineRenderPlan(10, [{ id: "video", kind: "video", clips: [{ id: "v", source: "v.mp4", startSeconds: 0, sourceOffsetSeconds: 0, durationSeconds: 10, transitionInSeconds: 1.25 }] }], "out.mp4");
     expect(plan.args.join(" ")).toContain("fade=t=in:st=0:d=1.25:alpha=1");
