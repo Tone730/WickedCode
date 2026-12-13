@@ -28,3 +28,32 @@ References:
 - https://github.com/mrexodia/ida-pro-mcp/blob/main/LICENSE
 - https://sourceforge.net/projects/ida-pro-code/
 - https://sourceforge.net/projects/ida-pro-code/files/
+
+
+## Findings and report workflow
+
+The Model Hub binary analysis panel can generate a target-aware checklist, then accept a JSON array of analyst-reviewed findings and produce a Markdown report. Each finding includes a unique ID, title, severity, confidence, status, description, and at least one evidence reference. Optional fields include address, impact, and recommendation.
+
+Example finding:
+
+```json
+[
+  {
+    "id": "F-001",
+    "title": "Input length is not bounded before copy",
+    "severity": "high",
+    "confidence": "medium",
+    "status": "needs-review",
+    "address": "0x401000",
+    "description": "The decompiled path appears to copy a caller-controlled length into a fixed-size destination.",
+    "evidence": [
+      "0x401000: decompiler excerpt",
+      "0x402100: cross-reference to the function"
+    ],
+    "impact": "Potential memory corruption if the input is attacker-controlled.",
+    "recommendation": "Validate the input length against the destination capacity and add boundary tests."
+  }
+]
+```
+
+The report generator checks field sizes, enumerated values, unique IDs, and evidence references. It does not validate the analyst's conclusions against IDA or execute the binary. A `confirmed` status is an analyst assertion, and an empty report explicitly warns that no findings is not proof of safety.
