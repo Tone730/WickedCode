@@ -93,3 +93,43 @@ export function createMediaTimelineProjectLibrary(storage: MediaTimelineProjectS
 
   return { list, save, remove };
 }
+
+
+export type MediaTimelineRecoveryStorage = {
+  load(): Promise<unknown>;
+  save(value: SavedMediaTimelineProject): Promise<void>;
+  clear(): Promise<void>;
+};
+
+/** A single latest recovery snapshot, separate from named projects. */
+export function createMediaTimelineRecoveryStore(storage: MediaTimelineRecoveryStorage) {
+  async function load(): Promise<SavedMediaTimelineProject | undefined> {
+    const value = await storage.load();
+    if (value === undefined || value === null) return undefined;
+    try {
+      return validateProject(value);
+    } catch {
+      return undefined;
+    }
+  }
+
+  async function save(input: { name: string; durationSeconds: number; tracks: readonly MediaTimelineTrack[]; now?: number }): Promise<SavedMediaTimelineProject> {
+    const now = input.now ?? Date.now();
+    if (!Number.isFinite(now) || now < 0) throw new Error("Recovery timestamp is invalid.");
+    const project: SavedMediaTimelineProject = {
+      id: "recovery-latest",
+      name: input.name.trim().slice(0, MAX_NAME_LENGTH) || "Untitled recovery",
+      createdAt: now,
+      updatedAt: now,
+      timeline: createMediaTimeline(input.durationSeconds, input.tracks),
+    };
+    await storage.save(project);
+    return project;
+  }
+
+  async function clear(): Promise<void> {
+    await storage.clear();
+  }
+
+  return { load, save, clear };
+}
