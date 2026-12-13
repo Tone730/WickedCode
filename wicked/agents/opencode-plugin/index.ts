@@ -624,11 +624,14 @@ export default definePlugin({
             if (record) generationHistory.save(record);
           }
           await ctx.storage.set(GENERATION_HISTORY_STORAGE_KEY, generationHistory.list({ limit: 500 }).map((record) => JSON.parse(JSON.stringify(record))));
-          const liveJobs = observed.slice(0, 20).map((job) => ({
-            promptId: job.promptId,
-            state: job.state,
-            outputs: job.outputs.slice(0, 12).map((asset) => ({ filename: asset.filename, mediaKind: asset.mediaKind, viewPath: asset.viewPath })),
-          }));
+          const liveJobs = observed.slice(0, 20).map((job) => {
+            const saved = generationHistory.get("comfyui-" + job.promptId);
+            return saved ? toStatusJob(saved) : {
+              promptId: job.promptId,
+              state: job.state,
+              outputs: job.outputs.slice(0, 12).map((asset) => ({ filename: asset.filename, mediaKind: asset.mediaKind, viewPath: asset.viewPath })),
+            };
+          });
           const seenJobIds = new Set<string>();
           const jobs = [...liveJobs, ...generationHistory.list({ limit: 100 }).map(toStatusJob)]
             .filter((job) => {
