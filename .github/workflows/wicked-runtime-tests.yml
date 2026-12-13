@@ -86,6 +86,7 @@ jobs:
           cp ../../wicked/runtime/tool-catalog.ts packages/gui-plugins/src/runtime/tool-catalog.ts
           cp ../../wicked/runtime/media-pipeline.ts packages/gui-plugins/src/runtime/media-pipeline.ts
           cp ../../wicked/runtime/smart-cut.ts packages/gui-plugins/src/runtime/smart-cut.ts
+          cp ../../wicked/runtime/filler-word-cuts.ts packages/gui-plugins/src/runtime/filler-word-cuts.ts
           cp ../../wicked/runtime/media-project.ts packages/gui-plugins/src/runtime/media-project.ts
           cp ../../wicked/runtime/comfyui-workflow.ts packages/gui-plugins/src/runtime/comfyui-workflow.ts
           cp ../../wicked/runtime/comfyui-workflow-library.ts packages/gui-plugins/src/runtime/comfyui-workflow-library.ts
