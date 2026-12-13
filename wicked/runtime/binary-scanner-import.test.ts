@@ -29,6 +29,37 @@ describe("binary scanner JSON import", () => {
     expect(result.findings[0].status).toBe("needs-review");
   });
 
+  test("imports Detect It Easy JSON file type and signature detections", () => {
+    const result = importBinaryScannerJson("detect-it-easy", JSON.stringify({
+      filetype: "PE64",
+      detects: [{ type: "Compiler", name: "Microsoft Visual C++", version: "19.3", options: "console" }],
+    }));
+    expect(result.findings).toHaveLength(2);
+    expect(result.findings[0].title).toContain("PE64");
+    expect(result.findings[1].title).toBe("Microsoft Visual C++");
+    expect(result.findings[1].status).toBe("needs-review");
+  });
+
+  test("imports Binwalk signature rows and joins wrapped descriptions", () => {
+    const result = importBinaryScannerJson("binwalk", [
+      "DECIMAL       HEXADECIMAL    DESCRIPTION",
+      "--------------------------------------------------------------------------------",
+      "160           0xA0            LZMA compressed data, properties: 0x5D,",
+      "                              dictionary size: 16777216 bytes",
+      "1179648       0x120000        Squashfs filesystem, little endian, version 4.0",
+    ].join("\n"));
+    expect(result.findings).toHaveLength(2);
+    expect(result.findings[0].address).toBe("0xA0");
+    expect(result.findings[0].evidence.join(" ")).toContain("dictionary size");
+    expect(result.findings[1].title).toContain("Squashfs");
+    expect(result.findings.every((finding) => finding.status === "needs-review")).toBe(true);
+  });
+
+  test("warns when Detect It Easy and Binwalk output contains no recognized matches", () => {
+    expect(importBinaryScannerJson("detect-it-easy", JSON.stringify({ filetype: "Unknown" })).warnings.join(" ")).toContain("not a clean bill");
+    expect(importBinaryScannerJson("binwalk", "no signatures found").warnings.join(" ")).toContain("not a clean bill");
+  });
+
   test("bounds imported results and warns on no matches", () => {
     const empty = importBinaryScannerJson("yara-x", JSON.stringify({ matches: [] }));
     expect(empty.findings).toHaveLength(0);
