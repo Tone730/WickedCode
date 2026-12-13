@@ -134,6 +134,8 @@ export function ModelHubPage(props: {
     getMalwareBazaarApiKeyStatus(input: Record<string, never>): Promise<{ configured: boolean }>;
     lookupThreatIntel(input: { provider: "virustotal" | "malwarebazaar"; hash: string }): Promise<{ provider: string; query: string; found: boolean; verdict?: string; detections?: number; totalEngines?: number; fileName?: string; fileType?: string; firstSeen?: string; lastSeen?: string; permalink?: string; tags: string[]; message?: string }>;
     lookupNvdCve(input: { cveId: string }): Promise<{ cveId: string; found: boolean; description?: string; severity?: string; score?: number; vector?: string; published?: string; lastModified?: string; weaknesses: string[]; references: string[] }>;
+    getBinaryScannerStatus(input: Record<string, never>): Promise<{ scanners: { scanner: "yara-x" | "capa" | "detect-it-easy" | "binwalk"; availability: "unknown" | "available" | "unavailable"; detail?: string }[] }>;
+    resolveBinaryScanProfile(input: { profile: "quick-triage" | "deep-static" | "firmware-review" }): Promise<{ profile: { id: string; name: string; description: string; scanners: string[]; target: string; requiresAnalystReview: true }; scanners: { id: string; name: string; executable: string; versionArgs: string[]; outputFormats: string[]; purpose: string; platforms: string[] }[] }>;
     importBinaryScannerJson(input: { scanner: "yara-x" | "capa"; source: string }): Promise<{ scanner: "yara-x" | "capa"; findings: { id: string; title: string; severity: "info" | "low" | "moderate" | "high" | "critical"; confidence: "low" | "medium" | "high"; status: "needs-review" | "confirmed" | "false-positive"; address?: string; description: string; evidence: string[]; impact?: string; recommendation?: string }[]; warnings: string[] }>;
     createBinaryAuditPlan(input: { fileName: string; format?: string; architecture?: string; target?: "application" | "firmware" | "library" | "unknown"; entryPoint?: string; imports?: string[] }): Promise<{ fileName: string; target: string; summary: string; tasks: { id: string; title: string; purpose: string; evidence: string[]; recommendedTools: string[] }[]; reportSections: string[]; authorizationNote: string }>;
     createBinaryAuditReport(input: { plan: { fileName: string; format?: string; architecture?: string; target?: "application" | "firmware" | "library" | "unknown"; entryPoint?: string }; findings: { id: string; title: string; severity: "info" | "low" | "moderate" | "high" | "critical"; confidence: "low" | "medium" | "high"; status: "needs-review" | "confirmed" | "false-positive"; address?: string; description: string; evidence: string[]; impact?: string; recommendation?: string }[] }): Promise<string>;
@@ -217,6 +219,9 @@ export function ModelHubPage(props: {
   const [binaryAuditFindingsJson, setBinaryAuditFindingsJson] = createSignal("[]");
   const [binaryScannerKind, setBinaryScannerKind] = createSignal<"yara-x" | "capa">("yara-x");
   const [binaryScannerJson, setBinaryScannerJson] = createSignal("");
+  const [binaryScannerStatus, setBinaryScannerStatus] = createSignal<Awaited<ReturnType<ReturnType<typeof getRouter>["getBinaryScannerStatus"]>> | undefined>();
+  const [binaryScanProfileId, setBinaryScanProfileId] = createSignal<"quick-triage" | "deep-static" | "firmware-review">("quick-triage");
+  const [binaryScanProfile, setBinaryScanProfile] = createSignal<Awaited<ReturnType<ReturnType<typeof getRouter>["resolveBinaryScanProfile"]>> | undefined>();
 
   const [binaryAuditReport, setBinaryAuditReport] = createSignal("");
   const [elevenLabsMcpEnabled, setElevenLabsMcpEnabled] = createSignal(false);
@@ -1338,6 +1343,25 @@ export function ModelHubPage(props: {
     } finally { setBinaryAuditBusy(false); }
   };
 
+  const refreshBinaryScannerStatus = async () => {
+    try {
+      const status = await getRouter().getBinaryScannerStatus({});
+      setBinaryScannerStatus(status);
+    } catch (cause) {
+      setMcpMessage(cause instanceof Error ? cause.message : "Could not check local scanner executables.");
+    }
+  };
+
+  const loadBinaryScanProfile = async () => {
+    try {
+      const profile = await getRouter().resolveBinaryScanProfile({ profile: binaryScanProfileId() });
+      setBinaryScanProfile(profile);
+      setBinaryAuditTarget(profile.profile.target as "application" | "firmware" | "library" | "unknown");
+    } catch (cause) {
+      setMcpMessage(cause instanceof Error ? cause.message : "Could not load scanner profile.");
+    }
+  };
+
   const importBinaryScannerResults = async () => {
     if (binaryAuditBusy()) return;
     setBinaryAuditBusy(true);
@@ -2385,6 +2409,29 @@ export function ModelHubPage(props: {
         <Show when={mcpMessage()}><p class="wicked-hub-runtime-status">{mcpMessage()}</p></Show>
       </ctx.ui.SettingsSection>
       <ctx.ui.SettingsSection title="Threat intelligence APIs" footer="Read-only hash reputation lookups. API keys are stored in Wicked Code's local plugin storage and are never returned to the interface. Do not upload or execute samples through this panel.">
+        <div class="wicked-hub-game-mcp-catalog">
+          <details class="wicked-hub-game-mcp-card" open>
+            <summary><strong>Local scanner manager</strong><span>PATH detection · scan profiles</span></summary>
+            <p>Checks executable presence only; it does not launch scanners. A PATH miss may mean the tool is installed elsewhere.</p>
+            <ctx.ui.Button variant="neutral" onClick={() => void refreshBinaryScannerStatus()}>Check local scanner tools</ctx.ui.Button>
+            <Show when={binaryScannerStatus()}>
+              <For each={binaryScannerStatus()?.scanners ?? []}>{(scanner) => <p><strong>{scanner.scanner}</strong> · {scanner.availability} · {scanner.detail}</p>}</For>
+            </Show>
+            <label>Scan profile
+              <select value={binaryScanProfileId()} onChange={(event) => setBinaryScanProfileId(event.currentTarget.value as "quick-triage" | "deep-static" | "firmware-review")}>
+                <option value="quick-triage">Quick triage</option>
+                <option value="deep-static">Deep static review</option>
+                <option value="firmware-review">Firmware review</option>
+              </select>
+            </label>
+            <ctx.ui.Button variant="neutral" onClick={() => void loadBinaryScanProfile()}>Load profile</ctx.ui.Button>
+            <Show when={binaryScanProfile()}>
+              <p><strong>{binaryScanProfile()?.profile.name}</strong> · {binaryScanProfile()?.profile.description}</p>
+              <ul><For each={binaryScanProfile()?.scanners ?? []}>{(scanner) => <li><strong>{scanner.name}</strong> · <code>{scanner.executable}</code> · {scanner.purpose}</li>}</For></ul>
+              <p>Planning only. No commands are run; analyst review is required.</p>
+            </Show>
+          </details>
+        </div>
         <div class="wicked-hub-tool-filters">
           <label><span>VirusTotal API key</span><input type="password" autocomplete="off" placeholder={virusTotalConfigured() ? "Key saved (enter to replace)" : "Paste API key"} value={virusTotalApiKey()} onInput={(event) => setVirusTotalApiKey(event.currentTarget.value)} /></label>
           <ctx.ui.Button variant="neutral" onClick={() => void saveVirusTotalApiKey()}>{virusTotalConfigured() ? "Save / clear key" : "Save key"}</ctx.ui.Button>
