@@ -825,7 +825,21 @@ export function ModelHubPage(props: {
     setFillerCaptionError("");
     setMediaTimelineMessage("Saved custom caption preset: " + name + ".");
   };
-  const removeCustomCaptionPreset = (id: string) => captionStyleLibraryStore.set({ presets: savedCaptionPresets().filter((preset) => preset.id !== id) });
+  const updateSelectedCaptionPreset = () => {
+    const id = fillerCaptionPreset();
+    const current = savedCaptionPresets();
+    const existing = current.find((preset) => preset.id === id);
+    if (!existing) { setFillerCaptionError("Select a saved custom preset before updating it."); return; }
+    const updated = { ...existing, maxWordsPerCue: Number(fillerCaptionMaxWords()), maxCueSeconds: Number(fillerCaptionMaxSeconds()), maxCharactersPerCue: Number(fillerCaptionMaxCharacters()), breakOnPunctuation: fillerCaptionBreakPunctuation(), includeSpeakerLabels: fillerCaptionIncludeSpeakers(), fontName: fillerAssFont().trim(), fontSize: Number(fillerAssFontSize()), alignment: Number(fillerAssAlignment()), outline: Number(fillerAssOutline()), shadow: Number(fillerAssShadow()), marginVertical: Number(fillerAssMargin()) };
+    if (!updated.fontName || updated.fontName.length > 80 || !Number.isFinite(updated.maxWordsPerCue) || updated.maxWordsPerCue < 1 || updated.maxWordsPerCue > 30 || !Number.isFinite(updated.maxCueSeconds) || updated.maxCueSeconds <= 0 || updated.maxCueSeconds > 30 || !Number.isFinite(updated.maxCharactersPerCue) || updated.maxCharactersPerCue < 8 || updated.maxCharactersPerCue > 200 || !Number.isFinite(updated.fontSize) || updated.fontSize < 12 || updated.fontSize > 120 || !Number.isFinite(updated.alignment) || updated.alignment < 1 || updated.alignment > 9 || !Number.isFinite(updated.outline) || updated.outline < 0 || updated.outline > 8 || !Number.isFinite(updated.shadow) || updated.shadow < 0 || updated.shadow > 5 || !Number.isFinite(updated.marginVertical) || updated.marginVertical < 0 || updated.marginVertical > 500) { setFillerCaptionError("One or more caption settings are outside supported limits."); return; }
+    captionStyleLibraryStore.set({ presets: current.map((preset) => preset.id === id ? updated : preset) });
+    setFillerCaptionError("");
+    setMediaTimelineMessage("Updated custom caption preset: " + existing.name + ".");
+  };
+  const removeCustomCaptionPreset = (id: string) => {
+    captionStyleLibraryStore.set({ presets: savedCaptionPresets().filter((preset) => preset.id !== id) });
+    if (fillerCaptionPreset() === id) setFillerCaptionPreset("clean");
+  };
   const applyCaptionStylePreset = (id: string) => {
     try {
       const preset = listCaptionStylePresets().find((item) => item.id === id) ?? savedCaptionPresets().find((item) => item.id === id);
@@ -2712,7 +2726,7 @@ export function ModelHubPage(props: {
               <button type="button" onClick={downloadTranscriptSrt} disabled={!fillerCaptionSrt()}>Download .srt</button>
             </div>
             <label>Caption style preset<select value={fillerCaptionPreset()} onChange={(event) => applyCaptionStylePreset(event.currentTarget.value)}><For each={[...listCaptionStylePresets(), ...savedCaptionPresets()]}>{(preset) => <option value={preset.id}>{preset.name} · {preset.description}</option>}</For></select></label>
-            <div class="wicked-media-options"><label>Save current style<input value={customCaptionPresetName()} onInput={(event) => setCustomCaptionPresetName(event.currentTarget.value)} maxlength="80" placeholder="My caption style" /></label><button type="button" onClick={saveCurrentCaptionPreset}>Save custom preset</button><For each={savedCaptionPresets()}>{(preset) => <button type="button" onClick={() => removeCustomCaptionPreset(preset.id)}>Delete {preset.name}</button>}</For></div>
+            <div class="wicked-media-options"><label>Save current style<input value={customCaptionPresetName()} onInput={(event) => setCustomCaptionPresetName(event.currentTarget.value)} maxlength="80" placeholder="My caption style" /></label><button type="button" onClick={saveCurrentCaptionPreset}>Save custom preset</button><button type="button" onClick={updateSelectedCaptionPreset} disabled={!savedCaptionPresets().some((preset) => preset.id === fillerCaptionPreset())}>Update selected preset</button><For each={savedCaptionPresets()}>{(preset) => <button type="button" onClick={() => removeCustomCaptionPreset(preset.id)}>Delete {preset.name}</button>}</For></div>
             <div class="wicked-media-form-grid">
               <label>ASS font family<input value={fillerAssFont()} onInput={(event) => setFillerAssFont(event.currentTarget.value)} maxlength="80" /></label>
               <label>ASS font size<input type="number" min="12" max="120" step="1" value={fillerAssFontSize()} onInput={(event) => setFillerAssFontSize(event.currentTarget.value)} /></label>
