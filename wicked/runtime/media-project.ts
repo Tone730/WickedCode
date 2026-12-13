@@ -412,6 +412,7 @@ export function snapMediaTimelineClipStart(
 function mediaAutomationExpression(
   keyframes: readonly MediaAutomationKeyframe[],
   fallbackValue: number,
+  timeExpression = "t",
 ): string {
   if (keyframes.length === 0) return String(fallbackValue);
   const number = (value: number) => String(Number(value.toFixed(6)));
@@ -420,11 +421,11 @@ function mediaAutomationExpression(
     const left = keyframes[index];
     const right = keyframes[index + 1];
     const slope = (right.value - left.value) / (right.timeSeconds - left.timeSeconds);
-    const interpolated = number(left.value) + "+(t-" + number(left.timeSeconds) + ")*" + number(slope);
-    expression = "if(lt(t\\," + number(right.timeSeconds) + ")\\," + interpolated + "\\," + expression + ")";
+    const interpolated = number(left.value) + "+(" + timeExpression + "-" + number(left.timeSeconds) + ")*" + number(slope);
+    expression = "if(lt(" + timeExpression + "\\," + number(right.timeSeconds) + ")\\," + interpolated + "\\," + expression + ")";
   }
   if (keyframes[0].timeSeconds > 0) {
-    expression = "if(lt(t\\," + number(keyframes[0].timeSeconds) + ")\\," +
+    expression = "if(lt(" + timeExpression + "\\," + number(keyframes[0].timeSeconds) + ")\\," +
       number(keyframes[0].value) + "\\," + expression + ")";
   }
   return expression;
@@ -474,6 +475,10 @@ export function createMediaTimelineRenderPlan(
     const videoFilters = ["trim=duration=" + clip.durationSeconds, "setpts=PTS-STARTPTS+" + clip.startSeconds + "/TB", "scale=1080:1920:force_original_aspect_ratio=increase", "crop=1080:1920", "setsar=1", "fps=30"];
     if (clip.fadeInSeconds) videoFilters.push("fade=t=in:st=0:d=" + clip.fadeInSeconds);
     if (clip.transitionInSeconds) videoFilters.push("format=rgba", "fade=t=in:st=0:d=" + clip.transitionInSeconds + ":alpha=1");
+    if (clip.opacityKeyframes?.length) {
+      const opacityExpression = mediaAutomationExpression(clip.opacityKeyframes, 1, "(T-" + clip.startSeconds + ")");
+      videoFilters.push("format=rgba", "lut=a='val*" + opacityExpression + "':eval=frame");
+    }
     if (clip.fadeOutSeconds) videoFilters.push("fade=t=out:st=" + (clip.durationSeconds - clip.fadeOutSeconds) + ":d=" + clip.fadeOutSeconds);
     filters.push("[" + input.index + ":v]" + videoFilters.join(",") + "[" + label + "]");
     filters.push("[" + currentVideo + "][" + label + "]overlay=eof_action=pass:shortest=0:enable='between(t," + clip.startSeconds + "," + (clip.startSeconds + clip.durationSeconds) + ")'[" + next + "]");
