@@ -659,6 +659,22 @@ export const AgentRouterRpc = {
       }, required: ["fileName"] },
       output: { type: "object", additionalProperties: true, required: ["fileName", "target", "summary", "tasks", "reportSections", "authorizationNote"] },
     },
+    setVirusTotalApiKey: {
+      input: { type: "object", additionalProperties: false, properties: { apiKey: { type: "string", maxLength: 512 } }, required: ["apiKey"] },
+      output: { type: "object", additionalProperties: false, properties: { configured: { type: "boolean" } }, required: ["configured"] },
+    },
+    getVirusTotalApiKeyStatus: {
+      input: { type: "object", additionalProperties: false, properties: {} },
+      output: { type: "object", additionalProperties: false, properties: { configured: { type: "boolean" } }, required: ["configured"] },
+    },
+    lookupThreatIntel: {
+      input: { type: "object", additionalProperties: false, properties: { provider: { type: "string", enum: ["virustotal", "malwarebazaar"] }, hash: { type: "string", minLength: 32, maxLength: 64 } }, required: ["provider", "hash"] },
+      output: { type: "object", additionalProperties: false, properties: {
+        provider: { type: "string" }, query: { type: "string" }, found: { type: "boolean" }, verdict: { type: "string" },
+        detections: { type: "integer" }, totalEngines: { type: "integer" }, fileName: { type: "string" }, fileType: { type: "string" },
+        firstSeen: { type: "string" }, lastSeen: { type: "string" }, permalink: { type: "string" }, tags: { type: "array", items: { type: "string" } }, message: { type: "string" },
+      }, required: ["provider", "query", "found", "tags"] },
+    },
     getIdaProMcp: {
       input: { type: "object", additionalProperties: false, properties: {} },
       output: IdaProMcpResult,
