@@ -101,6 +101,8 @@ export function ModelHubPage(props: {
     listMediaTimelineTemplates(input: Record<string, never>): Promise<{ templates: SavedMediaTimelineTemplate[] }>;
     saveMediaTimelineTemplate(input: { id?: string; name: string; durationSeconds: number; tracks: MediaTimelineTrack[] }): Promise<{ saved: boolean; template: SavedMediaTimelineTemplate }>;
     removeMediaTimelineTemplate(input: { id: string }): Promise<{ removed: boolean }>;
+    exportMediaTimelineTemplate(input: { id: string }): Promise<{ json: string }>;
+    importMediaTimelineTemplate(input: { source: string }): Promise<{ imported: boolean; template: SavedMediaTimelineTemplate }>;
     removeMediaTimelineProject(input: { id: string }): Promise<{ removed: boolean }>;
     listMediaTimelineProjectRevisions(input: { projectId: string }): Promise<{ revisions: SavedMediaTimelineRevision[] }>;
     restoreMediaTimelineProjectRevision(input: { projectId: string; revisionId: string }): Promise<{ restored: boolean; project: SavedMediaTimelineProject }>;
@@ -263,6 +265,7 @@ export function ModelHubPage(props: {
   const [selectedSavedMediaProject, setSelectedSavedMediaProject] = createSignal("");
   const [savedMediaTemplates, setSavedMediaTemplates] = createSignal<SavedMediaTimelineTemplate[]>([]);
   const [selectedMediaTemplate, setSelectedMediaTemplate] = createSignal("");
+  const [mediaTemplateJson, setMediaTemplateJson] = createSignal("");
   const [savedMediaRevisions, setSavedMediaRevisions] = createSignal<SavedMediaTimelineRevision[]>([]);
   const [selectedMediaRevision, setSelectedMediaRevision] = createSignal("");
   const [mediaProjectLibraryBusy, setMediaProjectLibraryBusy] = createSignal(false);
@@ -305,6 +308,33 @@ export function ModelHubPage(props: {
       setMediaTimelineMessage("Saved reusable track layout. Media clips and source paths were not included.");
     } catch (cause) {
       setMediaTimelineMessage(cause instanceof Error ? cause.message : "Could not save timeline template.");
+    } finally {
+      setMediaProjectLibraryBusy(false);
+    }
+  };
+  const exportSelectedMediaTimelineTemplate = async () => {
+    const id = selectedMediaTemplate();
+    if (!id) return;
+    setMediaProjectLibraryBusy(true);
+    try {
+      const result = await getRouter().exportMediaTimelineTemplate({ id });
+      setMediaTemplateJson(result.json);
+      setMediaTimelineMessage("Template JSON exported below. It contains track layout only, not clips or source media.");
+    } catch (cause) {
+      setMediaTimelineMessage(cause instanceof Error ? cause.message : "Could not export timeline template.");
+    } finally {
+      setMediaProjectLibraryBusy(false);
+    }
+  };
+  const importMediaTimelineTemplateJson = async () => {
+    setMediaProjectLibraryBusy(true);
+    try {
+      const result = await getRouter().importMediaTimelineTemplate({ source: mediaTemplateJson() });
+      setSavedMediaTemplates((current) => [result.template, ...current.filter((item) => item.id !== result.template.id)]);
+      setSelectedMediaTemplate(result.template.id);
+      setMediaTimelineMessage("Imported template: " + result.template.name + ". Review it in the template selector before applying.");
+    } catch (cause) {
+      setMediaTimelineMessage(cause instanceof Error ? cause.message : "Could not import timeline template.");
     } finally {
       setMediaProjectLibraryBusy(false);
     }
@@ -1920,6 +1950,9 @@ export function ModelHubPage(props: {
                 </select>
                 <button type="button" onClick={applyMediaTimelineTemplate} disabled={!selectedMediaTemplate() || mediaProjectLibraryBusy()}>Apply template</button>
                 <button type="button" onClick={() => void deleteMediaTimelineTemplate()} disabled={!selectedMediaTemplate() || mediaProjectLibraryBusy()}>Delete template</button>
+                <button type="button" onClick={() => void exportSelectedMediaTimelineTemplate()} disabled={!selectedMediaTemplate() || mediaProjectLibraryBusy()}>Export template JSON</button>
+                <button type="button" onClick={() => void importMediaTimelineTemplateJson()} disabled={!mediaTemplateJson().trim() || mediaProjectLibraryBusy()}>Import template JSON</button>
+                <textarea aria-label="Timeline template JSON" rows={5} maxLength={65536} value={mediaTemplateJson()} onInput={(event) => setMediaTemplateJson(event.currentTarget.value)} placeholder="Export a selected template here, or paste a Wicked Code template JSON bundle to import." />
                 <Show when={mediaRecoveryProject()}>
                   <button type="button" onClick={restoreMediaRecovery}>Restore recovery snapshot</button>
                   <button type="button" onClick={() => void dismissMediaRecovery()}>Dismiss recovery</button>
