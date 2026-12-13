@@ -4,6 +4,7 @@ Wicked Code now includes a Model Hub search panel backed by a local plugin RPC.
 
 - Configure a KLIPY app key in Model Hub. The key is stored in local plugin storage and is never returned to the UI.
 - Search results can be requested as GIFs, stickers, memes, or clips; pagination is bounded and requests can be cancelled.
+- Save up to 200 selected results in the local favorites library, reload them between searches, and remove entries. Favorites store metadata and validated HTTPS URLs only; they do not download media.
 - The documented GIF search route is `/api/v1/{app_key}/gifs/search`. The adapter generalizes the route for other media kinds, but those provider routes still require confirmation against a production KLIPY account before relying on them.
 - Returned preview and media URLs are accepted only when they use HTTPS and contain no embedded credentials.
 - Search is read-only: Wicked Code does not download, publish, or automatically insert selected media into a timeline.
