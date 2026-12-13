@@ -35,3 +35,8 @@ The runtime also exposes `createFillerWordCutPlan(durationSeconds, words, option
 ## Media Studio transcript workflow
 
 Media Studio's transcript Smart Cut panel accepts Whisper/faster-whisper verbose JSON containing word-level timestamps (`words` or `segments[].words`, with `word`/`text`, `start`, and `end`). Analyze the transcript to review each proposed filler-word cut and the total removed/kept duration, then add a separate montage track referencing the existing source. Segment-only transcripts are rejected because they do not provide word-level precision. The panel does not perform ASR; request word timestamps from a configured speech-recognition tool first. Existing tracks and source media are preserved.
+
+
+## Local speech recognition
+
+The agent tool `wicked_smart_cut_transcribe` can generate word-level timestamps using Faster-Whisper on the local machine. Install Python and the optional package with `python -m pip install faster-whisper` (use `python3` on systems where that is the Python command). The tool supports tiny, base, small, medium, large-v3, and distil-large-v3 models; CPU int8 is the default, while CUDA/float16 can be selected when the local environment supports it. The first run may download model weights from Hugging Face. Audio inference runs locally; the tool does not upload media. It requires the media file to be inside the active workspace and uses Wicked Operator plus OpenCode's native command approval. The tool returns a `{ words: [{ word, start, end }] }` transcript shape accepted by Media Studio's transcript parser. This optional dependency is not bundled with Wicked Code.
