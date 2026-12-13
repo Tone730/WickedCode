@@ -59,6 +59,7 @@ const ROBLOX_MCP_STORAGE_KEY = "roblox-studio-mcp-enabled";
 const UNREAL_MCP_STORAGE_KEY = "unreal-mcp-settings";
 const IDA_MCP_STORAGE_KEY = "ida-pro-mcp-settings";
 const VIRUSTOTAL_API_KEY_STORAGE = "wicked-virustotal-api-key";
+const GHIDRA_MCP_STORAGE_KEY = "ghidra-mcp-settings";
 const ELEVENLABS_MCP_STORAGE_KEY = "elevenlabs-mcp-enabled";
 const ELEVENLABS_MCP_SERVER_URL = "https://api.elevenlabs.io/v1/mcp";
 const LLAMACPP_PORT_STORAGE_KEY = "llamacpp-provider-port";
@@ -251,6 +252,38 @@ export default definePlugin({
           : "IDA Pro MCP connection disabled.",
       };
     };
+    let ghidraMcpRegistration: { dispose(): Promise<void> } | undefined;
+    const configureGhidraMcp = async (enabled: boolean, port: number) => {
+      const endpointUrl = createIdaMcpEndpoint(port, "/mcp");
+      await ghidraMcpRegistration?.dispose();
+      ghidraMcpRegistration = undefined;
+      await ctx.storage.set(GHIDRA_MCP_STORAGE_KEY, { enabled: false, port });
+      try {
+        if (enabled) {
+          ghidraMcpRegistration = await ctx.mcp.transform((editor) => {
+            editor.set("Wicked_Ghidra", {
+              type: "remote",
+              url: endpointUrl,
+              oauth: false,
+              timeout: { startup: 15_000, execution: 120_000 },
+            });
+          });
+        }
+        await ctx.mcp.reload();
+        await ctx.storage.set(GHIDRA_MCP_STORAGE_KEY, { enabled, port });
+      } catch (error) {
+        await ghidraMcpRegistration?.dispose();
+        ghidraMcpRegistration = undefined;
+        await ctx.storage.set(GHIDRA_MCP_STORAGE_KEY, { enabled: false, port });
+        throw error;
+      }
+      return {
+        enabled, port,
+        message: enabled
+          ? "Ghidra MCP registered at 127.0.0.1:" + port + "/mcp. Start the Ghidra bridge with Streamable HTTP enabled and review its advertised tools."
+          : "Ghidra MCP connection disabled.",
+      };
+    };
     let elevenLabsMcpRegistration: { dispose(): Promise<void> } | undefined;
     const configureElevenLabsMcp = async (enabled: boolean) => {
       await elevenLabsMcpRegistration?.dispose();
@@ -296,6 +329,14 @@ export default definePlugin({
       catch (error) {
         await ctx.storage.set(IDA_MCP_STORAGE_KEY, { enabled: false, port: savedIda.port ?? 13337, endpointPath: savedIda.endpointPath ?? "/mcp" });
         console.warn("[wicked.agent-router] Could not restore IDA Pro MCP connection:", error);
+      }
+    }
+    const savedGhidra = await ctx.storage.get(GHIDRA_MCP_STORAGE_KEY) as { enabled?: boolean; port?: number } | undefined;
+    if (savedGhidra?.enabled === true) {
+      try { await configureGhidraMcp(true, savedGhidra.port ?? 8081); }
+      catch (error) {
+        await ctx.storage.set(GHIDRA_MCP_STORAGE_KEY, { enabled: false, port: savedGhidra.port ?? 8081 });
+        console.warn("[wicked.agent-router] Could not restore Ghidra MCP connection:", error);
       }
     }
     const savedUnreal = await ctx.storage.get(UNREAL_MCP_STORAGE_KEY) as { enabled?: boolean; port?: number } | undefined;
@@ -824,6 +865,14 @@ export default definePlugin({
         const value = input as { provider: "virustotal" | "malwarebazaar"; hash: string };
         const apiKey = value.provider === "virustotal" ? await ctx.storage.get(VIRUSTOTAL_API_KEY_STORAGE) as string | undefined : undefined;
         return lookupThreatIntel({ provider: value.provider, hash: value.hash, apiKey, signal: context.signal });
+      },
+      getGhidraMcp: async () => {
+        const saved = await ctx.storage.get(GHIDRA_MCP_STORAGE_KEY) as { enabled?: boolean; port?: number } | undefined;
+        return { enabled: saved?.enabled === true, port: saved?.port ?? 8081 };
+      },
+      setGhidraMcp: async (input: unknown) => {
+        const value = input as { enabled: boolean; port: number };
+        return configureGhidraMcp(value.enabled, value.port);
       },
       getIdaProMcp: async () => {
         const saved = await ctx.storage.get(IDA_MCP_STORAGE_KEY) as { enabled?: boolean; port?: number; endpointPath?: "/mcp" | "/sse" } | undefined;
