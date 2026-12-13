@@ -236,6 +236,22 @@ export function createMediaTimelineTemplateLibrary(storage: MediaTimelineTemplat
     return template;
   }
 
+  async function duplicate(input: { id: string; name?: string; now?: number }): Promise<SavedMediaTimelineTemplate> {
+    if (typeof input.id !== "string" || !ID_PATTERN.test(input.id)) throw new Error("Template ID is invalid.");
+    const templates = await read();
+    const source = templates.find((template) => template.id === input.id);
+    if (!source) throw new Error("Template was not found.");
+    if (templates.length >= MAX_TEMPLATES) throw new Error("Template library is full.");
+    const name = input.name ?? (source.name + " copy");
+    if (typeof name !== "string" || !name.trim() || name.length > MAX_NAME_LENGTH) throw new Error("Template name must be 1–80 characters.");
+    return save({
+      name,
+      durationSeconds: source.durationSeconds,
+      tracks: source.tracks.map((track) => ({ ...track, clips: [] })),
+      now: input.now,
+    });
+  }
+
   async function remove(id: string): Promise<boolean> {
     const templates = await read();
     const next = templates.filter((template) => template.id !== id);
@@ -249,7 +265,7 @@ export function createMediaTimelineTemplateLibrary(storage: MediaTimelineTemplat
     return createMediaTimeline(valid.durationSeconds, valid.tracks.map((track) => ({ ...track, clips: [] })));
   }
 
-  return { list, save, remove, apply };
+  return { list, save, duplicate, remove, apply };
 }
 
 export type MediaTimelineProjectRevision = {
