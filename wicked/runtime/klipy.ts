@@ -17,6 +17,7 @@ export type KlipySearchOptions = {
   locale?: string;
   baseUrl?: string;
   fetcher?: typeof fetch;
+  signal?: AbortSignal;
 };
 function positiveInteger(value: number | undefined, fallback: number, maximum: number): number {
   const resolved = value ?? fallback;
@@ -91,7 +92,7 @@ export async function searchKlipyMedia(options: KlipySearchOptions): Promise<Kli
   url.searchParams.set("per_page", String(perPage));
   if (options.customerId) url.searchParams.set("customer_id", options.customerId.slice(0, 128));
   if (options.locale) url.searchParams.set("locale", options.locale.slice(0, 12));
-  const response = await (options.fetcher ?? fetch)(url, { headers: { Accept: "application/json" } });
+  const response = await (options.fetcher ?? fetch)(url, { headers: { Accept: "application/json" }, ...(options.signal ? { signal: options.signal } : {}) });
   if (!response.ok) throw new Error("KLIPY API request failed with status " + response.status + ".");
   let payload: unknown;
   try { payload = await response.json(); } catch { throw new Error("KLIPY API returned invalid JSON."); }
