@@ -220,6 +220,8 @@ describe("plain text transcript export", () => {
     const labeled = [{ text: "Hello", startSeconds: 0, endSeconds: 0.5, speaker: "Host" }];
     expect(formatTranscriptAsPlainText(labeled, { includeSpeakerLabels: true })).toBe("[Host] Hello\n");
     expect(formatTranscriptAsPlainText(labeled, { includeTimestamps: true, includeSpeakerLabels: true })).toBe("[00:00:00.000] [Host] Hello\n");
+    expect(formatTranscriptAsPlainText(labeled, { includeSpeakerLabels: true, speakerDisplayNames: { Host: "Jordan" } })).toBe("[Jordan] Hello\n");
+    expect(formatTranscriptAsPlainText(labeled, { includeSpeakerLabels: true, speakerDisplayNames: { Host: "Jordan\nInjected" } })).toBe("[Jordan Injected] Hello\n");
   });
   test("sanitizes embedded line breaks and validates entries", () => {
     expect(formatTranscriptAsPlainText([{ text: "one\ntwo", startSeconds: 0, endSeconds: 1 }])).toBe("one two\n");
