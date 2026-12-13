@@ -132,6 +132,9 @@ export function ModelHubPage(props: {
     setKlipyAppKey(input: { appKey: string }): Promise<{ configured: boolean }>;
     getKlipyAppKeyStatus(input: Record<string, never>): Promise<{ configured: boolean }>;
     searchKlipyMedia(input: { query: string; kind?: "gifs" | "stickers" | "memes" | "clips"; page?: number; perPage?: number }): Promise<{ items: { id: string; title: string; slug?: string; previewUrl?: string; mediaUrl?: string; kind: "gifs" | "stickers" | "memes" | "clips" }[] }>;
+    listKlipyFavorites(input: Record<string, never>): Promise<{ items: { id: string; title: string; slug?: string; previewUrl?: string; mediaUrl?: string; kind: "gifs" | "stickers" | "memes" | "clips"; savedAt: number }[] }>;
+    saveKlipyFavorite(input: { item: { id: string; title: string; slug?: string; previewUrl?: string; mediaUrl?: string; kind: "gifs" | "stickers" | "memes" | "clips" } }): Promise<{ items: { id: string; title: string; slug?: string; previewUrl?: string; mediaUrl?: string; kind: "gifs" | "stickers" | "memes" | "clips"; savedAt: number }[] }>;
+    removeKlipyFavorite(input: { id: string }): Promise<{ items: { id: string; title: string; slug?: string; previewUrl?: string; mediaUrl?: string; kind: "gifs" | "stickers" | "memes" | "clips"; savedAt: number }[] }>;
     setVirusTotalApiKey(input: { apiKey: string }): Promise<{ configured: boolean }>;
     getVirusTotalApiKeyStatus(input: Record<string, never>): Promise<{ configured: boolean }>;
     setMalwareBazaarApiKey(input: { apiKey: string }): Promise<{ configured: boolean }>;
@@ -209,6 +212,7 @@ export function ModelHubPage(props: {
   const [klipyPage, setKlipyPage] = createSignal(1);
   const [klipyHasMore, setKlipyHasMore] = createSignal(false);
   const [klipyItems, setKlipyItems] = createSignal<{ id: string; title: string; slug?: string; previewUrl?: string; mediaUrl?: string; kind: "gifs" | "stickers" | "memes" | "clips" }[]>([]);
+  const [klipyFavorites, setKlipyFavorites] = createSignal<{ id: string; title: string; slug?: string; previewUrl?: string; mediaUrl?: string; kind: "gifs" | "stickers" | "memes" | "clips"; savedAt: number }[]>([]);
   const [virusTotalApiKey, setVirusTotalApiKey] = createSignal("");
   const [virusTotalConfigured, setVirusTotalConfigured] = createSignal(false);
   const [malwareBazaarApiKey, setMalwareBazaarApiKey] = createSignal("");
@@ -1335,6 +1339,18 @@ export function ModelHubPage(props: {
     } finally {
       setKlipyBusy(false);
     }
+  };
+  const loadKlipyFavorites = async () => {
+    try { setKlipyFavorites((await getRouter().listKlipyFavorites({})).items); }
+    catch (cause) { setMcpMessage(cause instanceof Error ? cause.message : "Could not load KLIPY favorites."); }
+  };
+  const saveKlipyFavorite = async (item: { id: string; title: string; slug?: string; previewUrl?: string; mediaUrl?: string; kind: "gifs" | "stickers" | "memes" | "clips" }) => {
+    try { setKlipyFavorites((await getRouter().saveKlipyFavorite({ item })).items); setMcpMessage("Saved to your local KLIPY favorites."); }
+    catch (cause) { setMcpMessage(cause instanceof Error ? cause.message : "Could not save KLIPY favorite."); }
+  };
+  const removeKlipyFavorite = async (id: string) => {
+    try { setKlipyFavorites((await getRouter().removeKlipyFavorite({ id })).items); }
+    catch (cause) { setMcpMessage(cause instanceof Error ? cause.message : "Could not remove KLIPY favorite."); }
   };
   const saveVirusTotalApiKey = async () => {
     try {
@@ -2548,11 +2564,22 @@ export function ModelHubPage(props: {
             <For each={klipyItems()}>{(item) => <div class="wicked-hub-runtime-status">
               <Show when={item.previewUrl}><img src={item.previewUrl} alt={item.title} loading="lazy" style={{ "max-width": "180px", "max-height": "130px", "object-fit": "contain" }} /></Show>
               <strong>{item.title}</strong>
+              <ctx.ui.Button variant="neutral" onClick={() => void saveKlipyFavorite(item)}>Save favorite</ctx.ui.Button>
               <Show when={item.mediaUrl}><p><a href={item.mediaUrl} target="_blank" rel="noreferrer">Open media</a></p></Show>
             </div>}</For>
           </div>
           <Show when={klipyHasMore()}><ctx.ui.Button variant="neutral" busy={klipyBusy()} disabled={klipyBusy()} onClick={() => void loadMoreKlipy()}>Load more results</ctx.ui.Button></Show>
         </Show>
+        <div class="wicked-hub-tool-filters">
+          <ctx.ui.Button variant="neutral" onClick={() => void loadKlipyFavorites()}>Load saved favorites</ctx.ui.Button>
+          <strong>Saved locally ({klipyFavorites().length}/200)</strong>
+          <For each={klipyFavorites()}>{(item) => <div class="wicked-hub-runtime-status">
+            <strong>{item.title}</strong>
+            <Show when={item.previewUrl}><img src={item.previewUrl} alt={item.title} loading="lazy" style={{ "max-width": "140px", "max-height": "100px", "object-fit": "contain" }} /></Show>
+            <Show when={item.mediaUrl}><p><a href={item.mediaUrl} target="_blank" rel="noreferrer">Open media</a></p></Show>
+            <ctx.ui.Button variant="neutral" onClick={() => void removeKlipyFavorite(item.id)}>Remove favorite</ctx.ui.Button>
+          </div>}</For>
+        </div>
       </ctx.ui.SettingsSection>
       <ctx.ui.SettingsSection title="Threat intelligence APIs" footer="Read-only hash reputation lookups. API keys are stored in Wicked Code's local plugin storage and are never returned to the interface. Do not upload or execute samples through this panel.">
         <div class="wicked-hub-tool-filters">
