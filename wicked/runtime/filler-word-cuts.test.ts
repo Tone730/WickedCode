@@ -149,9 +149,9 @@ describe("ASS subtitle generation", () => {
     expect(ass).toContain("Hello world!");
   });
   test("escapes ASS override syntax in transcript text", () => {
-    const ass = formatTranscriptAsAss([{ text: "{\\\\b1} <tag>", startSeconds: 0, endSeconds: 0.5 }]);
-    expect(ass).toContain("\\\\{");
-    expect(ass).toContain("\\\\}");
+    const ass = formatTranscriptAsAss([{ text: "{\\b1} <tag>", startSeconds: 0, endSeconds: 0.5 }]);
+    expect(ass).toContain("\\{");
+    expect(ass).toContain("\\}");
   });
   test("returns a valid script with no dialogue events for an empty transcript", () => {
     const ass = formatTranscriptAsAss([]);
