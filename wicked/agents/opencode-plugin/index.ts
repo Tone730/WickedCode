@@ -323,41 +323,22 @@ export default definePlugin({
         await persistCustomAgents();
         return { saved: true, profile };
       },
-      loadMediaTimelineRecovery: async () => ({ project: await mediaRecoveryStore.load() }),
-      saveMediaTimelineRecovery: async (input: unknown) => {
-        const value = input as { name?: unknown; durationSeconds?: unknown; tracks?: unknown };
-        if (typeof value?.name !== "string" || typeof value.durationSeconds !== "number" || !Array.isArray(value.tracks)) {
-          throw new Error("Recovery project name, duration, and tracks are required.");
-        }
-        const project = await mediaRecoveryStore.save({
-          name: value.name,
-          durationSeconds: value.durationSeconds,
-          tracks: value.tracks as import("../../runtime/media-project").MediaTimelineTrack[],
-        });
-        return { saved: true, project };
-      },
-      clearMediaTimelineRecovery: async () => {
-        await mediaRecoveryStore.clear();
-        return { cleared: true };
-      },
-      listMediaTimelineProjects: async () => ({ projects: await mediaProjectLibrary.list() }),
+      listMediaTimelineProjects: async () => ({ projects: (await mediaProjectLibrary.list()).filter((project) => project.id !== "recovery-latest"), recovery: (await mediaRecoveryStore.load()) ?? null }),
       saveMediaTimelineProject: async (input: unknown) => {
         const value = input as { id?: unknown; name?: unknown; durationSeconds?: unknown; tracks?: unknown };
         if (value?.id !== undefined && typeof value.id !== "string") throw new Error("Project ID is invalid.");
         if (typeof value?.name !== "string" || typeof value.durationSeconds !== "number" || !Array.isArray(value.tracks)) {
           throw new Error("Project name, duration, and tracks are required.");
         }
-        const project = await mediaProjectLibrary.save({
-          ...(value.id ? { id: value.id } : {}),
-          name: value.name,
-          durationSeconds: value.durationSeconds,
-          tracks: value.tracks as import("../../runtime/media-project").MediaTimelineTrack[],
-        });
+        const project = value.id === "recovery-latest"
+          ? await mediaRecoveryStore.save({ name: value.name, durationSeconds: value.durationSeconds, tracks: value.tracks as import("../../runtime/media-project").MediaTimelineTrack[] })
+          : await mediaProjectLibrary.save({ ...(value.id ? { id: value.id } : {}), name: value.name, durationSeconds: value.durationSeconds, tracks: value.tracks as import("../../runtime/media-project").MediaTimelineTrack[] });
         return { saved: true, project };
       },
       removeMediaTimelineProject: async (input: unknown) => {
         const value = input as { id?: unknown };
         if (typeof value?.id !== "string") throw new Error("Project ID is required.");
+        if (value.id === "recovery-latest") { await mediaRecoveryStore.clear(); return { removed: true }; }
         return { removed: await mediaProjectLibrary.remove(value.id) };
       },
       detectDeveloperTools: async () => ({ tools: detectDeveloperTools() }),
