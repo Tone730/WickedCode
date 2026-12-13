@@ -267,7 +267,7 @@ describe("multitrack FFmpeg export planner", () => {
       id: "video", kind: "video", clips: [{ id: "picture", source: "picture.mp4", startSeconds: 0, sourceOffsetSeconds: 0, durationSeconds: 10 }],
     }], "automated.mp4");
     const graph = plan.args[plan.args.indexOf("-filter_complex") + 1];
-    expect(graph).toContain("volume='if(lt(t\\,2)\\,0.2\\,if(lt(t\\,6)\\,1+(t-2)*-0.15\\,0.4))':eval=frame");
+    expect(graph).toContain("volume='if(lt(t\\,2)\\,0.2+(t-0)*0.4\\,if(lt(t\\,6)\\,1+(t-2)*-0.15\\,0.4))':eval=frame");
     expect(graph).toContain("adelay=2000|2000");
   });
 
