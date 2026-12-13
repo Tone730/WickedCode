@@ -90,7 +90,7 @@ function importDetectItEasyJson(root: Record<string, unknown>): BinaryScannerImp
 
 function importBinwalkText(source: string): BinaryScannerImport {
   if (typeof source !== "string" || source.length > 2_000_000) throw new Error("Binwalk output must be text under 2 MB.");
-  const lines = source.split(/\\r?\\n/);
+  const lines = source.split(/\r?\n/);
   const findings: BinaryAuditFinding[] = [];
   const warnings: string[] = [];
   let current: { decimal: string; hex: string; description: string } | undefined;
@@ -104,7 +104,7 @@ function importBinwalkText(source: string): BinaryScannerImport {
     current = undefined;
   };
   for (const line of lines) {
-    const match = line.match(/^\\s*(\\d{1,16})\\s+(0x[0-9a-f]{1,16})\\s+(.+?)\\s*$/i);
+    const match = line.match(/^\s*(\d{1,16})\s+(0x[0-9a-f]{1,16})\s+(.+?)\s*$/i);
     if (match) {
       flush();
       current = { decimal: match[1], hex: match[2], description: match[3] };
