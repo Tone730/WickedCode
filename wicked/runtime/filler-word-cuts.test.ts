@@ -87,7 +87,7 @@ describe("WebVTT caption generation", () => {
       { text: "Hello", startSeconds: 0.2, endSeconds: 0.6 },
       { text: "again", startSeconds: 2, endSeconds: 2.4 },
     ], { maxWordsPerCue: 2 })).toBe(
-      "WEBVTT\\n\\n00:00:00.200 --> 00:00:01.400\\nHello world\\n\\n00:00:02.000 --> 00:00:02.400\\nagain\\n",
+      "WEBVTT\n\n00:00:00.200 --> 00:00:01.400\nHello world\n\n00:00:02.000 --> 00:00:02.400\nagain\n",
     );
   });
   test("escapes cue markup and splits cues at the duration limit", () => {
@@ -114,7 +114,7 @@ describe("SubRip caption generation", () => {
     expect(formatTranscriptAsSrt([
       { text: "Good", startSeconds: 0.25, endSeconds: 0.7 },
       { text: "morning", startSeconds: 0.8, endSeconds: 1.2 },
-    ])).toBe("1\\n00:00:00,250 --> 00:00:01,200\\nGood morning\\n");
+    ])).toBe("1\n00:00:00,250 --> 00:00:01,200\nGood morning\n");
   });
   test("returns an empty string for an empty transcript", () => {
     expect(formatTranscriptAsSrt([])).toBe("");
