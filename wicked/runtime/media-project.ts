@@ -772,3 +772,36 @@ export function assessMediaQuality(
   }
   return { passed: !issues.some((issue) => issue.severity === "error"), issues };
 }
+
+
+export type MediaPresetQualityProfile = {
+  durationSeconds: number;
+  width: number;
+  height: number;
+  frameRate: number;
+  includeVoiceover: boolean;
+  includeMusic: boolean;
+  includeCaptions: boolean;
+};
+
+/** Applies a built-in or customized media preset to an FFprobe report. */
+export function assessMediaPresetQuality(
+  report: MediaQualityReport,
+  preset: MediaPresetQualityProfile,
+  expectedDurationSeconds = preset.durationSeconds,
+): MediaQualityAssessment {
+  if (!Number.isFinite(expectedDurationSeconds) || expectedDurationSeconds <= 0 || expectedDurationSeconds > 180) {
+    throw new Error("Expected preset render duration must be greater than 0 and no more than 180 seconds.");
+  }
+  return assessMediaQuality(report, {
+    expectedDurationSeconds,
+    durationToleranceSeconds: 0.75,
+    width: preset.width,
+    height: preset.height,
+    frameRate: preset.frameRate,
+    videoCodec: "h264",
+    audioCodec: preset.includeVoiceover || preset.includeMusic ? "aac" : undefined,
+    requireAudio: preset.includeVoiceover || preset.includeMusic,
+    requireSubtitles: preset.includeCaptions,
+  });
+}
