@@ -333,6 +333,7 @@ export function ModelHubPage(props: {
   const [fillerTranscriptJson, setFillerTranscriptJson] = createSignal("");
   const [transcriptSelectedIndex, setTranscriptSelectedIndex] = createSignal(-1);
   const [transcriptEditText, setTranscriptEditText] = createSignal("");
+  const [transcriptEditSpeaker, setTranscriptEditSpeaker] = createSignal("");
   const [transcriptEditStart, setTranscriptEditStart] = createSignal("");
   const [transcriptEditEnd, setTranscriptEditEnd] = createSignal("");
   const transcriptEditorWords = createMemo(() => { try { return parseTranscriptSource(fillerTranscriptJson()); } catch { return []; } });
@@ -2597,17 +2598,19 @@ export function ModelHubPage(props: {
                 <strong>Transcript editor · {transcriptEditorWords().length} words</strong>
                 <p>Select a word to correct its text or timing. Remove words that should not appear in captions.</p>
                 <ol><For each={transcriptEditorWords().slice(0, 200)}>{(word, index) => <li>
-                  <button type="button" onClick={() => { const selected = transcriptEditorWords()[index()]; if (selected) { setTranscriptSelectedIndex(index()); setTranscriptEditText(selected.text); setTranscriptEditStart(String(selected.startSeconds)); setTranscriptEditEnd(String(selected.endSeconds)); setMediaPlayhead(selected.startSeconds); } }}>{word.text} · {word.startSeconds.toFixed(2)}–{word.endSeconds.toFixed(2)}s</button>
+                  <button type="button" onClick={() => { const selected = transcriptEditorWords()[index()]; if (selected) { setTranscriptSelectedIndex(index()); setTranscriptEditText(selected.text); setTranscriptEditSpeaker(selected.speaker ?? ""); setTranscriptEditStart(String(selected.startSeconds)); setTranscriptEditEnd(String(selected.endSeconds)); setMediaPlayhead(selected.startSeconds); } }}>{word.text} · {word.startSeconds.toFixed(2)}–{word.endSeconds.toFixed(2)}s</button>
                   <button type="button" aria-label={"Remove transcript word " + word.text} onClick={() => { try { const updated = editTranscriptWords(transcriptEditorWords(), [{ index: index(), remove: true }]); setFillerTranscriptJson(formatTranscriptAsJson(updated)); setTranscriptSelectedIndex(-1); setFillerCutPlan(undefined); setMediaTimelineMessage("Transcript word removed. Regenerate captions or cut suggestions."); } catch (cause) { setMediaTimelineMessage(cause instanceof Error ? cause.message : "Could not remove transcript word."); } }}>Remove</button>
                 </li>}</For></ol>
                 <Show when={transcriptEditorWords().length > 200}><p>Showing the first 200 words; exports include the complete transcript.</p></Show>
                 <Show when={transcriptSelectedIndex() >= 0}>
                   <div class="wicked-media-form-grid">
                     <label>Word text<input value={transcriptEditText()} onInput={(event) => setTranscriptEditText(event.currentTarget.value)} maxlength="500" /></label>
+                    <label>Speaker label<input value={transcriptEditSpeaker()} onInput={(event) => setTranscriptEditSpeaker(event.currentTarget.value)} maxlength="80" placeholder="Speaker 1 (optional)" /></label>
+
                     <label>Start time (seconds)<input type="number" min="0" step="0.001" value={transcriptEditStart()} onInput={(event) => setTranscriptEditStart(event.currentTarget.value)} /></label>
                     <label>End time (seconds)<input type="number" min="0" step="0.001" value={transcriptEditEnd()} onInput={(event) => setTranscriptEditEnd(event.currentTarget.value)} /></label>
                   </div>
-                  <div class="wicked-media-options"><button type="button" onClick={() => { try { const updated = editTranscriptWords(transcriptEditorWords(), [{ index: transcriptSelectedIndex(), text: transcriptEditText(), startSeconds: Number(transcriptEditStart()), endSeconds: Number(transcriptEditEnd()) }]); setFillerTranscriptJson(formatTranscriptAsJson(updated)); setTranscriptSelectedIndex(-1); setFillerCutPlan(undefined); setMediaTimelineMessage("Transcript word updated. Regenerate captions or cut suggestions."); } catch (cause) { setMediaTimelineMessage(cause instanceof Error ? cause.message : "Could not update transcript word."); } }}>Apply word edit</button><button type="button" onClick={() => setTranscriptSelectedIndex(-1)}>Cancel</button></div>
+                  <div class="wicked-media-options"><button type="button" onClick={() => { try { const updated = editTranscriptWords(transcriptEditorWords(), [{ index: transcriptSelectedIndex(), text: transcriptEditText(), speaker: transcriptEditSpeaker(), startSeconds: Number(transcriptEditStart()), endSeconds: Number(transcriptEditEnd()) }]); setFillerTranscriptJson(formatTranscriptAsJson(updated)); setTranscriptSelectedIndex(-1); setFillerCutPlan(undefined); setMediaTimelineMessage("Transcript word updated. Regenerate captions or cut suggestions."); } catch (cause) { setMediaTimelineMessage(cause instanceof Error ? cause.message : "Could not update transcript word."); } }}>Apply word edit</button><button type="button" onClick={() => setTranscriptSelectedIndex(-1)}>Cancel</button></div>
                 </Show>
               </section>
             </Show>
