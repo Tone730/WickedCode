@@ -100,3 +100,9 @@ Media Studio includes Clean readable, Short-form bold, Podcast speakers, Minimal
 Alongside the built-in styles, Media Studio lets you save the current cue and ASS styling settings as a named custom preset. Custom presets are stored in the OpenCode plugin's global settings store, so they persist across sessions on that installation. They can be applied, adjusted, and deleted from the caption editor. The library is capped at 100 custom entries; settings are validated against the editor's supported ranges before saving.
 
 Saved custom presets can also be updated in place after changing their settings. Deleting the currently selected custom preset returns the editor to the built-in Clean readable style.
+
+## Reusable speaker profiles
+
+Media Studio can save a profile for each transcript speaker ID. Profiles contain an editable display name, optional role/description, accent color, and voice-production notes. They are stored in the plugin's global settings store and remain separate from transcript words: creating, editing, importing, or deleting a profile never renames or rewrites diarization IDs. These notes are metadata only and do not synthesize, clone, or identify a voice.
+
+Profiles can be exported and imported as a versioned JSON sidecar (`version: 1`, `profiles` array). Import merges by stable speaker ID, replacing matching profiles while preserving unrelated local profiles. The parser validates names, IDs, colors, field lengths, duplicate IDs, and a 200-profile limit; unknown schema versions are rejected. This provides a portable metadata layer for future caption styling and voice-production workflows without coupling profile data to an ASR provider.
