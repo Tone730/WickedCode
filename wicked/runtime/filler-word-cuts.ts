@@ -1,4 +1,4 @@
-export type TranscriptWord = { text: string; startSeconds: number; endSeconds: number };
+export type TranscriptWord = { text: string; startSeconds: number; endSeconds: number; speaker?: string };
 export type FillerCutOptions = {
   fillerWords?: readonly string[];
   paddingSeconds?: number;
@@ -124,7 +124,9 @@ export function parseWhisperWordTimestamps(input: unknown): TranscriptWord[] {
     if (typeof text !== "string" || typeof startSeconds !== "number" || typeof endSeconds !== "number") {
       throw new Error("Word entries need text/word, start, and end timestamp fields.");
     }
-    return { text, startSeconds, endSeconds };
+    const speakerValue = typeof word.speaker === "string" ? word.speaker : typeof word.speaker_id === "string" ? word.speaker_id : undefined;
+    if (speakerValue !== undefined && (speakerValue.length > 80 || /[\\r\\n\\0]/.test(speakerValue))) throw new Error("Transcript speaker labels must be at most 80 characters and contain no line breaks.");
+    return { text, startSeconds, endSeconds, ...(speakerValue?.trim() ? { speaker: speakerValue.trim() } : {}) };
   });
 }
 
@@ -193,7 +195,7 @@ export function editTranscriptWords(
       startSeconds: edit.startSeconds === undefined ? word.startSeconds : edit.startSeconds,
       endSeconds: edit.endSeconds === undefined ? word.endSeconds : edit.endSeconds,
     };
-    if (typeof updated.text !== "string" || !updated.text.trim() || updated.text.length > 500) {
+    if (updated.speaker !== undefined && (typeof updated.speaker !== "string" || updated.speaker.length > 80 || /[\\r\\n\\0]/.test(updated.speaker))) throw new Error("Transcript speaker labels must be at most 80 characters and contain no line breaks.");\n    if (typeof updated.text !== "string" || !updated.text.trim() || updated.text.length > 500) {
       throw new Error("Edited transcript text must contain 1–500 characters.");
     }
     if (!Number.isFinite(updated.startSeconds) || !Number.isFinite(updated.endSeconds) ||
@@ -380,7 +382,7 @@ export function formatTranscriptAsJson(words: readonly TranscriptWord[]): string
       word.startSeconds < 0 || word.endSeconds <= word.startSeconds) {
       throw new Error("Transcript words must have non-empty text and positive timestamps.");
     }
-    return { text: word.text, startSeconds: Number(word.startSeconds.toFixed(6)), endSeconds: Number(word.endSeconds.toFixed(6)) };
+    return { text: word.text, startSeconds: Number(word.startSeconds.toFixed(6)), endSeconds: Number(word.endSeconds.toFixed(6)), ...(word.speaker ? { speaker: word.speaker } : {}) };
   }).sort((a, b) => a.startSeconds - b.startSeconds);
   return JSON.stringify({ version: 1, words: ordered }, null, 2) + "\n";
 }
