@@ -413,3 +413,40 @@ describe("media quality assessment", () => {
     expect(() => assessMediaQuality(report, { frameRate: 0 })).toThrow("positive number");
   });
 });
+
+
+describe("media preset quality integration", () => {
+  test("maps preset delivery requirements into a quality assessment", () => {
+    const report = parseMediaQualityReport(JSON.stringify({
+      format: { duration: "45.2", format_name: "mp4" },
+      streams: [
+        { index: 0, codec_type: "video", codec_name: "h264", width: 1080, height: 1920, r_frame_rate: "30/1" },
+        { index: 1, codec_type: "audio", codec_name: "aac" },
+        { index: 2, codec_type: "subtitle", codec_name: "mov_text" },
+      ],
+    }));
+    expect(assessMediaPresetQuality(report, {
+      durationSeconds: 45, width: 1080, height: 1920, frameRate: 30,
+      includeVoiceover: true, includeMusic: true, includeCaptions: true,
+    }).passed).toBe(true);
+  });
+
+  test("reports preset mismatches and accepts an explicitly rendered duration", () => {
+    const report = parseMediaQualityReport(JSON.stringify({
+      format: { duration: "20" },
+      streams: [{ index: 0, codec_type: "video", codec_name: "hevc", width: 1920, height: 1080, r_frame_rate: "24/1" }],
+    }));
+    const result = assessMediaPresetQuality(report, {
+      durationSeconds: 45, width: 1080, height: 1920, frameRate: 30,
+      includeVoiceover: false, includeMusic: false, includeCaptions: false,
+    }, 20);
+    expect(result.passed).toBe(false);
+    expect(result.issues.map((issue) => issue.code)).toEqual([
+      "width-mismatch", "height-mismatch", "video-codec-mismatch", "frame-rate-mismatch",
+    ]);
+    expect(() => assessMediaPresetQuality(report, {
+      durationSeconds: 45, width: 1080, height: 1920, frameRate: 30,
+      includeVoiceover: false, includeMusic: false, includeCaptions: false,
+    }, 181)).toThrow("180 seconds");
+  });
+});
