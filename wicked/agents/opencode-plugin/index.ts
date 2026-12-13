@@ -215,35 +215,37 @@ export default definePlugin({
       };
     };
     let idaMcpRegistration: { dispose(): Promise<void> } | undefined;
-    const configureIdaMcp = async (enabled: boolean, port: number) => {
+    const configureIdaMcp = async (enabled: boolean, port: number, endpointPath: "/mcp" | "/sse" = "/mcp") => {
       if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error("IDA MCP port must be an integer between 1024 and 65535.");
+      if (endpointPath !== "/mcp" && endpointPath !== "/sse") throw new Error("IDA MCP endpoint path must be /mcp or /sse.");
       await idaMcpRegistration?.dispose();
       idaMcpRegistration = undefined;
-      await ctx.storage.set(IDA_MCP_STORAGE_KEY, { enabled: false, port });
+      await ctx.storage.set(IDA_MCP_STORAGE_KEY, { enabled: false, port, endpointPath });
       try {
         if (enabled) {
           idaMcpRegistration = await ctx.mcp.transform((editor) => {
             editor.set("Wicked_IDA_Pro", {
               type: "remote",
-              url: "http://127.0.0.1:" + port + "/mcp",
+              url: "http://127.0.0.1:" + port + endpointPath,
               oauth: false,
               timeout: { startup: 15_000, execution: 120_000 },
             });
           });
         }
         await ctx.mcp.reload();
-        await ctx.storage.set(IDA_MCP_STORAGE_KEY, { enabled, port });
+        await ctx.storage.set(IDA_MCP_STORAGE_KEY, { enabled, port, endpointPath });
       } catch (error) {
         await idaMcpRegistration?.dispose();
         idaMcpRegistration = undefined;
-        await ctx.storage.set(IDA_MCP_STORAGE_KEY, { enabled: false, port });
+        await ctx.storage.set(IDA_MCP_STORAGE_KEY, { enabled: false, port, endpointPath });
         throw error;
       }
       return {
         enabled,
         port,
+        endpointPath,
         message: enabled
-          ? "IDA Pro MCP registered at 127.0.0.1:" + port + ". Start the IDA MCP server locally, then review its available tools and permissions."
+          ? "IDA Pro MCP registered at 127.0.0.1:" + port + endpointPath + ". Start the local IDA MCP server, then review its available tools and permissions."
           : "IDA Pro MCP connection disabled.",
       };
     };
@@ -286,11 +288,11 @@ export default definePlugin({
         console.warn("[wicked.agent-router] Could not restore ElevenLabs MCP:", error);
       }
     }
-    const savedIda = await ctx.storage.get(IDA_MCP_STORAGE_KEY) as { enabled?: boolean; port?: number } | undefined;
+    const savedIda = await ctx.storage.get(IDA_MCP_STORAGE_KEY) as { enabled?: boolean; port?: number; endpointPath?: "/mcp" | "/sse" } | undefined;
     if (savedIda?.enabled === true) {
-      try { await configureIdaMcp(true, savedIda.port ?? 13337); }
+      try { await configureIdaMcp(true, savedIda.port ?? 13337, savedIda.endpointPath ?? "/mcp"); }
       catch (error) {
-        await ctx.storage.set(IDA_MCP_STORAGE_KEY, { enabled: false, port: savedIda.port ?? 13337 });
+        await ctx.storage.set(IDA_MCP_STORAGE_KEY, { enabled: false, port: savedIda.port ?? 13337, endpointPath: savedIda.endpointPath ?? "/mcp" });
         console.warn("[wicked.agent-router] Could not restore IDA Pro MCP connection:", error);
       }
     }
@@ -809,12 +811,12 @@ export default definePlugin({
       createBinaryAuditPlan: async (input: unknown) => createBinaryAuditPlan(input as Parameters<typeof createBinaryAuditPlan>[0]),
       createBinaryAuditReport: async (input: unknown) => createBinaryAuditReport(input as Parameters<typeof createBinaryAuditReport>[0]),
       getIdaProMcp: async () => {
-        const saved = await ctx.storage.get(IDA_MCP_STORAGE_KEY) as { enabled?: boolean; port?: number } | undefined;
-        return { enabled: saved?.enabled === true, port: saved?.port ?? 13337 };
+        const saved = await ctx.storage.get(IDA_MCP_STORAGE_KEY) as { enabled?: boolean; port?: number; endpointPath?: "/mcp" | "/sse" } | undefined;
+        return { enabled: saved?.enabled === true, port: saved?.port ?? 13337, endpointPath: saved?.endpointPath === "/sse" ? "/sse" : "/mcp" };
       },
       setIdaProMcp: async (input: unknown) => {
-        const value = input as { enabled: boolean; port: number };
-        return configureIdaMcp(value.enabled, value.port);
+        const value = input as { enabled: boolean; port: number; endpointPath?: "/mcp" | "/sse" };
+        return configureIdaMcp(value.enabled, value.port, value.endpointPath ?? "/mcp");
       },
       getUnrealMcp: async () => {
         const saved = await ctx.storage.get(UNREAL_MCP_STORAGE_KEY) as { enabled?: boolean; port?: number } | undefined;
