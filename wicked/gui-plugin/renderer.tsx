@@ -12,6 +12,7 @@ import { listComfyUiWorkflowEditableInputs, listComfyUiWorkflowModelInputs, upda
 import { exportComfyUiWorkflowBundle, importComfyUiWorkflowBundle, mergeComfyUiWorkflowPresets } from "../runtime/comfyui-workflow-library";
 
 type SavedMediaTimelineProject = { id: string; name: string; createdAt: number; updatedAt: number; timeline: { durationSeconds: number; tracks: MediaTimelineTrack[] } };
+type SavedMediaTimelineTemplate = { id: string; name: string; createdAt: number; updatedAt: number; durationSeconds: number; tracks: Array<{ id: string; kind: "video" | "audio" | "caption" }> };
 type SavedMediaTimelineRevision = { id: string; projectId: string; projectName: string; savedAt: number; timeline: { durationSeconds: number; tracks: MediaTimelineTrack[] } };
 type PromptCategory = "image" | "video" | "audio" | "voice" | "editing" | "general";
 type SavedPrompt = { id: string; name: string; category: PromptCategory; prompt: string; tags: readonly string[]; favorite: boolean; updatedAt: number };
@@ -97,6 +98,9 @@ export function ModelHubPage(props: {
     listMediaTimelineProjects(input: Record<string, never>): Promise<{ projects: SavedMediaTimelineProject[]; recovery?: SavedMediaTimelineProject | null }>;
     saveMediaTimelineProject(input: { id?: string; name: string; durationSeconds: number; tracks: MediaTimelineTrack[] }): Promise<{ saved: boolean; project: SavedMediaTimelineProject }>;
     duplicateMediaTimelineProject(input: { id: string; name?: string }): Promise<{ duplicated: boolean; project: SavedMediaTimelineProject }>;
+    listMediaTimelineTemplates(input: Record<string, never>): Promise<{ templates: SavedMediaTimelineTemplate[] }>;
+    saveMediaTimelineTemplate(input: { id?: string; name: string; durationSeconds: number; tracks: MediaTimelineTrack[] }): Promise<{ saved: boolean; template: SavedMediaTimelineTemplate }>;
+    removeMediaTimelineTemplate(input: { id: string }): Promise<{ removed: boolean }>;
     removeMediaTimelineProject(input: { id: string }): Promise<{ removed: boolean }>;
     listMediaTimelineProjectRevisions(input: { projectId: string }): Promise<{ revisions: SavedMediaTimelineRevision[] }>;
     restoreMediaTimelineProjectRevision(input: { projectId: string; revisionId: string }): Promise<{ restored: boolean; project: SavedMediaTimelineProject }>;
@@ -257,6 +261,8 @@ export function ModelHubPage(props: {
   const [mediaProjectFileBusy, setMediaProjectFileBusy] = createSignal(false);
   const [savedMediaProjects, setSavedMediaProjects] = createSignal<SavedMediaTimelineProject[]>([]);
   const [selectedSavedMediaProject, setSelectedSavedMediaProject] = createSignal("");
+  const [savedMediaTemplates, setSavedMediaTemplates] = createSignal<SavedMediaTimelineTemplate[]>([]);
+  const [selectedMediaTemplate, setSelectedMediaTemplate] = createSignal("");
   const [savedMediaRevisions, setSavedMediaRevisions] = createSignal<SavedMediaTimelineRevision[]>([]);
   const [selectedMediaRevision, setSelectedMediaRevision] = createSignal("");
   const [mediaProjectLibraryBusy, setMediaProjectLibraryBusy] = createSignal(false);
@@ -274,6 +280,58 @@ export function ModelHubPage(props: {
       setMediaTimelineMessage("Local preview loaded (" + Math.round(result.sizeBytes / 1024) + " KiB).");
     } catch (cause) {
       setMediaTimelineMessage(cause instanceof Error ? cause.message : "Could not load local media preview.");
+    }
+  };
+  const refreshMediaTimelineTemplates = async () => {
+    try {
+      const result = await getRouter().listMediaTimelineTemplates({});
+      setSavedMediaTemplates(result.templates);
+      if (!result.templates.some((template) => template.id === selectedMediaTemplate())) setSelectedMediaTemplate("");
+      setMediaTimelineMessage("Loaded " + result.templates.length + " reusable timeline templates.");
+    } catch (cause) {
+      setMediaTimelineMessage(cause instanceof Error ? cause.message : "Could not load timeline templates.");
+    }
+  };
+  const saveMediaTimelineTemplate = async () => {
+    setMediaProjectLibraryBusy(true);
+    try {
+      const result = await getRouter().saveMediaTimelineTemplate({
+        name: mediaTitle().trim().slice(0, 72) + " layout",
+        durationSeconds: Number(mediaDuration()),
+        tracks: mediaTracks(),
+      });
+      setSavedMediaTemplates((current) => [result.template, ...current.filter((item) => item.id !== result.template.id)]);
+      setSelectedMediaTemplate(result.template.id);
+      setMediaTimelineMessage("Saved reusable track layout. Media clips and source paths were not included.");
+    } catch (cause) {
+      setMediaTimelineMessage(cause instanceof Error ? cause.message : "Could not save timeline template.");
+    } finally {
+      setMediaProjectLibraryBusy(false);
+    }
+  };
+  const applyMediaTimelineTemplate = () => {
+    const template = savedMediaTemplates().find((item) => item.id === selectedMediaTemplate());
+    if (!template) return;
+    setMediaTracks(template.tracks.map((track) => ({ ...track, clips: [] })));
+    setMediaDuration(String(template.durationSeconds));
+    setMediaSelectedClipIds([]);
+    setMediaPlayhead(0);
+    setMediaTitle(template.name.replace(/ layout$/, ""));
+    setMediaTimelineMessage("Applied template scaffold with empty tracks. Existing timeline content was replaced; add your media clips.");
+  };
+  const deleteMediaTimelineTemplate = async () => {
+    const id = selectedMediaTemplate();
+    if (!id) return;
+    setMediaProjectLibraryBusy(true);
+    try {
+      await getRouter().removeMediaTimelineTemplate({ id });
+      setSavedMediaTemplates((current) => current.filter((item) => item.id !== id));
+      setSelectedMediaTemplate("");
+      setMediaTimelineMessage("Timeline template deleted.");
+    } catch (cause) {
+      setMediaTimelineMessage(cause instanceof Error ? cause.message : "Could not delete timeline template.");
+    } finally {
+      setMediaProjectLibraryBusy(false);
     }
   };
   const refreshSavedMediaProjects = async () => {
@@ -1854,6 +1912,14 @@ export function ModelHubPage(props: {
               <p class="wicked-media-notice">Arrange clip timing, source offsets, audio gain, and fade-in/fade-out envelopes across independent video, audio, and caption tracks. Fades are included in the generated FFmpeg filter graph. This is an editable timeline plan; full-length SRT tracks can be muxed as selectable MP4 subtitles. Use the preview monitor to audition browser-accessible clips at a shared playhead.</p>
               <div class="wicked-media-options">
                 <button type="button" onClick={() => void saveCurrentMediaProject()} disabled={mediaProjectLibraryBusy()}>Save project</button>
+                <button type="button" onClick={() => void saveMediaTimelineTemplate()} disabled={mediaProjectLibraryBusy()}>Save layout template</button>
+                <button type="button" onClick={() => void refreshMediaTimelineTemplates()} disabled={mediaProjectLibraryBusy()}>Load templates</button>
+                <select aria-label="Saved timeline templates" value={selectedMediaTemplate()} onChange={(event) => setSelectedMediaTemplate(event.currentTarget.value)}>
+                  <option value="">Templates ({savedMediaTemplates().length})</option>
+                  <For each={savedMediaTemplates()}>{(template) => <option value={template.id}>{template.name} · {template.tracks.length} tracks · {template.durationSeconds}s</option>}</For>
+                </select>
+                <button type="button" onClick={applyMediaTimelineTemplate} disabled={!selectedMediaTemplate() || mediaProjectLibraryBusy()}>Apply template</button>
+                <button type="button" onClick={() => void deleteMediaTimelineTemplate()} disabled={!selectedMediaTemplate() || mediaProjectLibraryBusy()}>Delete template</button>
                 <Show when={mediaRecoveryProject()}>
                   <button type="button" onClick={restoreMediaRecovery}>Restore recovery snapshot</button>
                   <button type="button" onClick={() => void dismissMediaRecovery()}>Dismiss recovery</button>
