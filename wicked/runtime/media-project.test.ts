@@ -329,6 +329,17 @@ describe("multitrack FFmpeg export planner", () => {
 
 
 
+describe("audio track gain", () => {
+  test("applies track gain to preview levels and validates its range", () => {
+    const tracks = [{ id: "audio", kind: "audio" as const, gain: 0.5, clips: [
+      { id: "voice", source: "https://example.com/voice.wav", startSeconds: 0, sourceOffsetSeconds: 0, durationSeconds: 3, gain: 0.8 },
+    ] }];
+    expect(getMediaTimelinePreviewAtTime(5, tracks, 1).audio[0].gain).toBe(0.4);
+    expect(() => createMediaTimeline(5, [{ ...tracks[0], gain: 2.1 }])).toThrow("between 0 and 2");
+    expect(() => createMediaTimeline(5, [{ ...tracks[0], kind: "video" as const, gain: 1 }])).toThrow("only supported on audio");
+  });
+});
+
 describe("media timeline track ordering", () => {
   test("moves tracks up and down without changing clip data", () => {
     const tracks = [
