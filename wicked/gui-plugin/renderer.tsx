@@ -10,6 +10,7 @@ import { createAudioWaveformPlan } from "../runtime/media-pipeline";
 import { listCaptionStylePresets } from "../runtime/caption-style-presets";
 import { parseSilenceDetectionLog, createSmartCutSegments } from "../runtime/smart-cut";
 import { createFillerWordCutPlan, editTranscriptWords, listTranscriptSpeakers, renameTranscriptSpeaker, mergeTranscriptSpeakers, formatTranscriptAsAss, formatTranscriptAsSrt, formatTranscriptAsWebVtt, parseWhisperWordTimestamps, searchTranscriptWords, formatTranscriptAsPlainText, formatTranscriptAsCsv, formatTranscriptAsJson, parseTranscriptJson, type FillerCutPlan } from "../runtime/filler-word-cuts";
+import { parseTranscriptSpeakerProfileLibrary, upsertTranscriptSpeakerProfile, removeTranscriptSpeakerProfile, formatTranscriptSpeakerProfileLibrary } from "../runtime/transcript-speaker-profiles";
 import { OperatorIpc } from "./operator-ipc";
 import { listComfyUiWorkflowEditableInputs, listComfyUiWorkflowModelInputs, updateComfyUiWorkflowInput, updateComfyUiWorkflowModelInput } from "../runtime/comfyui-workflow";
 import { exportComfyUiWorkflowBundle, importComfyUiWorkflowBundle, mergeComfyUiWorkflowPresets } from "../runtime/comfyui-workflow-library";
@@ -99,6 +100,7 @@ export function ModelHubPage(props: {
   const backgroundThemeStore = ctx.stores.backgroundTheme;
   const promptLibraryStore = ctx.stores.promptLibrary;
   const captionStyleLibraryStore = ctx.stores.captionStyleLibrary;
+  const transcriptSpeakerProfilesStore = ctx.stores.transcriptSpeakerProfiles;
   const comfyUiWorkflowLibraryStore = ctx.stores.comfyUiWorkflowLibrary;
   const operator = ctx.main(OperatorIpc);
   const getRouter = () => ctx.client.rpc(AgentRouterRpc) as unknown as {
@@ -342,6 +344,54 @@ export function ModelHubPage(props: {
   const [transcriptSpeakerTarget, setTranscriptSpeakerTarget] = createSignal("");
   const [transcriptSpeakerRename, setTranscriptSpeakerRename] = createSignal("");
   const transcriptSpeakers = createMemo(() => { try { return listTranscriptSpeakers(transcriptEditorWords()); } catch { return []; } });
+  const [speakerProfileId, setSpeakerProfileId] = createSignal("");
+  const [speakerProfileName, setSpeakerProfileName] = createSignal("");
+  const [speakerProfileRole, setSpeakerProfileRole] = createSignal("");
+  const [speakerProfileColor, setSpeakerProfileColor] = createSignal("#7c5cff");
+  const [speakerProfileVoiceNotes, setSpeakerProfileVoiceNotes] = createSignal("");
+  const [speakerProfileJson, setSpeakerProfileJson] = createSignal("");
+  const [speakerProfileError, setSpeakerProfileError] = createSignal("");
+  const savedSpeakerProfiles = () => transcriptSpeakerProfilesStore.value?.profiles ?? [];
+  const loadSpeakerProfile = (id: string) => {
+    setSpeakerProfileId(id);
+    const profile = savedSpeakerProfiles().find((entry) => entry.id === id);
+    setSpeakerProfileName(profile?.displayName ?? id);
+    setSpeakerProfileRole(profile?.role ?? "");
+    setSpeakerProfileColor(profile?.color ?? "#7c5cff");
+    setSpeakerProfileVoiceNotes(profile?.voiceNotes ?? "");
+    setSpeakerProfileError("");
+  };
+  const saveSpeakerProfile = () => {
+    try {
+      const library = upsertTranscriptSpeakerProfile(savedSpeakerProfiles(), {
+        id: speakerProfileId(), displayName: speakerProfileName(), role: speakerProfileRole(),
+        color: speakerProfileColor(), voiceNotes: speakerProfileVoiceNotes(),
+      });
+      transcriptSpeakerProfilesStore.set({ profiles: library.profiles });
+      setSpeakerProfileError("");
+      setMediaTimelineMessage("Saved speaker profile for " + speakerProfileId() + ".");
+    } catch (cause) { setSpeakerProfileError(cause instanceof Error ? cause.message : "Could not save speaker profile."); }
+  };
+  const deleteSpeakerProfile = () => {
+    try {
+      const library = removeTranscriptSpeakerProfile(savedSpeakerProfiles(), speakerProfileId());
+      transcriptSpeakerProfilesStore.set({ profiles: library.profiles });
+      loadSpeakerProfile(speakerProfileId());
+      setMediaTimelineMessage("Removed speaker profile metadata. Transcript words were not changed.");
+    } catch (cause) { setSpeakerProfileError(cause instanceof Error ? cause.message : "Could not remove speaker profile."); }
+  };
+  const exportSpeakerProfiles = () => setSpeakerProfileJson(formatTranscriptSpeakerProfileLibrary(savedSpeakerProfiles()));
+  const importSpeakerProfiles = () => {
+    try {
+      const imported = parseTranscriptSpeakerProfileLibrary(speakerProfileJson());
+      const merged = new Map(savedSpeakerProfiles().map((profile) => [profile.id, profile]));
+      for (const profile of imported.profiles) merged.set(profile.id, profile);
+      const library = parseTranscriptSpeakerProfileLibrary({ version: 1, profiles: [...merged.values()] });
+      transcriptSpeakerProfilesStore.set({ profiles: library.profiles });
+      setSpeakerProfileError("");
+      setMediaTimelineMessage("Imported " + imported.profiles.length + " speaker profiles.");
+    } catch (cause) { setSpeakerProfileError(cause instanceof Error ? cause.message : "Could not import speaker profiles."); }
+  };
   const transcriptEditorWords = createMemo(() => { try { return parseTranscriptSource(fillerTranscriptJson()); } catch { return []; } });
   const [fillerPlainText, setFillerPlainText] = createSignal("");
   const [fillerCsv, setFillerCsv] = createSignal("");
@@ -2658,6 +2708,21 @@ export function ModelHubPage(props: {
                 <Show when={transcriptSpeakers().length > 0}>
                   <div class="wicked-media-options" aria-label="Transcript speaker manager">
                     <strong>Speakers · {transcriptSpeakers().length}</strong>
+                    <p>Reusable profiles keep display names, roles, accent colors, and voice notes separate from transcript speaker IDs.</p>
+                    <label>Profile for speaker<select value={speakerProfileId()} onChange={(event) => loadSpeakerProfile(event.currentTarget.value)}><option value="">Choose transcript speaker</option><For each={transcriptSpeakers()}>{(speaker) => <option value={speaker.id}>{speaker.id}</option>}</For></select></label>
+                    <Show when={speakerProfileId()}>
+                      <label>Display name<input value={speakerProfileName()} onInput={(event) => setSpeakerProfileName(event.currentTarget.value)} maxlength="80" /></label>
+                      <label>Role / description<input value={speakerProfileRole()} onInput={(event) => setSpeakerProfileRole(event.currentTarget.value)} maxlength="80" placeholder="Host, guest, narrator…" /></label>
+                      <label>Accent color<input type="color" value={speakerProfileColor()} onInput={(event) => setSpeakerProfileColor(event.currentTarget.value)} /></label>
+                      <label>Voice notes<textarea rows={2} value={speakerProfileVoiceNotes()} onInput={(event) => setSpeakerProfileVoiceNotes(event.currentTarget.value)} maxlength="1000" placeholder="Optional production notes; no voice synthesis is implied." /></label>
+                      <button type="button" onClick={saveSpeakerProfile}>Save speaker profile</button>
+                      <Show when={savedSpeakerProfiles().some((profile) => profile.id === speakerProfileId())}><button type="button" onClick={deleteSpeakerProfile}>Delete profile</button></Show>
+                    </Show>
+                    <p>{savedSpeakerProfiles().length} saved profiles · {savedSpeakerProfiles().map((profile) => profile.displayName).join(", ")}</p>
+                    <button type="button" onClick={exportSpeakerProfiles}>Export profiles JSON</button>
+                    <textarea rows={4} value={speakerProfileJson()} onInput={(event) => setSpeakerProfileJson(event.currentTarget.value)} placeholder="Paste a version 1 speaker-profile JSON file to import, or export first." />
+                    <button type="button" onClick={importSpeakerProfiles} disabled={!speakerProfileJson().trim()}>Import / merge profiles</button>
+                    <Show when={speakerProfileError()}><p role="alert">{speakerProfileError()}</p></Show>
                     <ul><For each={transcriptSpeakers()}>{(speaker) => <li>{speaker.id} · {speaker.wordCount} words · {speaker.startSeconds.toFixed(2)}–{speaker.endSeconds.toFixed(2)}s</li>}</For></ul>
                     <label>Rename speaker<select value={transcriptSpeakerSource()} onChange={(event) => { setTranscriptSpeakerSource(event.currentTarget.value); setTranscriptSpeakerRename(event.currentTarget.value); }}><option value="">Choose speaker</option><For each={transcriptSpeakers()}>{(speaker) => <option value={speaker.id}>{speaker.id}</option>}</For></select></label>
                     <label>New speaker name<input value={transcriptSpeakerRename()} onInput={(event) => setTranscriptSpeakerRename(event.currentTarget.value)} maxlength="80" placeholder="New speaker name" /></label>
