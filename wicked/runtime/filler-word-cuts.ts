@@ -306,7 +306,7 @@ export function formatTranscriptAsJson(words: readonly TranscriptWord[]): string
     }
     return { text: word.text, startSeconds: Number(word.startSeconds.toFixed(6)), endSeconds: Number(word.endSeconds.toFixed(6)) };
   }).sort((a, b) => a.startSeconds - b.startSeconds);
-  return JSON.stringify({ version: 1, words: ordered }, null, 2) + "\\n";
+  return JSON.stringify({ version: 1, words: ordered }, null, 2) + "\n";
 }
 
 export function formatTranscriptAsCsv(words: readonly TranscriptWord[]): string {
