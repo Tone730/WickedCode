@@ -298,7 +298,7 @@ describe("versioned JSON transcript sidecar parsing", () => {
     expect(parseTranscriptJson(formatTranscriptAsJson(labeled))).toEqual(labeled);
     expect(parseTranscriptJson({ version: 1, words: [{ word: "Hi", start: 0, end: 0.4, speaker_id: "speaker_2" }] }))
       .toEqual([{ text: "Hi", startSeconds: 0, endSeconds: 0.4, speaker: "speaker_2" }]);
-    expect(() => parseTranscriptJson({ version: 1, words: [{ text: "Hi", start: 0, end: 0.4, speaker: "bad\\nlabel" }] }))
+    expect(() => parseTranscriptJson({ version: 1, words: [{ text: "Hi", start: 0, end: 0.4, speaker: "bad\nlabel" }] }))
       .toThrow("speaker labels");
   });
   test("accepts an already parsed versioned object", () => {
@@ -337,7 +337,7 @@ describe("word-level transcript editing", () => {
     const assigned = editTranscriptWords(words, [{ index: 0, speaker: "Narrator" }]);
     expect(assigned[0].speaker).toBe("Narrator");
     expect(editTranscriptWords(assigned, [{ index: 0, speaker: " " }])[0].speaker).toBeUndefined();
-    expect(() => editTranscriptWords(words, [{ index: 0, speaker: "bad\\nlabel" }])).toThrow("speaker labels");
+    expect(() => editTranscriptWords(words, [{ index: 0, speaker: "bad\nlabel" }])).toThrow("speaker labels");
     expect(() => editTranscriptWords(words, [{ index: 0, remove: true, speaker: "Host" }])).toThrow("cannot also contain field edits");
   });
   test("rejects duplicate/out-of-range indexes and invalid edits atomically", () => {
