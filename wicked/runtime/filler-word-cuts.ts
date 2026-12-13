@@ -128,6 +128,25 @@ export function parseWhisperWordTimestamps(input: unknown): TranscriptWord[] {
   });
 }
 
+/** Parses Wicked Code's versioned JSON transcript sidecar and rejects unknown schemas. */
+export function parseTranscriptJson(input: string | unknown): TranscriptWord[] {
+  let value: unknown = input;
+  if (typeof input === "string") {
+    try {
+      value = JSON.parse(input) as unknown;
+    } catch {
+      throw new Error("Transcript sidecar must contain valid JSON.");
+    }
+  }
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error("Transcript sidecar must be a JSON object.");
+  }
+  const root = value as Record<string, unknown>;
+  if (root.version !== 1) throw new Error("Unsupported transcript sidecar version; expected version 1.");
+  if (!Array.isArray(root.words)) throw new Error("Transcript sidecar must contain a words array.");
+  return parseWhisperWordTimestamps({ words: root.words });
+}
+
 export type TranscriptSearchMatch = TranscriptWord & { index: number };
 
 /** Finds timestamped transcript words without changing their original order. */
