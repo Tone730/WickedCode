@@ -274,3 +274,20 @@ export function formatTranscriptAsAss(
     ...events, "",
   ].join("\n");
 }
+
+export type TranscriptTextOptions = { includeTimestamps?: boolean };
+
+/** Formats validated word timestamps as a readable plain-text transcript. */
+export function formatTranscriptAsPlainText(words: readonly TranscriptWord[], options: TranscriptTextOptions = {}): string {
+  if (words.length > 100_000) throw new Error("Transcript contains too many word entries.");
+  const ordered = words.map((word) => {
+    if (typeof word.text !== "string" || !word.text.trim() || word.text.length > 500 ||
+      !Number.isFinite(word.startSeconds) || !Number.isFinite(word.endSeconds) ||
+      word.startSeconds < 0 || word.endSeconds <= word.startSeconds) {
+      throw new Error("Transcript words must have non-empty text and positive timestamps.");
+    }
+    return { ...word, text: word.text.replace(/[\\r\\n\\t]+/g, " ").trim() };
+  }).sort((a, b) => a.startSeconds - b.startSeconds);
+  if (!options.includeTimestamps) return ordered.map((word) => word.text).join(" ").trim() + (ordered.length ? "\\n" : "");
+  return ordered.map((word) => "[" + formatVttTime(word.startSeconds) + "] " + word.text).join("\\n") + (ordered.length ? "\\n" : "");
+}
