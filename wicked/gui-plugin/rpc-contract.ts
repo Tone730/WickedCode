@@ -651,6 +651,14 @@ export const AgentRouterRpc = {
       }, required: ["plan", "findings"] },
       output: { type: "string" },
     },
+    getBinaryScannerStatus: {
+      input: { type: "object", additionalProperties: false, properties: {} },
+      output: { type: "object", additionalProperties: false, properties: { scanners: { type: "array", items: { type: "object", additionalProperties: false, properties: { scanner: { type: "string", enum: ["yara-x", "capa", "detect-it-easy", "binwalk"] }, availability: { type: "string", enum: ["unknown", "available", "unavailable"] }, detail: { type: "string" } }, required: ["scanner", "availability"] } } }, required: ["scanners"] },
+    },
+    resolveBinaryScanProfile: {
+      input: { type: "object", additionalProperties: false, properties: { profile: { type: "string", enum: ["quick-triage", "deep-static", "firmware-review"] } }, required: ["profile"] },
+      output: { type: "object", additionalProperties: true, required: ["profile", "scanners"] },
+    },
     importBinaryScannerJson: {
       input: { type: "object", additionalProperties: false, properties: { scanner: { type: "string", enum: ["yara-x", "capa"] }, source: { type: "string", minLength: 2, maxLength: 2000000 } }, required: ["scanner", "source"] },
       output: { type: "object", additionalProperties: false, properties: {
