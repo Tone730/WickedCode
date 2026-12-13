@@ -134,6 +134,7 @@ export function ModelHubPage(props: {
     getMalwareBazaarApiKeyStatus(input: Record<string, never>): Promise<{ configured: boolean }>;
     lookupThreatIntel(input: { provider: "virustotal" | "malwarebazaar"; hash: string }): Promise<{ provider: string; query: string; found: boolean; verdict?: string; detections?: number; totalEngines?: number; fileName?: string; fileType?: string; firstSeen?: string; lastSeen?: string; permalink?: string; tags: string[]; message?: string }>;
     lookupNvdCve(input: { cveId: string }): Promise<{ cveId: string; found: boolean; description?: string; severity?: string; score?: number; vector?: string; published?: string; lastModified?: string; weaknesses: string[]; references: string[] }>;
+    importBinaryScannerJson(input: { scanner: "yara-x" | "capa"; source: string }): Promise<{ scanner: "yara-x" | "capa"; findings: { id: string; title: string; severity: "info" | "low" | "moderate" | "high" | "critical"; confidence: "low" | "medium" | "high"; status: "needs-review" | "confirmed" | "false-positive"; address?: string; description: string; evidence: string[]; impact?: string; recommendation?: string }[]; warnings: string[] }>;
     createBinaryAuditPlan(input: { fileName: string; format?: string; architecture?: string; target?: "application" | "firmware" | "library" | "unknown"; entryPoint?: string; imports?: string[] }): Promise<{ fileName: string; target: string; summary: string; tasks: { id: string; title: string; purpose: string; evidence: string[]; recommendedTools: string[] }[]; reportSections: string[]; authorizationNote: string }>;
     createBinaryAuditReport(input: { plan: { fileName: string; format?: string; architecture?: string; target?: "application" | "firmware" | "library" | "unknown"; entryPoint?: string }; findings: { id: string; title: string; severity: "info" | "low" | "moderate" | "high" | "critical"; confidence: "low" | "medium" | "high"; status: "needs-review" | "confirmed" | "false-positive"; address?: string; description: string; evidence: string[]; impact?: string; recommendation?: string }[] }): Promise<string>;
     setIdaProMcp(input: { enabled: boolean; port: number; endpointPath: "/mcp" | "/sse" }): Promise<UnrealMcpResult & { endpointPath: "/mcp" | "/sse" }>;
@@ -214,6 +215,9 @@ export function ModelHubPage(props: {
   const [binaryAuditPlan, setBinaryAuditPlan] = createSignal<Awaited<ReturnType<ReturnType<typeof getRouter>["createBinaryAuditPlan"]>> | undefined>();
   const [binaryAuditBusy, setBinaryAuditBusy] = createSignal(false);
   const [binaryAuditFindingsJson, setBinaryAuditFindingsJson] = createSignal("[]");
+  const [binaryScannerKind, setBinaryScannerKind] = createSignal<"yara-x" | "capa">("yara-x");
+  const [binaryScannerJson, setBinaryScannerJson] = createSignal("");
+
   const [binaryAuditReport, setBinaryAuditReport] = createSignal("");
   const [elevenLabsMcpEnabled, setElevenLabsMcpEnabled] = createSignal(false);
   const [comfyUiDashboard, setComfyUiDashboard] = createSignal<ComfyUiDashboard>();
@@ -1334,6 +1338,28 @@ export function ModelHubPage(props: {
     } finally { setBinaryAuditBusy(false); }
   };
 
+  const importBinaryScannerResults = async () => {
+    if (binaryAuditBusy()) return;
+    setBinaryAuditBusy(true);
+    try {
+      const imported = await getRouter().importBinaryScannerJson({ scanner: binaryScannerKind(), source: binaryScannerJson() });
+      const existing = JSON.parse(binaryAuditFindingsJson());
+      if (!Array.isArray(existing)) throw new Error("Existing findings must be a JSON array before importing scanner results.");
+      const used = new Set(existing.map((item) => item && typeof item.id === "string" ? item.id : "").filter(Boolean));
+      const additions = imported.findings.map((finding) => {
+        let id = finding.id;
+        let suffix = 2;
+        while (used.has(id)) id = finding.id + "-" + suffix++;
+        used.add(id);
+        return { ...finding, id };
+      });
+      setBinaryAuditFindingsJson(JSON.stringify([...existing, ...additions], null, 2));
+      setMcpMessage(imported.warnings.length ? imported.warnings.join(" ") : additions.length + " scanner finding(s) imported as needs-review.");
+    } catch (cause) {
+      setMcpMessage(cause instanceof Error ? cause.message : "Could not import scanner results.");
+    } finally { setBinaryAuditBusy(false); }
+  };
+
   const buildBinaryAuditPlan = async () => {
     const fileName = binaryAuditFile().trim();
     if (!fileName || binaryAuditBusy()) return;
@@ -2430,6 +2456,16 @@ export function ModelHubPage(props: {
             <details class="wicked-hub-game-mcp-card">
               <summary><strong>Record findings and generate report</strong><span>JSON evidence log</span></summary>
               <p>Paste analyst-reviewed findings. Every finding must include at least one evidence reference such as an address, cross-reference, decompiler excerpt, or tool result.</p>
+              <details class="wicked-hub-game-mcp-card">
+                <summary><strong>Import local scanner output</strong><span>YARA-X / capa JSON</span></summary>
+                <p>Run the scanner locally against an authorized file, then paste its JSON output. Wicked Code imports matches as unconfirmed review leads; it does not execute scanners or binaries.</p>
+                <select aria-label="Scanner output type" value={binaryScannerKind()} onChange={(event) => setBinaryScannerKind(event.currentTarget.value as "yara-x" | "capa")}>
+                  <option value="yara-x">YARA-X JSON</option>
+                  <option value="capa">capa --json</option>
+                </select>
+                <textarea aria-label="Scanner JSON output" rows={8} value={binaryScannerJson()} onInput={(event) => setBinaryScannerJson(event.currentTarget.value)} placeholder="Paste scanner JSON output" />
+                <ctx.ui.Button variant="neutral" busy={binaryAuditBusy()} disabled={!binaryScannerJson().trim()} onClick={() => void importBinaryScannerResults()}>Import scanner findings</ctx.ui.Button>
+              </details>
               <textarea aria-label="Binary audit findings JSON" rows={10} value={binaryAuditFindingsJson()} onInput={(event) => setBinaryAuditFindingsJson(event.currentTarget.value)} />
               <ctx.ui.Button variant="neutral" busy={binaryAuditBusy()} onClick={() => void buildBinaryAuditReport()}>Generate report</ctx.ui.Button>
               <Show when={binaryAuditReport()}>
