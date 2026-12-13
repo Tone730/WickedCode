@@ -367,7 +367,7 @@ describe("transcript speaker management", () => {
       .toEqual(["Host", "Host", "Host", undefined]);
   });
   test("rejects unsafe names and invalid merge choices", () => {
-    expect(() => renameTranscriptSpeaker(words, "Host", "bad\\nname")).toThrow("Speaker names");
+    expect(() => renameTranscriptSpeaker(words, "Host", "bad\nname")).toThrow("Speaker names");
     expect(() => mergeTranscriptSpeakers(words, "Host", "Host")).toThrow("different");
   });
 });
