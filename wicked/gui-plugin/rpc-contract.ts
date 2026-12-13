@@ -426,6 +426,14 @@ export const AgentRouterRpc = {
       }, required: ["name", "durationSeconds", "tracks"] },
       output: { type: "object", additionalProperties: false, properties: { saved: { type: "boolean" }, project: { type: "object", additionalProperties: true } }, required: ["saved", "project"] },
     },
+    listMediaTimelineProjectRevisions: {
+      input: { type: "object", additionalProperties: false, properties: { projectId: { type: "string", minLength: 1, maxLength: 64 } }, required: ["projectId"] },
+      output: { type: "object", additionalProperties: false, properties: { revisions: { type: "array", items: { type: "object", additionalProperties: true } } }, required: ["revisions"] },
+    },
+    restoreMediaTimelineProjectRevision: {
+      input: { type: "object", additionalProperties: false, properties: { projectId: { type: "string", minLength: 1, maxLength: 64 }, revisionId: { type: "string", minLength: 1, maxLength: 64 } }, required: ["projectId", "revisionId"] },
+      output: { type: "object", additionalProperties: false, properties: { restored: { type: "boolean" }, project: { type: "object", additionalProperties: true } }, required: ["restored", "project"] },
+    },
     removeMediaTimelineProject: {
       input: { type: "object", additionalProperties: false, properties: { id: { type: "string", minLength: 1, maxLength: 64 } }, required: ["id"] },
       output: { type: "object", additionalProperties: false, properties: { removed: { type: "boolean" } }, required: ["removed"] },
