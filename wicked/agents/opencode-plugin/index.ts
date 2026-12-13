@@ -43,6 +43,7 @@ import { resolveCustomAgentModel } from "../../runtime/custom-agent";
 import { inspectComfyUiWorkflow, parseComfyUiWorkflow } from "../../runtime/comfyui-workflow";
 import { createBinaryAuditPlan, createBinaryAuditReport } from "../../runtime/binary-audit";
 import { importBinaryScannerJson } from "../../runtime/binary-scanner-import";
+import { correlateBinaryScannerEvidence, scannerEvidenceFromFindings } from "../../runtime/binary-scanner-correlation";
 import { boundBinaryScannerOutput, createBinaryScannerCommand } from "../../runtime/binary-scanner-runner";
 import { detectBinaryScannerExecutables, resolveBinaryScanProfile, type BinaryScanProfileId } from "../../runtime/binary-scanner-config";
 import { createLoopbackMcpEndpoint } from "../../runtime/ida-mcp-config";
@@ -865,6 +866,11 @@ export default definePlugin({
       getBinaryScannerStatus: async () => ({ scanners: detectBinaryScannerExecutables() }),
       resolveBinaryScanProfile: async (input: unknown) => resolveBinaryScanProfile((input as { profile: BinaryScanProfileId }).profile),
       importBinaryScannerJson: async (input: unknown) => importBinaryScannerJson((input as { scanner: "yara-x" | "capa" | "detect-it-easy" | "binwalk" }).scanner, (input as { source: string }).source),
+      correlateBinaryScannerEvidence: async (input: unknown) => {
+        const value = input as { findings?: unknown };
+        if (!Array.isArray(value?.findings) || value.findings.length > 400) throw new Error("Provide at most 400 normalized scanner findings.");
+        return { groups: correlateBinaryScannerEvidence(value.findings as Parameters<typeof correlateBinaryScannerEvidence>[0]) };
+      },
       createBinaryAuditPlan: async (input: unknown) => createBinaryAuditPlan(input as Parameters<typeof createBinaryAuditPlan>[0]),
       createBinaryAuditReport: async (input: unknown) => createBinaryAuditReport(input as Parameters<typeof createBinaryAuditReport>[0]),
       setKlipyAppKey: async (input: unknown) => {
@@ -1275,6 +1281,7 @@ export default definePlugin({
                   normalizedFindings: normalized.findings,
                   normalizationWarnings: normalized.warnings,
                   normalizedFindingCount: normalized.findings.length,
+                  evidenceGroups: correlateBinaryScannerEvidence(scannerEvidenceFromFindings(normalized.findings)),
                 } : { normalizationWarning }),
                 analystReviewRequired: true,
                 note: "Normalized items are conservative review leads only. A zero-match result is not proof of safety. Review raw output, scanner version, rule provenance, addresses, and supporting disassembly before assigning severity or confirming any finding. No files were extracted or modified by Wicked Code.",
