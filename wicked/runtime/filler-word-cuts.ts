@@ -193,3 +193,15 @@ function formatVttTime(seconds: number): string {
     "." + String(millis).padStart(3, "0");
 }
 
+/** Converts word-level timestamps to SubRip (.srt) captions. */
+export function formatTranscriptAsSrt(words: readonly TranscriptWord[], options: TranscriptCaptionOptions = {}): string {
+  const vtt = formatTranscriptAsWebVtt(words, options);
+  const cues = vtt.replace(/^WEBVTT\\s*\\n/, "").trim();
+  if (!cues) return "";
+  return cues.split(/\\n\\s*\\n/).map((cue, index) => {
+    const lines = cue.split("\\n");
+    const timing = lines.shift() ?? "";
+    return String(index + 1) + "\\n" + timing.replace(/\\./g, ",") + "\\n" + lines.join("\\n");
+  }).join("\\n\\n") + "\\n";
+}
+
