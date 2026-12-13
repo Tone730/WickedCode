@@ -856,7 +856,7 @@ export default definePlugin({
       },
       getBinaryScannerStatus: async () => ({ scanners: detectBinaryScannerExecutables() }),
       resolveBinaryScanProfile: async (input: unknown) => resolveBinaryScanProfile((input as { profile: BinaryScanProfileId }).profile),
-      importBinaryScannerJson: async (input: unknown) => importBinaryScannerJson((input as { scanner: "yara-x" | "capa" }).scanner, (input as { source: string }).source),
+      importBinaryScannerJson: async (input: unknown) => importBinaryScannerJson((input as { scanner: "yara-x" | "capa" | "detect-it-easy" | "binwalk" }).scanner, (input as { source: string }).source),
       createBinaryAuditPlan: async (input: unknown) => createBinaryAuditPlan(input as Parameters<typeof createBinaryAuditPlan>[0]),
       createBinaryAuditReport: async (input: unknown) => createBinaryAuditReport(input as Parameters<typeof createBinaryAuditReport>[0]),
       setVirusTotalApiKey: async (input: unknown) => {
