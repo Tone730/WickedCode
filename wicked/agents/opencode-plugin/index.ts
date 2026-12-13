@@ -1021,10 +1021,10 @@ export default definePlugin({
       });
       editor.add({
         name: "wicked_smart_cut_detect",
-        description: "Analyze local media with FFmpeg silencedetect and return Smart Cut keep-segments. Uses Wicked Operator policy and native command approval. Requires FFmpeg installed and a media duration supplied by the caller. Never edits the source file.",
+        description: "Analyze local media with FFmpeg silencedetect and return Smart Cut keep-segments. If durationSeconds is omitted, first inspect the media with FFprobe. Both local commands use Wicked Operator policy and OpenCode's native command approval. Never edits the source file.",
         input: Schema.Struct({
           inputPath: Schema.String,
-          durationSeconds: Schema.Number,
+          durationSeconds: Schema.optional(Schema.Number),
           noiseDb: Schema.optional(Schema.Number),
           minimumSilenceSeconds: Schema.optional(Schema.Number),
           leadingPaddingSeconds: Schema.optional(Schema.Number),
@@ -1036,39 +1036,60 @@ export default definePlugin({
           try {
             const root = await realpath(ctx.location.directory);
             const mediaPath = await realpath(resolve(root, input.inputPath));
+            const quote = (value: string) => process.platform === "win32"
+              ? "'" + value.replace(/'/g, "''") + "'"
+              : "'" + value.replace(/'/g, "'\\''") + "'";
+            const runApproved = async (executable: string, args: string[], purpose: string) => {
+              const request: CommandRequest = {
+                executable,
+                args,
+                cwd: root,
+                workspaceRoot: root,
+                workspaceScope: "workspace",
+                purpose,
+                policyMode: (await ctx.storage.get(OPERATOR_POLICY_MODE_KEY)) === "flexible" ? "flexible" : "guarded",
+                autonomy: "paranoid",
+              };
+              const decision = evaluateCommand(request);
+              if (!decision.allowed || decision.approval === "blocked") throw new Error("Wicked Operator blocked " + executable + ": " + decision.reason);
+              const invocation = [executable, ...args].map(quote).join(" ");
+              const command = process.platform === "win32"
+                ? "Set-Location -LiteralPath " + quote(root) + "; & " + invocation
+                : "cd -- " + quote(root) + " && " + invocation;
+              return await Effect.runPromise(call.tool.call("bash", { command }), { signal: call.signal });
+            };
+            let durationSeconds = input.durationSeconds;
+            let probeMetadata: unknown;
+            if (durationSeconds === undefined) {
+              const probe = createMediaQualityCheckPlan(mediaPath);
+              const probeResult = await runApproved(probe.executable, probe.args, "Read media metadata and determine duration for Smart Cut; no media changes.");
+              const probeOutput = typeof probeResult.content === "string"
+                ? probeResult.content
+                : Array.isArray(probeResult.content)
+                  ? probeResult.content.map((item: { type?: string; text?: string }) => item.type === "text" ? item.text ?? "" : "").join("\n")
+                  : "";
+              const report = parseMediaQualityReport(probeOutput);
+              if (report.durationSeconds === null || report.durationSeconds <= 0) {
+                throw new Error("FFprobe did not return a valid positive media duration.");
+              }
+              durationSeconds = report.durationSeconds;
+              probeMetadata = probeResult.metadata;
+            }
+            if (!Number.isFinite(durationSeconds) || durationSeconds <= 0 || durationSeconds > 24 * 60 * 60) {
+              throw new Error("Media duration must be positive and no longer than 24 hours.");
+            }
             const args = createSilenceDetectionArgs(mediaPath, {
               noiseDb: input.noiseDb,
               minimumSilenceSeconds: input.minimumSilenceSeconds,
             });
-            const request: CommandRequest = {
-              executable: "ffmpeg",
-              args,
-              cwd: root,
-              workspaceRoot: root,
-              workspaceScope: "workspace",
-              purpose: "Analyze media audio for Smart Cut silence intervals; source media remains unchanged.",
-              policyMode: (await ctx.storage.get(OPERATOR_POLICY_MODE_KEY)) === "flexible" ? "flexible" : "guarded",
-              autonomy: "paranoid",
-            };
-            const decision = evaluateCommand(request);
-            if (!decision.allowed || decision.approval === "blocked") {
-              return { content: "Smart Cut analysis blocked by Wicked Operator: " + decision.reason };
-            }
-            const quote = (value: string) => process.platform === "win32"
-              ? "'" + value.replace(/'/g, "''") + "'"
-              : "'" + value.replace(/'/g, "'\\''") + "'";
-            const invocation = ["ffmpeg", ...args].map(quote).join(" ");
-            const command = process.platform === "win32"
-              ? "Set-Location -LiteralPath " + quote(root) + "; & " + invocation
-              : "cd -- " + quote(root) + " && " + invocation;
-            const result = await Effect.runPromise(call.tool.call("bash", { command }), { signal: call.signal });
+            const result = await runApproved("ffmpeg", args, "Analyze media audio for Smart Cut silence intervals; source media remains unchanged.");
             const log = typeof result.content === "string"
               ? result.content
               : Array.isArray(result.content)
                 ? result.content.map((item: { type?: string; text?: string }) => item.type === "text" ? item.text ?? "" : "").join("\n")
                 : "";
-            const silence = parseSilenceDetectionLog(log, input.durationSeconds);
-            const segments = createSmartCutSegments(input.durationSeconds, silence, {
+            const silence = parseSilenceDetectionLog(log, durationSeconds);
+            const segments = createSmartCutSegments(durationSeconds, silence, {
               leadingPaddingSeconds: input.leadingPaddingSeconds,
               trailingPaddingSeconds: input.trailingPaddingSeconds,
               minimumClipSeconds: input.minimumClipSeconds,
@@ -1077,6 +1098,8 @@ export default definePlugin({
             return {
               content: JSON.stringify({
                 status: "complete",
+                durationSeconds,
+                durationSource: input.durationSeconds === undefined ? "ffprobe" : "provided",
                 sourceModified: false,
                 noiseDb: input.noiseDb ?? -35,
                 minimumSilenceSeconds: input.minimumSilenceSeconds ?? 0.35,
@@ -1086,6 +1109,7 @@ export default definePlugin({
                 note: "Review the suggested segments before applying them to a timeline.",
               }, null, 2),
               ...(result.metadata ? { metadata: result.metadata } : {}),
+              ...(probeMetadata ? { probeMetadata } : {}),
             };
           } catch (error) {
             const message = error instanceof Error ? error.message : "Smart Cut analysis failed.";
