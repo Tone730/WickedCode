@@ -295,6 +295,20 @@ export function formatTranscriptAsPlainText(words: readonly TranscriptWord[], op
 
 
 /** Exports timestamped transcript words as RFC 4180-compatible CSV. */
+/** Exports validated, timestamp-sorted word data as a versioned JSON sidecar. */
+export function formatTranscriptAsJson(words: readonly TranscriptWord[]): string {
+  if (words.length > 100_000) throw new Error("Transcript contains too many word entries.");
+  const ordered = words.map((word) => {
+    if (typeof word.text !== "string" || !word.text.trim() || word.text.length > 500 ||
+      !Number.isFinite(word.startSeconds) || !Number.isFinite(word.endSeconds) ||
+      word.startSeconds < 0 || word.endSeconds <= word.startSeconds) {
+      throw new Error("Transcript words must have non-empty text and positive timestamps.");
+    }
+    return { text: word.text, startSeconds: Number(word.startSeconds.toFixed(6)), endSeconds: Number(word.endSeconds.toFixed(6)) };
+  }).sort((a, b) => a.startSeconds - b.startSeconds);
+  return JSON.stringify({ version: 1, words: ordered }, null, 2) + "\\n";
+}
+
 export function formatTranscriptAsCsv(words: readonly TranscriptWord[]): string {
   if (words.length > 100_000) throw new Error("Transcript contains too many word entries.");
   const ordered = words.map((word) => {
