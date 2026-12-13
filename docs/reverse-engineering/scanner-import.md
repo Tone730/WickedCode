@@ -74,3 +74,10 @@ When a local scan returns complete output within the output cap, `wicked_binary_
 - Binwalk rows retain decimal/hex offsets and wrapped signature descriptions.
 
 Every normalized finding is marked `needs-review` with conservative confidence. Scanner severity metadata is preserved only when it maps to a supported severity; otherwise it defaults to informational. Normalization does not infer that a match is malicious or that a binary is vulnerable. If output is truncated, empty, or incompatible with the installed scanner's output shape, Wicked Code keeps the raw bounded output and reports why it did not create normalized findings. A zero-match result is not proof of safety.
+
+
+## Cross-scanner evidence correlation
+
+The runtime helper `correlateBinaryScannerEvidence` groups exact same-scanner duplicates and can associate findings from different scanners when they report the same explicit address. It retains every original finding and scanner identity. Address normalization is limited to case and leading-zero normalization for hexadecimal values; descriptions are never mined for guessed offsets. Findings without explicit addresses remain separate.
+
+A shared-address group is a review convenience, not proof of a common root cause or behavior. Different tools can use different address spaces (file offsets, RVAs, virtual addresses), so analysts must verify the binary format, image base, and address semantics before treating correlated entries as one issue. Correlation does not merge severity, confidence, or analyst status.
