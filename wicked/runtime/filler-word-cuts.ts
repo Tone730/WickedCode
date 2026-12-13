@@ -409,7 +409,7 @@ export function formatTranscriptAsAss(
     const color = speakerMatch ? speakerColorByLabel.get(speakerMatch[1]) : undefined;
     if (speakerMatch && color && options.includeSpeakerLabels) {
       const hex = color.slice(1);
-      const assColor = "&H00" + hex.slice(4, 6) + hex.slice(2, 4) + hex.slice(0, 2);
+      const assColor = "&H00" + hex.slice(4, 6) + hex.slice(2, 4) + hex.slice(0, 2) + "&";
       text = "{\\c" + assColor + "}" + speakerMatch[0] + "{\\r}" + text.slice(speakerMatch[0].length);
     }
     return "Dialogue: 0," + assTime(match[1], match[2], match[3], match[4]) + "," +
