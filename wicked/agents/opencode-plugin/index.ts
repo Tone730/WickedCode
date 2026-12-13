@@ -38,7 +38,7 @@ import { parseComfyUiModelCatalog } from "../../runtime/comfyui-models";
 import { discoverProjectInstructions } from "../../runtime/project-instructions";
 import { AgentLoopGuard } from "../agent-loop-guard";
 import { createCustomAgentRegistry } from "../../runtime/custom-agent-registry";
-import { resolveCustomAgentModel, resolveCustomAgentPermission } from "../../runtime/custom-agent";
+import { resolveCustomAgentModel, shouldDenyCustomAgentTool } from "../../runtime/custom-agent";
 import { inspectComfyUiWorkflow, parseComfyUiWorkflow } from "../../runtime/comfyui-workflow";
 
 
@@ -916,8 +916,7 @@ export default definePlugin({
           .map((key) => input[key])
           .find((value) => typeof value === "string" && value.length > 0);
         const resource = typeof resourceValue === "string" ? resourceValue.slice(0, 512) : "*";
-        const permission = resolveCustomAgentPermission(customProfile, event.tool, resource);
-        if (permission === "deny") {
+        if (shouldDenyCustomAgentTool(customProfile, event.tool, resource)) {
           throw new WickedLoopToolError({
             message: "Wicked custom agent profile '" + customProfile.name + "' denies tool '" + event.tool + "'. Change the profile permission to continue; native OpenCode permissions still apply.",
             metadata: { reason: "custom-agent-permission", agent: customProfile.name, tool: event.tool },
