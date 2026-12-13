@@ -112,6 +112,18 @@ export function resolveCustomAgentPermission(
 }
 
 
+/** Return true only when an enabled profile explicitly denies this tool/resource.
+ * Allow and ask are preferences; neither is an authorization grant. */
+export function shouldDenyCustomAgentTool(
+  profileValue: unknown,
+  tool: string,
+  resource = "*",
+): boolean {
+  const profile = validateCustomAgentProfile(profileValue);
+  if (profile.disabled) return false;
+  return resolveCustomAgentPermission(profile, tool, resource) === "deny";
+}
+
 export interface CustomAgentRuntimeModel {
   providerID: string;
   id: string;
