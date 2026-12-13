@@ -805,3 +805,20 @@ export function assessMediaPresetQuality(
     requireSubtitles: preset.includeCaptions,
   });
 }
+
+
+export type MediaPresetQualityResult = {
+  report: MediaQualityReport;
+  assessment: MediaQualityAssessment;
+};
+
+/** Parses raw FFprobe JSON and assesses it against one delivery preset in a single step. */
+export function parseAndAssessMediaPresetQuality(
+  ffprobeOutput: string,
+  preset: MediaPresetQualityProfile,
+  expectedDurationSeconds = preset.durationSeconds,
+): MediaPresetQualityResult {
+  const report = parseMediaQualityReport(ffprobeOutput);
+  const assessment = assessMediaPresetQuality(report, preset, expectedDurationSeconds);
+  return { report, assessment };
+}
