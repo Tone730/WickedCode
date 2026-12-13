@@ -27,6 +27,7 @@ function normalize(value: unknown): SavedKlipyMedia[] {
     };
     const previewUrl = safeUrl(item.previewUrl);
     const mediaUrl = safeUrl(item.mediaUrl);
+    if ((item.previewUrl !== undefined && !previewUrl) || (item.mediaUrl !== undefined && !mediaUrl)) return [];
     seen.add(item.id);
     return [{ id: item.id, title: item.title, kind: item.kind as SavedKlipyMedia["kind"], savedAt: item.savedAt,
       ...(typeof item.slug === "string" ? { slug: item.slug.slice(0, 300) } : {}),
