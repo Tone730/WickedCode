@@ -9,15 +9,17 @@ describe("transcript filler-word cut suggestions", () => {
       { text: "there", startSeconds: 1.7, endSeconds: 2.1 },
       { text: "uh", startSeconds: 2.25, endSeconds: 2.5 },
     ], { paddingSeconds: 0.05, mergeGapSeconds: 0.2 });
-    expect(plan.cuts).toEqual([{
-      words: ["um,", "uh"], startSeconds: 0.95, endSeconds: 2.55, durationSeconds: 1.6,
-    }]);
+    expect(plan.cuts).toEqual([
+      { words: ["um,"], startSeconds: 0.95, endSeconds: 1.35, durationSeconds: 0.4 },
+      { words: ["uh"], startSeconds: 2.2, endSeconds: 2.55, durationSeconds: 0.35 },
+    ]);
     expect(plan.keepSegments).toEqual([
       { startSeconds: 0, endSeconds: 0.95, durationSeconds: 0.95 },
+      { startSeconds: 1.35, endSeconds: 2.2, durationSeconds: 0.85 },
       { startSeconds: 2.55, endSeconds: 8, durationSeconds: 5.45 },
     ]);
-    expect(plan.removedSeconds).toBe(1.6);
-    expect(plan.keptSeconds).toBe(6.4);
+    expect(plan.removedSeconds).toBe(0.75);
+    expect(plan.keptSeconds).toBe(7.25);
   });
 
   test("supports a caller-defined vocabulary and empty transcripts", () => {
