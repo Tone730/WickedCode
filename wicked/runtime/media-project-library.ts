@@ -188,7 +188,7 @@ function validateTemplate(value: unknown): SavedMediaTimelineTemplate {
     if (typeof track.id !== "string" || !ID_PATTERN.test(track.id) || ids.has(track.id)) throw new Error("Template track IDs must be unique and valid.");
     if (track.kind !== "video" && track.kind !== "audio" && track.kind !== "caption") throw new Error("Template track kind is invalid.");
     ids.add(track.id);
-    return { id: track.id, kind: track.kind };
+    return { id: track.id, kind: track.kind as "video" | "audio" | "caption" };
   });
   return { id: item.id, name: item.name.trim(), createdAt: item.createdAt as number, updatedAt: item.updatedAt as number, durationSeconds: item.durationSeconds, tracks };
 }
