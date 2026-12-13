@@ -341,6 +341,7 @@ export function ModelHubPage(props: {
   const [fillerCsv, setFillerCsv] = createSignal("");
   const [fillerJsonExport, setFillerJsonExport] = createSignal("");
   const [fillerPlainTextTimestamps, setFillerPlainTextTimestamps] = createSignal(false);
+  const [fillerPlainTextSpeakers, setFillerPlainTextSpeakers] = createSignal(false);
   const [fillerCutPlan, setFillerCutPlan] = createSignal<FillerCutPlan>();
   const [fillerCutError, setFillerCutError] = createSignal("");
   const [fillerCutPadding, setFillerCutPadding] = createSignal("0.04");
@@ -719,7 +720,7 @@ export function ModelHubPage(props: {
       const source = fillerTranscriptJson();
       if (!source.trim() || source.length > 5_000_000) throw new Error("Paste word-level transcript JSON (maximum 5 MB).");
       const words = parseTranscriptSource(source);
-      setFillerPlainText(formatTranscriptAsPlainText(words, { includeTimestamps: fillerPlainTextTimestamps() }));
+      setFillerPlainText(formatTranscriptAsPlainText(words, { includeTimestamps: fillerPlainTextTimestamps(), includeSpeakerLabels: fillerPlainTextSpeakers() }));
       setFillerCaptionError("");
       setMediaTimelineMessage("Generated plain-text transcript from " + words.length + " timestamped words.");
     } catch (cause) {
@@ -2626,6 +2627,7 @@ export function ModelHubPage(props: {
             </div>
             <div class="wicked-media-options">
               <label class="wicked-media-checkbox"><input type="checkbox" checked={fillerPlainTextTimestamps()} onChange={(event) => setFillerPlainTextTimestamps(event.currentTarget.checked)} /> Include timestamps in plain-text transcript</label>
+              <label class="wicked-media-checkbox"><input type="checkbox" checked={fillerPlainTextSpeakers()} onChange={(event) => setFillerPlainTextSpeakers(event.currentTarget.checked)} /> Include speaker labels in plain-text transcript</label>
               <button type="button" onClick={generatePlainTextTranscript} disabled={!fillerTranscriptJson().trim()}>Generate plain-text transcript</button>
               <button type="button" onClick={downloadPlainTextTranscript} disabled={!fillerPlainText()}>Download .txt</button>
             </div>
