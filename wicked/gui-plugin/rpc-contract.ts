@@ -660,9 +660,9 @@ export const AgentRouterRpc = {
       output: { type: "object", additionalProperties: true, required: ["profile", "scanners"] },
     },
     importBinaryScannerJson: {
-      input: { type: "object", additionalProperties: false, properties: { scanner: { type: "string", enum: ["yara-x", "capa"] }, source: { type: "string", minLength: 2, maxLength: 2000000 } }, required: ["scanner", "source"] },
+      input: { type: "object", additionalProperties: false, properties: { scanner: { type: "string", enum: ["yara-x", "capa", "detect-it-easy", "binwalk"] }, source: { type: "string", minLength: 2, maxLength: 2000000 } }, required: ["scanner", "source"] },
       output: { type: "object", additionalProperties: false, properties: {
-        scanner: { type: "string", enum: ["yara-x", "capa"] },
+        scanner: { type: "string", enum: ["yara-x", "capa", "detect-it-easy", "binwalk"] },
         findings: { type: "array", items: { type: "object" } },
         warnings: { type: "array", items: { type: "string" } },
       }, required: ["scanner", "findings", "warnings"] },
