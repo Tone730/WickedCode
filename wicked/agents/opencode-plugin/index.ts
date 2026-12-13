@@ -1142,7 +1142,6 @@ export default definePlugin({
               language: input.language,
               computeType: input.computeType,
               device: input.device,
-              platform: process.platform === "win32" ? "win32" : "posix",
             });
             const request: CommandRequest = {
               executable: command.executable,
