@@ -259,7 +259,7 @@ export function ModelHubPage(props: {
   const [binaryScanProfile, setBinaryScanProfile] = createSignal<Awaited<ReturnType<ReturnType<typeof getRouter>["resolveBinaryScanProfile"]>> | undefined>();
 
   const [binaryAuditReport, setBinaryAuditReport] = createSignal("");
-  const [binaryAuditCases, setBinaryAuditCases] = createSignal<{ id: string; name: string; updatedAt: number; plan: { fileName: string; format?: string; architecture?: string; target?: "application" | "firmware" | "library" | "unknown"; entryPoint?: string; imports?: string[] }; findings: { id: string; title: string; severity: "info" | "low" | "moderate" | "high" | "critical"; confidence: "low" | "medium" | "high"; status: "needs-review" | "confirmed" | "false-positive"; address?: string; description: string; evidence: string[]; impact?: string; recommendation?: string }[]; notes: string[] }[]>([]);
+  const [binaryAuditCases, setBinaryAuditCases] = createSignal<{ id: string; name: string; updatedAt: number; plan: { fileName: string; format?: string; architecture?: string; target?: "application" | "firmware" | "library" | "unknown"; entryPoint?: string; imports?: string[] }; findings: { id: string; title: string; severity: "info" | "low" | "moderate" | "high" | "critical"; confidence: "low" | "medium" | "high"; status: "needs-review" | "confirmed" | "false-positive"; address?: string; description: string; evidence: string[]; impact?: string; recommendation?: string }[]; notes: string[]; report?: string }[]>([]);
   const [binaryAuditCaseName, setBinaryAuditCaseName] = createSignal("");
   const [binaryAuditCaseId, setBinaryAuditCaseId] = createSignal("");
   const [binaryAuditCaseNotes, setBinaryAuditCaseNotes] = createSignal("");
