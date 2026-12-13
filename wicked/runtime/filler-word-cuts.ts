@@ -340,16 +340,6 @@ function formatVttTime(seconds: number): string {
 
 /** Converts word-level timestamps to SubRip (.srt) captions. */
 export function formatTranscriptAsSrt(words: readonly TranscriptWord[], options: TranscriptCaptionOptions = {}): string {
-  const speakerColorByLabel = new Map<string, string>();
-  const labelCounts = new Map<string, number>();
-  for (const [speakerId, color] of Object.entries(options.speakerColors ?? {})) {
-    if (!/^#[0-9a-fA-F]{6}$/.test(color)) throw new Error("Speaker colors must use six-digit hexadecimal colors.");
-    const label = (options.speakerDisplayNames?.[speakerId] ?? speakerId)
-      .replace(/[\r\n\0]/g, " ").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-    labelCounts.set(label, (labelCounts.get(label) ?? 0) + 1);
-    speakerColorByLabel.set(label, color);
-  }
-  for (const [label, count] of labelCounts) if (count > 1) speakerColorByLabel.delete(label);
   const vtt = formatTranscriptAsWebVtt(words, options);
   const separator = vtt.indexOf("\n\n");
   const body = separator >= 0 ? vtt.slice(separator + 2) : vtt;
@@ -394,6 +384,16 @@ export function formatTranscriptAsAss(
   if (!Number.isFinite(outline) || outline < 0 || outline > 8) throw new Error("ASS outline must be between 0 and 8.");
   if (!Number.isFinite(shadow) || shadow < 0 || shadow > 5) throw new Error("ASS shadow must be between 0 and 5.");
   if (!Number.isInteger(marginVertical) || marginVertical < 0 || marginVertical > 500) throw new Error("ASS vertical margin must be an integer between 0 and 500.");
+  const speakerColorByLabel = new Map<string, string>();
+  const labelCounts = new Map<string, number>();
+  for (const [speakerId, color] of Object.entries(options.speakerColors ?? {})) {
+    if (!/^#[0-9a-fA-F]{6}$/.test(color)) throw new Error("Speaker colors must use six-digit hexadecimal colors.");
+    const label = (options.speakerDisplayNames?.[speakerId] ?? speakerId)
+      .replace(/[\r\n\0]/g, " ").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    labelCounts.set(label, (labelCounts.get(label) ?? 0) + 1);
+    speakerColorByLabel.set(label, color);
+  }
+  for (const [label, count] of labelCounts) if (count > 1) speakerColorByLabel.delete(label);
   const vtt = formatTranscriptAsWebVtt(words, options);
   const separator = vtt.indexOf("\n\n");
   const body = separator >= 0 ? vtt.slice(separator + 2).trim() : "";
