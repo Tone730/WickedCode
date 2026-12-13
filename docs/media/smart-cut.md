@@ -61,3 +61,8 @@ After analyzing a transcript, Media Studio also provides case-insensitive word s
 
 Media Studio can turn the same word-level Whisper/faster-whisper JSON into a WebVTT (`.vtt`) caption file. It groups words into readable cues (eight words or five seconds by default), orders cues by timestamp, escapes cue markup, and offers an in-panel preview before downloading. This creates a sidecar caption file; it does not mux captions into the source video or alter the timeline automatically.
 Media Studio also exports SubRip (`.srt`) using numbered cues and comma-separated millisecond timestamps, alongside WebVTT. Both are sidecar files with in-panel previews; neither modifies or muxes the source media.
+
+
+## Styled ASS subtitle export
+
+Media Studio can also export Advanced SubStation Alpha (`.ass`) subtitles from the same word-level transcript input. The generated script includes a readable default Arial style, white text, dark outline/shadow, and bottom-center alignment. ASS text is escaped to prevent transcript content from becoming override tags. The export is a local subtitle file; it does not burn subtitles into the source video.
