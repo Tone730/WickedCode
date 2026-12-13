@@ -1849,7 +1849,7 @@ export function ModelHubPage(props: {
       setBinaryAuditEntryPoint(item.plan.entryPoint ?? "");
       setBinaryAuditImports((item.plan.imports ?? []).join(", "));
       setBinaryAuditFindingsJson(JSON.stringify(item.findings, null, 2));
-      setBinaryAuditCaseNotes(item.notes.join("\\n"));
+      setBinaryAuditCaseNotes(item.notes.join("\n"));
       setBinaryAuditReport(item.report ?? "");
       const plan = await getRouter().createBinaryAuditPlan({
         fileName: item.plan.fileName,
