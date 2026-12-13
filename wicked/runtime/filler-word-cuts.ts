@@ -286,7 +286,9 @@ export function formatTranscriptAsPlainText(words: readonly TranscriptWord[], op
       word.startSeconds < 0 || word.endSeconds <= word.startSeconds) {
       throw new Error("Transcript words must have non-empty text and positive timestamps.");
     }
-    return { ...word, text: word.text.replace(/[\r\n\t]+/g, " ").trim() };
+    const text = word.text.replace(/[\r\n\t]+/g, " ").trim();
+    // Prevent spreadsheet applications from evaluating transcript text as a formula.
+    return { ...word, text: /^[=+@-]/.test(text) ? "'" + text : text };
   }).sort((a, b) => a.startSeconds - b.startSeconds);
   if (!options.includeTimestamps) return ordered.map((word) => word.text).join(" ").trim() + (ordered.length ? "\n" : "");
   return ordered.map((word) => "[" + formatVttTime(word.startSeconds) + "] " + word.text).join("\n") + (ordered.length ? "\n" : "");
