@@ -42,6 +42,7 @@ import { createCustomAgentRegistry } from "../../runtime/custom-agent-registry";
 import { resolveCustomAgentModel } from "../../runtime/custom-agent";
 import { inspectComfyUiWorkflow, parseComfyUiWorkflow } from "../../runtime/comfyui-workflow";
 import { createBinaryAuditPlan, createBinaryAuditReport } from "../../runtime/binary-audit";
+import { createIdaMcpEndpoint } from "../../runtime/ida-mcp-config";
 import { createMediaTimelineProjectLibrary, createMediaTimelineRecoveryStore, createMediaTimelineRevisionHistory, createMediaTimelineTemplateLibrary, exportMediaTimelineTemplate, importMediaTimelineTemplate } from "../../runtime/media-project-library";
 
 
@@ -216,8 +217,7 @@ export default definePlugin({
     };
     let idaMcpRegistration: { dispose(): Promise<void> } | undefined;
     const configureIdaMcp = async (enabled: boolean, port: number, endpointPath: "/mcp" | "/sse" = "/mcp") => {
-      if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error("IDA MCP port must be an integer between 1024 and 65535.");
-      if (endpointPath !== "/mcp" && endpointPath !== "/sse") throw new Error("IDA MCP endpoint path must be /mcp or /sse.");
+      const endpointUrl = createIdaMcpEndpoint(port, endpointPath);
       await idaMcpRegistration?.dispose();
       idaMcpRegistration = undefined;
       await ctx.storage.set(IDA_MCP_STORAGE_KEY, { enabled: false, port, endpointPath });
@@ -226,7 +226,7 @@ export default definePlugin({
           idaMcpRegistration = await ctx.mcp.transform((editor) => {
             editor.set("Wicked_IDA_Pro", {
               type: "remote",
-              url: "http://127.0.0.1:" + port + endpointPath,
+              url: endpointUrl,
               oauth: false,
               timeout: { startup: 15_000, execution: 120_000 },
             });
