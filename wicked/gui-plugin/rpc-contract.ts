@@ -438,6 +438,13 @@ export const AgentRouterRpc = {
       }, required: ["name", "durationSeconds", "tracks"] },
       output: { type: "object", additionalProperties: false, properties: { saved: { type: "boolean" }, template: { type: "object", additionalProperties: true } }, required: ["saved", "template"] },
     },
+    duplicateMediaTimelineTemplate: {
+      input: { type: "object", additionalProperties: false, properties: {
+        id: { type: "string", minLength: 1, maxLength: 64 },
+        name: { type: "string", minLength: 1, maxLength: 80 },
+      }, required: ["id"] },
+      output: { type: "object", additionalProperties: false, properties: { duplicated: { type: "boolean" }, template: { type: "object", additionalProperties: true } }, required: ["duplicated", "template"] },
+    },
     removeMediaTimelineTemplate: {
       input: { type: "object", additionalProperties: false, properties: { id: { type: "string", minLength: 1, maxLength: 64 } }, required: ["id"] },
       output: { type: "object", additionalProperties: false, properties: { removed: { type: "boolean" } }, required: ["removed"] },
