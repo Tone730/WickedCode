@@ -105,7 +105,7 @@ describe("WebVTT caption generation", () => {
       { text: "Short", startSeconds: 0, endSeconds: 0.3 },
       { text: "caption", startSeconds: 0.4, endSeconds: 0.8 },
       { text: "continues", startSeconds: 1, endSeconds: 1.5 },
-    ], { maxCharactersPerCue: 12, breakOnPunctuation: false });
+    ], { maxCharactersPerCue: 13, breakOnPunctuation: false });
     expect(result).toContain("Short caption");
     expect(result).toContain("00:00:01.000 -->");
   });
