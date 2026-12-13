@@ -30,3 +30,8 @@ The runtime exposes `createSilenceDetectionArgs(inputPath, options)` to build a 
 ## Transcript-based filler-word suggestions
 
 The runtime also exposes `createFillerWordCutPlan(durationSeconds, words, options)` for word-level speech-to-text output. It recognizes a conservative default vocabulary (`um`, `uh`, `erm`, `er`, `ah`), supports a caller-supplied vocabulary, adds small configurable handles, merges nearby detections, and returns both cut suggestions and complementary keep-ranges with duration totals. It validates every timestamp and caps transcript entries. The helper does not perform speech recognition, modify media, or apply edits; connect it to a local or remote ASR provider that returns word-level timestamps, then review the suggestions before creating timeline edits. Common words such as “like” are intentionally excluded by default to avoid deleting legitimate speech.
+
+
+## Media Studio transcript workflow
+
+Media Studio's transcript Smart Cut panel accepts a JSON array of word-level ASR timestamps with `text`, `startSeconds`, and `endSeconds` fields. Analyze the transcript to review each proposed filler-word cut and the total removed/kept duration, then add a separate montage track referencing the existing source. The panel does not perform ASR; obtain word timestamps from a configured speech-recognition tool first. Existing tracks and source media are preserved.
