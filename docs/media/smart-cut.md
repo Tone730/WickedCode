@@ -25,3 +25,8 @@ The Media Studio panel also exposes the silence-gap merge threshold (default 0.0
 ## Local FFmpeg detector command
 
 The runtime exposes `createSilenceDetectionArgs(inputPath, options)` to build a shell-free FFmpeg argument vector for silence scanning. Defaults are -35 dB and 0.35 seconds. The helper validates the path and thresholds but does not spawn a process itself. The `wicked_smart_cut_detect` agent tool optionally obtains duration with the existing FFprobe metadata plan/parser, then executes this argument vector through the existing approved Operator route, collects the FFmpeg output, and returns silence intervals and keep-segments. Other integrations should pass the array directly to a process API with shell execution disabled. Never concatenate untrusted paths into shell commands.
+
+
+## Transcript-based filler-word suggestions
+
+The runtime also exposes `createFillerWordCutPlan(durationSeconds, words, options)` for word-level speech-to-text output. It recognizes a conservative default vocabulary (`um`, `uh`, `erm`, `er`, `ah`), supports a caller-supplied vocabulary, adds small configurable handles, merges nearby detections, and returns both cut suggestions and complementary keep-ranges with duration totals. It validates every timestamp and caps transcript entries. The helper does not perform speech recognition, modify media, or apply edits; connect it to a local or remote ASR provider that returns word-level timestamps, then review the suggestions before creating timeline edits. Common words such as “like” are intentionally excluded by default to avoid deleting legitimate speech.
