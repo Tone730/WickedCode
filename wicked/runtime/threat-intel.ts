@@ -115,7 +115,7 @@ export async function lookupNvdCve(cveId: string, options: { fetcher?: typeof fe
   }
   const normalized = cveId.trim().toUpperCase();
   const url = new URL("https://services.nvd.nist.gov/rest/json/cves/2.0");
-  url.searchParams.set("cveId", normalized);
+  url.searchParams.set("cveIds", normalized);
   const response = await (options.fetcher ?? fetch)(url, {
     method: "GET",
     headers: { accept: "application/json" },
