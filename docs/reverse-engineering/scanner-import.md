@@ -45,3 +45,10 @@ These are planning profiles, not command execution. A future host adapter must r
 ## Model Hub scanner manager
 
 Open Model Hub > Binary analysis integrations > Local scanner manager. **Check local scanner tools** checks PATH for `yr`, `capa`, `diec`, and `binwalk`; it does not launch them. A PATH miss is not proof of absence, and a PATH hit does not validate the installed version. Select and load one of the three profiles to see its scanner set and target focus. Loading a profile only updates the audit plan target; it does not run commands or open files.
+
+
+## Additional scanner formats
+
+The importer accepts Detect It Easy JSON (`diec -j`) and standard Binwalk text-table output in addition to YARA-X and capa JSON. Detect It Easy file-type and signature records are converted into low-confidence review leads. Binwalk decimal/hex offsets and wrapped signature descriptions are preserved as evidence. Both paths cap imports at 100 findings and never mark a match as confirmed.
+
+Examples and output conventions are based on the documented Detect It Easy `-j` option and Binwalk's DECIMAL / HEXADECIMAL / DESCRIPTION output table. See the [Detect It Easy CLI reference](https://www.kali.org/tools/detect-it-easy/) and [Binwalk usage examples](https://github.com/uNburNed/binwalk).
