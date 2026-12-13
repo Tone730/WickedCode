@@ -651,6 +651,14 @@ export const AgentRouterRpc = {
       }, required: ["plan", "findings"] },
       output: { type: "string" },
     },
+    importBinaryScannerJson: {
+      input: { type: "object", additionalProperties: false, properties: { scanner: { type: "string", enum: ["yara-x", "capa"] }, source: { type: "string", minLength: 2, maxLength: 2000000 } }, required: ["scanner", "source"] },
+      output: { type: "object", additionalProperties: false, properties: {
+        scanner: { type: "string", enum: ["yara-x", "capa"] },
+        findings: { type: "array", items: { type: "object" } },
+        warnings: { type: "array", items: { type: "string" } },
+      }, required: ["scanner", "findings", "warnings"] },
+    },
     createBinaryAuditPlan: {
       input: { type: "object", additionalProperties: false, properties: {
         fileName: { type: "string", minLength: 1, maxLength: 260 }, format: { type: "string", maxLength: 80 }, architecture: { type: "string", maxLength: 80 },
