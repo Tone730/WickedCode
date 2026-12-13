@@ -8,6 +8,7 @@ import { AgentRouterRpc } from "./rpc-contract";
 import { createMediaProjectPlan, createMediaTimeline, moveMediaTimelineTrack, setMediaTimelineClipAutomation, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, rippleDeleteMediaTimelineClip, slipMediaTimelineClip, snapMediaTimelineClipStart, moveMediaTimelineSelection, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, exportMediaTimelineProject, importMediaTimelineProject, type MediaTimelineTrack, type MediaTrackKind } from "../runtime/media-project";
 import { createAudioWaveformPlan } from "../runtime/media-pipeline";
 import { parseSilenceDetectionLog, createSmartCutSegments } from "../runtime/smart-cut";
+import { createFillerWordCutPlan, type TranscriptWord, type FillerCutPlan } from "../runtime/filler-word-cuts";
 import { OperatorIpc } from "./operator-ipc";
 import { listComfyUiWorkflowEditableInputs, listComfyUiWorkflowModelInputs, updateComfyUiWorkflowInput, updateComfyUiWorkflowModelInput } from "../runtime/comfyui-workflow";
 import { exportComfyUiWorkflowBundle, importComfyUiWorkflowBundle, mergeComfyUiWorkflowPresets } from "../runtime/comfyui-workflow-library";
@@ -320,6 +321,11 @@ export function ModelHubPage(props: {
   const [smartCutMinimumGap, setSmartCutMinimumGap] = createSignal("0.08");
   const [smartCutSegments, setSmartCutSegments] = createSignal<Array<{ startSeconds: number; endSeconds: number; durationSeconds: number }>>([]);
   const [smartCutError, setSmartCutError] = createSignal("");
+  const [fillerTranscriptJson, setFillerTranscriptJson] = createSignal("");
+  const [fillerCutPlan, setFillerCutPlan] = createSignal<FillerCutPlan>();
+  const [fillerCutError, setFillerCutError] = createSignal("");
+  const [fillerCutPadding, setFillerCutPadding] = createSignal("0.04");
+  const [fillerCutMergeGap, setFillerCutMergeGap] = createSignal("0.18");
   const [mediaTracks, setMediaTracks] = createSignal<MediaTimelineTrack[]>([
     { id: "video-1", kind: "video", clips: [] },
     { id: "audio-1", kind: "audio", clips: [] },
@@ -653,6 +659,44 @@ export function ModelHubPage(props: {
       setSmartCutError(cause instanceof Error ? cause.message : "Could not analyze silence log.");
     }
   };
+  const analyzeFillerWordCuts = () => {
+    try {
+      const source = fillerTranscriptJson();
+      if (!source.trim() || source.length > 5_000_000) throw new Error("Paste word-level transcript JSON (maximum 5 MB).");
+      const parsed: unknown = JSON.parse(source);
+      if (!Array.isArray(parsed)) throw new Error("Transcript JSON must be an array of word objects.");
+      const words = parsed as TranscriptWord[];
+      const plan = createFillerWordCutPlan(Number(mediaDuration()), words, {
+        paddingSeconds: Number(fillerCutPadding()),
+        mergeGapSeconds: Number(fillerCutMergeGap()),
+      });
+      setFillerCutPlan(plan);
+      setFillerCutError("");
+      setMediaTimelineMessage("Found " + plan.cuts.length + " filler-word cut suggestions. Review each range before adding the montage track.");
+    } catch (cause) {
+      setFillerCutPlan(undefined);
+      setFillerCutError(cause instanceof Error ? cause.message : "Could not analyze transcript timestamps.");
+    }
+  };
+  const applyFillerWordCuts = () => {
+    const plan = fillerCutPlan();
+    const source = mediaSource().trim();
+    if (!plan || !source || !plan.keepSegments.length) return;
+    const stamp = Date.now();
+    const clips = plan.keepSegments.map((segment, index) => ({
+      id: "filler-cut-" + stamp + "-" + index,
+      source,
+      startSeconds: Number(plan.keepSegments.slice(0, index).reduce((sum, item) => sum + item.durationSeconds, 0).toFixed(6)),
+      sourceOffsetSeconds: segment.startSeconds,
+      durationSeconds: segment.durationSeconds,
+    }));
+    setMediaTracks([...mediaTracks(), { id: "filler-cut-track-" + stamp, kind: "video" as const, clips }]);
+    setMediaDuration(String(Math.max(Number(mediaDuration()), Number(clips.reduce((sum, clip) => sum + clip.durationSeconds, 0).toFixed(3)))));
+    setMediaPlayhead(0);
+    setMediaSelectedClipIds([]);
+    setMediaTimelineMessage("Added a separate transcript-based montage track. Existing tracks and source media remain unchanged.");
+  };
+
   const applySmartCutSegments = () => {
     const source = mediaSource().trim();
     if (!source || !smartCutSegments().length) return;
@@ -2352,6 +2396,26 @@ export function ModelHubPage(props: {
             <Show when={smartCutSegments().length > 0}>
               <p>{smartCutSegments().length} suggested segments · {smartCutSegments().reduce((sum, item) => sum + item.durationSeconds, 0).toFixed(2)}s total kept.</p>
               <ol><For each={smartCutSegments()}>{(segment) => <li>{segment.startSeconds.toFixed(2)}s–{segment.endSeconds.toFixed(2)}s · {segment.durationSeconds.toFixed(2)}s</li>}</For></ol>
+            </Show>
+          </details>
+          <details class="wicked-media-preview-panel">
+            <summary><strong>Smart Cut · transcript filler-word suggestions</strong><span>Word-timestamp workflow</span></summary>
+            <p>Paste a JSON array of word-level ASR results. Each item needs <code>text</code>, <code>startSeconds</code>, and <code>endSeconds</code>. This does not run speech recognition; it only analyzes supplied timestamps.</p>
+            <label>Word-level transcript JSON<textarea rows={7} value={fillerTranscriptJson()} onInput={(event) => setFillerTranscriptJson(event.currentTarget.value)} placeholder={'[{"text":"Hello","startSeconds":0.2,"endSeconds":0.6},{"text":"um","startSeconds":1,"endSeconds":1.3}]'} /></label>
+            <div class="wicked-media-form-grid">
+              <label>Cut padding (s)<input type="number" min="0" max="2" step="0.01" value={fillerCutPadding()} onInput={(event) => setFillerCutPadding(event.currentTarget.value)} /></label>
+              <label>Merge nearby fillers (s)<input type="number" min="0" max="5" step="0.01" value={fillerCutMergeGap()} onInput={(event) => setFillerCutMergeGap(event.currentTarget.value)} /></label>
+            </div>
+            <div class="wicked-media-options">
+              <button type="button" onClick={analyzeFillerWordCuts} disabled={!fillerTranscriptJson().trim()}>Analyze transcript</button>
+              <button type="button" onClick={applyFillerWordCuts} disabled={!fillerCutPlan()?.keepSegments.length || !mediaSource().trim()}>Add montage track</button>
+            </div>
+            <Show when={fillerCutError()}><p role="alert">{fillerCutError()}</p></Show>
+            <Show when={fillerCutPlan()}>
+              {(plan) => <>
+                <p>{plan().cuts.length} suggested cuts · {plan().removedSeconds.toFixed(2)}s removed · {plan().keptSeconds.toFixed(2)}s kept.</p>
+                <ol><For each={plan().cuts}>{(cut) => <li>{cut.startSeconds.toFixed(2)}s–{cut.endSeconds.toFixed(2)}s · {cut.words.join(", ")}</li>}</For></ol>
+              </>}
             </Show>
           </details>
           <div class="wicked-media-studio-intro">
