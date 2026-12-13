@@ -43,6 +43,7 @@ import { resolveCustomAgentModel } from "../../runtime/custom-agent";
 import { inspectComfyUiWorkflow, parseComfyUiWorkflow } from "../../runtime/comfyui-workflow";
 import { createBinaryAuditPlan, createBinaryAuditReport } from "../../runtime/binary-audit";
 import { importBinaryScannerJson } from "../../runtime/binary-scanner-import";
+import { boundBinaryScannerOutput, createBinaryScannerCommand } from "../../runtime/binary-scanner-runner";
 import { detectBinaryScannerExecutables, resolveBinaryScanProfile, type BinaryScanProfileId } from "../../runtime/binary-scanner-config";
 import { createLoopbackMcpEndpoint } from "../../runtime/ida-mcp-config";
 import { lookupNvdCve, lookupThreatIntel } from "../../runtime/threat-intel";
@@ -1191,6 +1192,76 @@ export default definePlugin({
           } catch (error) {
             const message = error instanceof Error ? error.message : "Local transcription failed.";
             return { content: "Local Faster-Whisper transcription failed: " + message };
+          }
+        },
+      });
+      editor.add({
+        name: "wicked_binary_scan",
+        description: "Run one installed local static-analysis scanner against a file inside the current workspace. YARA-X requires an explicit workspace rules file. Uses Wicked Operator policy and native command approval; commands are invoked without shell interpolation, no extraction or remediation is performed, and output is capped.",
+        input: Schema.Struct({
+          scanner: Schema.Literals(["yara-x", "capa", "detect-it-easy", "binwalk"]),
+          inputPath: Schema.String,
+          rulesPath: Schema.optional(Schema.String),
+        }),
+        execute: async (input, call) => {
+          try {
+            const root = await realpath(ctx.location.directory);
+            const resolveWorkspaceFile = async (value: string, label: string) => {
+              if (!value.trim() || isAbsolute(value)) throw new Error(label + " must be a relative path inside the workspace.");
+              const resolved = await realpath(resolve(root, value));
+              const rel = relative(root, resolved);
+              if (!rel || rel === "." || rel.startsWith("..") || isAbsolute(rel)) {
+                throw new Error(label + " must resolve to a file inside the current workspace.");
+              }
+              return resolved;
+            };
+            const targetPath = await resolveWorkspaceFile(input.inputPath, "Input file");
+            const rulesPath = input.rulesPath ? await resolveWorkspaceFile(input.rulesPath, "YARA-X rules file") : undefined;
+            const command = createBinaryScannerCommand(input.scanner, targetPath, { rulesPath });
+            const request: CommandRequest = {
+              executable: command.executable,
+              args: command.args,
+              cwd: root,
+              workspaceRoot: root,
+              workspaceScope: "workspace",
+              purpose: command.purpose,
+              policyMode: (await ctx.storage.get(OPERATOR_POLICY_MODE_KEY)) === "flexible" ? "flexible" : "guarded",
+              autonomy: "paranoid",
+            };
+            const decision = evaluateCommand(request);
+            if (!decision.allowed || decision.approval === "blocked") {
+              throw new Error("Wicked Operator blocked " + command.executable + ": " + decision.reason);
+            }
+            const quote = (value: string) => process.platform === "win32"
+              ? "'" + value.replace(/'/g, "''") + "'"
+              : "'" + value.replace(/'/g, "'\\''") + "'";
+            const invocation = [command.executable, ...command.args].map(quote).join(" ");
+            const shellCommand = process.platform === "win32"
+              ? "Set-Location -LiteralPath " + quote(root) + "; & " + invocation
+              : "cd -- " + quote(root) + " && " + invocation;
+            const result = await Effect.runPromise(call.tool.call("bash", { command: shellCommand }), { signal: call.signal });
+            const rawOutput = typeof result.content === "string"
+              ? result.content
+              : Array.isArray(result.content)
+                ? result.content.map((item: { type?: string; text?: string }) => item.type === "text" ? item.text ?? "" : "[non-text scanner output omitted]").join("\n")
+                : "";
+            const bounded = boundBinaryScannerOutput(rawOutput);
+            return {
+              content: JSON.stringify({
+                status: "complete",
+                scanner: input.scanner,
+                target: relative(root, targetPath),
+                outputFormat: command.outputFormat,
+                output: bounded.output,
+                truncated: bounded.truncated,
+                analystReviewRequired: true,
+                note: "Static scanner output is untrusted evidence, not a verdict. Review findings and confirm scanner/rule versions before making decisions. No files were extracted or modified by Wicked Code.",
+              }, null, 2),
+              ...(result.metadata ? { metadata: result.metadata } : {}),
+            };
+          } catch (error) {
+            const message = error instanceof Error ? error.message : "Binary scan failed.";
+            return { content: "Local binary scan failed: " + message };
           }
         },
       });
