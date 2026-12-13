@@ -641,6 +641,14 @@ export const AgentRouterRpc = {
       input: ElevenLabsMcpToggle,
       output: ElevenLabsMcpResult,
     },
+    createBinaryAuditPlan: {
+      input: { type: "object", additionalProperties: false, properties: {
+        fileName: { type: "string", minLength: 1, maxLength: 260 }, format: { type: "string", maxLength: 80 }, architecture: { type: "string", maxLength: 80 },
+        target: { type: "string", enum: ["application", "firmware", "library", "unknown"] }, entryPoint: { type: "string", maxLength: 80 },
+        imports: { type: "array", maxItems: 200, items: { type: "string", maxLength: 256 } },
+      }, required: ["fileName"] },
+      output: { type: "object", additionalProperties: true, required: ["fileName", "target", "summary", "tasks", "reportSections", "authorizationNote"] },
+    },
     getIdaProMcp: {
       input: { type: "object", additionalProperties: false, properties: {} },
       output: IdaProMcpResult,
