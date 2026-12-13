@@ -413,6 +413,23 @@ export const AgentRouterRpc = {
       }, required: ["name"] },
       output: { type: "object", additionalProperties: false, properties: { removed: { type: "boolean" } }, required: ["removed"] },
     },
+    listMediaTimelineProjects: {
+      input: { type: "object", additionalProperties: false, properties: {} },
+      output: { type: "object", additionalProperties: false, properties: { projects: { type: "array", items: { type: "object", additionalProperties: true } } }, required: ["projects"] },
+    },
+    saveMediaTimelineProject: {
+      input: { type: "object", additionalProperties: false, properties: {
+        id: { type: "string", minLength: 1, maxLength: 64 },
+        name: { type: "string", minLength: 1, maxLength: 80 },
+        durationSeconds: { type: "number", minimum: 1, maximum: 180 },
+        tracks: { type: "array", minItems: 1, maxItems: 16, items: { type: "object", additionalProperties: true } },
+      }, required: ["name", "durationSeconds", "tracks"] },
+      output: { type: "object", additionalProperties: false, properties: { saved: { type: "boolean" }, project: { type: "object", additionalProperties: true } }, required: ["saved", "project"] },
+    },
+    removeMediaTimelineProject: {
+      input: { type: "object", additionalProperties: false, properties: { id: { type: "string", minLength: 1, maxLength: 64 } }, required: ["id"] },
+      output: { type: "object", additionalProperties: false, properties: { removed: { type: "boolean" } }, required: ["removed"] },
+    },
     setCustomAgentDisabled: {
       input: { type: "object", additionalProperties: false, properties: {
         name: { type: "string", minLength: 1, maxLength: 48 }, disabled: { type: "boolean" },
