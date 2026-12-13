@@ -1121,7 +1121,7 @@ export default definePlugin({
       });
       editor.add({
         name: "wicked_smart_cut_transcribe",
-        description: "Transcribe workspace media locally with Faster-Whisper and return word-level timestamps for Smart Cut. Requires Python and the faster-whisper package; the selected model may download on first use. Uses Wicked Operator policy and OpenCode native command approval. Audio is processed locally; nothing is uploaded by this tool.",
+        description: "Transcribe workspace media locally with Faster-Whisper and return word-level timestamps for Smart Cut. Requires uv; uv provisions the Python environment and faster-whisper package, and the selected model may download on first use. Uses Wicked Operator policy and OpenCode native command approval. Audio is processed locally; nothing is uploaded by this tool.",
         input: Schema.Struct({
           inputPath: Schema.String,
           model: Schema.optional(Schema.Literals(["tiny", "base", "small", "medium", "large-v3", "distil-large-v3"])),
