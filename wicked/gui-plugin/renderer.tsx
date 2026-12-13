@@ -712,7 +712,8 @@ export function ModelHubPage(props: {
   const [fillerCaptionMaxCharacters, setFillerCaptionMaxCharacters] = createSignal("42");
   const [fillerCaptionTimeOffset, setFillerCaptionTimeOffset] = createSignal("0");
   const [fillerCaptionBreakPunctuation, setFillerCaptionBreakPunctuation] = createSignal(true);
-  const transcriptCaptionOptions = () => ({ maxWordsPerCue: Number(fillerCaptionMaxWords()), maxCueSeconds: Number(fillerCaptionMaxSeconds()), maxCharactersPerCue: Number(fillerCaptionMaxCharacters()), timeOffsetSeconds: Number(fillerCaptionTimeOffset()), breakOnPunctuation: fillerCaptionBreakPunctuation() });
+  const [fillerCaptionIncludeSpeakers, setFillerCaptionIncludeSpeakers] = createSignal(false);
+  const transcriptCaptionOptions = () => ({ maxWordsPerCue: Number(fillerCaptionMaxWords()), maxCueSeconds: Number(fillerCaptionMaxSeconds()), maxCharactersPerCue: Number(fillerCaptionMaxCharacters()), timeOffsetSeconds: Number(fillerCaptionTimeOffset()), breakOnPunctuation: fillerCaptionBreakPunctuation(), includeSpeakerLabels: fillerCaptionIncludeSpeakers() });
   const generatePlainTextTranscript = () => {
     try {
       const source = fillerTranscriptJson();
@@ -2645,6 +2646,7 @@ export function ModelHubPage(props: {
               <label>Maximum characters per caption<input type="number" min="10" max="120" step="1" value={fillerCaptionMaxCharacters()} onInput={(event) => setFillerCaptionMaxCharacters(event.currentTarget.value)} /></label>
               <label>Caption sync offset (seconds)<input type="number" min="-30" max="30" step="0.1" value={fillerCaptionTimeOffset()} onInput={(event) => setFillerCaptionTimeOffset(event.currentTarget.value)} /></label>
               <label class="wicked-media-checkbox"><input type="checkbox" checked={fillerCaptionBreakPunctuation()} onChange={(event) => setFillerCaptionBreakPunctuation(event.currentTarget.checked)} /> Break cues at sentence punctuation</label>
+              <label class="wicked-media-checkbox"><input type="checkbox" checked={fillerCaptionIncludeSpeakers()} onChange={(event) => setFillerCaptionIncludeSpeakers(event.currentTarget.checked)} /> Include speaker labels in captions</label>
             </div>
             <div class="wicked-media-options">
               <button type="button" onClick={generateTranscriptCaptions} disabled={!fillerTranscriptJson().trim()}>Generate WebVTT captions</button>
