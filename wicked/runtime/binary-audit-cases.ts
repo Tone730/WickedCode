@@ -1,0 +1,110 @@
+import type { BinaryAuditInput, BinaryAuditFinding } from "./binary-audit";
+
+export interface BinaryAuditCase {
+  id: string;
+  name: string;
+  createdAt: number;
+  updatedAt: number;
+  plan: BinaryAuditInput;
+  findings: BinaryAuditFinding[];
+  notes: string[];
+}
+
+export interface BinaryAuditCaseStorage {
+  get(key: string): Promise<unknown>;
+  set(key: string, value: unknown): Promise<void>;
+}
+
+const STORAGE_KEY = "wicked-binary-audit-cases";
+const MAX_CASES = 50;
+const MAX_FINDINGS = 100;
+const MAX_NOTES = 100;
+const MAX_NOTE_LENGTH = 2000;
+const ID_PATTERN = /^[a-zA-Z0-9_-]{1,80}$/;
+
+function validateCase(value: unknown): BinaryAuditCase {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Binary audit case must be an object.");
+  const item = value as Record<string, unknown>;
+  if (typeof item.id !== "string" || !ID_PATTERN.test(item.id)) throw new Error("Binary audit case ID is invalid.");
+  if (typeof item.name !== "string" || !item.name.trim() || item.name.length > 100) throw new Error("Case name must be 1–100 characters.");
+  if (typeof item.createdAt !== "number" || !Number.isFinite(item.createdAt) || item.createdAt < 0 ||
+      typeof item.updatedAt !== "number" || !Number.isFinite(item.updatedAt) || item.updatedAt < item.createdAt) throw new Error("Case timestamps are invalid.");
+  if (!item.plan || typeof item.plan !== "object" || Array.isArray(item.plan)) throw new Error("Case audit plan is invalid.");
+  const plan = item.plan as BinaryAuditInput;
+  if (typeof plan.fileName !== "string" || !plan.fileName.trim() || plan.fileName.length > 260) throw new Error("Case file name is invalid.");
+  if (!Array.isArray(item.findings) || item.findings.length > MAX_FINDINGS) throw new Error("Case findings must contain at most 100 entries.");
+  const findings = item.findings.map((entry, index) => {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new Error("Case finding " + (index + 1) + " is invalid.");
+    const f = entry as Record<string, unknown>;
+    if (typeof f.id !== "string" || !f.id.trim() || f.id.length > 64 ||
+      typeof f.title !== "string" || !f.title.trim() || f.title.length > 180 ||
+      typeof f.description !== "string" || f.description.length > 4000 ||
+      !["info", "low", "moderate", "high", "critical"].includes(String(f.severity)) ||
+      !["low", "medium", "high"].includes(String(f.confidence)) ||
+      !["needs-review", "confirmed", "false-positive"].includes(String(f.status)) ||
+      !Array.isArray(f.evidence) || f.evidence.length < 1 || f.evidence.length > 20 ||
+      f.evidence.some((e) => typeof e !== "string" || e.length > 500)) throw new Error("Case finding " + (index + 1) + " is invalid.");
+    return { ...f } as unknown as BinaryAuditFinding;
+  });
+  if (!Array.isArray(item.notes) || item.notes.length > MAX_NOTES || item.notes.some((note) => typeof note !== "string" || note.length > MAX_NOTE_LENGTH)) throw new Error("Case notes are invalid.");
+  return {
+    id: item.id,
+    name: item.name.trim(),
+    createdAt: item.createdAt,
+    updatedAt: item.updatedAt,
+    plan: { ...plan, imports: Array.isArray(plan.imports) ? plan.imports.slice(0, 200) : undefined },
+    findings,
+    notes: [...item.notes] as string[],
+  };
+}
+
+export function createBinaryAuditCaseLibrary(storage: BinaryAuditCaseStorage) {
+  async function read(): Promise<BinaryAuditCase[]> {
+    const value = await storage.get(STORAGE_KEY);
+    if (!Array.isArray(value)) return [];
+    const cases: BinaryAuditCase[] = [];
+    const seen = new Set<string>();
+    for (const entry of value.slice(0, MAX_CASES)) {
+      try {
+        const auditCase = validateCase(entry);
+        if (seen.has(auditCase.id)) continue;
+        seen.add(auditCase.id);
+        cases.push(auditCase);
+      } catch { /* preserve valid cases when one stored record is damaged */ }
+    }
+    return cases.sort((a, b) => b.updatedAt - a.updatedAt);
+  }
+
+  return {
+    async list(): Promise<BinaryAuditCase[]> {
+      return (await read()).map((item) => ({ ...item, plan: { ...item.plan }, findings: item.findings.map((f) => ({ ...f, evidence: [...f.evidence] })), notes: [...item.notes] }));
+    },
+    async get(id: string): Promise<BinaryAuditCase | undefined> {
+      if (typeof id !== "string" || !ID_PATTERN.test(id)) throw new Error("Binary audit case ID is invalid.");
+      return (await this.list()).find((item) => item.id === id);
+    },
+    async save(input: { id?: string; name: string; plan: BinaryAuditInput; findings?: BinaryAuditFinding[]; notes?: string[]; now?: number }): Promise<BinaryAuditCase> {
+      if (!input || typeof input.name !== "string" || !input.name.trim() || input.name.length > 100) throw new Error("Case name must be 1–100 characters.");
+      const current = await read();
+      const now = input.now ?? Date.now();
+      if (!Number.isFinite(now) || now < 0) throw new Error("Case timestamp is invalid.");
+      const existing = input.id ? current.find((item) => item.id === input.id) : undefined;
+      if (input.id && !existing) throw new Error("Binary audit case was not found.");
+      if (!existing && current.length >= MAX_CASES) throw new Error("Binary audit case library is full.");
+      const id = existing?.id ?? "audit-" + now.toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+      const auditCase = validateCase({
+        id, name: input.name, createdAt: existing?.createdAt ?? now, updatedAt: now,
+        plan: input.plan, findings: input.findings ?? existing?.findings ?? [], notes: input.notes ?? existing?.notes ?? [],
+      });
+      const next = [auditCase, ...current.filter((item) => item.id !== id)].slice(0, MAX_CASES);
+      await storage.set(STORAGE_KEY, next);
+      return auditCase;
+    },
+    async remove(id: string): Promise<BinaryAuditCase[]> {
+      if (typeof id !== "string" || !ID_PATTERN.test(id)) throw new Error("Binary audit case ID is invalid.");
+      const next = (await read()).filter((item) => item.id !== id);
+      await storage.set(STORAGE_KEY, next);
+      return next;
+    },
+  };
+}
