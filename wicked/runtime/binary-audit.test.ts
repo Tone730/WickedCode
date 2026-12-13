@@ -6,6 +6,8 @@ describe("binary audit planning", () => {
     const plan = createBinaryAuditPlan({ fileName: "sample.exe", format: "PE", architecture: "x64", target: "application", imports: ["CreateFileW", "VirtualAlloc"] });
     expect(plan.tasks.map((task) => task.id)).toEqual(["metadata", "imports-strings", "entry-flow", "api-contracts", "risk-review", "validation"]);
     expect(plan.tasks[1].purpose).toContain("CreateFileW");
+    expect(plan.tasks[2].recommendedTools).toContain("callgraph");
+    expect(plan.tasks[4].recommendedTools).toContain("analyze_funcs");
     expect(plan.reportSections).toContain("Findings with addresses and supporting evidence");
   });
   test("tailors focus to firmware and records entry point", () => {
