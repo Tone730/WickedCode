@@ -20,3 +20,8 @@ This is a manual-log workflow: Wicked Code does not yet launch FFmpeg's silence 
 
 
 The Media Studio panel also exposes the silence-gap merge threshold (default 0.08 seconds), allowing near-adjacent detected pauses to be treated as one silence interval.
+
+
+## Local FFmpeg detector command
+
+The runtime exposes `createSilenceDetectionArgs(inputPath, options)` to build a shell-free FFmpeg argument vector for silence scanning. Defaults are -35 dB and 0.35 seconds. The helper validates the path and thresholds but does not spawn a process. Integrations should pass the returned array directly to a process API with shell execution disabled, collect FFmpeg stderr, and feed the log into Smart Cut. Never concatenate the path into a shell command.
