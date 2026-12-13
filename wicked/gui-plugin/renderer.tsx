@@ -93,10 +93,7 @@ export function ModelHubPage(props: {
     setOperatorAutonomy(input: { level: OperatorAutonomyLevel }): Promise<{ saved: boolean; level: OperatorAutonomyLevel }>;
     getAssignments(input: Record<string, never>): Promise<{ assignments: Record<string, Assignment> }>;
     listCustomAgents(input: { mode?: "primary" | "subagent" | "all"; includeDisabled?: boolean }): Promise<{ agents: CustomAgentProfile[] }>;
-    listMediaTimelineProjects(input: Record<string, never>): Promise<{ projects: SavedMediaTimelineProject[] }>;
-    loadMediaTimelineRecovery(input: Record<string, never>): Promise<{ project?: SavedMediaTimelineProject }>;
-    saveMediaTimelineRecovery(input: { name: string; durationSeconds: number; tracks: MediaTimelineTrack[] }): Promise<{ saved: boolean; project: SavedMediaTimelineProject }>;
-    clearMediaTimelineRecovery(input: Record<string, never>): Promise<{ cleared: boolean }>;
+    listMediaTimelineProjects(input: Record<string, never>): Promise<{ projects: SavedMediaTimelineProject[]; recovery?: SavedMediaTimelineProject | null }>;
     saveMediaTimelineProject(input: { id?: string; name: string; durationSeconds: number; tracks: MediaTimelineTrack[] }): Promise<{ saved: boolean; project: SavedMediaTimelineProject }>;
     removeMediaTimelineProject(input: { id: string }): Promise<{ removed: boolean }>;
     saveCustomAgent(input: { profile: CustomAgentProfile }): Promise<{ saved: boolean; profile: CustomAgentProfile }>;
@@ -277,6 +274,13 @@ export function ModelHubPage(props: {
     try {
       const result = await getRouter().listMediaTimelineProjects({});
       setSavedMediaProjects(result.projects);
+      if (result.recovery) {
+        setMediaRecoveryProject(result.recovery);
+        setMediaRecoveryMessage("A recovery snapshot from " + new Date(result.recovery.updatedAt).toLocaleString() + " is available.");
+      } else {
+        setMediaRecoveryProject(undefined);
+        setMediaRecoveryDecisionMade(true);
+      }
     } catch (cause) {
       setMediaTimelineMessage(cause instanceof Error ? cause.message : "Could not load saved projects.");
     }
@@ -357,13 +361,7 @@ export function ModelHubPage(props: {
   };
   onMount(() => {
     void refreshSavedMediaProjects();
-    void getRouter().loadMediaTimelineRecovery({}).then((result) => {
-      setMediaRecoveryProject(result.project);
-      if (result.project) setMediaRecoveryMessage("A recovery snapshot from " + new Date(result.project.updatedAt).toLocaleString() + " is available.");
-      else setMediaRecoveryDecisionMade(true);
-    }).catch((cause) => {
-      setMediaRecoveryMessage(cause instanceof Error ? cause.message : "Could not check recovery snapshot.");
-    }).finally(() => setMediaRecoveryReady(true));
+    void refreshSavedMediaProjects().finally(() => setMediaRecoveryReady(true));
   });
   let recoverySaveTimer: ReturnType<typeof setTimeout> | undefined;
   createEffect(() => {
@@ -374,7 +372,7 @@ export function ModelHubPage(props: {
     if (!ready || !mediaRecoveryDecisionMade() || !Number.isFinite(durationSeconds) || durationSeconds <= 0 || tracks.length === 0) return;
     if (recoverySaveTimer) clearTimeout(recoverySaveTimer);
     recoverySaveTimer = setTimeout(() => {
-      void getRouter().saveMediaTimelineRecovery({ name, durationSeconds, tracks }).then((result) => {
+      void getRouter().saveMediaTimelineProject({ id: "recovery-latest", name, durationSeconds, tracks }).then((result) => {
         setMediaRecoveryProject(result.project);
         setMediaRecoveryMessage("Autosaved recovery snapshot.");
       }).catch((cause) => {
@@ -396,7 +394,7 @@ export function ModelHubPage(props: {
   };
   const dismissMediaRecovery = async () => {
     try {
-      await getRouter().clearMediaTimelineRecovery({});
+      await getRouter().removeMediaTimelineProject({ id: "recovery-latest" });
       setMediaRecoveryProject(undefined);
       setMediaRecoveryDecisionMade(true);
       setMediaRecoveryMessage("Recovery snapshot dismissed.");
