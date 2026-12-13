@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { validateMediaAutomationKeyframes, evaluateMediaAutomation, setMediaTimelineClipAutomation, parseMediaQualityReport, createMediaProjectPlan, createMediaTimeline, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, snapMediaTimelineClipStart, moveMediaTimelineSelection, rippleDeleteMediaTimelineClip, slipMediaTimelineClip, createMediaTimelineRenderPlan, createMediaQualityCheckPlan } from "./media-project";
+import { validateMediaAutomationKeyframes, evaluateMediaAutomation, setMediaTimelineClipAutomation, parseMediaQualityReport, assessMediaQuality, createMediaProjectPlan, createMediaTimeline, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, snapMediaTimelineClipStart, moveMediaTimelineSelection, rippleDeleteMediaTimelineClip, slipMediaTimelineClip, createMediaTimelineRenderPlan, createMediaQualityCheckPlan } from "./media-project";
 
 describe("timeline source slip", () => {
   const tracks = [{ id: "video-1", kind: "video" as const, clips: [
@@ -366,5 +366,50 @@ describe("media timeline clip splitting", () => {
     expect(preview.audio.map((clip) => [clip.clipId, clip.sourceTimeSeconds, clip.gain])).toEqual([["bed", 4, 0.8]]);
     expect(preview.local.map((clip) => [clip.clipId, clip.sourceTimeSeconds])).toEqual([["local", 3]]);
     expect(() => getMediaTimelinePreviewAtTime(12, [{ id: "v", kind: "video", clips: [] }], 13)).toThrow("within the timeline");
+  });
+});
+
+describe("media quality assessment", () => {
+  const report = parseMediaQualityReport(JSON.stringify({
+    format: { duration: "30.0", format_name: "mp4" },
+    streams: [
+      { index: 0, codec_type: "video", codec_name: "h264", width: 1080, height: 1920, r_frame_rate: "30/1" },
+      { index: 1, codec_type: "audio", codec_name: "aac", channels: 2, sample_rate: "48000" },
+      { index: 2, codec_type: "subtitle", codec_name: "mov_text" },
+    ],
+  }));
+
+  test("passes a matching vertical short-form delivery profile", () => {
+    expect(assessMediaQuality(report, {
+      expectedDurationSeconds: 30, width: 1080, height: 1920, frameRate: 30,
+      videoCodec: "h264", audioCodec: "aac", requireAudio: true, requireSubtitles: true,
+    })).toEqual({ passed: true, issues: [] });
+  });
+
+  test("reports resolution, duration, codec, and frame-rate mismatches", () => {
+    const result = assessMediaQuality(report, {
+      expectedDurationSeconds: 15, durationToleranceSeconds: 0.25,
+      width: 1920, height: 1080, frameRate: 24, videoCodec: "hevc", audioCodec: "opus",
+    });
+    expect(result.passed).toBe(false);
+    expect(result.issues.map((issue) => issue.code)).toEqual([
+      "duration-mismatch", "width-mismatch", "height-mismatch",
+      "video-codec-mismatch", "audio-codec-mismatch", "frame-rate-mismatch",
+    ]);
+  });
+
+  test("warns for unavailable metadata and missing optional subtitles", () => {
+    const result = assessMediaQuality({ ...report, durationSeconds: null, subtitleStreams: 0 }, {
+      expectedDurationSeconds: 30, requireSubtitles: true,
+    });
+    expect(result.passed).toBe(true);
+    expect(result.issues.map((issue) => issue.severity)).toEqual(["warning", "warning"]);
+  });
+
+  test("errors when required media streams are absent and validates expectations", () => {
+    const result = assessMediaQuality({ ...report, streams: [], videoStreams: 0, audioStreams: 0 }, { requireAudio: true });
+    expect(result.passed).toBe(false);
+    expect(result.issues.map((issue) => issue.code)).toEqual(["missing-video", "missing-audio"]);
+    expect(() => assessMediaQuality(report, { frameRate: 0 })).toThrow("positive number");
   });
 });
