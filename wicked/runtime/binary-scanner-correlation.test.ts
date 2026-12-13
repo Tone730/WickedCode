@@ -30,7 +30,7 @@ describe("binary scanner evidence correlation", () => {
       { scanner: "yara-x", finding: finding("Y-2", "suspicious-rule", "0x100") },
     ]);
     expect(groups).toHaveLength(1);
-    expect(groups[0].correlation).toBe("unmatched");
+    expect(groups[0].correlation).toBe("same-scanner-duplicate");
     expect(groups[0].findings).toHaveLength(2);
   });
 
