@@ -250,7 +250,7 @@ describe("CSV transcript export", () => {
     expect(csv).toContain('"\'+SUM(A1:A2)"');
     expect(csv).toContain('"\'@command"');
     expect(csv).toContain('"\'-2+3"');
-    expect(csv).toContain('"\'\uFEFF=hidden"');
+    expect(csv).toContain('"\'=hidden"');
     expect(csv).toContain('"\'\u200B+hidden"');
     expect(csv).toContain('"ordinary text"');
   });
