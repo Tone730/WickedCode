@@ -195,10 +195,10 @@ export function editTranscriptWords(
       startSeconds: edit.startSeconds === undefined ? word.startSeconds : edit.startSeconds,
       endSeconds: edit.endSeconds === undefined ? word.endSeconds : edit.endSeconds,
     };
-    if (updated.speaker !== undefined && (typeof updated.speaker !== "string" || updated.speaker.length > 80 || /[\\r\\n\\0]/.test(updated.speaker))) throw new Error("Transcript speaker labels must be at most 80 characters and contain no line breaks.");\n    if (typeof updated.text !== "string" || !updated.text.trim() || updated.text.length > 500) {
-      throw new Error("Edited transcript text must contain 1–500 characters.");
-    }
-    if (!Number.isFinite(updated.startSeconds) || !Number.isFinite(updated.endSeconds) ||
+    const updated = {
+      speaker: edit.speaker === undefined ? word.speaker : edit.speaker.trim() || undefined,
+    if (updated.speaker !== undefined && (updated.speaker.length > 80 || /[\r\n\u0000]/.test(updated.speaker))) throw new Error("Transcript speaker labels must be at most 80 characters and contain no line breaks.");
+    if (typeof updated.text !== "string" || !updated.text.trim() || updated.text.length > 500) {
       updated.startSeconds < 0 || updated.endSeconds <= updated.startSeconds) {
       throw new Error("Edited transcript words must have positive, valid timestamps.");
     }
