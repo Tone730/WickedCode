@@ -356,14 +356,14 @@ describe("media timeline clip splitting", () => {
 
   test("returns active HTTP media at the playhead with source-relative offsets", () => {
     const preview = getMediaTimelinePreviewAtTime(12, [
-      { id: "v1", kind: "video", clips: [{ id: "shot", source: "https://media.example/shot.mp4", startSeconds: 2, sourceOffsetSeconds: 4, durationSeconds: 5 }] },
-      { id: "a1", kind: "audio", clips: [{ id: "bed", source: "https://media.example/bed.mp3", startSeconds: 0, sourceOffsetSeconds: 1, durationSeconds: 12, gain: 0.5 }] },
+      { id: "v1", kind: "video", clips: [{ id: "shot", source: "https://media.example/shot.mp4", startSeconds: 2, sourceOffsetSeconds: 4, durationSeconds: 5, opacityKeyframes: [{ timeSeconds: 0, value: 0 }, { timeSeconds: 2, value: 1 }] }] },
+      { id: "a1", kind: "audio", clips: [{ id: "bed", source: "https://media.example/bed.mp3", startSeconds: 0, sourceOffsetSeconds: 1, durationSeconds: 12, gain: 0.5, gainKeyframes: [{ timeSeconds: 0, value: 0.2 }, { timeSeconds: 4, value: 1 }] }] },
       { id: "v2", kind: "video", clips: [{ id: "local", source: "local/clip.mp4", startSeconds: 0, sourceOffsetSeconds: 0, durationSeconds: 12 },
       { id: "private-url", source: "https://user:secret@media.example/private.mp4", startSeconds: 0, sourceOffsetSeconds: 0, durationSeconds: 12 },
       { id: "unsafe-scheme", source: "javascript:alert(1)", startSeconds: 0, sourceOffsetSeconds: 0, durationSeconds: 12 }] },
     ], 3);
-    expect(preview.video.map((clip) => [clip.clipId, clip.sourceTimeSeconds])).toEqual([["shot", 5]]);
-    expect(preview.audio.map((clip) => [clip.clipId, clip.sourceTimeSeconds, clip.gain])).toEqual([["bed", 4, 0.5]]);
+    expect(preview.video.map((clip) => [clip.clipId, clip.sourceTimeSeconds, clip.opacity])).toEqual([["shot", 5, 0.5]]);
+    expect(preview.audio.map((clip) => [clip.clipId, clip.sourceTimeSeconds, clip.gain])).toEqual([["bed", 4, 0.8]]);
     expect(preview.local.map((clip) => [clip.clipId, clip.sourceTimeSeconds])).toEqual([["local", 3]]);
     expect(() => getMediaTimelinePreviewAtTime(12, [{ id: "v", kind: "video", clips: [] }], 13)).toThrow("within the timeline");
   });
