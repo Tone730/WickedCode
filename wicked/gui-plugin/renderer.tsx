@@ -649,7 +649,7 @@ export function ModelHubPage(props: {
     }));
     const nextTracks = [...mediaTracks(), { id: "smart-cut-track-" + stamp, kind: "video" as const, clips }];
     setMediaTracks(nextTracks);
-    setMediaDuration(String(Number(clips.reduce((sum, clip) => sum + clip.durationSeconds, 0).toFixed(3))));
+    setMediaDuration(String(Math.max(Number(mediaDuration()), Number(clips.reduce((sum, clip) => sum + clip.durationSeconds, 0).toFixed(3)))));
     setMediaPlayhead(0);
     setMediaSelectedClipIds([]);
     setMediaTimelineMessage("Added a separate Smart Cut montage track. Original source media and existing tracks were left untouched; review alignment before rendering.");
