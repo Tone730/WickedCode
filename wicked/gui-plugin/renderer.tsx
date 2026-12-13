@@ -5,7 +5,7 @@ import { GAME_MCP_CATALOG } from "../runtime/game-mcp-catalog";
 import { DEVELOPER_TOOL_CATALOG } from "../runtime/tool-catalog";
 import { readProviderModels, type ModelOption } from "./inventory";
 import { AgentRouterRpc } from "./rpc-contract";
-import { createMediaProjectPlan, createMediaTimeline, setMediaTimelineClipAutomation, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, rippleDeleteMediaTimelineClip, slipMediaTimelineClip, snapMediaTimelineClipStart, moveMediaTimelineSelection, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, exportMediaTimelineProject, importMediaTimelineProject, type MediaTimelineTrack, type MediaTrackKind } from "../runtime/media-project";
+import { createMediaProjectPlan, createMediaTimeline, moveMediaTimelineTrack, setMediaTimelineClipAutomation, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, rippleDeleteMediaTimelineClip, slipMediaTimelineClip, snapMediaTimelineClipStart, moveMediaTimelineSelection, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, exportMediaTimelineProject, importMediaTimelineProject, type MediaTimelineTrack, type MediaTrackKind } from "../runtime/media-project";
 import { createAudioWaveformPlan } from "../runtime/media-pipeline";
 import { OperatorIpc } from "./operator-ipc";
 import { listComfyUiWorkflowEditableInputs, listComfyUiWorkflowModelInputs, updateComfyUiWorkflowInput, updateComfyUiWorkflowModelInput } from "../runtime/comfyui-workflow";
@@ -715,6 +715,14 @@ export function ModelHubPage(props: {
     try { return { timeline: createMediaTimeline(Number(mediaDuration()), mediaTracks()) }; }
     catch (cause) { return { error: cause instanceof Error ? cause.message : "Timeline is invalid." }; }
   });
+  const moveMediaTrack = (trackId: string, direction: -1 | 1) => {
+    try {
+      setMediaTracks((tracks) => moveMediaTimelineTrack(tracks, trackId, direction));
+      setMediaTimelineMessage("Track order updated.");
+    } catch (cause) {
+      setMediaTimelineMessage(cause instanceof Error ? cause.message : "Could not reorder track.");
+    }
+  };
   const addMediaTrack = (kind: MediaTrackKind) => {
     const id = kind + "-" + (mediaTracks().filter((track) => track.kind === kind).length + 1);
     setMediaTracks((tracks) => [...tracks, { id, kind, clips: [] }]);
@@ -2090,6 +2098,7 @@ export function ModelHubPage(props: {
               </div>
               <For each={mediaTracks()}>{(track) => <div class="wicked-media-track">
                 <div class="wicked-media-output-heading"><strong>{track.kind.toUpperCase()} · {track.id}</strong><span>{track.clips.length} clips</span></div>
+                <div class="wicked-media-options"><button type="button" onClick={() => moveMediaTrack(track.id, -1)} disabled={mediaTracks()[0]?.id === track.id}>Move track up</button><button type="button" onClick={() => moveMediaTrack(track.id, 1)} disabled={mediaTracks()[mediaTracks().length - 1]?.id === track.id}>Move track down</button></div>
                 <div class="wicked-media-options">
                   <button type="button" onClick={() => addMediaClip(track.id)} disabled={track.clips.length >= 100}>+ Add clip</button>
                   <button type="button" onClick={() => removeMediaTrack(track.id)} disabled={mediaTracks().length <= 1}>Remove track</button>
