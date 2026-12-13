@@ -126,6 +126,7 @@ export function ModelHubPage(props: {
     setRobloxStudioMcp(input: { enabled: boolean }): Promise<McpResult>;
     getUnrealMcp(input: Record<string, never>): Promise<UnrealMcpResult>;
     getIdaProMcp(input: Record<string, never>): Promise<UnrealMcpResult>;
+    createBinaryAuditPlan(input: { fileName: string; format?: string; architecture?: string; target?: "application" | "firmware" | "library" | "unknown"; entryPoint?: string; imports?: string[] }): Promise<{ fileName: string; target: string; summary: string; tasks: { id: string; title: string; purpose: string; evidence: string[] }[]; reportSections: string[]; authorizationNote: string }>;
     setIdaProMcp(input: { enabled: boolean; port: number }): Promise<UnrealMcpResult>;
     getElevenLabsMcp(input: Record<string, never>): Promise<ElevenLabsMcpResult>;
     getComfyUiStatus(input: Record<string, never>): Promise<ComfyUiDashboard>;
@@ -181,6 +182,14 @@ export function ModelHubPage(props: {
   const [unrealMcpEnabled, setUnrealMcpEnabled] = createSignal(false);
   const [idaMcpEnabled, setIdaMcpEnabled] = createSignal(false);
   const [idaMcpPort, setIdaMcpPort] = createSignal("13337");
+  const [binaryAuditFile, setBinaryAuditFile] = createSignal("");
+  const [binaryAuditFormat, setBinaryAuditFormat] = createSignal("");
+  const [binaryAuditArchitecture, setBinaryAuditArchitecture] = createSignal("");
+  const [binaryAuditTarget, setBinaryAuditTarget] = createSignal<"application" | "firmware" | "library" | "unknown">("unknown");
+  const [binaryAuditEntryPoint, setBinaryAuditEntryPoint] = createSignal("");
+  const [binaryAuditImports, setBinaryAuditImports] = createSignal("");
+  const [binaryAuditPlan, setBinaryAuditPlan] = createSignal<Awaited<ReturnType<ReturnType<typeof getRouter>["createBinaryAuditPlan"]>> | undefined>();
+  const [binaryAuditBusy, setBinaryAuditBusy] = createSignal(false);
   const [elevenLabsMcpEnabled, setElevenLabsMcpEnabled] = createSignal(false);
   const [comfyUiDashboard, setComfyUiDashboard] = createSignal<ComfyUiDashboard>();
   const [comfyUiBusy, setComfyUiBusy] = createSignal(false);
@@ -1226,6 +1235,25 @@ export function ModelHubPage(props: {
     }
   };
 
+  const buildBinaryAuditPlan = async () => {
+    const fileName = binaryAuditFile().trim();
+    if (!fileName || binaryAuditBusy()) return;
+    setBinaryAuditBusy(true);
+    try {
+      const plan = await getRouter().createBinaryAuditPlan({
+        fileName,
+        ...(binaryAuditFormat().trim() ? { format: binaryAuditFormat().trim() } : {}),
+        ...(binaryAuditArchitecture().trim() ? { architecture: binaryAuditArchitecture().trim() } : {}),
+        target: binaryAuditTarget(),
+        ...(binaryAuditEntryPoint().trim() ? { entryPoint: binaryAuditEntryPoint().trim() } : {}),
+        imports: binaryAuditImports().split(",").map((value) => value.trim()).filter(Boolean).slice(0, 200),
+      });
+      setBinaryAuditPlan(plan);
+    } catch (cause) {
+      setMcpMessage(cause instanceof Error ? cause.message : "Could not build binary audit plan.");
+    } finally { setBinaryAuditBusy(false); }
+  };
+
   const toggleIdaMcp = async () => {
     if (mcpBusy()) return;
     const port = Number(idaMcpPort());
@@ -2224,6 +2252,26 @@ export function ModelHubPage(props: {
           <ctx.ui.Button variant="neutral" busy={mcpBusy() === "ida"} disabled={!!mcpBusy()} onClick={() => void toggleIdaMcp()}>{idaMcpEnabled() ? "Disable" : "Enable"}</ctx.ui.Button>
         </div>
         <p class="wicked-hub-runtime-status">Default endpoint: http://127.0.0.1:13337/mcp · Requires a separately installed IDA Pro MCP server and a compatible IDA Pro installation.</p>
+        <div class="wicked-hub-tool-filters">
+          <input aria-label="Binary file name" placeholder="Binary file name (e.g. firmware.bin)" value={binaryAuditFile()} onInput={(event) => setBinaryAuditFile(event.currentTarget.value)} />
+          <input aria-label="Binary format" placeholder="Format (PE, ELF, Mach-O...)" value={binaryAuditFormat()} onInput={(event) => setBinaryAuditFormat(event.currentTarget.value)} />
+          <input aria-label="Binary architecture" placeholder="Architecture (x64, ARM64...)" value={binaryAuditArchitecture()} onInput={(event) => setBinaryAuditArchitecture(event.currentTarget.value)} />
+          <select aria-label="Binary audit target" value={binaryAuditTarget()} onChange={(event) => setBinaryAuditTarget(event.currentTarget.value as typeof binaryAuditTarget extends () => infer T ? T : never)}>
+            <option value="unknown">Unknown target</option><option value="application">Application</option><option value="firmware">Firmware</option><option value="library">Library</option>
+          </select>
+          <input aria-label="Binary entry point" placeholder="Entry point (optional)" value={binaryAuditEntryPoint()} onInput={(event) => setBinaryAuditEntryPoint(event.currentTarget.value)} />
+          <input aria-label="Binary imports" placeholder="Imports, comma-separated (optional)" value={binaryAuditImports()} onInput={(event) => setBinaryAuditImports(event.currentTarget.value)} />
+          <ctx.ui.Button variant="neutral" busy={binaryAuditBusy()} disabled={!binaryAuditFile().trim()} onClick={() => void buildBinaryAuditPlan()}>Build audit plan</ctx.ui.Button>
+        </div>
+        <Show when={binaryAuditPlan()}>
+          <div class="wicked-hub-game-mcp-catalog">
+            <strong>{binaryAuditPlan()?.summary}</strong>
+            <For each={binaryAuditPlan()?.tasks ?? []}>{(task) => <details class="wicked-hub-game-mcp-card"><summary><strong>{task.title}</strong><span>{task.id}</span></summary><p>{task.purpose}</p><strong>Evidence to collect</strong><ul><For each={task.evidence}>{(item) => <li>{item}</li>}</For></ul></details>}</For>
+            <strong>Report sections</strong>
+            <ol><For each={binaryAuditPlan()?.reportSections ?? []}>{(item) => <li>{item}</li>}</For></ol>
+            <p>{binaryAuditPlan()?.authorizationNote}</p>
+          </div>
+        </Show>
         <Show when={mcpMessage()}><p class="wicked-hub-runtime-status">{mcpMessage()}</p></Show>
       </ctx.ui.SettingsSection>
       <ctx.ui.SettingsSection title="Game editor MCP catalog" footer="Automatic setup is currently available for Roblox Studio and Unreal/UEFN. Unity CLI and community FiveM integrations remain manual; review their setup and security notes before connecting.">
