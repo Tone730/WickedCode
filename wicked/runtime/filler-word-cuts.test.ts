@@ -242,12 +242,16 @@ describe("CSV transcript export", () => {
       { text: "+SUM(A1:A2)", startSeconds: 1, endSeconds: 1.5 },
       { text: "@command", startSeconds: 2, endSeconds: 2.5 },
       { text: "-2+3", startSeconds: 3, endSeconds: 3.5 },
-      { text: "ordinary text", startSeconds: 4, endSeconds: 4.5 },
+      { text: "\uFEFF=hidden", startSeconds: 4, endSeconds: 4.5 },
+      { text: "\u200B+hidden", startSeconds: 5, endSeconds: 5.5 },
+      { text: "ordinary text", startSeconds: 6, endSeconds: 6.5 },
     ]);
     expect(csv).toContain('"\'=1+1"');
     expect(csv).toContain('"\'+SUM(A1:A2)"');
     expect(csv).toContain('"\'@command"');
     expect(csv).toContain('"\'-2+3"');
+    expect(csv).toContain('"\'\uFEFF=hidden"');
+    expect(csv).toContain('"\'\u200B+hidden"');
     expect(csv).toContain('"ordinary text"');
   });
   test("rejects invalid timestamps and returns a header for empty input", () => {
