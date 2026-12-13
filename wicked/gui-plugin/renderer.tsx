@@ -921,7 +921,7 @@ export function ModelHubPage(props: {
       const source = fillerTranscriptJson();
       if (!source.trim() || source.length > 5_000_000) throw new Error("Paste word-level transcript JSON (maximum 5 MB).");
       const words = parseTranscriptSource(source);
-      setFillerCaptionAss(formatTranscriptAsAss(words, { fontName: fillerAssFont(), fontSize: Number(fillerAssFontSize()), alignment: Number(fillerAssAlignment()), outline: Number(fillerAssOutline()), shadow: Number(fillerAssShadow()), marginVertical: Number(fillerAssMargin()), speakerColors: Object.fromEntries(savedSpeakerProfiles().map((profile) => [profile.id, profile.color])), ...transcriptCaptionOptions() }));
+      setFillerCaptionAss(formatTranscriptAsAss(words, { fontName: fillerAssFont(), fontSize: Number(fillerAssFontSize()), alignment: Number(fillerAssAlignment()), outline: Number(fillerAssOutline()), shadow: Number(fillerAssShadow()), marginVertical: Number(fillerAssMargin()), speakerColors: Object.fromEntries(savedSpeakerProfiles().map((profile) => [profile.id, profile.color ?? "#7c5cff"])), ...transcriptCaptionOptions() }));
       setFillerCaptionError("");
       setMediaTimelineMessage("Generated styled ASS subtitles from " + words.length + " timestamped words.");
     } catch (cause) {
