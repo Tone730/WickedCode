@@ -82,6 +82,26 @@ export function createMediaTimelineProjectLibrary(storage: MediaTimelineProjectS
     return project;
   }
 
+  async function duplicate(input: { id: string; name?: string; now?: number }): Promise<SavedMediaTimelineProject> {
+    if (typeof input.id !== "string" || !ID_PATTERN.test(input.id)) throw new Error("Saved project ID is invalid.");
+    const projects = await read();
+    const source = projects.find((project) => project.id === input.id);
+    if (!source) throw new Error("Saved project was not found.");
+    if (projects.length >= MAX_PROJECTS) throw new Error("Project library is full. Delete a project before duplicating.");
+    const now = input.now ?? Date.now();
+    if (!Number.isFinite(now) || now < 0) throw new Error("Project timestamp is invalid.");
+    const name = input.name ?? (source.name + " copy");
+    if (typeof name !== "string" || !name.trim() || name.length > MAX_NAME_LENGTH) throw new Error("Project name must be 1–80 characters.");
+    let id = "media-" + now.toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+    while (projects.some((project) => project.id === id)) id = "media-" + now.toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+    const project: SavedMediaTimelineProject = {
+      id, name: name.trim(), createdAt: now, updatedAt: now,
+      timeline: createMediaTimeline(source.timeline.durationSeconds, source.timeline.tracks),
+    };
+    await storage.save([project, ...projects]);
+    return project;
+  }
+
   async function remove(id: string): Promise<boolean> {
     if (typeof id !== "string" || !ID_PATTERN.test(id)) throw new Error("Saved project ID is invalid.");
     const projects = await read();
@@ -91,7 +111,7 @@ export function createMediaTimelineProjectLibrary(storage: MediaTimelineProjectS
     return true;
   }
 
-  return { list, save, remove };
+  return { list, save, duplicate, remove };
 }
 
 
