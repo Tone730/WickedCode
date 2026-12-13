@@ -328,6 +328,26 @@ describe("multitrack FFmpeg export planner", () => {
 });
 
 
+
+describe("media timeline track ordering", () => {
+  test("moves tracks up and down without changing clip data", () => {
+    const tracks = [
+      { id: "video", kind: "video" as const, clips: [{ id: "v1", source: "v.mp4", startSeconds: 0, sourceOffsetSeconds: 0, durationSeconds: 4 }] },
+      { id: "voice", kind: "audio" as const, clips: [{ id: "a1", source: "a.wav", startSeconds: 1, sourceOffsetSeconds: 2, durationSeconds: 3, gain: 0.5 }] },
+      { id: "captions", kind: "caption" as const, clips: [] },
+    ];
+    const moved = moveMediaTimelineTrack(tracks, "captions", -1);
+    expect(moved.map((track) => track.id)).toEqual(["video", "captions", "voice"]);
+    expect(moved[2].clips).toEqual(tracks[1].clips);
+    expect(tracks.map((track) => track.id)).toEqual(["video", "voice", "captions"]);
+    expect(moveMediaTimelineTrack(tracks, "video", -1).map((track) => track.id)).toEqual(["video", "voice", "captions"]);
+    expect(moveMediaTimelineTrack(tracks, "captions", 1).map((track) => track.id)).toEqual(["video", "voice", "captions"]);
+  });
+
+  test("rejects unknown track IDs", () => {
+    expect(() => moveMediaTimelineTrack([], "missing", 1)).toThrow("not found");
+  });
+});
 describe("media timeline clip splitting", () => {
   test("splits a video clip while preserving source continuity and outer fades", () => {
     const tracks = splitMediaTimelineClip(20, [{ id: "video", kind: "video", clips: [
