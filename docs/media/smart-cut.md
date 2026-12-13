@@ -88,3 +88,8 @@ The transcript runtime exposes index-based edit operations for correcting recogn
 ## Speaker labels
 
 Word-level transcript entries may include an optional `speaker` label. Whisper-style imports that provide `speaker` or `speaker_id` retain that value, and versioned JSON exports round-trip it. The Media Studio editor can assign, change, or clear a label on each word. Labels are limited to 80 characters and cannot contain line breaks. Speaker labels are metadata only: they do not claim to perform speaker diarization, and the editor does not infer who is speaking.
+
+
+## Reusable caption style presets
+
+Media Studio includes Clean readable, Short-form bold, Podcast speakers, Minimal top, and Cinematic lower third presets. A preset applies cue grouping, punctuation behavior, speaker-label preference, font, size, subtitle position, outline, shadow, and vertical margin. Every field remains editable after selection; presets are starting points, not locked templates. Presets are local built-ins and do not require a provider account or network request.
