@@ -100,7 +100,7 @@ export function createGenerationHistory(initial: readonly GenerationRecord[] = [
   };
 }
 
-import type { ComfyUiJob } from "./comfyui-jobs";
+import type { ComfyUiJob, ComfyUiOutputAsset } from "./comfyui-jobs";
 
 /**
  * Converts a normalized ComfyUI job when it has a known state and at least one supported output.
@@ -127,7 +127,7 @@ export function generationRecordFromComfyUiJob(
     mediaKinds.includes("image") ? "image" : undefined;
   if (!kind) return undefined;
   const artifacts: GenerationArtifact[] = job.outputs
-    .filter((item) => item.mediaKind !== "unknown")
+    .filter((item): item is ComfyUiOutputAsset & { mediaKind: "image" | "video" | "animated" | "audio" } => item.mediaKind !== "unknown")
     .map((item, index) => ({
       id: job.promptId + "-artifact-" + index,
       kind: item.mediaKind === "animated" ? "gif" : item.mediaKind,
