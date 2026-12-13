@@ -2331,7 +2331,7 @@ export function ModelHubPage(props: {
           <p class="wicked-hub-runtime-status">{virusTotalConfigured() ? "VirusTotal key configured locally." : "VirusTotal key not configured. MalwareBazaar lookup does not require a key."}</p>
           <select aria-label="Threat intelligence provider" value={threatIntelProvider()} onChange={(event) => setThreatIntelProvider(event.currentTarget.value as "virustotal" | "malwarebazaar")}><option value="virustotal">VirusTotal</option><option value="malwarebazaar">MalwareBazaar</option></select>
           <input aria-label="File hash" placeholder="MD5, SHA-1, or SHA-256 hash" value={threatIntelHash()} onInput={(event) => setThreatIntelHash(event.currentTarget.value)} />
-          <ctx.ui.Button variant="primary" busy={threatIntelBusy()} disabled={threatIntelBusy() || !threatIntelHash().trim()} onClick={() => void runThreatIntelLookup()}>Look up hash</ctx.ui.Button>
+          <ctx.ui.Button variant="submit" busy={threatIntelBusy()} disabled={threatIntelBusy() || !threatIntelHash().trim()} onClick={() => void runThreatIntelLookup()}>Look up hash</ctx.ui.Button>
         </div>
         <Show when={threatIntelResult()}>{(result) => <div class="wicked-hub-runtime-status">
           <strong>{result().provider}: {result().verdict ?? (result().found ? "Found" : "No match")}</strong>
