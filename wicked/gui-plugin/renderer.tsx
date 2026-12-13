@@ -8,7 +8,7 @@ import { AgentRouterRpc } from "./rpc-contract";
 import { createMediaProjectPlan, createMediaTimeline, moveMediaTimelineTrack, setMediaTimelineClipAutomation, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, rippleDeleteMediaTimelineClip, slipMediaTimelineClip, snapMediaTimelineClipStart, moveMediaTimelineSelection, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, exportMediaTimelineProject, importMediaTimelineProject, type MediaTimelineTrack, type MediaTrackKind } from "../runtime/media-project";
 import { createAudioWaveformPlan } from "../runtime/media-pipeline";
 import { parseSilenceDetectionLog, createSmartCutSegments } from "../runtime/smart-cut";
-import { createFillerWordCutPlan, formatTranscriptAsAss, formatTranscriptAsSrt, formatTranscriptAsWebVtt, parseWhisperWordTimestamps, searchTranscriptWords, formatTranscriptAsPlainText, formatTranscriptAsCsv, formatTranscriptAsJson, parseTranscriptJson, type FillerCutPlan } from "../runtime/filler-word-cuts";
+import { createFillerWordCutPlan, editTranscriptWords, formatTranscriptAsAss, formatTranscriptAsSrt, formatTranscriptAsWebVtt, parseWhisperWordTimestamps, searchTranscriptWords, formatTranscriptAsPlainText, formatTranscriptAsCsv, formatTranscriptAsJson, parseTranscriptJson, type FillerCutPlan } from "../runtime/filler-word-cuts";
 import { OperatorIpc } from "./operator-ipc";
 import { listComfyUiWorkflowEditableInputs, listComfyUiWorkflowModelInputs, updateComfyUiWorkflowInput, updateComfyUiWorkflowModelInput } from "../runtime/comfyui-workflow";
 import { exportComfyUiWorkflowBundle, importComfyUiWorkflowBundle, mergeComfyUiWorkflowPresets } from "../runtime/comfyui-workflow-library";
@@ -331,6 +331,31 @@ export function ModelHubPage(props: {
   const [smartCutSegments, setSmartCutSegments] = createSignal<Array<{ startSeconds: number; endSeconds: number; durationSeconds: number }>>([]);
   const [smartCutError, setSmartCutError] = createSignal("");
   const [fillerTranscriptJson, setFillerTranscriptJson] = createSignal("");
+  const [transcriptSelectedIndex, setTranscriptSelectedIndex] = createSignal(-1);
+  const [transcriptEditText, setTranscriptEditText] = createSignal("");
+  const [transcriptEditStart, setTranscriptEditStart] = createSignal("");
+  const [transcriptEditEnd, setTranscriptEditEnd] = createSignal("");
+  const [transcriptEditError, setTranscriptEditError] = createSignal("");
+  const transcriptEditorWords = createMemo(() => { try { return parseTranscriptSource(fillerTranscriptJson()); } catch { return []; } });
+  const selectTranscriptWord = (index: number) => {
+    const word = transcriptEditorWords()[index]; if (!word) return;
+    setTranscriptSelectedIndex(index); setTranscriptEditText(word.text);
+    setTranscriptEditStart(String(word.startSeconds)); setTranscriptEditEnd(String(word.endSeconds)); setTranscriptEditError("");
+  };
+  const applyTranscriptWordEdit = () => {
+    try {
+      const words = editTranscriptWords(transcriptEditorWords(), [{ index: transcriptSelectedIndex(), text: transcriptEditText(), startSeconds: Number(transcriptEditStart()), endSeconds: Number(transcriptEditEnd()) }]);
+      setFillerTranscriptJson(formatTranscriptAsJson(words)); setTranscriptSelectedIndex(-1); setTranscriptEditError(""); setFillerCutPlan(undefined);
+      setMediaTimelineMessage("Transcript word updated. Regenerate captions or cut suggestions to use the edited transcript.");
+    } catch (cause) { setTranscriptEditError(cause instanceof Error ? cause.message : "Could not update transcript word."); }
+  };
+  const removeTranscriptWord = (index: number) => {
+    try {
+      const words = editTranscriptWords(transcriptEditorWords(), [{ index, remove: true }]);
+      setFillerTranscriptJson(formatTranscriptAsJson(words)); setTranscriptSelectedIndex(-1); setTranscriptEditError(""); setFillerCutPlan(undefined);
+      setMediaTimelineMessage("Transcript word removed. Regenerate captions or cut suggestions to use the edited transcript.");
+    } catch (cause) { setTranscriptEditError(cause instanceof Error ? cause.message : "Could not remove transcript word."); }
+  };
   const [fillerPlainText, setFillerPlainText] = createSignal("");
   const [fillerCsv, setFillerCsv] = createSignal("");
   const [fillerJsonExport, setFillerJsonExport] = createSignal("");
