@@ -585,7 +585,15 @@ export default definePlugin({
       },
       getComfyUiStatus: async () => {
         const stored = await ctx.storage.get(GENERATION_HISTORY_STORAGE_KEY);
-        let generationHistory = createGenerationHistory(Array.isArray(stored) ? stored as GenerationRecord[] : []);
+        let generationHistory = createGenerationHistory();
+        if (Array.isArray(stored)) {
+          try {
+            generationHistory = createGenerationHistory(stored as GenerationRecord[]);
+          } catch {
+            // Corrupt or stale history must never make ComfyUI status unavailable.
+            generationHistory = createGenerationHistory();
+          }
+        }
         const toStatusJob = (record: GenerationRecord) => ({
           promptId: record.id.replace(/^comfyui-/, ""),
           state: record.state === "queued" ? "pending" as const : record.state === "cancelled" ? "unknown" as const : record.state,
