@@ -275,7 +275,7 @@ export function searchTranscriptWords(words: readonly TranscriptWord[], query: s
   return matches;
 }
 
-export type TranscriptSpeakerDisplayNames = Readonly<Record<string, string>>
+export type TranscriptSpeakerDisplayNames = Readonly<Record<string, string>>;
 export type TranscriptCaptionOptions = { maxWordsPerCue?: number; maxCueSeconds?: number; maxCharactersPerCue?: number; timeOffsetSeconds?: number; breakOnPunctuation?: boolean; includeSpeakerLabels?: boolean; speakerDisplayNames?: TranscriptSpeakerDisplayNames };
 
 /** Converts word-level ASR timestamps into reviewable WebVTT caption cues. */
