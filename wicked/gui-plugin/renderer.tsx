@@ -352,6 +352,7 @@ export function ModelHubPage(props: {
   const [speakerProfileJson, setSpeakerProfileJson] = createSignal("");
   const [speakerProfileError, setSpeakerProfileError] = createSignal("");
   const savedSpeakerProfiles = () => transcriptSpeakerProfilesStore.value?.profiles ?? [];
+  const speakerDisplayNames = () => Object.fromEntries(savedSpeakerProfiles().map((profile) => [profile.id, profile.displayName]));
   const loadSpeakerProfile = (id: string) => {
     setSpeakerProfileId(id);
     const profile = savedSpeakerProfiles().find((entry) => entry.id === id);
@@ -770,13 +771,13 @@ export function ModelHubPage(props: {
   const [fillerCaptionTimeOffset, setFillerCaptionTimeOffset] = createSignal("0");
   const [fillerCaptionBreakPunctuation, setFillerCaptionBreakPunctuation] = createSignal(true);
   const [fillerCaptionIncludeSpeakers, setFillerCaptionIncludeSpeakers] = createSignal(false);
-  const transcriptCaptionOptions = () => ({ maxWordsPerCue: Number(fillerCaptionMaxWords()), maxCueSeconds: Number(fillerCaptionMaxSeconds()), maxCharactersPerCue: Number(fillerCaptionMaxCharacters()), timeOffsetSeconds: Number(fillerCaptionTimeOffset()), breakOnPunctuation: fillerCaptionBreakPunctuation(), includeSpeakerLabels: fillerCaptionIncludeSpeakers() });
+  const transcriptCaptionOptions = () => ({ maxWordsPerCue: Number(fillerCaptionMaxWords()), maxCueSeconds: Number(fillerCaptionMaxSeconds()), maxCharactersPerCue: Number(fillerCaptionMaxCharacters()), timeOffsetSeconds: Number(fillerCaptionTimeOffset()), breakOnPunctuation: fillerCaptionBreakPunctuation(), includeSpeakerLabels: fillerCaptionIncludeSpeakers(), speakerDisplayNames: speakerDisplayNames() });
   const generatePlainTextTranscript = () => {
     try {
       const source = fillerTranscriptJson();
       if (!source.trim() || source.length > 5_000_000) throw new Error("Paste word-level transcript JSON (maximum 5 MB).");
       const words = parseTranscriptSource(source);
-      setFillerPlainText(formatTranscriptAsPlainText(words, { includeTimestamps: fillerPlainTextTimestamps(), includeSpeakerLabels: fillerPlainTextSpeakers() }));
+      setFillerPlainText(formatTranscriptAsPlainText(words, { includeTimestamps: fillerPlainTextTimestamps(), includeSpeakerLabels: fillerPlainTextSpeakers(), speakerDisplayNames: speakerDisplayNames() }));
       setFillerCaptionError("");
       setMediaTimelineMessage("Generated plain-text transcript from " + words.length + " timestamped words.");
     } catch (cause) {
