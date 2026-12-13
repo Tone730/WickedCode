@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createMediaTimelineProjectLibrary, createMediaTimelineRecoveryStore, createMediaTimelineRevisionHistory, type SavedMediaTimelineProject } from "./media-project-library";
+import { createMediaTimelineProjectLibrary, createMediaTimelineRecoveryStore, createMediaTimelineRevisionHistory, createMediaTimelineTemplateLibrary, type SavedMediaTimelineProject } from "./media-project-library";
 
 function memoryStorage(initial: unknown = []) {
   let value = initial;
@@ -64,6 +64,46 @@ describe("media timeline project library", () => {
   });
 });
 
+
+describe("media timeline template library", () => {
+  test("saves reusable track layouts and applies them without copying source clips", async () => {
+    let value: unknown = [];
+    const library = createMediaTimelineTemplateLibrary({
+      load: async () => value,
+      save: async (next) => { value = [...next]; },
+    });
+    const tracks = [
+      { id: "video-main", kind: "video" as const, clips: [{ id: "clip-main", source: "media/secret.mp4", startSeconds: 0, sourceOffsetSeconds: 0, durationSeconds: 5 }] },
+      { id: "audio-bed", kind: "audio" as const, clips: [] },
+      { id: "captions", kind: "caption" as const, clips: [] },
+    ];
+    const saved = await library.save({ name: "Vertical short", durationSeconds: 45, tracks, now: 100 });
+    expect(saved.tracks.map((track) => track.kind)).toEqual(["video", "audio", "caption"]);
+    expect(JSON.stringify(saved)).not.toContain("secret.mp4");
+    const applied = library.apply(saved);
+    expect(applied.durationSeconds).toBe(45);
+    expect(applied.tracks.map((track) => track.clips)).toEqual([[], [], []]);
+    expect((await library.list())).toHaveLength(1);
+  });
+
+  test("updates and removes templates, recovers valid entries, and rejects invalid input", async () => {
+    let value: unknown = [
+      { id: "bad id", name: "Invalid", createdAt: 1, updatedAt: 1, durationSeconds: 10, tracks: [{ id: "v", kind: "video" }] },
+      { id: "valid", name: "Valid", createdAt: 1, updatedAt: 2, durationSeconds: 10, tracks: [{ id: "v", kind: "video" }] },
+    ];
+    const library = createMediaTimelineTemplateLibrary({
+      load: async () => value,
+      save: async (next) => { value = [...next]; },
+    });
+    expect((await library.list()).map((template) => template.id)).toEqual(["valid"]);
+    const updated = await library.save({ id: "valid", name: "Updated", durationSeconds: 20, tracks: [{ id: "v", kind: "video", clips: [] }], now: 3 });
+    expect(updated.createdAt).toBe(1);
+    expect(updated.name).toBe("Updated");
+    await expect(library.save({ name: "Bad", durationSeconds: 0, tracks: [{ id: "v", kind: "video", clips: [] }] })).rejects.toThrow();
+    expect(await library.remove("valid")).toBe(true);
+    expect(await library.remove("valid")).toBe(false);
+  });
+});
 
 describe("media timeline recovery snapshots", () => {
   test("saves, restores, and clears the latest recovery snapshot", async () => {
