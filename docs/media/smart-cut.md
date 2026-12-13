@@ -5,7 +5,7 @@ Wicked Code adds an OpenRoll-inspired local smart-cut foundation. It parses FFmp
 - Source files are never modified or deleted.
 - Suggestions are deterministic and can be reviewed before timeline edits.
 - Detection itself is expected to run locally through FFmpeg; this helper only parses detector output and computes proposed segments.
-- Filler-word detection and speech-to-text alignment are separate future integrations and are not claimed as implemented.
+- Word-level filler-word detection and local speech-to-text alignment are available as optional workflows.
 
 This is an independent implementation based on the publicly described OpenRoll feature set, not copied OpenRoll source. OpenRoll is GPL-3.0-or-later; review its licence and third-party notices before copying or adapting any of its code.
 
@@ -34,7 +34,7 @@ The runtime also exposes `createFillerWordCutPlan(durationSeconds, words, option
 
 ## Media Studio transcript workflow
 
-Media Studio's transcript Smart Cut panel accepts Whisper/faster-whisper verbose JSON containing word-level timestamps (`words` or `segments[].words`, with `word`/`text`, `start`, and `end`). Analyze the transcript to review each proposed filler-word cut and the total removed/kept duration, then add a separate montage track referencing the existing source. Segment-only transcripts are rejected because they do not provide word-level precision. The panel does not perform ASR; request word timestamps from a configured speech-recognition tool first. Existing tracks and source media are preserved.
+Media Studio's transcript Smart Cut panel accepts Whisper/faster-whisper verbose JSON containing word-level timestamps (`words` or `segments[].words`, with `word`/`text`, `start`, and `end`). Analyze the transcript to review each proposed filler-word cut and the total removed/kept duration, then add a separate montage track referencing the existing source. Segment-only transcripts are rejected because they do not provide word-level precision. The panel accepts either pasted transcripts or the output of the local `wicked_smart_cut_transcribe` agent tool. Existing tracks and source media are preserved.
 
 
 ## Local speech recognition
