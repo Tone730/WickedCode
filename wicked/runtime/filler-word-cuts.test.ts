@@ -159,3 +159,22 @@ describe("ASS subtitle generation", () => {
     expect(ass).not.toContain("Dialogue:");
   });
 });
+
+
+describe("ASS subtitle style options", () => {
+  test("applies a validated font, size, alignment, outline, shadow, and margin", () => {
+    const ass = formatTranscriptAsAss([{ text: "Styled", startSeconds: 0, endSeconds: 1 }], {
+      fontName: "Inter", fontSize: 36, alignment: 8, outline: 3, shadow: 2, marginVertical: 72,
+    });
+    expect(ass).toContain("Style: Default,Inter,36,");
+    expect(ass).toContain(",3,2,8,60,60,72,1");
+  });
+  test("rejects invalid ASS style values and font injection", () => {
+    expect(() => formatTranscriptAsAss([], { fontName: "Arial,Malicious" })).toThrow("font name");
+    expect(() => formatTranscriptAsAss([], { fontSize: 200 })).toThrow("font size");
+    expect(() => formatTranscriptAsAss([], { alignment: 0 })).toThrow("alignment");
+    expect(() => formatTranscriptAsAss([], { outline: 9 })).toThrow("outline");
+    expect(() => formatTranscriptAsAss([], { shadow: -1 })).toThrow("shadow");
+    expect(() => formatTranscriptAsAss([], { marginVertical: 501 })).toThrow("margin");
+  });
+});
