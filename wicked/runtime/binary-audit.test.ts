@@ -54,6 +54,7 @@ describe("binary audit report generation", () => {
     expect(report).toContain("**Confirmed:** 1");
     expect(report).toContain("**Needs review:** 1");
     expect(report).toContain("**False positives:** 1");
+    expect(report).toContain("**Review disposition:** 2 of 3 findings dispositioned");
     expect(report).toContain("**Severity:** high");
     expect(report).toContain("Confirmed status is an analyst assertion");
   });
@@ -90,6 +91,7 @@ describe("binary audit report generation", () => {
     expect(report).toContain("**Severity distribution:** moderate 1, info 1");
     const empty = createBinaryAuditReport({ plan, findings: [] });
     expect(empty).toContain("**Severity distribution:** none recorded");
+    expect(empty).toContain("**Review disposition:** no findings");
   });
   test("warns when no findings have been recorded", () => {
     expect(createBinaryAuditReport({ plan, findings: [] })).toContain("not evidence that the binary is free");
