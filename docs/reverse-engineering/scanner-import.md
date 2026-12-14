@@ -101,6 +101,8 @@ Case notes and the generated report are retained when saving and reopening a cas
 
 ## Searching and tracking saved cases
 
+Each saved-case row also shows a compact disposition breakdown (confirmed, needs review, and false positives) so analysts can spot unfinished reviews without opening every case. These are counts of stored analyst statuses, not independently verified findings.
+
 The saved-case list supports text search across case names, target filenames, format/architecture metadata, and finding titles, severities, statuses, and explicit addresses. A separate filter narrows the list by case review state. Each case stores one of three analyst workflow states: **Not reviewed**, **In review**, or **Reviewed**. This is a case-management label only; it does not change individual finding statuses, confirm scanner output, or certify that a binary is safe. Changing the state is persisted when the case is next saved.
 
 
