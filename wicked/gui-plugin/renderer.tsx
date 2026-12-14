@@ -286,7 +286,7 @@ export function ModelHubPage(props: {
       const reviewStatus = item.reviewStatus ?? "not-reviewed";
       if (binaryAuditCaseReviewFilter() !== "all" && reviewStatus !== binaryAuditCaseReviewFilter()) return false;
       if (!query) return true;
-      return [item.name, item.plan.fileName, item.plan.format ?? "", item.plan.architecture ?? "", ...item.findings.flatMap((finding) => [finding.title, finding.severity, finding.status, finding.address ?? ""])]
+      return [item.name, item.plan.fileName, item.plan.format ?? "", item.plan.architecture ?? "", ...item.findings.flatMap((finding) => [finding.title, finding.severity, finding.status, finding.address ?? "", finding.reviewRationale ?? ""])]
         .some((value) => value.toLocaleLowerCase().includes(query));
     });
   });
