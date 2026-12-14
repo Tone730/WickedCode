@@ -102,3 +102,8 @@ Case notes and the generated report are retained when saving and reopening a cas
 ## Searching and tracking saved cases
 
 The saved-case list supports text search across case names, target filenames, format/architecture metadata, and finding titles, severities, statuses, and explicit addresses. A separate filter narrows the list by case review state. Each case stores one of three analyst workflow states: **Not reviewed**, **In review**, or **Reviewed**. This is a case-management label only; it does not change individual finding statuses, confirm scanner output, or certify that a binary is safe. Changing the state is persisted when the case is next saved.
+
+
+## Finding-level analyst review
+
+The Binary Audit findings panel provides a separate status filter and per-finding status selector for `needs-review`, `confirmed`, and `false-positive`. Changing a selector updates the corresponding finding in the editable evidence JSON; the change is included in the next case save, JSON export, and generated report. The original severity, confidence, description, and evidence are left unchanged. This is an analyst workflow aid: `confirmed` is an analyst assertion, not an automated validation or security certification. The case-level review state (`not-reviewed`, `in-review`, or `reviewed`) remains independent and does not change finding verdicts.
