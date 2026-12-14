@@ -30,7 +30,7 @@ function matchesSearch(item: BinaryAuditCase, query: string): boolean {
   const values = [
     item.name, item.plan.fileName, item.plan.format ?? "", item.plan.architecture ?? "",
     ...item.findings.flatMap((finding) => [
-      finding.title, finding.severity, finding.status, finding.address ?? "", finding.reviewRationale ?? "",
+      finding.title, finding.description, finding.severity, finding.status, finding.address ?? "", finding.reviewRationale ?? "",\n      finding.impact ?? "", finding.recommendation ?? "", ...finding.evidence,
     ]),
   ];
   return values.some((value) => value.toLocaleLowerCase().includes(query));
