@@ -93,7 +93,7 @@ describe("ComfyUI queue and history normalization", () => {
 
     const history = parseComfyUiHistory({
       [longId]: { outputs: {} },
-      "valid-id": { outputs: {} },
+      "valid-id": {},
     });
     expect(history.jobs.map((job) => job.promptId)).toEqual(["valid-id"]);
     expect(history.warnings).toHaveLength(1);
