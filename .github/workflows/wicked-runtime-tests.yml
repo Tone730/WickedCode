@@ -92,6 +92,8 @@ jobs:
           cp ../../wicked/runtime/media-project.ts packages/gui-plugins/src/runtime/media-project.ts
           cp ../../wicked/runtime/comfyui-workflow.ts packages/gui-plugins/src/runtime/comfyui-workflow.ts
           cp ../../wicked/runtime/comfyui-workflow-library.ts packages/gui-plugins/src/runtime/comfyui-workflow-library.ts
+          cp ../../wicked/runtime/binary-audit.ts packages/gui-plugins/src/runtime/binary-audit.ts
+          cp ../../wicked/runtime/binary-audit-cases.ts packages/gui-plugins/src/runtime/binary-audit-cases.ts
           cp ../../wicked/runtime/binary-audit-case-query.ts packages/gui-plugins/src/runtime/binary-audit-case-query.ts
           cp ../../wicked/runtime/comfyui-models.ts packages/gui-plugins/src/runtime/comfyui-models.ts
           cp ../../wicked/runtime/llama-server.ts packages/gui-plugins/src/runtime/llama-server.ts
