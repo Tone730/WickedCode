@@ -1623,9 +1623,13 @@ export function ModelHubPage(props: {
     }
   };
 
+  const matchingComfyUiSelectorCount = createMemo(() => {
+    const selectors = comfyUiCatalog()?.selectors ?? [];
+    return selectors.filter((selector) => comfyUiCatalogKind() === "all" || selector.kind === comfyUiCatalogKind()).length;
+  });
   const visibleComfyUiSelectors = createMemo(() => {
     const selectors = comfyUiCatalog()?.selectors ?? [];
-    return selectors.filter((selector) => comfyUiCatalogKind() === "all" || selector.kind === comfyUiCatalogKind());
+    return selectors.filter((selector) => comfyUiCatalogKind() === "all" || selector.kind === comfyUiCatalogKind()).slice(0, 100);
   });
 
   const inspectComfyUiWorkflow = async () => {
@@ -2810,11 +2814,12 @@ export function ModelHubPage(props: {
             <ctx.ui.Button variant="neutral" busy={comfyUiCatalogBusy()} disabled={comfyUiCatalogBusy()} onClick={() => void refreshComfyUiCatalog()}>Refresh model catalog</ctx.ui.Button>
           </div>
           <Show when={comfyUiCatalog()?.available}>
-            <p>{comfyUiCatalog()?.nodeTypeCount ?? 0} node types inspected · {visibleComfyUiSelectors().length} matching selectors{comfyUiCatalog()?.truncated ? " · results capped" : ""}</p>
+            <p>{comfyUiCatalog()?.nodeTypeCount ?? 0} node types inspected · {matchingComfyUiSelectorCount()} matching selectors · showing up to 100{comfyUiCatalog()?.truncated ? " · catalog scan capped" : ""}</p>
             <div class="wicked-media-options"><For each={visibleComfyUiSelectors()}>{(selector) => <div class="wicked-media-track">
               <div class="wicked-media-output-heading"><strong>{selector.nodeName}</strong><span>{selector.kind.toUpperCase()}</span></div>
               <p>{selector.nodeType} · {selector.inputName}</p>
-              <div class="wicked-media-options"><For each={selector.choices}>{(choice) => <span>{choice}</span>}</For></div>
+              <div class="wicked-media-options"><For each={selector.choices.slice(0, 50)}>{(choice) => <span>{choice}</span>}</For></div>
+              <Show when={selector.choices.length > 50}><p>Showing the first 50 of {selector.choices.length} available choices.</p></Show>
             </div>}</For></div>
             <Show when={comfyUiCatalog()?.warnings.length}><p>{comfyUiCatalog()?.warnings.join(" ")}</p></Show>
           </Show>
