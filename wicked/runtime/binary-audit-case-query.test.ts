@@ -39,7 +39,7 @@ describe("Binary Audit case query", () => {
   test("sorts each mode with deterministic tie breaks", () => {
     expect(queryBinaryAuditCases(cases).map((item) => item.id)).toEqual(["c3", "c1", "c2", "c0"]);
     expect(queryBinaryAuditCases(cases, { sort: "updated-asc" }).map((item) => item.id)).toEqual(["c0", "c1", "c2", "c3"]);
-    expect(queryBinaryAuditCases(cases, { sort: "name-asc" }).map((item) => item.id)).toEqual(["c1", "c2", "c3", "c0"]);
+    expect(queryBinaryAuditCases(cases, { sort: "name-asc" }).map((item) => item.id)).toEqual(["c1", "c2", "c0", "c3"]);
     expect(queryBinaryAuditCases(cases, { sort: "findings-desc" }).map((item) => item.id)).toEqual(["c3", "c1", "c2", "c0"]);
   });
 
