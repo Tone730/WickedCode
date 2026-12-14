@@ -69,6 +69,7 @@ export interface BinaryAuditFinding {
   severity: BinaryFindingSeverity;
   confidence: BinaryFindingConfidence;
   status: BinaryFindingStatus;
+  reviewRationale?: string;
   address?: string;
   description: string;
   evidence: string[];
@@ -102,6 +103,7 @@ export function createBinaryAuditReport(input: BinaryAuditReportInput): string {
     ids.add(id);
     const title = reportText(finding.title, "Finding title", 180, true);
     const description = reportText(finding.description, "Finding description", 4000, true);
+    const reviewRationale = reportText(finding.reviewRationale, "Finding review rationale", 2000);
     const address = reportText(finding.address, "Finding address", 100);
     const impact = reportText(finding.impact, "Finding impact", 2000);
     const recommendation = reportText(finding.recommendation, "Finding recommendation", 2000);
@@ -110,7 +112,7 @@ export function createBinaryAuditReport(input: BinaryAuditReportInput): string {
     if (!["needs-review", "confirmed", "false-positive"].includes(finding.status)) throw new Error("Finding status is invalid.");
     if (!Array.isArray(finding.evidence) || finding.evidence.length < 1 || finding.evidence.length > 20) throw new Error("Each finding needs 1 to 20 evidence references.");
     const evidence = finding.evidence.map((item) => reportText(item, "Evidence reference", 500, true));
-    return { id, title, description, address, impact, recommendation, severity: finding.severity, confidence: finding.confidence, status: finding.status, evidence };
+    return { id, title, description, address, impact, recommendation, severity: finding.severity, confidence: finding.confidence, status: finding.status, reviewRationale, evidence };
   });
   const count = (status: BinaryFindingStatus) => findings.filter((finding) => finding.status === status).length;
   const lines = [
@@ -137,6 +139,7 @@ export function createBinaryAuditReport(input: BinaryAuditReportInput): string {
     lines.push("### " + finding.id + " — " + finding.title, "");
     lines.push("- **Severity:** " + finding.severity, "- **Confidence:** " + finding.confidence, "- **Status:** " + finding.status);
     if (finding.address) lines.push("- **Address:** " + finding.address);
+    if (finding.reviewRationale) lines.push("- **Analyst review rationale:** " + finding.reviewRationale);
     lines.push("", finding.description, "", "**Evidence**", "");
     for (const item of finding.evidence) lines.push("- " + item);
     if (finding.impact) lines.push("", "**Potential impact**", "", finding.impact);
