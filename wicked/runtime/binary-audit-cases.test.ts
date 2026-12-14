@@ -63,6 +63,11 @@ describe("binary audit case library", () => {
     await expect(library.importCase("x".repeat(2_000_001))).rejects.toThrow("2 MB");
   });
 
+  test("rejects duplicate finding IDs to keep review edits unambiguous", async () => {
+    const library = createBinaryAuditCaseLibrary(memory());
+    await expect(library.save({ name: "Duplicate findings", plan, findings: [finding, { ...finding, title: "Second finding" }] })).rejects.toThrow("Case finding");
+  });
+
   test("rejects an oversized finding review rationale", async () => {
     const library = createBinaryAuditCaseLibrary(memory());
     await expect(library.save({
