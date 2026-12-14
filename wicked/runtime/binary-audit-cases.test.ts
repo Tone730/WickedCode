@@ -125,6 +125,20 @@ describe("binary audit case library", () => {
     expect((await library.list())).toHaveLength(4);
   });
 
+  test("archive import and removal return detached case snapshots", async () => {
+    const library = createBinaryAuditCaseLibrary(memory());
+    const source = createBinaryAuditCaseLibrary(memory());
+    const original = await source.save({ name: "Archive isolation", plan, findings: [{ ...finding, evidence: ["original"] }], notes: ["original"], now: 1 });
+    const imported = await library.importArchive(await source.exportArchive([original.id]));
+    imported[0].notes.push("mutated archive result");
+    imported[0].findings[0].evidence.push("mutated evidence");
+    expect((await library.get(imported[0].id))?.notes).toEqual(["original"]);
+    expect((await library.get(imported[0].id))?.findings[0].evidence).toEqual(["original"]);
+    const removed = await library.remove(imported[0].id);
+    removed[0].notes.push("mutated removal result");
+    expect(await library.list()).toEqual([]);
+  });
+
   test("rejects invalid archives atomically and enforces archive limits", async () => {
     const library = createBinaryAuditCaseLibrary(memory());
     await expect(library.exportArchive([])).rejects.toThrow("Select at least one");
