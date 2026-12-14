@@ -41,10 +41,11 @@ function validateCase(value: unknown): BinaryAuditCase {
       (plan.target !== undefined && !["application", "firmware", "library", "unknown"].includes(plan.target)) ||
       (plan.imports !== undefined && (!Array.isArray(plan.imports) || plan.imports.length > 200 || plan.imports.some((entry) => typeof entry !== "string" || entry.length > 256)))) throw new Error("Case audit plan is invalid.");
   if (!Array.isArray(item.findings) || item.findings.length > MAX_FINDINGS) throw new Error("Case findings must contain at most 100 entries.");
+  const findingIds = new Set<string>();
   const findings = item.findings.map((entry, index) => {
     if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new Error("Case finding " + (index + 1) + " is invalid.");
     const f = entry as Record<string, unknown>;
-    if (typeof f.id !== "string" || !f.id.trim() || f.id.length > 64 ||
+    if (typeof f.id !== "string" || !f.id.trim() || f.id.length > 64 || findingIds.has(f.id) ||
       typeof f.title !== "string" || !f.title.trim() || f.title.length > 180 ||
       typeof f.description !== "string" || f.description.length > 4000 ||
       !["info", "low", "moderate", "high", "critical"].includes(String(f.severity)) ||
@@ -56,6 +57,7 @@ function validateCase(value: unknown): BinaryAuditCase {
       (f.address !== undefined && (typeof f.address !== "string" || f.address.length > 120)) ||
       (f.impact !== undefined && (typeof f.impact !== "string" || f.impact.length > 4000)) ||
       (f.recommendation !== undefined && (typeof f.recommendation !== "string" || f.recommendation.length > 4000))) throw new Error("Case finding " + (index + 1) + " is invalid.");
+    findingIds.add(f.id as string);
     return { ...f } as unknown as BinaryAuditFinding;
   });
   if (!Array.isArray(item.notes) || item.notes.length > MAX_NOTES || item.notes.some((note) => typeof note !== "string" || note.length > MAX_NOTE_LENGTH)) throw new Error("Case notes are invalid.");
