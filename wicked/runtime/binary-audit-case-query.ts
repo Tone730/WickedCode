@@ -1,6 +1,6 @@
 import type { BinaryAuditCase } from "./binary-audit-cases";
 
-export type BinaryAuditCaseQueryItem = Omit<BinaryAuditCase, "createdAt" | "reviewStatus"> & { reviewStatus?: BinaryAuditCase["reviewStatus"] };
+export type BinaryAuditCaseQueryItem = Omit<BinaryAuditCase, "reviewStatus"> & { reviewStatus?: BinaryAuditCase["reviewStatus"] };
 export type BinaryAuditCaseSort = "updated-desc" | "updated-asc" | "name-asc" | "findings-desc";
 export type BinaryAuditCaseReviewFilter = "all" | BinaryAuditCase["reviewStatus"];
 export type BinaryAuditCaseFindingFilter = "all" | "needs-review" | "confirmed" | "false-positive";
