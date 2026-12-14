@@ -57,7 +57,7 @@ export function createComfyUiClient(address = "http://127.0.0.1:8188", options: 
     });
     if (!response.ok) throw new Error("ComfyUI request failed with HTTP " + response.status + ".");
     const declaredLength = response.headers.get("content-length");
-    if (declaredLength && /^\\d+$/.test(declaredLength) && Number(declaredLength) > MAX_RESPONSE_BYTES) {
+    if (declaredLength && /^\d+$/.test(declaredLength) && Number(declaredLength) > MAX_RESPONSE_BYTES) {
       await response.body?.cancel();
       throw new Error("ComfyUI response exceeds the 25 MB response limit.");
     }
