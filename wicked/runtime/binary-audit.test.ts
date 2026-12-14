@@ -82,6 +82,15 @@ describe("binary audit report generation", () => {
     expect(report).toContain("**Needs review:** 2");
     expect(report).toContain("**False positives:** 1");
   });
+  test("reports every severity band and labels an empty distribution clearly", () => {
+    const report = createBinaryAuditReport({ plan, findings: [
+      { id: "M1", title: "Moderate", severity: "moderate", confidence: "medium", status: "needs-review", description: "Lead", evidence: ["scanner"] },
+      { id: "I1", title: "Informational", severity: "info", confidence: "high", status: "confirmed", description: "Context", evidence: ["metadata"] },
+    ] });
+    expect(report).toContain("**Severity distribution:** moderate 1, info 1");
+    const empty = createBinaryAuditReport({ plan, findings: [] });
+    expect(empty).toContain("**Severity distribution:** none recorded");
+  });
   test("warns when no findings have been recorded", () => {
     expect(createBinaryAuditReport({ plan, findings: [] })).toContain("not evidence that the binary is free");
   });
