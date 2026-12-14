@@ -22,6 +22,7 @@ export type ComfyUiQueueSnapshot = {
 };
 const MAX_JOBS = 500;
 const MAX_OUTPUT_ASSETS_PER_JOB = 200;
+const MAX_PROMPT_ID_CHARS = 200;
 
 export type ComfyUiHistorySnapshot = {
   jobs: ComfyUiJob[];
@@ -76,7 +77,7 @@ function outputAssets(outputs: unknown): ComfyUiOutputAsset[] {
 }
 
 function queueEntry(value: unknown, state: "running" | "pending"): ComfyUiJob | undefined {
-  if (!Array.isArray(value) || value.length < 2 || typeof value[1] !== "string" || !value[1].trim()) return undefined;
+  if (!Array.isArray(value) || value.length < 2 || typeof value[1] !== "string" || !value[1].trim() || value[1].length > MAX_PROMPT_ID_CHARS) return undefined;
   const position = typeof value[0] === "number" && Number.isInteger(value[0]) && value[0] >= 0 ? value[0] : undefined;
   return { promptId: value[1], ...(position === undefined ? {} : { queuePosition: position }), state, outputs: [] };
 }
@@ -121,7 +122,7 @@ export function parseComfyUiHistory(payload: unknown): ComfyUiHistorySnapshot {
       warnings.push("ComfyUI history was truncated at the 500-job limit.");
       break;
     }
-    if (!promptId.trim() || !isRecord(rawEntry)) {
+    if (!promptId.trim() || promptId.length > MAX_PROMPT_ID_CHARS || !isRecord(rawEntry)) {
       warnings.push("A malformed history entry was ignored.");
       continue;
     }
