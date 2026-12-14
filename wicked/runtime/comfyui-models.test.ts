@@ -29,6 +29,13 @@ describe("ComfyUI model catalog", () => {
       .toEqual(["vae", "upscaler", "embedding", "clip", "unet"]);
   });
 
+  test("classifies additional ComfyUI extension model families", () => {
+    const fields = ["clip_vision", "style_model", "ipadapter_file", "motion_model", "hypernetwork", "gligen_name"];
+    const input = Object.fromEntries(fields.map((field) => [field, ["COMBO", { choices: [field + ".safetensors"] }]]));
+    expect(parseComfyUiModelCatalog({ Node: { input: { required: input } } }).selectors.map((item) => item.kind))
+      .toEqual(["clip_vision", "style_model", "ipadapter", "motion_model", "hypernetwork", "gligen"]);
+  });
+
   test("ignores non-model inputs, non-combo fields, and invalid choices", () => {
     const result = parseComfyUiModelCatalog({
       Node: { input: { required: {
