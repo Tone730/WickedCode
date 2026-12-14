@@ -1,6 +1,7 @@
 import type { BinaryAuditCase } from "./binary-audit-cases";
 
-export type BinaryAuditCaseQueryItem = Omit<BinaryAuditCase, "createdAt" | "reviewStatus"> & { reviewStatus?: BinaryAuditCase["reviewStatus"] };\n\nexport type BinaryAuditCaseSort = "updated-desc" | "updated-asc" | "name-asc" | "findings-desc";
+export type BinaryAuditCaseQueryItem = Omit<BinaryAuditCase, "createdAt" | "reviewStatus"> & { reviewStatus?: BinaryAuditCase["reviewStatus"] };
+export type BinaryAuditCaseSort = "updated-desc" | "updated-asc" | "name-asc" | "findings-desc";
 export type BinaryAuditCaseReviewFilter = "all" | BinaryAuditCase["reviewStatus"];
 export type BinaryAuditCaseFindingFilter = "all" | "needs-review" | "confirmed" | "false-positive";
 
@@ -30,7 +31,8 @@ function matchesSearch(item: BinaryAuditCaseQueryItem, query: string): boolean {
   const values = [
     item.name, item.plan.fileName, item.plan.format ?? "", item.plan.architecture ?? "",
     ...item.findings.flatMap((finding) => [
-      finding.title, finding.description, finding.severity, finding.status, finding.address ?? "", finding.reviewRationale ?? "",\n      finding.impact ?? "", finding.recommendation ?? "", ...finding.evidence,
+      finding.title, finding.description, finding.severity, finding.status, finding.address ?? "",
+      finding.reviewRationale ?? "", finding.impact ?? "", finding.recommendation ?? "", ...finding.evidence,
     ]),
   ];
   return values.some((value) => value.toLocaleLowerCase().includes(query));
@@ -52,9 +54,9 @@ function compareCases(a: BinaryAuditCaseQueryItem, b: BinaryAuditCaseQueryItem, 
 
 /** Applies search and both independent review filters before deterministic sorting. */
 export function queryBinaryAuditCases(
-  cases: readonly BinaryAuditCase[],
+  cases: readonly BinaryAuditCaseQueryItem[],
   options: BinaryAuditCaseQuery = {},
-): BinaryAuditCase[] {
+): BinaryAuditCaseQueryItem[] {
   const query = (options.search ?? "").trim().toLocaleLowerCase();
   const reviewFilter = options.reviewStatus ?? "all";
   const findingFilter = options.findingStatus ?? "all";
