@@ -52,6 +52,27 @@ describe("ComfyUI model catalog", () => {
     expect(result.warnings.length).toBeGreaterThan(0);
   });
 
+  test("bounds raw choice scanning before deduplication", () => {
+    const choices = [...Array.from({ length: 1_999 }, () => "duplicate.safetensors"), "last-scanned.safetensors", "beyond-limit.safetensors"];
+    const result = parseComfyUiModelCatalog({
+      Node: { input: { required: { ckpt_name: ["COMBO", { choices }] } } },
+    });
+    expect(result.selectors[0].choices).toEqual(["duplicate.safetensors", "last-scanned.safetensors"]);
+    expect(result.truncated).toBe(true);
+    expect(result.warnings.join(" ")).toMatch(/2000 scanned entries/);
+  });
+
+  test("bounds total input definitions scanned across node types", () => {
+    const required = Object.fromEntries(Array.from({ length: 100_001 }, (_, index) => ["field" + index, ["STRING", {}]]));
+    const result = parseComfyUiModelCatalog({
+      Node: { input: { required } },
+      LaterNode: { input: { required: { ckpt_name: ["COMBO", { choices: ["late.safetensors"] }] } } },
+    });
+    expect(result.selectors).toHaveLength(0);
+    expect(result.truncated).toBe(true);
+    expect(result.warnings.join(" ")).toMatch(/100000 input definitions/);
+  });
+
   test("rejects non-object catalogs and excessive node counts", () => {
     expect(() => parseComfyUiModelCatalog([])).toThrow(/object/);
     const excessive = Object.fromEntries(Array.from({ length: 20_001 }, (_, index) => ["Node" + index, {}]));
