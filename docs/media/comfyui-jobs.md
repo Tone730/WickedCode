@@ -7,6 +7,7 @@ Wicked Code normalizes ComfyUI queue and history responses before presenting the
 - At most 200 recognized output assets are retained per job.
 - Queue and history prompt IDs longer than 200 characters are ignored.
 - ComfyUI API response bodies are streamed with a 25 MB maximum before JSON parsing.
+- Workflow submission requests are limited to 5 MB of serialized JSON, measured in UTF-8 bytes.
 - Malformed queue rows and unsafe or unsupported output paths are ignored; queue/history truncation is reported in warnings.
 
 Recognized assets are exposed as relative ComfyUI `/view` paths with URL-encoded filename, subfolder, and output type. Filenames and subfolders are checked to prevent traversal and path separator injection. These checks constrain the generated view path; they do not establish that an output file is trustworthy.
