@@ -3404,7 +3404,7 @@ export function ModelHubPage(props: {
               <Show when={binaryAuditCases().length > 0}>
                 <div class="wicked-hub-tool-actions">
                   <input aria-label="Search saved Binary Audit cases" value={binaryAuditCaseSearch()} onInput={(event) => setBinaryAuditCaseSearch(event.currentTarget.value)} placeholder="Search cases, files, findings, severity..." />
-                  <select aria-label="Filter Binary Audit cases by review status" value={binaryAuditCaseReviewFilter()} onChange={(event) => setBinaryAuditCaseReviewFilter(event.currentTarget.value)}>
+                  <select aria-label="Filter Binary Audit cases by review status" value={binaryAuditCaseReviewFilter()} onChange={(event) => setBinaryAuditCaseReviewFilter(event.currentTarget.value as BinaryAuditCaseReviewFilter)}>
                     <option value="all">All review states</option>
                     <option value="not-reviewed">Not reviewed</option>
                     <option value="in-review">In review</option>
