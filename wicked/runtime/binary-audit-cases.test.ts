@@ -36,6 +36,16 @@ describe("binary audit case library", () => {
     expect((await library.list()).map((item) => item.id)).toEqual([saved.id]);
   });
 
+  test("refuses to overwrite a non-array damaged library value", async () => {
+    const storage = memory();
+    const library = createBinaryAuditCaseLibrary(storage);
+    const damaged = { corrupted: true, recoveryHint: "preserve-me" };
+    await storage.set("wicked-binary-audit-cases", damaged);
+    await expect(library.list()).rejects.toThrow("refusing to overwrite");
+    await expect(library.save({ name: "Do not replace", plan })).rejects.toThrow("refusing to overwrite");
+    expect(await storage.get("wicked-binary-audit-cases")).toEqual(damaged);
+  });
+
   test("recovers valid saved cases after a run of damaged stored entries", async () => {
     const storage = memory();
     const library = createBinaryAuditCaseLibrary(storage);
