@@ -76,6 +76,23 @@ describe("ComfyUI API client", () => {
     });
     await expect(client.getNodeCatalog()).rejects.toThrow(/25 MB response limit/);
   });
+  test("cancels streamed responses that exceed the byte limit without a length header", async () => {
+    let chunks = 0;
+    let cancelled = false;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        chunks += 1;
+        controller.enqueue(new Uint8Array(1024 * 1024));
+      },
+      cancel() { cancelled = true; },
+    });
+    const client = createComfyUiClient(undefined, {
+      fetcher: (async () => new Response(body)) as typeof fetch,
+    });
+    await expect(client.getNodeCatalog()).rejects.toThrow(/25 MB response limit/);
+    expect(chunks).toBe(26);
+    expect(cancelled).toBe(true);
+  });
   test("reports HTTP and JSON errors", async () => {
     const httpClient = createComfyUiClient(undefined, { fetcher: (async () => new Response("no", { status: 503 })) as typeof fetch });
     await expect(httpClient.getQueue()).rejects.toThrow(/503/);
