@@ -303,6 +303,7 @@ export function ModelHubPage(props: {
   const [binaryAuditCaseSearch, setBinaryAuditCaseSearch] = createSignal("");
   const [binaryAuditCaseReviewFilter, setBinaryAuditCaseReviewFilter] = createSignal("all");
   const [binaryAuditCaseFindingFilter, setBinaryAuditCaseFindingFilter] = createSignal<"all" | "needs-review" | "confirmed" | "false-positive">("all");
+  const [binaryAuditCaseSort, setBinaryAuditCaseSort] = createSignal<"updated-desc" | "updated-asc" | "name-asc" | "findings-desc">("updated-desc");
   const [binaryAuditCaseReviewStatus, setBinaryAuditCaseReviewStatus] = createSignal<"not-reviewed" | "in-review" | "reviewed">("not-reviewed");
   const binaryAuditCaseDispositionCounts = createMemo(() => {
     const cases = binaryAuditCases();
@@ -321,6 +322,13 @@ export function ModelHubPage(props: {
       if (!query) return true;
       return [item.name, item.plan.fileName, item.plan.format ?? "", item.plan.architecture ?? "", ...item.findings.flatMap((finding) => [finding.title, finding.severity, finding.status, finding.address ?? "", finding.reviewRationale ?? ""])]
         .some((value) => value.toLocaleLowerCase().includes(query));
+    }).sort((a, b) => {
+      switch (binaryAuditCaseSort()) {
+        case "updated-asc": return a.updatedAt - b.updatedAt || a.id.localeCompare(b.id);
+        case "name-asc": return a.name.localeCompare(b.name) || b.updatedAt - a.updatedAt;
+        case "findings-desc": return b.findings.length - a.findings.length || b.updatedAt - a.updatedAt;
+        default: return b.updatedAt - a.updatedAt || a.id.localeCompare(b.id);
+      }
     });
   });
 
@@ -3425,6 +3433,12 @@ export function ModelHubPage(props: {
                     <option value="needs-review">Needs review ({binaryAuditCaseDispositionCounts().needsReview} cases)</option>
                     <option value="confirmed">Confirmed ({binaryAuditCaseDispositionCounts().confirmed} cases)</option>
                     <option value="false-positive">False positives ({binaryAuditCaseDispositionCounts().falsePositive} cases)</option>
+                  </select>
+                  <select aria-label="Sort saved Binary Audit cases" value={binaryAuditCaseSort()} onChange={(event) => setBinaryAuditCaseSort(event.currentTarget.value as "updated-desc" | "updated-asc" | "name-asc" | "findings-desc")}>
+                    <option value="updated-desc">Newest updated</option>
+                    <option value="updated-asc">Oldest updated</option>
+                    <option value="name-asc">Name A–Z</option>
+                    <option value="findings-desc">Most findings</option>
                   </select>
                 </div>
                 <div class="wicked-hub-tool-catalog">
