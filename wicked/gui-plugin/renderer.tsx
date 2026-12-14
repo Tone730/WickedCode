@@ -265,6 +265,12 @@ export function ModelHubPage(props: {
     const findings = parsedBinaryAuditFindings();
     return { total: findings.length, needsReview: findings.filter((finding) => finding.status === "needs-review").length, confirmed: findings.filter((finding) => finding.status === "confirmed").length, falsePositive: findings.filter((finding) => finding.status === "false-positive").length };
   });
+  const binaryAuditCaseDisposition = (findings: { status: "needs-review" | "confirmed" | "false-positive" }[]) => {
+    const confirmed = findings.filter((finding) => finding.status === "confirmed").length;
+    const needsReview = findings.filter((finding) => finding.status === "needs-review").length;
+    const falsePositives = findings.filter((finding) => finding.status === "false-positive").length;
+    return `${confirmed} confirmed · ${needsReview} needs review · ${falsePositives} false positives`;
+  };
   const [binaryScannerKind, setBinaryScannerKind] = createSignal<"yara-x" | "capa" | "detect-it-easy" | "binwalk">("yara-x");
   const [binaryScannerJson, setBinaryScannerJson] = createSignal("");
   const [binaryScannerStatus, setBinaryScannerStatus] = createSignal<Awaited<ReturnType<ReturnType<typeof getRouter>["getBinaryScannerStatus"]>> | undefined>();
@@ -3385,7 +3391,7 @@ export function ModelHubPage(props: {
                 <div class="wicked-hub-tool-catalog">
                   <For each={filteredBinaryAuditCases()}>{(item) => (
                     <div class="wicked-hub-tool-card">
-                      <strong>{item.name}</strong><span>{item.plan.fileName} · {item.findings.length} finding(s) · {(item.reviewStatus ?? "not-reviewed").replace("-", " ")}</span>
+                      <strong>{item.name}</strong><span>{item.plan.fileName} · {item.findings.length} finding(s) · {(item.reviewStatus ?? "not-reviewed").replace("-", " ")}</span><small>{binaryAuditCaseDisposition(item.findings)}</small>
                       <div class="wicked-hub-tool-actions">
                         <ctx.ui.Button variant="neutral" onClick={() => void openBinaryAuditCase(item.id)}>Open</ctx.ui.Button>
                         <ctx.ui.Button variant="neutral" onClick={() => void deleteBinaryAuditCase(item.id)}>Delete</ctx.ui.Button>
