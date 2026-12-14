@@ -83,7 +83,8 @@ function validateCase(value: unknown): BinaryAuditCase {
 export function createBinaryAuditCaseLibrary(storage: BinaryAuditCaseStorage) {
   async function read(): Promise<BinaryAuditCase[]> {
     const value = await storage.get(STORAGE_KEY);
-    if (!Array.isArray(value)) return [];
+    if (value === undefined) return [];
+    if (!Array.isArray(value)) throw new Error("Stored Binary Audit case library is damaged; refusing to overwrite it.");
     const cases: BinaryAuditCase[] = [];
     const seen = new Set<string>();
     for (const entry of value) {
