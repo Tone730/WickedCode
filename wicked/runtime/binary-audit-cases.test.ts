@@ -28,6 +28,18 @@ describe("binary audit case library", () => {
     expect(await library.remove(created.id)).toEqual([]);
   });
 
+  test("import results are detached from the stored archive case", async () => {
+    const sourceLibrary = createBinaryAuditCaseLibrary(memory());
+    const source = await sourceLibrary.save({ name: "Imported snapshot", plan, findings: [{ ...finding, evidence: ["source evidence"] }], notes: ["source note"], now: 5 });
+    const library = createBinaryAuditCaseLibrary(memory());
+    const imported = await library.importCase(await sourceLibrary.exportCase(source.id));
+    imported.findings[0].evidence.push("injected evidence");
+    imported.notes.push("injected note");
+    const stored = await library.get(imported.id);
+    expect(stored?.findings[0].evidence).toEqual(["source evidence"]);
+    expect(stored?.notes).toEqual(["source note"]);
+  });
+
   test("returned cases are detached snapshots and cannot mutate stored data", async () => {
     const library = createBinaryAuditCaseLibrary(memory());
     const saved = await library.save({ name: "Snapshot", plan: { ...plan, imports: ["kernel32.dll"] }, findings: [{ ...finding, evidence: ["original evidence"] }], notes: ["original note"], now: 10 });
