@@ -92,7 +92,7 @@ Correlation is intentionally not a verdict. A shared numeric address can mean di
 
 ## Persistent Binary Audit cases
 
-Binary Audit cases can be saved through the server RPC library and reopened after a restart. A case stores its name, audit plan, up to 100 findings, up to 100 analyst notes, and creation/update timestamps. The library keeps at most 50 cases, validates IDs and field sizes, returns newest-updated cases first, and skips malformed individual records while continuing through the stored list until it recovers up to 50 valid unique cases, so damaged entries near the beginning do not hide later recoverable cases. Updating a case preserves its original creation time; deleting a case removes only that case.
+Binary Audit cases can be saved through the server RPC library and reopened after a restart. A case stores its name, audit plan, up to 100 findings, up to 100 analyst notes, and creation/update timestamps. The library keeps at most 50 cases, validates IDs and field sizes, returns newest-updated cases first, and skips malformed individual records while continuing through the stored list until it recovers up to 50 valid unique cases, so damaged entries near the beginning do not hide later recoverable cases. If the library's top-level stored value is not an array, reads and writes fail closed rather than treating it as empty and overwriting potentially recoverable data. Updating a case preserves its original creation time; deleting a case removes only that case.
 
 Case storage is local to the OpenCode plugin storage backend. Export/backup and cross-device synchronization are not implied. Findings retain their analyst-supplied severity, confidence, and status; saving a case does not validate a security conclusion.
 
