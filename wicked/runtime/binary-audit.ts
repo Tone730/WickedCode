@@ -127,6 +127,7 @@ export function createBinaryAuditReport(input: BinaryAuditReportInput): string {
     "- **Confirmed:** " + count("confirmed"),
     "- **Needs review:** " + count("needs-review"),
     "- **False positives:** " + count("false-positive"),
+    "- **Review disposition:** " + (findings.length ? (count("confirmed") + count("false-positive")) + " of " + findings.length + " findings dispositioned" : "no findings"),
     "- **Severity distribution:** " + ((["critical", "high", "moderate", "low", "info"] as const).filter((severity) => countSeverity(severity) > 0).map((severity) => severity + " " + countSeverity(severity)).join(", ") || "none recorded"),
     "",
     "## Scope and authorization",
