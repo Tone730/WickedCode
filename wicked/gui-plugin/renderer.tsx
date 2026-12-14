@@ -2809,7 +2809,7 @@ export function ModelHubPage(props: {
           <div class="wicked-media-options">
             <select value={comfyUiCatalogKind()} onChange={(event) => setComfyUiCatalogKind(event.currentTarget.value)} aria-label="Filter ComfyUI model category">
               <option value="all">All model categories</option>
-              <option value="checkpoint">Checkpoints</option><option value="lora">LoRAs</option><option value="vae">VAEs</option><option value="controlnet">ControlNets</option><option value="upscaler">Upscalers</option><option value="embedding">Embeddings</option><option value="clip">CLIP</option><option value="unet">UNet</option>
+              <option value="checkpoint">Checkpoints</option><option value="lora">LoRAs</option><option value="vae">VAEs</option><option value="controlnet">ControlNets</option><option value="upscaler">Upscalers</option><option value="embedding">Embeddings</option><option value="clip">CLIP</option><option value="clip_vision">CLIP Vision</option><option value="style_model">Style Models</option><option value="ipadapter">IP-Adapter</option><option value="motion_model">Motion Models</option><option value="hypernetwork">Hypernetworks</option><option value="gligen">GLIGEN</option><option value="unet">UNet</option>
             </select>
             <ctx.ui.Button variant="neutral" busy={comfyUiCatalogBusy()} disabled={comfyUiCatalogBusy()} onClick={() => void refreshComfyUiCatalog()}>Refresh model catalog</ctx.ui.Button>
           </div>
