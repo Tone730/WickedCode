@@ -75,8 +75,8 @@ describe("binary audit case library", () => {
     const imported = await library.importArchive(archive);
     expect(imported).toHaveLength(2);
     expect(imported[0].id).not.toBe(first.id);
-    expect(imported[0].notes).toEqual(["one"]);
-    expect(imported[1].report).toBe("two");
+    expect(imported.find((item) => item.name === "First")?.notes).toEqual(["one"]);
+    expect(imported.find((item) => item.name === "Second")?.report).toBe("two");
     expect((await library.list())).toHaveLength(4);
   });
 
