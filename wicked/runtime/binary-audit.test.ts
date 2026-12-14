@@ -57,6 +57,19 @@ describe("binary audit report generation", () => {
     expect(report).toContain("**Severity:** high");
     expect(report).toContain("Confirmed status is an analyst assertion");
   });
+  test("includes bounded analyst review rationale without changing the finding status", () => {
+    const report = createBinaryAuditReport({ plan, findings: [{
+      id: "F-review", title: "Review lead", severity: "high", confidence: "medium", status: "false-positive",
+      description: "The signature does not apply to this sample.", evidence: ["manual comparison"],
+      reviewRationale: "The referenced function is absent from the analyzed image.",
+    }] });
+    expect(report).toContain("**Status:** false-positive");
+    expect(report).toContain("**Analyst review rationale:** The referenced function is absent from the analyzed image.");
+    expect(() => createBinaryAuditReport({ plan, findings: [{
+      id: "F-long", title: "Long rationale", severity: "low", confidence: "low", status: "needs-review",
+      description: "Lead", evidence: ["scanner"], reviewRationale: "x".repeat(2001),
+    }] })).toThrow("review rationale");
+  });
   test("warns when no findings have been recorded", () => {
     expect(createBinaryAuditReport({ plan, findings: [] })).toContain("not evidence that the binary is free");
   });
