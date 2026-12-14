@@ -200,7 +200,7 @@ export function createBinaryAuditCaseLibrary(storage: BinaryAuditCaseStorage) {
       if (typeof id !== "string" || !ID_PATTERN.test(id)) throw new Error("Binary audit case ID is invalid.");
       const next = (await read()).filter((item) => item.id !== id);
       await storage.set(STORAGE_KEY, next);
-      return next;
+      return next.map(copyCase);
     },
   };
 }
