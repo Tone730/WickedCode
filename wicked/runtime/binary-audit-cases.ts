@@ -62,7 +62,7 @@ function validateCase(value: unknown): BinaryAuditCase {
       (f.impact !== undefined && (typeof f.impact !== "string" || f.impact.length > 4000)) ||
       (f.recommendation !== undefined && (typeof f.recommendation !== "string" || f.recommendation.length > 4000))) throw new Error("Case finding " + (index + 1) + " is invalid.");
     findingIds.add(f.id as string);
-    return { ...f } as unknown as BinaryAuditFinding;
+    return { ...f, evidence: [...f.evidence] } as unknown as BinaryAuditFinding;
   });
   if (!Array.isArray(item.notes) || item.notes.length > MAX_NOTES || item.notes.some((note) => typeof note !== "string" || note.length > MAX_NOTE_LENGTH)) throw new Error("Case notes are invalid.");
   if (item.report !== undefined && (typeof item.report !== "string" || item.report.length > MAX_REPORT_LENGTH)) throw new Error("Case report is invalid.");
