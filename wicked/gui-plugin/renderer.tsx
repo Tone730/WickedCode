@@ -14,6 +14,7 @@ import { parseTranscriptSpeakerProfileLibrary, upsertTranscriptSpeakerProfile, r
 import { OperatorIpc } from "./operator-ipc";
 import { listComfyUiWorkflowEditableInputs, listComfyUiWorkflowModelInputs, updateComfyUiWorkflowInput, updateComfyUiWorkflowModelInput } from "../runtime/comfyui-workflow";
 import { exportComfyUiWorkflowBundle, importComfyUiWorkflowBundle, mergeComfyUiWorkflowPresets } from "../runtime/comfyui-workflow-library";
+import { countBinaryAuditCasesByDisposition, queryBinaryAuditCases, type BinaryAuditCaseFindingFilter, type BinaryAuditCaseReviewFilter, type BinaryAuditCaseSort } from "../runtime/binary-audit-case-query";
 
 function parseTranscriptSource(source: string) {
   const parsed: unknown = JSON.parse(source);
@@ -301,36 +302,17 @@ export function ModelHubPage(props: {
   const [binaryAuditCaseNotes, setBinaryAuditCaseNotes] = createSignal("");
   const [binaryAuditTransfer, setBinaryAuditTransfer] = createSignal("");
   const [binaryAuditCaseSearch, setBinaryAuditCaseSearch] = createSignal("");
-  const [binaryAuditCaseReviewFilter, setBinaryAuditCaseReviewFilter] = createSignal("all");
-  const [binaryAuditCaseFindingFilter, setBinaryAuditCaseFindingFilter] = createSignal<"all" | "needs-review" | "confirmed" | "false-positive">("all");
-  const [binaryAuditCaseSort, setBinaryAuditCaseSort] = createSignal<"updated-desc" | "updated-asc" | "name-asc" | "findings-desc">("updated-desc");
+  const [binaryAuditCaseReviewFilter, setBinaryAuditCaseReviewFilter] = createSignal<BinaryAuditCaseReviewFilter>("all");
+  const [binaryAuditCaseFindingFilter, setBinaryAuditCaseFindingFilter] = createSignal<BinaryAuditCaseFindingFilter>("all");
+  const [binaryAuditCaseSort, setBinaryAuditCaseSort] = createSignal<BinaryAuditCaseSort>("updated-desc");
   const [binaryAuditCaseReviewStatus, setBinaryAuditCaseReviewStatus] = createSignal<"not-reviewed" | "in-review" | "reviewed">("not-reviewed");
-  const binaryAuditCaseDispositionCounts = createMemo(() => {
-    const cases = binaryAuditCases();
-    return {
-      needsReview: cases.filter((item) => item.findings.some((finding) => finding.status === "needs-review")).length,
-      confirmed: cases.filter((item) => item.findings.some((finding) => finding.status === "confirmed")).length,
-      falsePositive: cases.filter((item) => item.findings.some((finding) => finding.status === "false-positive")).length,
-    };
-  });
-  const filteredBinaryAuditCases = createMemo(() => {
-    const query = binaryAuditCaseSearch().trim().toLocaleLowerCase();
-    return binaryAuditCases().filter((item) => {
-      const reviewStatus = item.reviewStatus ?? "not-reviewed";
-      if (binaryAuditCaseReviewFilter() !== "all" && reviewStatus !== binaryAuditCaseReviewFilter()) return false;
-      if (binaryAuditCaseFindingFilter() !== "all" && !item.findings.some((finding) => finding.status === binaryAuditCaseFindingFilter())) return false;
-      if (!query) return true;
-      return [item.name, item.plan.fileName, item.plan.format ?? "", item.plan.architecture ?? "", ...item.findings.flatMap((finding) => [finding.title, finding.severity, finding.status, finding.address ?? "", finding.reviewRationale ?? ""])]
-        .some((value) => value.toLocaleLowerCase().includes(query));
-    }).sort((a, b) => {
-      switch (binaryAuditCaseSort()) {
-        case "updated-asc": return a.updatedAt - b.updatedAt || a.id.localeCompare(b.id);
-        case "name-asc": return a.name.localeCompare(b.name) || b.updatedAt - a.updatedAt;
-        case "findings-desc": return b.findings.length - a.findings.length || b.updatedAt - a.updatedAt;
-        default: return b.updatedAt - a.updatedAt || a.id.localeCompare(b.id);
-      }
-    });
-  });
+  const binaryAuditCaseDispositionCounts = createMemo(() => countBinaryAuditCasesByDisposition(binaryAuditCases()));
+  const filteredBinaryAuditCases = createMemo(() => queryBinaryAuditCases(binaryAuditCases(), {
+    search: binaryAuditCaseSearch(),
+    reviewStatus: binaryAuditCaseReviewFilter(),
+    findingStatus: binaryAuditCaseFindingFilter(),
+    sort: binaryAuditCaseSort(),
+  }));
 
 
   const [elevenLabsMcpEnabled, setElevenLabsMcpEnabled] = createSignal(false);
