@@ -36,6 +36,14 @@ describe("binary audit case library", () => {
     expect((await library.list()).map((item) => item.id)).toEqual([saved.id]);
   });
 
+  test("recovers valid saved cases after a run of damaged stored entries", async () => {
+    const storage = memory();
+    const library = createBinaryAuditCaseLibrary(storage);
+    const saved = await library.save({ name: "Recoverable", plan, now: 1 });
+    await storage.set("wicked-binary-audit-cases", [...Array.from({ length: 50 }, () => ({ id: "../damaged" })), saved]);
+    expect((await library.list()).map((item) => item.id)).toEqual([saved.id]);
+  });
+
   test("enforces finding, note, and case limits", async () => {
     const library = createBinaryAuditCaseLibrary(memory());
     await expect(library.save({ name: "Invalid", plan, findings: Array.from({ length: 101 }, (_, i) => ({ ...finding, id: String(i) })) })).rejects.toThrow("at most 100");
