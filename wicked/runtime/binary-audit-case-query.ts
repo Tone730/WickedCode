@@ -25,7 +25,7 @@ export function countBinaryAuditCasesByDisposition(cases: readonly BinaryAuditCa
   };
 }
 
-function matchesSearch(item: BinaryAuditCase, query: string): boolean {
+function matchesSearch(item: BinaryAuditCaseQueryItem, query: string): boolean {
   if (!query) return true;
   const values = [
     item.name, item.plan.fileName, item.plan.format ?? "", item.plan.architecture ?? "",
@@ -36,7 +36,7 @@ function matchesSearch(item: BinaryAuditCase, query: string): boolean {
   return values.some((value) => value.toLocaleLowerCase().includes(query));
 }
 
-function compareCases(a: BinaryAuditCase, b: BinaryAuditCase, sort: BinaryAuditCaseSort): number {
+function compareCases(a: BinaryAuditCaseQueryItem, b: BinaryAuditCaseQueryItem, sort: BinaryAuditCaseSort): number {
   const idTieBreak = () => a.id.localeCompare(b.id);
   switch (sort) {
     case "updated-asc":
