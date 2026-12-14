@@ -52,6 +52,7 @@ function validateCase(value: unknown): BinaryAuditCase {
       !["needs-review", "confirmed", "false-positive"].includes(String(f.status)) ||
       !Array.isArray(f.evidence) || f.evidence.length < 1 || f.evidence.length > 20 ||
       f.evidence.some((e) => typeof e !== "string" || e.length > 500) ||
+      (f.reviewRationale !== undefined && (typeof f.reviewRationale !== "string" || f.reviewRationale.length > 2000)) ||
       (f.address !== undefined && (typeof f.address !== "string" || f.address.length > 120)) ||
       (f.impact !== undefined && (typeof f.impact !== "string" || f.impact.length > 4000)) ||
       (f.recommendation !== undefined && (typeof f.recommendation !== "string" || f.recommendation.length > 4000))) throw new Error("Case finding " + (index + 1) + " is invalid.");
