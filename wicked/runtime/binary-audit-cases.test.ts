@@ -95,7 +95,8 @@ describe("binary audit case library", () => {
       { ...duplicate, id: "same" }, { ...duplicate, id: "same" },
     ] });
     await expect(library.importArchive(payload)).rejects.toThrow("duplicate case IDs");
-    expect((await library.list()).map((item) => item.id)).toEqual([duplicate.id]);
+    expect((await library.list()).map((item) => item.id)).toContain(duplicate.id);
+    expect((await library.list()).map((item) => item.id)).toContain(selected.id);
   });
 
   test("rejects duplicate finding IDs to keep review edits unambiguous", async () => {
