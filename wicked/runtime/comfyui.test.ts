@@ -70,6 +70,12 @@ describe("ComfyUI API client", () => {
     const client = createComfyUiClient(undefined, { fetcher: (async () => Response.json({})) as typeof fetch });
     expect(() => client.submitWorkflow({ approved: true, workflow: {} })).toThrow(/non-empty/);
   });
+  test("rejects oversized response bodies before JSON parsing", async () => {
+    const client = createComfyUiClient(undefined, {
+      fetcher: (async () => new Response("{}", { headers: { "content-length": String(26 * 1024 * 1024) } })) as typeof fetch,
+    });
+    await expect(client.getNodeCatalog()).rejects.toThrow(/25 MB response limit/);
+  });
   test("reports HTTP and JSON errors", async () => {
     const httpClient = createComfyUiClient(undefined, { fetcher: (async () => new Response("no", { status: 503 })) as typeof fetch });
     await expect(httpClient.getQueue()).rejects.toThrow(/503/);
