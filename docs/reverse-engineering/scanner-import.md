@@ -111,6 +111,8 @@ The saved-case list supports text search across case names, target filenames, fo
 The Binary Audit findings panel provides a separate status filter and per-finding status selector for `needs-review`, `confirmed`, and `false-positive`. Changing a selector updates the corresponding finding in the editable evidence JSON; the change is included in the next case save, JSON export, and generated report. The original severity, confidence, description, and evidence are left unchanged. This is an analyst workflow aid: `confirmed` is an analyst assertion, not an automated validation or security certification. The case-level review state (`not-reviewed`, `in-review`, or `reviewed`) remains independent and does not change finding verdicts.
 
 
+The evidence editor also checks that the JSON is parseable, is an array, and that each entry has a string ID and title. Invalid evidence JSON is surfaced inline and blocks saving or report generation rather than silently presenting an empty findings list.
+
 The editor detects duplicate IDs before saving or generating a report, identifies the conflicting IDs, and disables those actions until the evidence JSON is corrected. This avoids ambiguous per-finding status and rationale edits.
 
 Finding IDs must be unique within a saved case so per-finding status and rationale edits always address one unambiguous record. Imports with duplicate finding IDs are rejected during case validation.
