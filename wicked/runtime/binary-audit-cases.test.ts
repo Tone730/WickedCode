@@ -9,7 +9,7 @@ function memory(): BinaryAuditCaseStorage {
 const plan = { fileName: "sample.exe", target: "application" as const };
 const finding: BinaryAuditFinding = {
   id: "F-1", title: "Review import", severity: "low", confidence: "low", status: "needs-review",
-  description: "Unconfirmed lead", evidence: ["capa: rule sample"],
+  description: "Unconfirmed lead", evidence: ["capa: rule sample"], reviewRationale: "Needs disassembly and caller review.",
 };
 
 describe("binary audit case library", () => {
@@ -53,6 +53,7 @@ describe("binary audit case library", () => {
     expect(imported.report).toBe("Audit report");
     expect(imported.reviewStatus).toBe("reviewed");
     expect(imported.findings[0].id).toBe("F-1");
+    expect(imported.findings[0].reviewRationale).toBe("Needs disassembly and caller review.");
   });
 
   test("rejects malformed, unsupported, and oversized case exports", async () => {
@@ -60,6 +61,14 @@ describe("binary audit case library", () => {
     await expect(library.importCase("{bad")).rejects.toThrow("valid JSON");
     await expect(library.importCase(JSON.stringify({ schemaVersion: 99, auditCase: {} }))).rejects.toThrow("Unsupported");
     await expect(library.importCase("x".repeat(2_000_001))).rejects.toThrow("2 MB");
+  });
+
+  test("rejects an oversized finding review rationale", async () => {
+    const library = createBinaryAuditCaseLibrary(memory());
+    await expect(library.save({
+      name: "Invalid rationale", plan,
+      findings: [{ ...finding, reviewRationale: "x".repeat(2001) }],
+    })).rejects.toThrow("Case finding");
   });
 
   test("rejects invalid case review status", async () => {
