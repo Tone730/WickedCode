@@ -8,6 +8,7 @@ Wicked Code normalizes ComfyUI queue and history responses before presenting the
 - Queue and history prompt IDs longer than 200 characters are ignored.
 - ComfyUI API response bodies are streamed with a 25 MB maximum before JSON parsing.
 - Model discovery inspects at most 20000 node types and 100000 input definitions, returns at most 2000 selectors, and scans at most 2000 raw choices per selector while exposing no more than 500 unique choices.
+- Recognized model families include checkpoints, LoRAs, VAEs, ControlNets, upscalers, embeddings, CLIP/CLIP Vision, UNets, style models, IP-Adapter, motion models, hypernetworks, and GLIGEN.
 - The model catalog browser shows at most 100 selectors and 50 choice labels per selector at once; workflow editing exposes at most 100 model inputs.
 - Workflow submission requests are limited to 5 MB of serialized JSON, measured in UTF-8 bytes.
 - Malformed queue rows and unsafe or unsupported output paths are ignored; queue/history truncation is reported in warnings.
