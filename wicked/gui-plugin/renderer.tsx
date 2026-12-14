@@ -24,7 +24,7 @@ function parseTranscriptSource(source: string) {
   return parseWhisperWordTimestamps(parsed);
 }
 
-type BinaryAuditFindingDraft = { id: string; title: string; severity: "info" | "low" | "moderate" | "high" | "critical"; confidence: "low" | "medium" | "high"; status: "needs-review" | "confirmed" | "false-positive"; address?: string; description: string; evidence: string[]; impact?: string; recommendation?: string };
+type BinaryAuditFindingDraft = { id: string; title: string; severity: "info" | "low" | "moderate" | "high" | "critical"; confidence: "low" | "medium" | "high"; status: "needs-review" | "confirmed" | "false-positive"; reviewRationale?: string; address?: string; description: string; evidence: string[]; impact?: string; recommendation?: string };
 type SavedMediaTimelineProject = { id: string; name: string; createdAt: number; updatedAt: number; timeline: { durationSeconds: number; tracks: MediaTimelineTrack[] } };
 type SavedMediaTimelineTemplate = { id: string; name: string; createdAt: number; updatedAt: number; durationSeconds: number; tracks: Array<{ id: string; kind: "video" | "audio" | "caption" }> };
 type SavedMediaTimelineRevision = { id: string; projectId: string; projectName: string; savedAt: number; timeline: { durationSeconds: number; tracks: MediaTimelineTrack[] } };
@@ -1842,6 +1842,20 @@ export function ModelHubPage(props: {
     }
   };
 
+  const setBinaryAuditFindingRationale = (findingId: string, reviewRationale: string) => {
+    try {
+      if (reviewRationale.length > 2000) throw new Error("Finding review rationale must be at most 2,000 characters.");
+      const parsed: unknown = JSON.parse(binaryAuditFindingsJson());
+      if (!Array.isArray(parsed)) throw new Error("Findings must be a JSON array.");
+      const index = parsed.findIndex((item) => !!item && typeof item === "object" && (item as { id?: unknown }).id === findingId);
+      if (index < 0) throw new Error("Finding was not found in the evidence log.");
+      parsed[index] = { ...(parsed[index] as Record<string, unknown>), reviewRationale };
+      setBinaryAuditFindingsJson(JSON.stringify(parsed, null, 2));
+    } catch (cause) {
+      setMcpMessage(cause instanceof Error ? cause.message : "Could not update finding review rationale.");
+    }
+  };
+
   const refreshBinaryAuditCases = async () => {
     try {
       const result = await getRouter().listBinaryAuditCases({});
@@ -3329,6 +3343,9 @@ export function ModelHubPage(props: {
                         <option value="confirmed">Confirmed</option>
                         <option value="false-positive">False positive</option>
                       </select>
+                    </label>
+                    <label class="wicked-hub-field">Analyst review rationale
+                      <textarea aria-label={"Review rationale for finding " + finding.id} rows={3} maxLength={2000} value={finding.reviewRationale ?? ""} onInput={(event) => setBinaryAuditFindingRationale(finding.id, event.currentTarget.value)} placeholder="Why was this finding confirmed, rejected, or left for further review?" />
                     </label>
                   </div>
                 )}</For>
