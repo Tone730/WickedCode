@@ -44,14 +44,14 @@ describe("binary audit case library", () => {
 
   test("round-trips analyst notes and report through versioned JSON", async () => {
     const library = createBinaryAuditCaseLibrary(memory());
-    const saved = await library.save({ name: "Transfer me", plan, findings: [finding], notes: ["Manual review"], report: "Audit report", now: 10 });
+    const saved = await library.save({ name: "Transfer me", plan, findings: [finding], notes: ["Manual review"], report: "Audit report", reviewStatus: "reviewed", now: 10 });
     const exported = await library.exportCase(saved.id);
     expect(JSON.parse(exported).schemaVersion).toBe(1);
     const imported = await library.importCase(exported);
     expect(imported.id).not.toBe(saved.id);
     expect(imported.notes).toEqual(["Manual review"]);
     expect(imported.report).toBe("Audit report");
-    expect(imported.reviewStatus).toBe("not-reviewed");
+    expect(imported.reviewStatus).toBe("reviewed");
     expect(imported.findings[0].id).toBe("F-1");
   });
 
