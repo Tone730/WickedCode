@@ -6,6 +6,7 @@ export type ComfyUiEndpoints = {
   origin: string; systemStats: string; objectInfo: string; queue: string; prompt: string; history: string;
 };
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+const MAX_RESPONSE_BYTES = 25 * 1024 * 1024;
 
 export function createComfyUiEndpoints(value = "http://127.0.0.1:8188"): ComfyUiEndpoints {
   const input = value.trim();
@@ -55,7 +56,37 @@ export function createComfyUiClient(address = "http://127.0.0.1:8188", options: 
       headers: { Accept: "application/json", ...init.headers },
     });
     if (!response.ok) throw new Error("ComfyUI request failed with HTTP " + response.status + ".");
-    try { return await response.json(); } catch { throw new Error("ComfyUI returned an invalid JSON response."); }
+    const declaredLength = response.headers.get("content-length");
+    if (declaredLength && /^\\d+$/.test(declaredLength) && Number(declaredLength) > MAX_RESPONSE_BYTES) {
+      await response.body?.cancel();
+      throw new Error("ComfyUI response exceeds the 25 MB response limit.");
+    }
+    if (!response.body) throw new Error("ComfyUI returned an empty response.");
+    const reader = response.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let totalBytes = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        totalBytes += value.byteLength;
+        if (totalBytes > MAX_RESPONSE_BYTES) {
+          await reader.cancel();
+          throw new Error("ComfyUI response exceeds the 25 MB response limit.");
+        }
+        chunks.push(value);
+      }
+    } finally {
+      reader.releaseLock();
+    }
+    const bytes = new Uint8Array(totalBytes);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    try { return JSON.parse(new TextDecoder().decode(bytes)); }
+    catch { throw new Error("ComfyUI returned an invalid JSON response."); }
   }
 
   return {
