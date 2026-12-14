@@ -54,6 +54,21 @@ describe("binary audit case library", () => {
     expect(stored?.notes).toEqual(["original note"]);
   });
 
+  test("list and get return independent nested snapshots", async () => {
+    const library = createBinaryAuditCaseLibrary(memory());
+    const saved = await library.save({ name: "Read isolation", plan: { ...plan, imports: ["user32.dll"] }, findings: [{ ...finding, evidence: ["original"] }], notes: ["original"], now: 3 });
+    const listed = await library.list();
+    listed[0].plan.imports?.push("changed.dll");
+    listed[0].findings[0].evidence[0] = "changed";
+    listed[0].notes[0] = "changed";
+    const fetched = await library.get(saved.id);
+    expect(fetched?.plan.imports).toEqual(["user32.dll"]);
+    expect(fetched?.findings[0].evidence).toEqual(["original"]);
+    expect(fetched?.notes).toEqual(["original"]);
+    fetched!.findings[0].evidence.push("another change");
+    expect((await library.get(saved.id))?.findings[0].evidence).toEqual(["original"]);
+  });
+
   test("preserves valid cases when one stored record is malformed", async () => {
     const storage = memory();
     const library = createBinaryAuditCaseLibrary(storage);
