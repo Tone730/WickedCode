@@ -25,6 +25,7 @@ function utf8ByteLength(value: string): number {
   return new TextEncoder().encode(value).byteLength;
 }
 const MAX_WORKFLOW_NODES = 10_000;
+const MAX_WORKFLOW_MODEL_INPUTS = 100;
 const NODE_ID = /^[a-zA-Z0-9_-]{1,64}$/;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -255,7 +256,7 @@ export function listComfyUiWorkflowModelInputs(
       });
     }
   }
-  return fields.slice(0, 500);
+  return fields.slice(0, MAX_WORKFLOW_MODEL_INPUTS);
 }
 
 /**
