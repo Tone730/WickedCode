@@ -152,7 +152,7 @@ export function createBinaryAuditCaseLibrary(storage: BinaryAuditCaseStorage) {
       const id = current.some((item) => item.id === imported.id) ? "audit-" + now.toString(36) + "-" + Math.random().toString(36).slice(2, 10) : imported.id;
       const auditCase = validateCase({ ...imported, id, createdAt: now, updatedAt: now, reviewStatus: imported.reviewStatus });
       await storage.set(STORAGE_KEY, [auditCase, ...current]);
-      return auditCase;
+      return copyCase(auditCase);
     },
     async exportArchive(ids?: string[]): Promise<string> {
       const current = await read();
