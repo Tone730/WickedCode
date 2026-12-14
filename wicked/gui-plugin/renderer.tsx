@@ -165,6 +165,8 @@ export function ModelHubPage(props: {
     removeBinaryAuditCase(input: { id: string }): Promise<{ cases: { id: string; name: string; updatedAt: number }[] }>;
     exportBinaryAuditCase(input: { id: string }): Promise<{ source: string }>;
     importBinaryAuditCase(input: { source: string }): Promise<{ auditCase: { id: string; name: string; updatedAt: number } }>;
+    exportBinaryAuditArchive(input: { ids?: string[] }): Promise<{ source: string }>;
+    importBinaryAuditArchive(input: { source: string }): Promise<{ auditCases: { id: string; name: string; updatedAt: number }[] }>;
     createBinaryAuditPlan(input: { fileName: string; format?: string; architecture?: string; target?: "application" | "firmware" | "library" | "unknown"; entryPoint?: string; imports?: string[] }): Promise<{ fileName: string; target: string; summary: string; tasks: { id: string; title: string; purpose: string; evidence: string[]; recommendedTools: string[] }[]; reportSections: string[]; authorizationNote: string }>;
     createBinaryAuditReport(input: { plan: { fileName: string; format?: string; architecture?: string; target?: "application" | "firmware" | "library" | "unknown"; entryPoint?: string }; findings: { id: string; title: string; severity: "info" | "low" | "moderate" | "high" | "critical"; confidence: "low" | "medium" | "high"; status: "needs-review" | "confirmed" | "false-positive"; reviewRationale?: string; address?: string; description: string; evidence: string[]; impact?: string; recommendation?: string }[] }): Promise<string>;
     setIdaProMcp(input: { enabled: boolean; port: number; endpointPath: "/mcp" | "/sse" }): Promise<UnrealMcpResult & { endpointPath: "/mcp" | "/sse" }>;
@@ -1968,6 +1970,28 @@ export function ModelHubPage(props: {
     }
   };
 
+  const exportFilteredBinaryAuditArchive = async () => {
+    const ids = filteredBinaryAuditCases().map((item) => item.id);
+    try {
+      const result = await getRouter().exportBinaryAuditArchive({ ids });
+      setBinaryAuditTransfer(result.source);
+      setMcpMessage(`Exported ${ids.length} filtered Binary Audit cases as a versioned archive.`);
+    } catch (cause) {
+      setMcpMessage(cause instanceof Error ? cause.message : "Could not export Binary Audit archive.");
+    }
+  };
+
+  const importBinaryAuditArchive = async () => {
+    if (!binaryAuditTransfer().trim()) return;
+    try {
+      const result = await getRouter().importBinaryAuditArchive({ source: binaryAuditTransfer() });
+      await refreshBinaryAuditCases();
+      setMcpMessage(`Imported ${result.auditCases.length} Binary Audit cases.`);
+    } catch (cause) {
+      setMcpMessage(cause instanceof Error ? cause.message : "Could not import Binary Audit archive.");
+    }
+  };
+
   const deleteBinaryAuditCase = async (id: string) => {
     try {
       await getRouter().removeBinaryAuditCase({ id });
@@ -3385,6 +3409,8 @@ export function ModelHubPage(props: {
               <div class="wicked-hub-tool-actions">
                 <ctx.ui.Button variant="neutral" onClick={() => binaryAuditCaseId() && void exportBinaryAuditCase(binaryAuditCaseId())} disabled={!binaryAuditCaseId()}>Export case JSON</ctx.ui.Button>
                 <ctx.ui.Button variant="neutral" onClick={() => void importBinaryAuditCase()} disabled={!binaryAuditTransfer().trim()}>Import case JSON</ctx.ui.Button>
+                <ctx.ui.Button variant="neutral" onClick={() => void exportFilteredBinaryAuditArchive()} disabled={filteredBinaryAuditCases().length === 0}>Export filtered archive</ctx.ui.Button>
+                <ctx.ui.Button variant="neutral" onClick={() => void importBinaryAuditArchive()} disabled={!binaryAuditTransfer().trim()}>Import archive JSON</ctx.ui.Button>
               </div>
               <textarea aria-label="Binary Audit case JSON transfer" rows={8} value={binaryAuditTransfer()} onInput={(event) => setBinaryAuditTransfer(event.currentTarget.value)} placeholder="Exported case JSON appears here; paste a versioned case export to import." />
               <div class="wicked-hub-tool-actions">
