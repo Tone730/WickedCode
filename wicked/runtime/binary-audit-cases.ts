@@ -139,6 +139,48 @@ export function createBinaryAuditCaseLibrary(storage: BinaryAuditCaseStorage) {
       await storage.set(STORAGE_KEY, [auditCase, ...current]);
       return auditCase;
     },
+    async exportArchive(ids?: string[]): Promise<string> {
+      const current = await read();
+      if (ids !== undefined && (!Array.isArray(ids) || ids.length > MAX_CASES || ids.some((id) => typeof id !== "string" || !ID_PATTERN.test(id)))) {
+        throw new Error("Archive case IDs are invalid.");
+      }
+      const selected = ids === undefined ? current : current.filter((item) => ids.includes(item.id));
+      if (ids !== undefined && selected.length !== new Set(ids).size) throw new Error("One or more archive cases were not found.");
+      if (!selected.length) throw new Error("Select at least one saved Binary Audit case to export.");
+      const source = JSON.stringify({ schemaVersion: 1, kind: "wicked-binary-audit-archive", auditCases: selected }, null, 2);
+      if (source.length > 8_000_000) throw new Error("Binary Audit archive exceeds the 8 MB export limit.");
+      return source;
+    },
+    async importArchive(source: string): Promise<BinaryAuditCase[]> {
+      if (typeof source !== "string" || source.length < 2 || source.length > 8_000_000) throw new Error("Archive import must be between 2 bytes and 8 MB.");
+      let parsed: unknown;
+      try { parsed = JSON.parse(source); } catch { throw new Error("Archive import must be valid JSON."); }
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Unsupported Binary Audit archive.");
+      const archive = parsed as Record<string, unknown>;
+      if (archive.schemaVersion !== 1 || archive.kind !== "wicked-binary-audit-archive" || !Array.isArray(archive.auditCases) || !archive.auditCases.length || archive.auditCases.length > MAX_CASES) {
+        throw new Error("Unsupported Binary Audit archive.");
+      }
+      const imported = archive.auditCases.map(validateCase);
+      const archiveIds = new Set<string>();
+      for (const item of imported) {
+        if (archiveIds.has(item.id)) throw new Error("Archive contains duplicate case IDs.");
+        archiveIds.add(item.id);
+      }
+      const current = await read();
+      if (current.length + imported.length > MAX_CASES) throw new Error("Import would exceed the 50-case library limit.");
+      const usedIds = new Set(current.map((item) => item.id));
+      const now = Date.now();
+      const next = imported.map((item) => {
+        let id = item.id;
+        if (usedIds.has(id)) {
+          do { id = "audit-" + now.toString(36) + "-" + Math.random().toString(36).slice(2, 10); } while (usedIds.has(id));
+        }
+        usedIds.add(id);
+        return validateCase({ ...item, id, createdAt: now, updatedAt: now });
+      });
+      await storage.set(STORAGE_KEY, [...next, ...current]);
+      return next;
+    },
     async remove(id: string): Promise<BinaryAuditCase[]> {
       if (typeof id !== "string" || !ID_PATTERN.test(id)) throw new Error("Binary audit case ID is invalid.");
       const next = (await read()).filter((item) => item.id !== id);
