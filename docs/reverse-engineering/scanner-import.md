@@ -110,3 +110,6 @@ The Binary Audit findings panel provides a separate status filter and per-findin
 
 
 Each finding can also carry an optional analyst review rationale (up to 2,000 characters). Use it to record why a lead was confirmed, rejected, or left unresolved. The rationale is stored with the finding, included in case JSON export/import, and printed in generated reports. It does not alter severity, confidence, evidence, or status, and it is not a substitute for supporting technical evidence.
+
+
+Binary Audit reports also summarize finding disposition independently of severity: the count of findings marked `confirmed` or `false-positive` is shown against the total findings recorded. Findings still marked `needs-review` are not counted as dispositioned. An empty report says no findings rather than implying a completed review. These counts describe analyst workflow state only; they do not measure coverage or prove that the binary is safe.
