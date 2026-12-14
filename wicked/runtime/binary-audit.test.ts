@@ -45,6 +45,18 @@ describe("binary audit report generation", () => {
     expect(() => createBinaryAuditReport({ plan, findings: [{ ...finding, evidence: [] }] })).toThrow("evidence");
     expect(() => createBinaryAuditReport({ plan, findings: [{ ...finding, severity: "extreme" as never }] })).toThrow("severity");
   });
+  test("summarizes analyst finding statuses without changing their severity", () => {
+    const report = createBinaryAuditReport({ plan, findings: [
+      { id: "F1", title: "Lead", severity: "high", confidence: "low", status: "needs-review", description: "Unreviewed lead", evidence: ["scanner rule"] },
+      { id: "F2", title: "Analyst confirmed", severity: "moderate", confidence: "high", status: "confirmed", description: "Analyst-reviewed observation", evidence: ["decompiler address"] },
+      { id: "F3", title: "Rejected match", severity: "low", confidence: "medium", status: "false-positive", description: "Not applicable to this binary", evidence: ["manual comparison"] },
+    ] });
+    expect(report).toContain("**Confirmed:** 1");
+    expect(report).toContain("**Needs review:** 1");
+    expect(report).toContain("**False positives:** 1");
+    expect(report).toContain("**Severity:** high");
+    expect(report).toContain("Confirmed status is an analyst assertion");
+  });
   test("warns when no findings have been recorded", () => {
     expect(createBinaryAuditReport({ plan, findings: [] })).toContain("not evidence that the binary is free");
   });
