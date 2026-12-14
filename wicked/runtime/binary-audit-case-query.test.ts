@@ -22,10 +22,10 @@ describe("Binary Audit case query", () => {
     makeCase({ id: "c0", name: "Empty", updatedAt: 10 }),
   ];
 
-  test("searches case metadata, finding fields, addresses, and analyst rationale", () => {
-    const target = makeCase({ id: "search", name: "Archive", updatedAt: 1, findings: [{ ...needsReview, address: "0x401000", reviewRationale: "Check imported symbol" }] });
+  test("searches case metadata, finding descriptions, evidence, impact, addresses, and analyst rationale", () => {
+    const target = makeCase({ id: "search", name: "Archive", updatedAt: 1, findings: [{ ...needsReview, address: "0x401000", reviewRationale: "Check imported symbol", impact: "Privilege escalation", recommendation: "Review entry point", evidence: ["suspicious import ordinal"] }] });
     expect(queryBinaryAuditCases([target], { search: "  0X401000 " })).toHaveLength(1);
-    expect(queryBinaryAuditCases([target], { search: "imported symbol" })).toHaveLength(1);
+    expect(queryBinaryAuditCases([target], { search: "imported symbol" })).toHaveLength(1);\n    expect(queryBinaryAuditCases([target], { search: "inspect import table" })).toHaveLength(1);\n    expect(queryBinaryAuditCases([target], { search: "suspicious import ordinal" })).toHaveLength(1);\n    expect(queryBinaryAuditCases([target], { search: "privilege escalation" })).toHaveLength(1);\n    expect(queryBinaryAuditCases([target], { search: "review entry point" })).toHaveLength(1);
     expect(queryBinaryAuditCases([target], { search: "missing" })).toHaveLength(0);
   });
 
