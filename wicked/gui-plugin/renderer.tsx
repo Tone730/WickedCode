@@ -298,7 +298,7 @@ export function ModelHubPage(props: {
   const [binaryScanProfile, setBinaryScanProfile] = createSignal<Awaited<ReturnType<ReturnType<typeof getRouter>["resolveBinaryScanProfile"]>> | undefined>();
 
   const [binaryAuditReport, setBinaryAuditReport] = createSignal("");
-  const [binaryAuditCases, setBinaryAuditCases] = createSignal<{ id: string; name: string; updatedAt: number; plan: { fileName: string; format?: string; architecture?: string; target?: "application" | "firmware" | "library" | "unknown"; entryPoint?: string; imports?: string[] }; findings: { id: string; title: string; severity: "info" | "low" | "moderate" | "high" | "critical"; confidence: "low" | "medium" | "high"; status: "needs-review" | "confirmed" | "false-positive"; reviewRationale?: string; address?: string; description: string; evidence: string[]; impact?: string; recommendation?: string }[]; notes: string[]; report?: string; reviewStatus?: "not-reviewed" | "in-review" | "reviewed" }[]>([]);
+  const [binaryAuditCases, setBinaryAuditCases] = createSignal<{ id: string; name: string; createdAt: number; updatedAt: number; plan: { fileName: string; format?: string; architecture?: string; target?: "application" | "firmware" | "library" | "unknown"; entryPoint?: string; imports?: string[] }; findings: { id: string; title: string; severity: "info" | "low" | "moderate" | "high" | "critical"; confidence: "low" | "medium" | "high"; status: "needs-review" | "confirmed" | "false-positive"; reviewRationale?: string; address?: string; description: string; evidence: string[]; impact?: string; recommendation?: string }[]; notes: string[]; report?: string; reviewStatus?: "not-reviewed" | "in-review" | "reviewed" }[]>([]);
   const [binaryAuditCaseName, setBinaryAuditCaseName] = createSignal("");
   const [binaryAuditCaseId, setBinaryAuditCaseId] = createSignal("");
   const [binaryAuditCaseNotes, setBinaryAuditCaseNotes] = createSignal("");
@@ -3452,7 +3452,7 @@ export function ModelHubPage(props: {
                 <div class="wicked-hub-tool-catalog">
                   <For each={filteredBinaryAuditCases()}>{(item) => (
                     <div class="wicked-hub-tool-card">
-                      <strong>{item.name}</strong><span>{item.plan.fileName} · {item.findings.length} finding(s) · {(item.reviewStatus ?? "not-reviewed").replace("-", " ")}</span><small>{binaryAuditCaseDisposition(item.findings)}</small>
+                      <strong>{item.name}</strong><span>{item.plan.fileName} · {item.findings.length} finding(s) · {(item.reviewStatus ?? "not-reviewed").replace("-", " ")}</span><small>{binaryAuditCaseDisposition(item.findings)}</small><small>Created {new Date(item.createdAt).toLocaleString()} · Updated {new Date(item.updatedAt).toLocaleString()}</small>
                       <div class="wicked-hub-tool-actions">
                         <ctx.ui.Button variant="neutral" onClick={() => void openBinaryAuditCase(item.id)}>Open</ctx.ui.Button>
                         <ctx.ui.Button variant="neutral" onClick={() => void deleteBinaryAuditCase(item.id)}>Delete</ctx.ui.Button>
