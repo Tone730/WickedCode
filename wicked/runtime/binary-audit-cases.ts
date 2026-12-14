@@ -86,7 +86,8 @@ export function createBinaryAuditCaseLibrary(storage: BinaryAuditCaseStorage) {
     if (!Array.isArray(value)) return [];
     const cases: BinaryAuditCase[] = [];
     const seen = new Set<string>();
-    for (const entry of value.slice(0, MAX_CASES)) {
+    for (const entry of value) {
+      if (cases.length >= MAX_CASES) break;
       try {
         const auditCase = validateCase(entry);
         if (seen.has(auditCase.id)) continue;
