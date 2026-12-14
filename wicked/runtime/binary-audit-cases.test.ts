@@ -61,6 +61,7 @@ describe("binary audit case library", () => {
     await expect(library.importCase("{bad")).rejects.toThrow("valid JSON");
     await expect(library.importCase(JSON.stringify({ schemaVersion: 99, auditCase: {} }))).rejects.toThrow("Unsupported");
     await expect(library.importCase("x".repeat(2_000_001))).rejects.toThrow("2 MB");
+    await expect(library.importCase("😀".repeat(500_001))).rejects.toThrow("2 MB");
   });
 
   test("exports and imports a filtered multi-case archive with collision-safe IDs", async () => {
@@ -83,9 +84,12 @@ describe("binary audit case library", () => {
   test("rejects invalid archives atomically and enforces archive limits", async () => {
     const library = createBinaryAuditCaseLibrary(memory());
     await expect(library.exportArchive([])).rejects.toThrow("Select at least one");
+    const selected = await library.save({ name: "Selected", plan, now: 5 });
+    await expect(library.exportArchive([selected.id, selected.id])).rejects.toThrow("Archive case IDs are invalid");
     await expect(library.importArchive("{bad")).rejects.toThrow("valid JSON");
     await expect(library.importArchive(JSON.stringify({ schemaVersion: 1, kind: "wrong", auditCases: [] }))).rejects.toThrow("Unsupported");
     await expect(library.importArchive("x".repeat(8_000_001))).rejects.toThrow("8 MB");
+    await expect(library.importArchive("😀".repeat(2_000_001))).rejects.toThrow("8 MB");
     const duplicate = await library.save({ name: "Existing", plan, now: 10 });
     const payload = JSON.stringify({ schemaVersion: 1, kind: "wicked-binary-audit-archive", auditCases: [
       { ...duplicate, id: "same" }, { ...duplicate, id: "same" },
