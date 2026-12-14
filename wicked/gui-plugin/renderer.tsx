@@ -24,6 +24,7 @@ function parseTranscriptSource(source: string) {
   return parseWhisperWordTimestamps(parsed);
 }
 
+type BinaryAuditFindingDraft = { id: string; title: string; severity: "info" | "low" | "moderate" | "high" | "critical"; confidence: "low" | "medium" | "high"; status: "needs-review" | "confirmed" | "false-positive"; address?: string; description: string; evidence: string[]; impact?: string; recommendation?: string };
 type SavedMediaTimelineProject = { id: string; name: string; createdAt: number; updatedAt: number; timeline: { durationSeconds: number; tracks: MediaTimelineTrack[] } };
 type SavedMediaTimelineTemplate = { id: string; name: string; createdAt: number; updatedAt: number; durationSeconds: number; tracks: Array<{ id: string; kind: "video" | "audio" | "caption" }> };
 type SavedMediaTimelineRevision = { id: string; projectId: string; projectName: string; savedAt: number; timeline: { durationSeconds: number; tracks: MediaTimelineTrack[] } };
@@ -252,6 +253,14 @@ export function ModelHubPage(props: {
   const [binaryAuditPlan, setBinaryAuditPlan] = createSignal<Awaited<ReturnType<ReturnType<typeof getRouter>["createBinaryAuditPlan"]>> | undefined>();
   const [binaryAuditBusy, setBinaryAuditBusy] = createSignal(false);
   const [binaryAuditFindingsJson, setBinaryAuditFindingsJson] = createSignal("[]");
+  const [binaryAuditFindingFilter, setBinaryAuditFindingFilter] = createSignal<"all" | "needs-review" | "confirmed" | "false-positive">("all");
+  const parsedBinaryAuditFindings = createMemo<BinaryAuditFindingDraft[]>(() => {
+    try {
+      const parsed: unknown = JSON.parse(binaryAuditFindingsJson());
+      return Array.isArray(parsed) ? parsed.filter((item): item is BinaryAuditFindingDraft => !!item && typeof item === "object" && typeof (item as BinaryAuditFindingDraft).id === "string" && typeof (item as BinaryAuditFindingDraft).title === "string") : [];
+    } catch { return []; }
+  });
+  const filteredBinaryAuditFindings = createMemo(() => parsedBinaryAuditFindings().filter((finding) => binaryAuditFindingFilter() === "all" || finding.status === binaryAuditFindingFilter()));
   const [binaryScannerKind, setBinaryScannerKind] = createSignal<"yara-x" | "capa" | "detect-it-easy" | "binwalk">("yara-x");
   const [binaryScannerJson, setBinaryScannerJson] = createSignal("");
   const [binaryScannerStatus, setBinaryScannerStatus] = createSignal<Awaited<ReturnType<ReturnType<typeof getRouter>["getBinaryScannerStatus"]>> | undefined>();
@@ -1816,6 +1825,19 @@ export function ModelHubPage(props: {
     }
   };
 
+  const setBinaryAuditFindingStatus = (findingId: string, status: BinaryAuditFindingDraft["status"]) => {
+    try {
+      const parsed: unknown = JSON.parse(binaryAuditFindingsJson());
+      if (!Array.isArray(parsed)) throw new Error("Findings must be a JSON array.");
+      const index = parsed.findIndex((item) => !!item && typeof item === "object" && (item as { id?: unknown }).id === findingId);
+      if (index < 0) throw new Error("Finding was not found in the evidence log.");
+      parsed[index] = { ...(parsed[index] as Record<string, unknown>), status };
+      setBinaryAuditFindingsJson(JSON.stringify(parsed, null, 2));
+    } catch (cause) {
+      setMcpMessage(cause instanceof Error ? cause.message : "Could not update finding review status.");
+    }
+  };
+
   const refreshBinaryAuditCases = async () => {
     try {
       const result = await getRouter().listBinaryAuditCases({});
@@ -3281,6 +3303,32 @@ export function ModelHubPage(props: {
                 <ctx.ui.Button variant="neutral" busy={binaryAuditBusy()} disabled={!binaryScannerJson().trim()} onClick={() => void importBinaryScannerResults()}>Import scanner findings</ctx.ui.Button>
               </details>
               <textarea aria-label="Binary audit findings JSON" rows={10} value={binaryAuditFindingsJson()} onInput={(event) => setBinaryAuditFindingsJson(event.currentTarget.value)} />
+              <div class="wicked-hub-tool-actions">
+                <label class="wicked-hub-field">Filter findings
+                  <select aria-label="Filter findings by analyst status" value={binaryAuditFindingFilter()} onChange={(event) => setBinaryAuditFindingFilter(event.currentTarget.value as "all" | "needs-review" | "confirmed" | "false-positive")}>
+                    <option value="all">All findings ({parsedBinaryAuditFindings().length})</option>
+                    <option value="needs-review">Needs review</option>
+                    <option value="confirmed">Confirmed</option>
+                    <option value="false-positive">False positive</option>
+                  </select>
+                </label>
+              </div>
+              <div class="wicked-hub-tool-catalog">
+                <For each={filteredBinaryAuditFindings()}>{(finding) => (
+                  <div class="wicked-hub-tool-card">
+                    <strong>{finding.id} · {finding.title}</strong>
+                    <span>{finding.severity} severity · {finding.confidence} confidence{finding.address ? " · " + finding.address : ""}</span>
+                    <label class="wicked-hub-field">Analyst finding status
+                      <select aria-label={"Status for finding " + finding.id} value={finding.status} onChange={(event) => setBinaryAuditFindingStatus(finding.id, event.currentTarget.value as BinaryAuditFindingDraft["status"])}>
+                        <option value="needs-review">Needs review</option>
+                        <option value="confirmed">Confirmed</option>
+                        <option value="false-positive">False positive</option>
+                      </select>
+                    </label>
+                  </div>
+                )}</For>
+                <Show when={parsedBinaryAuditFindings().length > 0 && filteredBinaryAuditFindings().length === 0}><p>No findings match this status filter.</p></Show>
+              </div>
               <ctx.ui.Button variant="neutral" busy={binaryAuditBusy()} onClick={() => void buildBinaryAuditReport()}>Generate report</ctx.ui.Button>
               <textarea aria-label="Binary Audit analyst notes" rows={4} value={binaryAuditCaseNotes()} onInput={(event) => setBinaryAuditCaseNotes(event.currentTarget.value)} placeholder="Analyst notes (one note per line)" />
               <div class="wicked-hub-tool-actions">
