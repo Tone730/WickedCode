@@ -261,6 +261,15 @@ export function ModelHubPage(props: {
     } catch { return []; }
   });
   const filteredBinaryAuditFindings = createMemo(() => parsedBinaryAuditFindings().filter((finding) => binaryAuditFindingFilter() === "all" || finding.status === binaryAuditFindingFilter()));
+  const duplicateBinaryAuditFindingIds = createMemo(() => {
+    const seen = new Set<string>();
+    const duplicates = new Set<string>();
+    for (const finding of parsedBinaryAuditFindings()) {
+      if (seen.has(finding.id)) duplicates.add(finding.id);
+      else seen.add(finding.id);
+    }
+    return [...duplicates];
+  });
   const binaryAuditFindingCounts = createMemo(() => {
     const findings = parsedBinaryAuditFindings();
     return { total: findings.length, needsReview: findings.filter((finding) => finding.status === "needs-review").length, confirmed: findings.filter((finding) => finding.status === "confirmed").length, falsePositive: findings.filter((finding) => finding.status === "false-positive").length };
@@ -1874,6 +1883,7 @@ export function ModelHubPage(props: {
   const saveCurrentBinaryAuditCase = async () => {
     const plan = binaryAuditPlan();
     if (!plan || binaryAuditBusy()) return;
+    if (duplicateBinaryAuditFindingIds().length) { setMcpMessage("Finding IDs must be unique before saving a case."); return; }
     setBinaryAuditBusy(true);
     try {
       const findings = JSON.parse(binaryAuditFindingsJson());
@@ -1962,6 +1972,7 @@ export function ModelHubPage(props: {
   const buildBinaryAuditReport = async () => {
     const plan = binaryAuditPlan();
     if (!plan || binaryAuditBusy()) return;
+    if (duplicateBinaryAuditFindingIds().length) { setMcpMessage("Finding IDs must be unique before generating a report."); return; }
     setBinaryAuditBusy(true);
     try {
       const findings = JSON.parse(binaryAuditFindingsJson());
@@ -3328,6 +3339,7 @@ export function ModelHubPage(props: {
               </details>
               <textarea aria-label="Binary audit findings JSON" rows={10} value={binaryAuditFindingsJson()} onInput={(event) => setBinaryAuditFindingsJson(event.currentTarget.value)} />
               <p>Finding review: {binaryAuditFindingCounts().needsReview} needs review · {binaryAuditFindingCounts().confirmed} confirmed · {binaryAuditFindingCounts().falsePositive} false positives · {binaryAuditFindingCounts().total} total. Status changes update the evidence JSON; save the case to retain them.</p>
+              <Show when={duplicateBinaryAuditFindingIds().length > 0}><p role="alert">Duplicate finding IDs: {duplicateBinaryAuditFindingIds().join(", ")}. Edit the evidence JSON so every finding has a unique ID before saving or generating a report.</p></Show>
               <div class="wicked-hub-tool-actions">
                 <label class="wicked-hub-field">Filter findings
                   <select aria-label="Filter findings by analyst status" value={binaryAuditFindingFilter()} onChange={(event) => setBinaryAuditFindingFilter(event.currentTarget.value as "all" | "needs-review" | "confirmed" | "false-positive")}>
@@ -3357,7 +3369,7 @@ export function ModelHubPage(props: {
                 )}</For>
                 <Show when={parsedBinaryAuditFindings().length > 0 && filteredBinaryAuditFindings().length === 0}><p>No findings match this status filter.</p></Show>
               </div>
-              <ctx.ui.Button variant="neutral" busy={binaryAuditBusy()} onClick={() => void buildBinaryAuditReport()}>Generate report</ctx.ui.Button>
+              <ctx.ui.Button variant="neutral" busy={binaryAuditBusy()} disabled={duplicateBinaryAuditFindingIds().length > 0} onClick={() => void buildBinaryAuditReport()}>Generate report</ctx.ui.Button>
               <textarea aria-label="Binary Audit analyst notes" rows={4} value={binaryAuditCaseNotes()} onInput={(event) => setBinaryAuditCaseNotes(event.currentTarget.value)} placeholder="Analyst notes (one note per line)" />
               <div class="wicked-hub-tool-actions">
                 <ctx.ui.Button variant="neutral" onClick={() => binaryAuditCaseId() && void exportBinaryAuditCase(binaryAuditCaseId())} disabled={!binaryAuditCaseId()}>Export case JSON</ctx.ui.Button>
@@ -3366,7 +3378,7 @@ export function ModelHubPage(props: {
               <textarea aria-label="Binary Audit case JSON transfer" rows={8} value={binaryAuditTransfer()} onInput={(event) => setBinaryAuditTransfer(event.currentTarget.value)} placeholder="Exported case JSON appears here; paste a versioned case export to import." />
               <div class="wicked-hub-tool-actions">
                 <input aria-label="Binary Audit case name" value={binaryAuditCaseName()} onInput={(event) => setBinaryAuditCaseName(event.currentTarget.value)} placeholder="Case name (defaults to file name)" />
-                <ctx.ui.Button variant="neutral" busy={binaryAuditBusy()} disabled={!binaryAuditPlan()} onClick={() => void saveCurrentBinaryAuditCase()}>{binaryAuditCaseId() ? "Update saved case" : "Save case"}</ctx.ui.Button>
+                <ctx.ui.Button variant="neutral" busy={binaryAuditBusy()} disabled={!binaryAuditPlan() || duplicateBinaryAuditFindingIds().length > 0} onClick={() => void saveCurrentBinaryAuditCase()}>{binaryAuditCaseId() ? "Update saved case" : "Save case"}</ctx.ui.Button>
                 <ctx.ui.Button variant="neutral" onClick={() => void refreshBinaryAuditCases()}>Refresh saved cases</ctx.ui.Button>
               </div>
               <Show when={binaryAuditCaseId()}>
