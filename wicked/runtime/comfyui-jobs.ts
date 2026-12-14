@@ -20,6 +20,9 @@ export type ComfyUiQueueSnapshot = {
   pending: ComfyUiJob[];
   warnings: string[];
 };
+const MAX_JOBS = 500;
+const MAX_OUTPUT_ASSETS_PER_JOB = 200;
+
 export type ComfyUiHistorySnapshot = {
   jobs: ComfyUiJob[];
   warnings: string[];
@@ -64,6 +67,7 @@ function outputAssets(outputs: unknown): ComfyUiOutputAsset[] {
         const safe = safeAssetPath(item.filename, item.subfolder ?? "", item.type);
         if (!safe) continue;
         const params = new URLSearchParams({ filename: safe.filename, subfolder: safe.subfolder, type: safe.type });
+        if (assets.length >= MAX_OUTPUT_ASSETS_PER_JOB) return assets;
         assets.push({ ...safe, mediaKind: mediaKind(safe.filename), viewPath: "/view?" + params.toString() });
       }
     }
@@ -90,6 +94,10 @@ export function parseComfyUiQueue(payload: unknown): ComfyUiQueueSnapshot {
     }
     const jobs: ComfyUiJob[] = [];
     for (const row of raw) {
+      if (jobs.length >= MAX_JOBS) {
+        warnings.push("ComfyUI " + key + " was truncated at the 500-job limit.");
+        break;
+      }
       const job = queueEntry(row, state);
       if (job) jobs.push(job);
       else warnings.push("A malformed " + state + " queue entry was ignored.");
@@ -109,6 +117,10 @@ export function parseComfyUiHistory(payload: unknown): ComfyUiHistorySnapshot {
   const jobs: ComfyUiJob[] = [];
   const warnings: string[] = [];
   for (const [promptId, rawEntry] of Object.entries(payload)) {
+    if (jobs.length >= MAX_JOBS) {
+      warnings.push("ComfyUI history was truncated at the 500-job limit.");
+      break;
+    }
     if (!promptId.trim() || !isRecord(rawEntry)) {
       warnings.push("A malformed history entry was ignored.");
       continue;
