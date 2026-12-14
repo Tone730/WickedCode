@@ -63,6 +63,37 @@ describe("binary audit case library", () => {
     await expect(library.importCase("x".repeat(2_000_001))).rejects.toThrow("2 MB");
   });
 
+  test("exports and imports a filtered multi-case archive with collision-safe IDs", async () => {
+    const store = memory();
+    const library = createBinaryAuditCaseLibrary(store);
+    const first = await library.save({ name: "First", plan, findings: [finding], notes: ["one"], now: 10 });
+    const second = await library.save({ name: "Second", plan, report: "two", now: 20 });
+    const archive = await library.exportArchive([first.id, second.id]);
+    const parsed = JSON.parse(archive);
+    expect(parsed.kind).toBe("wicked-binary-audit-archive");
+    expect(parsed.auditCases).toHaveLength(2);
+    const imported = await library.importArchive(archive);
+    expect(imported).toHaveLength(2);
+    expect(imported[0].id).not.toBe(first.id);
+    expect(imported[0].notes).toEqual(["one"]);
+    expect(imported[1].report).toBe("two");
+    expect((await library.list())).toHaveLength(4);
+  });
+
+  test("rejects invalid archives atomically and enforces archive limits", async () => {
+    const library = createBinaryAuditCaseLibrary(memory());
+    await expect(library.exportArchive([])).rejects.toThrow("Select at least one");
+    await expect(library.importArchive("{bad")).rejects.toThrow("valid JSON");
+    await expect(library.importArchive(JSON.stringify({ schemaVersion: 1, kind: "wrong", auditCases: [] }))).rejects.toThrow("Unsupported");
+    await expect(library.importArchive("x".repeat(8_000_001))).rejects.toThrow("8 MB");
+    const duplicate = await library.save({ name: "Existing", plan, now: 10 });
+    const payload = JSON.stringify({ schemaVersion: 1, kind: "wicked-binary-audit-archive", auditCases: [
+      { ...duplicate, id: "same" }, { ...duplicate, id: "same" },
+    ] });
+    await expect(library.importArchive(payload)).rejects.toThrow("duplicate case IDs");
+    expect((await library.list()).map((item) => item.id)).toEqual([duplicate.id]);
+  });
+
   test("rejects duplicate finding IDs to keep review edits unambiguous", async () => {
     const library = createBinaryAuditCaseLibrary(memory());
     await expect(library.save({ name: "Duplicate findings", plan, findings: [finding, { ...finding, title: "Second finding" }] })).rejects.toThrow("Case finding");
