@@ -70,6 +70,16 @@ describe("ComfyUI API client", () => {
     const client = createComfyUiClient(undefined, { fetcher: (async () => Response.json({})) as typeof fetch });
     expect(() => client.submitWorkflow({ approved: true, workflow: {} })).toThrow(/non-empty/);
   });
+  test("enforces workflow request limits using UTF-8 bytes", () => {
+    const client = createComfyUiClient(undefined, {
+      fetcher: (async () => Response.json({ prompt_id: "unused" })) as typeof fetch,
+    });
+    const workflow = {
+      "1": { class_type: "SaveImage", inputs: { filename_prefix: "é".repeat(2_500_001) } },
+    };
+    expect(JSON.stringify(workflow).length).toBeLessThan(5_000_000);
+    expect(() => client.submitWorkflow({ approved: true, workflow })).toThrow(/5 MB request limit/);
+  });
   test("rejects oversized response bodies before JSON parsing", async () => {
     const client = createComfyUiClient(undefined, {
       fetcher: (async () => new Response("{}", { headers: { "content-length": String(26 * 1024 * 1024) } })) as typeof fetch,
