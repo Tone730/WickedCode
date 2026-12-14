@@ -41,7 +41,8 @@ function validateTimeout(timeoutMs: number): void {
 }
 function validateWorkflow(workflow: ComfyUiWorkflow): void {
   if (!workflow || typeof workflow !== "object" || Array.isArray(workflow) || Object.keys(workflow).length === 0) throw new Error("ComfyUI workflow must be a non-empty object.");
-  if (JSON.stringify(workflow).length > 5_000_000) throw new Error("ComfyUI workflow exceeds the 5 MB request limit.");
+  const serialized = JSON.stringify(workflow);
+  if (new TextEncoder().encode(serialized).byteLength > 5_000_000) throw new Error("ComfyUI workflow exceeds the 5 MB request limit.");
 }
 
 export function createComfyUiClient(address = "http://127.0.0.1:8188", options: ComfyUiClientOptions = {}) {
