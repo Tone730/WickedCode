@@ -54,6 +54,16 @@ describe("binary audit case library", () => {
     expect(stored?.notes).toEqual(["original note"]);
   });
 
+  test("saving detaches nested evidence from caller-owned input", async () => {
+    const library = createBinaryAuditCaseLibrary(memory());
+    const evidence = ["original caller evidence"];
+    await library.save({ name: "Input isolation", plan, findings: [{ ...finding, evidence }] });
+    evidence[0] = "mutated by caller";
+    evidence.push("extra caller evidence");
+    const stored = (await library.list())[0];
+    expect(stored.findings[0].evidence).toEqual(["original caller evidence"]);
+  });
+
   test("list and get return independent nested snapshots", async () => {
     const library = createBinaryAuditCaseLibrary(memory());
     const saved = await library.save({ name: "Read isolation", plan: { ...plan, imports: ["user32.dll"] }, findings: [{ ...finding, evidence: ["original"] }], notes: ["original"], now: 3 });
