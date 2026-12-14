@@ -126,6 +126,15 @@ describe("ComfyUI workflow model selectors", () => {
     expect(fields.some((field) => field.inputName === "strength_model")).toBe(false);
   });
 
+  test("caps model selector fields exposed from large workflows", () => {
+    const manyNodes = Object.fromEntries(Array.from({ length: 150 }, (_, index) => [
+      String(index + 1),
+      { class_type: "CheckpointLoaderSimple", inputs: { ckpt_name: "base.safetensors" } },
+    ]));
+    const fields = listComfyUiWorkflowModelInputs(manyNodes, catalog.selectors);
+    expect(fields).toHaveLength(100);
+  });
+
   test("updates only exact advertised choices on a detached workflow", () => {
     const changed = updateComfyUiWorkflowModelInput(workflow, "1", "ckpt_name", "base.safetensors", catalog.selectors);
     expect((changed["1"] as { inputs: { ckpt_name: string } }).inputs.ckpt_name).toBe("base.safetensors");
