@@ -63,6 +63,28 @@ describe("ComfyUI queue and history normalization", () => {
     expect(result.jobs[0].outputs[0].filename).toBe("safe.png");
   });
 
+  test("bounds large queue, history, and per-job output collections", () => {
+    const queueRows = Array.from({ length: 501 }, (_, index) => [index, "queue-" + index]);
+    const queue = parseComfyUiQueue({ queue_running: queueRows });
+    expect(queue.running).toHaveLength(500);
+    expect(queue.warnings).toContain("ComfyUI queue_running was truncated at the 500-job limit.");
+
+    const images = Array.from({ length: 205 }, (_, index) => ({
+      filename: "frame-" + index + ".png", subfolder: "", type: "output",
+    }));
+    const history = parseComfyUiHistory({
+      ...Object.fromEntries(Array.from({ length: 501 }, (_, index) => ["job-" + index, { outputs: {} }])),
+      "asset-heavy": { outputs: { node: { images } } },
+    });
+    expect(history.jobs).toHaveLength(500);
+    expect(history.warnings).toContain("ComfyUI history was truncated at the 500-job limit.");
+
+    const limitedAssets = parseComfyUiHistory({
+      "asset-heavy": { outputs: { node: { images } } },
+    });
+    expect(limitedAssets.jobs[0].outputs).toHaveLength(200);
+  });
+
   test("rejects non-object API payloads", () => {
     expect(() => parseComfyUiQueue([])).toThrow(/queue response/);
     expect(() => parseComfyUiHistory([])).toThrow(/history response/);
