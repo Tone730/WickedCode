@@ -1,6 +1,6 @@
 import type { BinaryAuditCase } from "./binary-audit-cases";
 
-export type BinaryAuditCaseSort = "updated-desc" | "updated-asc" | "name-asc" | "findings-desc";
+export type BinaryAuditCaseQueryItem = Omit<BinaryAuditCase, "createdAt" | "reviewStatus"> & { reviewStatus?: BinaryAuditCase["reviewStatus"] };\n\nexport type BinaryAuditCaseSort = "updated-desc" | "updated-asc" | "name-asc" | "findings-desc";
 export type BinaryAuditCaseReviewFilter = "all" | BinaryAuditCase["reviewStatus"];
 export type BinaryAuditCaseFindingFilter = "all" | "needs-review" | "confirmed" | "false-positive";
 
@@ -17,7 +17,7 @@ export interface BinaryAuditCaseDispositionCounts {
   falsePositive: number;
 }
 
-export function countBinaryAuditCasesByDisposition(cases: readonly BinaryAuditCase[]): BinaryAuditCaseDispositionCounts {
+export function countBinaryAuditCasesByDisposition(cases: readonly BinaryAuditCaseQueryItem[]): BinaryAuditCaseDispositionCounts {
   return {
     needsReview: cases.filter((item) => item.findings.some((finding) => finding.status === "needs-review")).length,
     confirmed: cases.filter((item) => item.findings.some((finding) => finding.status === "confirmed")).length,
