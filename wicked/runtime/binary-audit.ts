@@ -115,6 +115,7 @@ export function createBinaryAuditReport(input: BinaryAuditReportInput): string {
     return { id, title, description, address, impact, recommendation, severity: finding.severity, confidence: finding.confidence, status: finding.status, reviewRationale, evidence };
   });
   const count = (status: BinaryFindingStatus) => findings.filter((finding) => finding.status === status).length;
+  const countSeverity = (severity: BinaryFindingSeverity) => findings.filter((finding) => finding.severity === severity).length;
   const lines = [
     "# Binary Analysis Report",
     "",
@@ -126,6 +127,7 @@ export function createBinaryAuditReport(input: BinaryAuditReportInput): string {
     "- **Confirmed:** " + count("confirmed"),
     "- **Needs review:** " + count("needs-review"),
     "- **False positives:** " + count("false-positive"),
+    "- **Severity distribution:** " + (["critical", "high", "moderate", "low", "info"] as const).filter((severity) => countSeverity(severity) > 0).map((severity) => severity + " " + countSeverity(severity)).join(", "),
     "",
     "## Scope and authorization",
     "",
