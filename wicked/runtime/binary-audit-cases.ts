@@ -25,6 +25,10 @@ const MAX_NOTE_LENGTH = 2000;
 const MAX_REPORT_LENGTH = 200000;
 const ID_PATTERN = /^[a-zA-Z0-9_-]{1,80}$/;
 
+function utf8ByteLength(value: string): number {
+  return new TextEncoder().encode(value).byteLength;
+}
+
 function validateCase(value: unknown): BinaryAuditCase {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Binary audit case must be an object.");
   const item = value as Record<string, unknown>;
@@ -126,7 +130,7 @@ export function createBinaryAuditCaseLibrary(storage: BinaryAuditCaseStorage) {
       return JSON.stringify({ schemaVersion: 1, auditCase }, null, 2);
     },
     async importCase(source: string): Promise<BinaryAuditCase> {
-      if (typeof source !== "string" || source.length < 2 || source.length > 2_000_000) throw new Error("Case import must be between 2 bytes and 2 MB.");
+      if (typeof source !== "string" || utf8ByteLength(source) < 2 || utf8ByteLength(source) > 2_000_000) throw new Error("Case import must be between 2 bytes and 2 MB.");
       let parsed: unknown;
       try { parsed = JSON.parse(source); } catch { throw new Error("Case import must be valid JSON."); }
       if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) || (parsed as Record<string, unknown>).schemaVersion !== 1) throw new Error("Unsupported Binary Audit case export.");
@@ -141,18 +145,18 @@ export function createBinaryAuditCaseLibrary(storage: BinaryAuditCaseStorage) {
     },
     async exportArchive(ids?: string[]): Promise<string> {
       const current = await read();
-      if (ids !== undefined && (!Array.isArray(ids) || ids.length > MAX_CASES || ids.some((id) => typeof id !== "string" || !ID_PATTERN.test(id)))) {
+      if (ids !== undefined && (!Array.isArray(ids) || ids.length > MAX_CASES || ids.some((id) => typeof id !== "string" || !ID_PATTERN.test(id)) || new Set(ids).size !== ids.length)) {
         throw new Error("Archive case IDs are invalid.");
       }
       const selected = ids === undefined ? current : current.filter((item) => ids.includes(item.id));
       if (ids !== undefined && selected.length !== new Set(ids).size) throw new Error("One or more archive cases were not found.");
       if (!selected.length) throw new Error("Select at least one saved Binary Audit case to export.");
       const source = JSON.stringify({ schemaVersion: 1, kind: "wicked-binary-audit-archive", auditCases: selected }, null, 2);
-      if (source.length > 8_000_000) throw new Error("Binary Audit archive exceeds the 8 MB export limit.");
+      if (utf8ByteLength(source) > 8_000_000) throw new Error("Binary Audit archive exceeds the 8 MB export limit.");
       return source;
     },
     async importArchive(source: string): Promise<BinaryAuditCase[]> {
-      if (typeof source !== "string" || source.length < 2 || source.length > 8_000_000) throw new Error("Archive import must be between 2 bytes and 8 MB.");
+      if (typeof source !== "string" || utf8ByteLength(source) < 2 || utf8ByteLength(source) > 8_000_000) throw new Error("Archive import must be between 2 bytes and 8 MB.");
       let parsed: unknown;
       try { parsed = JSON.parse(source); } catch { throw new Error("Archive import must be valid JSON."); }
       if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Unsupported Binary Audit archive.");
