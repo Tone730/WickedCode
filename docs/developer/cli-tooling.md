@@ -1,0 +1,49 @@
+# CLI tool integrations
+
+Wicked Code keeps a curated, optional CLI catalog so users can discover command-line tools without making every tool a required dependency.
+
+## ComfyUI workflow tools
+
+| Tool | Command | Primary use | Upstream |
+|---|---|---|---|
+| Comfy CLI | `comfy` | Install/launch ComfyUI, manage custom nodes and models, validate and run workflows, inspect jobs, and download outputs | https://github.com/Comfy-Org/comfy-cli |
+| ComfyUI Skill CLI | `comfyui-skill` | Agent-friendly workflow discovery, validation, execution, queue/job status, multi-server management, and model/node discovery | https://github.com/HuangYuChuh/ComfyUI_Skill_CLI |
+
+Comfy CLI is GPL-3.0 and is an optional external dependency; Wicked Code does not vendor or relicense it. The Skill CLI project is MIT-licensed. Review each upstream project's current license and release before installing. The official Comfy CLI supports Windows, macOS, and Linux, and documents installation with pip/pipx/uv-compatible Python tooling.
+
+## Coding-agent companions
+
+The catalog includes optional terminal agents for different model ecosystems and workflows:
+
+- Codex CLI — https://github.com/openai/codex
+- Gemini CLI — https://github.com/google-gemini/gemini-cli
+- Qwen Code — https://github.com/QwenLM/qwen-code
+- Goose CLI — https://github.com/block/goose
+- OpenHands SDK/CLI — https://github.com/OpenHands/software-agent-sdk
+- Aider — https://github.com/Aider-AI/aider
+
+These are companion runtimes, not replacements for Wicked Code's core agent loop. Integration should use a reviewed process, ACP, or MCP adapter and must preserve workspace scoping, tool permissions, and user approval.
+
+## General development and API CLI tools
+
+The expanded catalog also covers:
+
+- Git and GitHub CLI for version control, worktrees, issues, pull requests, and Actions.
+- Docker and just for reproducible development environments and task recipes.
+- ripgrep and fd for fast repository search and file discovery.
+- jq and yq for structured JSON/YAML processing.
+- HTTPie and Hurl for API exploration and declarative HTTP tests.
+- OpenAPI diff for API contract review.
+- cargo-deny for Rust dependency policy checks.
+- uvx for isolated Python CLI tools and FFprobe for media inspection.
+- Hugging Face CLI for model and dataset discovery/download workflows.
+
+## Discovery API
+
+The runtime catalog exposes `listCliDeveloperTools()` to return only entries whose `kind` is `cli`. Existing `listDeveloperTools(category?)` and `findDeveloperTool(id)` remain available for category and exact-ID lookups.
+
+The catalog is descriptive metadata; it does not install or execute commands. Any future CLI runner must route argv through Wicked Operator's command policy, workspace path checks, timeout/output limits, and approval rules. Do not concatenate user input into shell commands or invoke shell wrappers.
+
+## ComfyUI integration guidance
+
+Wicked Code's built-in ComfyUI client remains the native, loopback-only integration for status, node metadata, queue/history, and approval-gated workflow submission. The external CLIs are optional alternatives for setup, model/custom-node management, multi-server operations, and terminal automation. Avoid silently switching a user's configured ComfyUI server to a cloud target. Cloud generation may require sign-in and credits; always show the selected target and estimated cost before a cloud submission.
