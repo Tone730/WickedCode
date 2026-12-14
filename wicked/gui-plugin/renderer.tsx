@@ -261,6 +261,10 @@ export function ModelHubPage(props: {
     } catch { return []; }
   });
   const filteredBinaryAuditFindings = createMemo(() => parsedBinaryAuditFindings().filter((finding) => binaryAuditFindingFilter() === "all" || finding.status === binaryAuditFindingFilter()));
+  const binaryAuditFindingCounts = createMemo(() => {
+    const findings = parsedBinaryAuditFindings();
+    return { total: findings.length, needsReview: findings.filter((finding) => finding.status === "needs-review").length, confirmed: findings.filter((finding) => finding.status === "confirmed").length, falsePositive: findings.filter((finding) => finding.status === "false-positive").length };
+  });
   const [binaryScannerKind, setBinaryScannerKind] = createSignal<"yara-x" | "capa" | "detect-it-easy" | "binwalk">("yara-x");
   const [binaryScannerJson, setBinaryScannerJson] = createSignal("");
   const [binaryScannerStatus, setBinaryScannerStatus] = createSignal<Awaited<ReturnType<ReturnType<typeof getRouter>["getBinaryScannerStatus"]>> | undefined>();
@@ -3303,6 +3307,7 @@ export function ModelHubPage(props: {
                 <ctx.ui.Button variant="neutral" busy={binaryAuditBusy()} disabled={!binaryScannerJson().trim()} onClick={() => void importBinaryScannerResults()}>Import scanner findings</ctx.ui.Button>
               </details>
               <textarea aria-label="Binary audit findings JSON" rows={10} value={binaryAuditFindingsJson()} onInput={(event) => setBinaryAuditFindingsJson(event.currentTarget.value)} />
+              <p>Finding review: {binaryAuditFindingCounts().needsReview} needs review · {binaryAuditFindingCounts().confirmed} confirmed · {binaryAuditFindingCounts().falsePositive} false positives · {binaryAuditFindingCounts().total} total. Status changes update the evidence JSON; save the case to retain them.</p>
               <div class="wicked-hub-tool-actions">
                 <label class="wicked-hub-field">Filter findings
                   <select aria-label="Filter findings by analyst status" value={binaryAuditFindingFilter()} onChange={(event) => setBinaryAuditFindingFilter(event.currentTarget.value as "all" | "needs-review" | "confirmed" | "false-positive")}>
