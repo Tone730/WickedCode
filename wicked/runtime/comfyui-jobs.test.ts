@@ -85,6 +85,20 @@ describe("ComfyUI queue and history normalization", () => {
     expect(limitedAssets.jobs[0].outputs).toHaveLength(200);
   });
 
+  test("rejects overlong prompt IDs in queue and history payloads", () => {
+    const longId = "p".repeat(201);
+    const queue = parseComfyUiQueue({ queue_running: [[0, longId], [1, "valid-id"]] });
+    expect(queue.running.map((job) => job.promptId)).toEqual(["valid-id"]);
+    expect(queue.warnings).toHaveLength(1);
+
+    const history = parseComfyUiHistory({
+      [longId]: { outputs: {} },
+      "valid-id": { outputs: {} },
+    });
+    expect(history.jobs.map((job) => job.promptId)).toEqual(["valid-id"]);
+    expect(history.warnings).toHaveLength(1);
+  });
+
   test("rejects non-object API payloads", () => {
     expect(() => parseComfyUiQueue([])).toThrow(/queue response/);
     expect(() => parseComfyUiHistory([])).toThrow(/history response/);
