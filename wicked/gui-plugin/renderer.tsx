@@ -302,12 +302,14 @@ export function ModelHubPage(props: {
   const [binaryAuditTransfer, setBinaryAuditTransfer] = createSignal("");
   const [binaryAuditCaseSearch, setBinaryAuditCaseSearch] = createSignal("");
   const [binaryAuditCaseReviewFilter, setBinaryAuditCaseReviewFilter] = createSignal("all");
+  const [binaryAuditCaseFindingFilter, setBinaryAuditCaseFindingFilter] = createSignal<"all" | "needs-review" | "confirmed" | "false-positive">("all");
   const [binaryAuditCaseReviewStatus, setBinaryAuditCaseReviewStatus] = createSignal<"not-reviewed" | "in-review" | "reviewed">("not-reviewed");
   const filteredBinaryAuditCases = createMemo(() => {
     const query = binaryAuditCaseSearch().trim().toLocaleLowerCase();
     return binaryAuditCases().filter((item) => {
       const reviewStatus = item.reviewStatus ?? "not-reviewed";
       if (binaryAuditCaseReviewFilter() !== "all" && reviewStatus !== binaryAuditCaseReviewFilter()) return false;
+      if (binaryAuditCaseFindingFilter() !== "all" && !item.findings.some((finding) => finding.status === binaryAuditCaseFindingFilter())) return false;
       if (!query) return true;
       return [item.name, item.plan.fileName, item.plan.format ?? "", item.plan.architecture ?? "", ...item.findings.flatMap((finding) => [finding.title, finding.severity, finding.status, finding.address ?? "", finding.reviewRationale ?? ""])]
         .some((value) => value.toLocaleLowerCase().includes(query));
@@ -3409,6 +3411,12 @@ export function ModelHubPage(props: {
                     <option value="not-reviewed">Not reviewed</option>
                     <option value="in-review">In review</option>
                     <option value="reviewed">Reviewed</option>
+                  </select>
+                  <select aria-label="Filter saved Binary Audit cases by finding disposition" value={binaryAuditCaseFindingFilter()} onChange={(event) => setBinaryAuditCaseFindingFilter(event.currentTarget.value as "all" | "needs-review" | "confirmed" | "false-positive")}>
+                    <option value="all">All finding dispositions</option>
+                    <option value="needs-review">Contains findings needing review</option>
+                    <option value="confirmed">Contains confirmed findings</option>
+                    <option value="false-positive">Contains false positives</option>
                   </select>
                 </div>
                 <div class="wicked-hub-tool-catalog">
