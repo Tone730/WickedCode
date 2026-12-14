@@ -70,6 +70,18 @@ describe("binary audit report generation", () => {
       description: "Lead", evidence: ["scanner"], reviewRationale: "x".repeat(2001),
     }] })).toThrow("review rationale");
   });
+  test("summarizes severity distribution independently from analyst status", () => {
+    const report = createBinaryAuditReport({ plan, findings: [
+      { id: "S1", title: "Critical lead", severity: "critical", confidence: "medium", status: "needs-review", description: "Lead", evidence: ["scanner"] },
+      { id: "S2", title: "High confirmed", severity: "high", confidence: "high", status: "confirmed", description: "Observation", evidence: ["decompiler"] },
+      { id: "S3", title: "Low rejected", severity: "low", confidence: "high", status: "false-positive", description: "Rejected", evidence: ["manual review"] },
+      { id: "S4", title: "Another high", severity: "high", confidence: "low", status: "needs-review", description: "Lead", evidence: ["xref"] },
+    ] });
+    expect(report).toContain("**Severity distribution:** critical 1, high 2, low 1");
+    expect(report).toContain("**Confirmed:** 1");
+    expect(report).toContain("**Needs review:** 2");
+    expect(report).toContain("**False positives:** 1");
+  });
   test("warns when no findings have been recorded", () => {
     expect(createBinaryAuditReport({ plan, findings: [] })).toContain("not evidence that the binary is free");
   });
