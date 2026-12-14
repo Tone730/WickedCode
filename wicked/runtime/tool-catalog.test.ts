@@ -32,7 +32,19 @@ describe("developer tool catalog", () => {
     expect(findDeveloperTool("tcpdump")?.safeUse).toBe("authorized-targets");
   });
 
-  test("exposes a dedicated CLI list with ComfyUI, coding, API, and build tools", () => {\n    const cliTools = listCliDeveloperTools();\n    expect(cliTools.length).toBeGreaterThan(20);\n    expect(cliTools.every((tool) => tool.kind === "cli")).toBe(true);\n    for (const id of ["comfy-cli", "comfyui-skill-cli", "codex-cli", "gemini-cli", "qwen-code", "goose-cli", "openhands-cli", "git", "github-cli", "docker", "just", "ripgrep", "fd", "jq", "yq", "httpie", "hurl", "openapi-diff", "cargo-deny", "uvx", "ffprobe", "huggingface-cli"]) {\n      expect(findDeveloperTool(id)).toBeDefined();\n      expect(cliTools.some((tool) => tool.id === id)).toBe(true);\n    }\n    expect(findDeveloperTool("comfy-cli")?.command).toBe("comfy");\n    expect(findDeveloperTool("comfyui-skill-cli")?.command).toBe("comfyui-skill");\n  });\n\n  test("returns no result for unknown IDs", () => {
+  test("exposes a dedicated CLI list with ComfyUI, coding, API, and build tools", () => {
+    const cliTools = listCliDeveloperTools();
+    expect(cliTools.length).toBeGreaterThan(20);
+    expect(cliTools.every((tool) => tool.kind === "cli")).toBe(true);
+    for (const id of ["comfy-cli", "comfyui-skill-cli", "codex-cli", "gemini-cli", "qwen-code", "goose-cli", "openhands-cli", "git", "github-cli", "docker", "just", "ripgrep", "fd", "jq", "yq", "httpie", "hurl", "openapi-diff", "cargo-deny", "uvx", "ffprobe", "huggingface-cli"]) {
+      expect(findDeveloperTool(id)).toBeDefined();
+      expect(cliTools.some((tool) => tool.id === id)).toBe(true);
+    }
+    expect(findDeveloperTool("comfy-cli")?.command).toBe("comfy");
+    expect(findDeveloperTool("comfyui-skill-cli")?.command).toBe("comfyui-skill");
+  });
+
+  test("returns no result for unknown IDs", () => {
     expect(findDeveloperTool("not-a-tool")).toBeUndefined();
   });
 });
