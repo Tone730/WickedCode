@@ -304,6 +304,14 @@ export function ModelHubPage(props: {
   const [binaryAuditCaseReviewFilter, setBinaryAuditCaseReviewFilter] = createSignal("all");
   const [binaryAuditCaseFindingFilter, setBinaryAuditCaseFindingFilter] = createSignal<"all" | "needs-review" | "confirmed" | "false-positive">("all");
   const [binaryAuditCaseReviewStatus, setBinaryAuditCaseReviewStatus] = createSignal<"not-reviewed" | "in-review" | "reviewed">("not-reviewed");
+  const binaryAuditCaseDispositionCounts = createMemo(() => {
+    const cases = binaryAuditCases();
+    return {
+      needsReview: cases.filter((item) => item.findings.some((finding) => finding.status === "needs-review")).length,
+      confirmed: cases.filter((item) => item.findings.some((finding) => finding.status === "confirmed")).length,
+      falsePositive: cases.filter((item) => item.findings.some((finding) => finding.status === "false-positive")).length,
+    };
+  });
   const filteredBinaryAuditCases = createMemo(() => {
     const query = binaryAuditCaseSearch().trim().toLocaleLowerCase();
     return binaryAuditCases().filter((item) => {
@@ -3413,10 +3421,10 @@ export function ModelHubPage(props: {
                     <option value="reviewed">Reviewed</option>
                   </select>
                   <select aria-label="Filter saved Binary Audit cases by finding disposition" value={binaryAuditCaseFindingFilter()} onChange={(event) => setBinaryAuditCaseFindingFilter(event.currentTarget.value as "all" | "needs-review" | "confirmed" | "false-positive")}>
-                    <option value="all">All finding dispositions</option>
-                    <option value="needs-review">Contains findings needing review</option>
-                    <option value="confirmed">Contains confirmed findings</option>
-                    <option value="false-positive">Contains false positives</option>
+                    <option value="all">All finding dispositions ({binaryAuditCases().length} cases)</option>
+                    <option value="needs-review">Needs review ({binaryAuditCaseDispositionCounts().needsReview} cases)</option>
+                    <option value="confirmed">Confirmed ({binaryAuditCaseDispositionCounts().confirmed} cases)</option>
+                    <option value="false-positive">False positives ({binaryAuditCaseDispositionCounts().falsePositive} cases)</option>
                   </select>
                 </div>
                 <div class="wicked-hub-tool-catalog">
