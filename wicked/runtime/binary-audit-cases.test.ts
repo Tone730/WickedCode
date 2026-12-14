@@ -28,6 +28,20 @@ describe("binary audit case library", () => {
     expect(await library.remove(created.id)).toEqual([]);
   });
 
+  test("returned cases are detached snapshots and cannot mutate stored data", async () => {
+    const library = createBinaryAuditCaseLibrary(memory());
+    const saved = await library.save({ name: "Snapshot", plan: { ...plan, imports: ["kernel32.dll"] }, findings: [{ ...finding, evidence: ["original evidence"] }], notes: ["original note"], now: 10 });
+    saved.name = "mutated";
+    saved.plan.imports?.push("injected.dll");
+    saved.findings[0].evidence.push("injected evidence");
+    saved.notes.push("injected note");
+    const stored = await library.get(saved.id);
+    expect(stored?.name).toBe("Snapshot");
+    expect(stored?.plan.imports).toEqual(["kernel32.dll"]);
+    expect(stored?.findings[0].evidence).toEqual(["original evidence"]);
+    expect(stored?.notes).toEqual(["original note"]);
+  });
+
   test("preserves valid cases when one stored record is malformed", async () => {
     const storage = memory();
     const library = createBinaryAuditCaseLibrary(storage);
