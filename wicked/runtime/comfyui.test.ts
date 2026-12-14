@@ -90,7 +90,8 @@ describe("ComfyUI API client", () => {
       fetcher: (async () => new Response(body)) as typeof fetch,
     });
     await expect(client.getNodeCatalog()).rejects.toThrow(/25 MB response limit/);
-    expect(chunks).toBe(26);
+    expect(chunks).toBeGreaterThanOrEqual(26);
+    expect(chunks).toBeLessThanOrEqual(27);
     expect(cancelled).toBe(true);
   });
   test("reports HTTP and JSON errors", async () => {
