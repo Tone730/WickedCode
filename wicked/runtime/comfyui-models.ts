@@ -1,5 +1,5 @@
 /** Extracts bounded model selectors from ComfyUI /object_info without trusting arbitrary metadata. */
-export type ComfyUiModelKind = "checkpoint" | "lora" | "vae" | "controlnet" | "upscaler" | "embedding" | "clip" | "unet" | "other";
+export type ComfyUiModelKind = "checkpoint" | "lora" | "vae" | "controlnet" | "upscaler" | "embedding" | "clip" | "clip_vision" | "style_model" | "ipadapter" | "motion_model" | "hypernetwork" | "gligen" | "unet" | "other";
 export type ComfyUiModelSelector = {
   nodeType: string;
   nodeName: string;
@@ -27,6 +27,12 @@ function classify(inputName: string): ComfyUiModelKind | undefined {
   if (/upscale|upscaler/.test(key)) return "upscaler";
   if (/vae/.test(key)) return "vae";
   if (/embedding/.test(key)) return "embedding";
+  if (/clipvision/.test(key)) return "clip_vision";
+  if (/stylemodel/.test(key)) return "style_model";
+  if (/ipadapter/.test(key)) return "ipadapter";
+  if (/motionmodel|animatediff/.test(key)) return "motion_model";
+  if (/hypernetwork/.test(key)) return "hypernetwork";
+  if (/gligen/.test(key)) return "gligen";
   if (/clip/.test(key)) return "clip";
   if (/unet|diffusionmodel/.test(key)) return "unet";
   return undefined;
