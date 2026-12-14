@@ -11,6 +11,8 @@ export type ComfyUiModelSelector = {
 const MAX_NODE_TYPES = 20_000;
 const MAX_SELECTORS = 2_000;
 const MAX_CHOICES_PER_SELECTOR = 500;
+const MAX_CHOICE_ENTRIES_SCANNED = 2_000;
+const MAX_INPUTS_SCANNED = 100_000;
 const MAX_CHOICE_LENGTH = 512;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -48,6 +50,7 @@ export function parseComfyUiModelCatalog(payload: unknown): {
   const selectors: ComfyUiModelSelector[] = [];
   const warnings: string[] = [];
   let truncated = false;
+  let inspectedInputs = 0;
   for (const [nodeType, rawNode] of nodeTypes) {
     if (!nodeType.trim() || nodeType.length > 256 || !isRecord(rawNode)) continue;
     const input = isRecord(rawNode.input) ? rawNode.input : undefined;
@@ -59,17 +62,24 @@ export function parseComfyUiModelCatalog(payload: unknown): {
       const section = input[sectionName];
       if (!isRecord(section)) continue;
       for (const [inputName, rawDefinition] of Object.entries(section)) {
+        inspectedInputs += 1;
+        if (inspectedInputs > MAX_INPUTS_SCANNED) {
+          truncated = true;
+          warnings.push("The model catalog scan was capped at 100000 input definitions.");
+          return { selectors, nodeTypeCount: nodeTypes.length, truncated, warnings: [...new Set(warnings)] };
+        }
         const kind = classify(inputName);
         if (!kind || !Array.isArray(rawDefinition) || rawDefinition[0] !== "COMBO" || !isRecord(rawDefinition[1])) continue;
         const rawChoices = rawDefinition[1].choices;
         if (!Array.isArray(rawChoices)) continue;
-        const choices = [...new Set(rawChoices.filter((choice): choice is string =>
-          typeof choice === "string" && choice.length > 0 && choice.length <= MAX_CHOICE_LENGTH
+        const scannedChoices = rawChoices.slice(0, MAX_CHOICE_ENTRIES_SCANNED);
+        const choices = [...new Set(scannedChoices.filter((choice): choice is string =>
+          typeof choice === "string" && choice.trim().length > 0 && choice.length <= MAX_CHOICE_LENGTH
         ))].slice(0, MAX_CHOICES_PER_SELECTOR);
         if (choices.length === 0) continue;
-        if (rawChoices.length > MAX_CHOICES_PER_SELECTOR) {
+        if (rawChoices.length > MAX_CHOICE_ENTRIES_SCANNED || choices.length === MAX_CHOICES_PER_SELECTOR && scannedChoices.length > MAX_CHOICES_PER_SELECTOR) {
           truncated = true;
-          warnings.push("A model selector choice list was capped at 500 entries.");
+          warnings.push("A model selector choice list was bounded to 2000 scanned entries and 500 unique choices.");
         }
         if (selectors.length >= MAX_SELECTORS) {
           truncated = true;
