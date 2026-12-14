@@ -73,6 +73,17 @@ describe("ComfyUI API workflow import", () => {
     expect(() => parseComfyUiWorkflow("x".repeat(5_000_001))).toThrow(/5 MB/);
   });
 
+  test("enforces workflow size limits using UTF-8 bytes", () => {
+    const imported = JSON.stringify({ metadata: "é".repeat(2_500_001) });
+    expect(imported.length).toBeLessThan(5_000_000);
+    expect(() => parseComfyUiWorkflow(imported)).toThrow(/5 MB UTF-8 byte limit/);
+
+    const oversized = {
+      "1": { class_type: "SaveImage", inputs: { filename_prefix: "é".repeat(2_500_001) } },
+    };
+    expect(() => cloneComfyUiWorkflow(oversized)).toThrow(/5 MB UTF-8 byte limit/);
+  });
+
   test("lists only safe primitive prompt and generation settings", () => {
     const fields = listComfyUiWorkflowEditableInputs(workflow);
     expect(fields).toContainEqual({ nodeId: "2", classType: "KSampler", inputName: "seed", kind: "integer", value: 42 });
