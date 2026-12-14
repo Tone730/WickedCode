@@ -80,6 +80,15 @@ function validateCase(value: unknown): BinaryAuditCase {
   };
 }
 
+function copyCase(item: BinaryAuditCase): BinaryAuditCase {
+  return {
+    ...item,
+    plan: { ...item.plan, ...(item.plan.imports ? { imports: [...item.plan.imports] } : {}) },
+    findings: item.findings.map((finding) => ({ ...finding, evidence: [...finding.evidence] })),
+    notes: [...item.notes],
+  };
+}
+
 export function createBinaryAuditCaseLibrary(storage: BinaryAuditCaseStorage) {
   async function read(): Promise<BinaryAuditCase[]> {
     const value = await storage.get(STORAGE_KEY);
@@ -101,12 +110,12 @@ export function createBinaryAuditCaseLibrary(storage: BinaryAuditCaseStorage) {
 
   return {
     async list(): Promise<BinaryAuditCase[]> {
-      return (await read()).map((item) => ({ ...item, plan: { ...item.plan }, findings: item.findings.map((f) => ({ ...f, evidence: [...f.evidence] })), notes: [...item.notes] }));
+      return (await read()).map(copyCase);
     },
     async get(id: string): Promise<BinaryAuditCase | undefined> {
       if (typeof id !== "string" || !ID_PATTERN.test(id)) throw new Error("Binary audit case ID is invalid.");
       const item = (await read()).find((entry) => entry.id === id);
-      return item ? { ...item, plan: { ...item.plan }, findings: item.findings.map((f) => ({ ...f, evidence: [...f.evidence] })), notes: [...item.notes], ...(item.report ? { report: item.report } : {}) } : undefined;
+      return item ? copyCase(item) : undefined;
     },
     async save(input: { id?: string; name: string; plan: BinaryAuditInput; findings?: BinaryAuditFinding[]; notes?: string[]; report?: string; reviewStatus?: BinaryAuditCase["reviewStatus"]; now?: number }): Promise<BinaryAuditCase> {
       if (!input || typeof input.name !== "string" || !input.name.trim() || input.name.length > 100) throw new Error("Case name must be 1–100 characters.");
@@ -123,7 +132,7 @@ export function createBinaryAuditCaseLibrary(storage: BinaryAuditCaseStorage) {
       });
       const next = [auditCase, ...current.filter((item) => item.id !== id)].slice(0, MAX_CASES);
       await storage.set(STORAGE_KEY, next);
-      return auditCase;
+      return copyCase(auditCase);
     },
     async exportCase(id: string): Promise<string> {
       if (typeof id !== "string" || !ID_PATTERN.test(id)) throw new Error("Binary audit case ID is invalid.");
@@ -185,7 +194,7 @@ export function createBinaryAuditCaseLibrary(storage: BinaryAuditCaseStorage) {
         return validateCase({ ...item, id, createdAt: now, updatedAt: now });
       });
       await storage.set(STORAGE_KEY, [...next, ...current]);
-      return next;
+      return next.map(copyCase);
     },
     async remove(id: string): Promise<BinaryAuditCase[]> {
       if (typeof id !== "string" || !ID_PATTERN.test(id)) throw new Error("Binary audit case ID is invalid.");
