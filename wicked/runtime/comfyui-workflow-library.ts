@@ -21,12 +21,16 @@ const MAX_SOURCE_CHARS = 5_000_000;
 const MAX_BUNDLE_CHARS = 20_000_000;
 const ID_PATTERN = /^[a-zA-Z0-9_-]{1,96}$/;
 
+function utf8ByteLength(value: string): number {
+  return new TextEncoder().encode(value).byteLength;
+}
+
 function validatePreset(value: unknown): ComfyUiWorkflowPreset {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Each workflow preset must be an object.");
   const item = value as Record<string, unknown>;
   if (typeof item.id !== "string" || !ID_PATTERN.test(item.id)) throw new Error("Workflow preset IDs must contain 1 to 96 safe characters.");
   if (typeof item.name !== "string" || !item.name.trim() || item.name.length > 120) throw new Error("Workflow preset names must contain 1 to 120 characters.");
-  if (typeof item.source !== "string" || !item.source.trim() || item.source.length > MAX_SOURCE_CHARS) throw new Error("Each workflow source must contain valid JSON and be at most 5 MB.");
+  if (typeof item.source !== "string" || !item.source.trim() || utf8ByteLength(item.source) > MAX_SOURCE_CHARS) throw new Error("Each workflow source must contain valid JSON and be at most 5 MB.");
   if (typeof item.updatedAt !== "number" || !Number.isSafeInteger(item.updatedAt) || item.updatedAt < 0) throw new Error("Workflow preset timestamps must be non-negative safe integers.");
   const workflow = parseComfyUiWorkflow(item.source);
   inspectComfyUiWorkflow(workflow);
@@ -52,14 +56,14 @@ export function exportComfyUiWorkflowBundle(values: readonly ComfyUiWorkflowPres
   const workflows = validateCollection([...values]);
   const bundle: ComfyUiWorkflowBundle = { format: "wicked-code-comfyui-workflows", version: 1, workflows };
   const source = JSON.stringify(bundle, null, 2);
-  if (source.length > MAX_BUNDLE_CHARS) throw new Error("Workflow bundle exceeds the 20 MB size limit.");
+  if (utf8ByteLength(source) > MAX_BUNDLE_CHARS) throw new Error("Workflow bundle exceeds the 20 MB size limit.");
   return source;
 }
 
 /** Validates an imported bundle before callers merge it into persistent settings. */
 export function importComfyUiWorkflowBundle(source: string): ComfyUiWorkflowPreset[] {
   if (typeof source !== "string" || !source.trim()) throw new Error("Paste a Wicked Code workflow bundle first.");
-  if (source.length > MAX_BUNDLE_CHARS) throw new Error("Workflow bundle exceeds the 20 MB size limit.");
+  if (utf8ByteLength(source) > MAX_BUNDLE_CHARS) throw new Error("Workflow bundle exceeds the 20 MB size limit.");
   let parsed: unknown;
   try { parsed = JSON.parse(source); } catch { throw new Error("Workflow bundle must be valid JSON."); }
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Workflow bundle must be an object.");
