@@ -24,6 +24,12 @@ describe("ComfyUI workflow preset bundles", () => {
     expect(() => exportComfyUiWorkflowBundle([{ ...presets[0], updatedAt: -1 }])).toThrow(/timestamps/);
   });
 
+  test("measures workflow source and bundle limits in UTF-8 bytes", () => {
+    const multibyte = "😀".repeat(1_250_001);
+    expect(() => exportComfyUiWorkflowBundle([{ ...presets[0], source: multibyte }])).toThrow(/5 MB/);
+    expect(() => importComfyUiWorkflowBundle("😀".repeat(5_000_001))).toThrow(/20 MB/);
+  });
+
   test("merges without overwriting collisions and reports skipped items", () => {
     const result = mergeComfyUiWorkflowPresets([presets[0]], [presets[0], presets[1]]);
     expect(result).toEqual({ workflows: presets, imported: 1, skipped: 1 });
