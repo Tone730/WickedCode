@@ -447,3 +447,6 @@ The operation validator also caps the aggregate argv text at 16 KiB (in addition
 - The runner records the command step as `waiting-approval`, clears its approval flag, persists the checkpoint, and leaves dependent steps pending.
 - Actual command execution remains behind the existing native command confirmation. Ordinary command errors still fail the plan.
 - This is a state-machine improvement only; provider wiring and the equivalent typed file-edit decline signal are still pending.
+
+
+- Native file-edit decline now emits the same typed approval-required signal as command decline, allowing the task runner to pause rather than misclassify a user's cancellation as a file-write failure. The existing file confirmation and recovery checks are unchanged.

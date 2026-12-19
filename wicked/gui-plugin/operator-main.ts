@@ -26,6 +26,7 @@ import { createTemporaryWindowsUiaPermission } from "../operator/windows-uia-per
 import { deleteTaskTemplate, listTaskTemplates, readTaskTemplate, saveTaskTemplate } from "../operator/task-template-library";
 import { importTaskTemplate } from "../operator/task-template";
 import { deleteTaskPlan, listTaskPlans, readTaskPlan, saveTaskPlan } from "../operator/task-plan-store";
+import { TaskOperationApprovalRequiredError } from "../operator/task-errors";
 
 let llamaServerProcess: ChildProcess | undefined;
 let llamaServerState = { running: false, port: 8080, modelId: "", executable: "", log: "" };
@@ -641,7 +642,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       const confirmation = parentWindow
         ? await dialog.showMessageBox(parentWindow, { type: "warning", title: "Save changes to workspace file?", message: "Wicked Code wants to replace an existing file.", detail: details, buttons: ["Back up and save", "Cancel"], defaultId: 1, cancelId: 1, noLink: true })
         : await dialog.showMessageBox({ type: "warning", title: "Save changes to workspace file?", message: "Wicked Code wants to replace an existing file.", detail: details, buttons: ["Back up and save", "Cancel"], defaultId: 1, cancelId: 1, noLink: true });
-      if (confirmation.response !== 0) throw new Error("User declined file editing.");
+      if (confirmation.response !== 0) throw new TaskOperationApprovalRequiredError("User declined the native file-edit confirmation.");
       if (caller.signal.aborted) throw new Error("File editing was cancelled.");
       const approvedEntry = await lstat(file);
       if (approvedEntry.isSymbolicLink() || !approvedEntry.isFile()) throw new Error("File was replaced by a link or non-regular entry after approval.");

@@ -806,3 +806,11 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 - [ ] Verify resume behavior through provider-owned task service and real Electron approval dialogs; execution controls remain disabled until integration is complete.
 
 **Boundary:** this fixes task-runner state semantics for an explicit command-handler response. It does not enable task execution or bypass the existing native command confirmation.
+
+
+### Native file-edit approval pause semantics — 2026-12-19
+
+- [x] Use the same typed approval-required signal when the existing native file-edit confirmation is declined.
+- [x] Let the task runner pause the edit step and persist it as `waiting-approval` instead of incorrectly reporting a write failure.
+- [x] Preserve the file handler's existing hash precondition, native confirmation, recovery backup, post-approval rechecks, and cancellation checks.
+- [ ] Add an Electron-host integration test proving decline, cancellation, and resume behavior through the real provider; task execution controls remain disabled until provider integration is complete.
