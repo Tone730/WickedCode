@@ -49,6 +49,19 @@ describe("remote MCP lifecycle", () => {
     expect(f.lifecycle.authorizeTool("docs", "search", true)).toBe(false);
   });
 
+  test("health failure closes the stale session and a later connect recovers", async () => {
+    const f = fixture();
+    f.lifecycle.register({ id: "docs", name: "Docs", endpoint: "https://mcp.example.org", consented: true });
+    await f.lifecycle.connect("docs");
+    f.setPingFails(true);
+    expect((await f.lifecycle.healthCheck("docs")).state).toBe("unhealthy");
+    expect(f.closeCount()).toBe(1);
+    f.setPingFails(false);
+    expect((await f.lifecycle.connect("docs")).state).toBe("connected");
+    expect(f.calls).toHaveLength(4);
+    expect(f.events).toEqual(["connect", "health-failed", "connect"]);
+  });
+
   test("health failures mark the server unhealthy and revocation closes the session", async () => {
     const f = fixture();
     f.lifecycle.register({ id: "docs", name: "Docs", endpoint: "https://mcp.example.org", consented: true });
