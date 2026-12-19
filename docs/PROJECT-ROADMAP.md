@@ -1057,6 +1057,7 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 - [x] Expand OSINT/attack-surface inventory with SpiderFoot, recon-ng, Photon, gau, waybackurls, ProjectDiscovery httpx, Naabu, Nmap, and Nuclei.
 - [x] Expand ISP/network diagnostics with ASNmap, PathPing, ethtool, and PsPing; document packet-capture consent and redaction.
 - [x] Add regression tests for the new catalog IDs and passive-versus-active safety classifications.
+- [x] Route the added DNS/OSINT/ISP commands through network approval and reverse-engineering CLI commands through per-command tool approval; add command-policy regression coverage.
 - [x] Document model privacy/capability display, cloud cost consent, local model provenance, REA Evidence workflow, and integration boundaries.
 - [ ] Add Venice and Abliterator to the live Model Hub provider registry with host-managed secret references.
 - [ ] Implement Venice live /models and /models/traits refresh, model capability gating, streaming, web-search options, and usage reporting.
