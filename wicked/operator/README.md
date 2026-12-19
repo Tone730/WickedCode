@@ -82,3 +82,10 @@ The server plugin exposes this planner as `wicked_media_plan`. It supports GIF p
 - Image understanding must pass screenshots and user-selected images to a vision-capable model with bounded image dimensions/bytes and clear source labels. PDF/document parsing and OCR need their own bounded parsers; a thumbnail or metadata preview must never be described as full visual understanding.
 - The UI must expose a live preview, active window, permission indicators, action timeline, pause/stop controls, and an always-visible emergency stop. No hidden background capture or silent control sessions.
 - Keep browser automation (Playwright/CDP) as a separate adapter from full desktop control; browser access must not be presented as OS-wide screen control.
+
+
+## Action journal foundation
+
+- `action-journal.ts` defines a bounded in-memory timeline for command, desktop, file, workflow, approval, and system events. It sanitizes text, redacts credential-like values and secret-like path segments, bounds event count/text/artifact references, supports filtering, and never accepts raw screenshots, command output, environment variables, or file contents.
+- This is a tested data/policy layer, not yet durable storage or a GUI timeline. The desktop host still needs to connect it to app-data persistence, retention controls, export/delete controls, and the Operator UI. Artifact IDs must resolve only to host-owned, permission-checked artifacts.
+- The file permission policy remains a preflight gate only. A production filesystem adapter must canonicalize workspace and target paths, reject symlink/junction escapes, use atomic writes and compare-before-restore checks, and prefer OS trash over permanent deletion.
