@@ -64,3 +64,20 @@ The server plugin exposes this planner as `wicked_media_plan`. It supports GIF p
 - The server registers it as `Wicked_ElevenLabs_Creative` with OAuth enabled; connection state is persisted in OpenCode plugin storage and restored at startup. Disconnect removes the runtime registration and reloads MCP configuration.
 - The official connector can expose ElevenCreative generation and editing tools including speech, Scribe transcription, dubbing, music, sound effects, image/video generation, lip-sync, and Studio-related workflows. Exact available tools are controlled by the user's ElevenLabs workspace and can evolve independently of Wicked Code.
 - The user must complete OAuth and grant workspace access. Generated media may consume account credits. Voice cloning/conversion requires rights to the source voice. The integration does not publish to social accounts automatically.
+
+
+## Workspace file-management policy foundation
+
+- `file-management.ts` defines workspace-relative path validation and a permission decision layer for list/read/preview/create/edit/copy/move/rename/delete operations.
+- Read-only inspection requires the `workspace-read` scope. Mutations require `workspace-write` and an explicit host approval prompt that must display the exact source, destination, overwrite behavior, and item count.
+- Secret-like paths (including environment files, credentials, tokens, private keys, and certificate/key extensions) require a separate `secret-read` scope and explicit approval. This is a conservative name-based warning boundary, not a content scanner or guarantee that every secret filename is recognized.
+- Text writes are capped at 2 MiB per operation. Bulk operations are capped at 100 items; bulk deletion additionally requires `bulk-delete`.
+- The policy module deliberately does not touch the filesystem. The host must still canonicalize every existing path with `realpath`, validate the canonical target remains inside the selected workspace, defend against symlinks/junctions and TOCTOU races, and perform operations through the main process. The current GUI has workspace listing and safe attachment; full file CRUD UI/IPC is still pending.
+
+## Computer-use and visual understanding roadmap
+
+- `computer-use.ts` provides independently grantable/revocable screen-read, accessibility-read, input-control, and external-action scopes, plus sensitive-action confirmation and emergency stop.
+- Current state is a tested controller contract, **not a working OS automation backend**. A Windows adapter still needs Electron screen capture plus a supported accessibility/UI Automation and input implementation, foreground-window targeting, coordinate scaling, multi-monitor support, and reliable stop/cancel behavior. macOS support is separate work.
+- Image understanding must pass screenshots and user-selected images to a vision-capable model with bounded image dimensions/bytes and clear source labels. PDF/document parsing and OCR need their own bounded parsers; a thumbnail or metadata preview must never be described as full visual understanding.
+- The UI must expose a live preview, active window, permission indicators, action timeline, pause/stop controls, and an always-visible emergency stop. No hidden background capture or silent control sessions.
+- Keep browser automation (Playwright/CDP) as a separate adapter from full desktop control; browser access must not be presented as OS-wide screen control.
