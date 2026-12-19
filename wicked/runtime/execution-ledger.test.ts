@@ -172,6 +172,17 @@ describe("WickedExecutionLedger", () => {
     await expect(ledger.list()).rejects.toThrow("integrity check failed");
   });
 
+  test("fails closed when a correctly shaped stored field contains a detectable credential", async () => {
+    const { ledger, storage } = setup();
+    await ledger.append(event);
+    const key = "wicked.execution-ledger.v1.workspace-a";
+    const stored = storage.values.get(key) as { version: number; events: Array<Record<string, unknown>> };
+    stored.events[0]!.summary = "token=ghp_" + "abcdefghijklmnopqrstuvwxyz1234";
+    storage.values.set(key, stored);
+    expect(await ledger.verify()).toBe(false);
+    await expect(ledger.list()).rejects.toThrow("integrity check failed");
+  });
+
   test("returns false rather than throwing for an invalid ledger document", async () => {
     const { ledger, storage } = setup();
     storage.values.set("wicked.execution-ledger.v1.workspace-a", { version: 99, events: [] });
