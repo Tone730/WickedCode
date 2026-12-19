@@ -2,7 +2,7 @@
 
 > Keep this document current as development continues. It is the durable handoff record if work moves to another chat, developer, or machine. Update the checkboxes, bugs, suggestions, and progress log whenever code changes.
 >
-> Last updated after ComfyUI workflow portability reporting was integrated. Re-check live HEAD and CI before continuing. Work on develop; do not alter main without explicit approval.
+> Last updated after screenshot-to-vision handoff and bounded accessibility snapshot policy were added. Re-check live HEAD and CI before continuing. Work on develop; do not alter main without explicit approval.
 
 ## Checklist rules
 
@@ -442,3 +442,33 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 
 
 - CI verification complete — [run 50502544763](https://github.com/Tone730/WickedCode/actions/runs/50502544763) passed on tested code SHA `9c43315b876fc094876d7ab71c8d267492d3301a`: 679 tests passed across 98 files, 0 failures; GUI SDK typecheck, plugin bundle build, staged OpenCode host-loader validation, installable plugin artifact upload, and Windows installer syntax all passed. This verifies the multi-display IPC/UI integration and shared display-selection policy at build/test level. It does not replace physical Windows multi-monitor testing or verify screenshot-to-model vision delivery. Documentation-only commits followed; current `develop` head is tracked separately from the tested code SHA.
+
+
+## 14. Desktop accessibility and screenshot-to-vision progress
+
+- [x] Add a bounded accessibility-snapshot normalizer: maximum 500 nodes, depth 12, bounded labels/text, validated rectangles, and explicit truncation metadata.
+- [x] Omit value/text from controls marked as password fields; do not expose native runtime IDs as durable identifiers.
+- [x] Scope element references to a single snapshot and reject stale snapshot IDs, disabled controls, and offscreen controls.
+- [x] Add foreground-window identity comparison using both window handle and process ID; adapter must revalidate before acting.
+- [x] Add screenshot-to-vision attachment builder and selected-session prompt handoff with a second native confirmation and an 8 MiB PNG limit. CI and end-to-end verification for this latest code are pending.
+- [ ] Connect the snapshot normalizer to a real Windows UI Automation reader; no OS adapter is implemented by the normalizer itself.
+- [ ] Revalidate the foreground window immediately before every input action and abort on focus changes.
+- [ ] Implement bounded UIA Invoke/Value/Selection patterns before coordinate fallbacks; do not trust snapshot-local refs after a new snapshot.
+- [ ] Add OCR fallback only when UIA/MSAA provides insufficient text, with explicit screenshot consent and redaction controls.
+- [ ] Add a persistent, user-visible emergency-stop control and test it while actions are in progress.
+- [ ] Add Windows interactive-session tests for focus changes, password fields, stale references, multi-monitor/DPI geometry, and locked/UAC/secure-desktop behavior.
+- [ ] Decide whether to vendor/adapt a built-in PowerShell/.NET UIA helper or adopt a maintained native binding only after license, maintenance, packaging, and security review.
+
+### Desktop adapter research notes
+
+- A no-native-module approach is attractive for the Windows-first app: a small, fixed-purpose PowerShell/.NET helper can use Windows UI Automation without adding an npm native addon. The desk-mcp project documents this general architecture and an explicit dry-run / allowlist approach. Treat it as research, not a dependency or copied implementation.
+- win-auto offers TypeScript bindings backed by Rust/N-API, but adds native binary packaging and build complexity.
+- @simular-ai/simulang-js offers prebuilt Windows bindings and accessibility/input primitives, but its runtime/API and licensing still need a deeper review before adoption.
+- Do not add any of these packages until a Windows CI build, license review, supply-chain review, and real interactive desktop smoke test are planned.
+
+### Current verification blockers
+
+- Latest vision handoff run 50502995516 is pending with no jobs reported.
+- Earlier run 50502940372 has a Windows installer job still marked in progress without step results; this may be holding the workflow concurrency group.
+- Last fully green baseline is run 50502544763 at commit 9c43315b876fc094876d7ab71c8d267492d3301a; it predates the vision handoff and new accessibility snapshot files.
+- Do not describe the latest changes as CI-verified until a new run completes successfully.
