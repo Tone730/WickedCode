@@ -147,7 +147,8 @@ Remaining:
 - [x] Validate required inputs, primitive types, numeric ranges, and combo choices when the live object_info schema explicitly describes them; show exact issues and block submission.
 - [x] Add a conservative resource-estimate API that compares explicit per-model VRAM/RAM metadata against safety-reserved hardware budgets; unknown/partial metadata never produces a false fit claim.
 - [x] Add an explicit on-demand hardware probe to ComfyUI and display detected RAM/GPU, runtime candidates, and conservative capacity budgets in the editor; candidates are not treated as initialized backends.
-- [ ] Add trusted per-model VRAM/RAM metadata, editable/importable model resource profiles, and live Windows/AMD/NVIDIA validation; never infer requirements from filenames.
+- [x] Add persistent, editable per-model VRAM/RAM profiles (up to 200), bounded validation, duplicate-name upsert, delete, and integration with conservative workflow resource estimates. Values are explicitly user-supplied; no filename-based inference.
+- [ ] Add profile import/export, curated trusted model metadata sources, and live Windows/AMD/NVIDIA validation.
 - [ ] Add safe custom-node install/update with source allowlist, license review, version pinning, and restart approval.
 - [ ] Add model download manager with folder mapping, hash/size verification, duplicate detection.
 - [ ] Add workflow gallery with tags, search, favorites, version history, provenance.
@@ -217,6 +218,7 @@ Remaining:
 - [x] Windows installer syntax CI exists.
 - [x] Workflow runs cancel superseded runs on the same branch and use explicit job timeouts.
 - [x] README displays a live GitHub Actions status badge for the develop branch.
+- [x] Latest ComfyUI resource-profile implementation passed unit tests, GUI SDK typecheck, plugin build/staging/host-loader validation, and Windows installer syntax (run 50462670604).
 - [x] Latest CLI metadata, filter, and metadata-test CI runs completed successfully (runs 50460394302, 50460403369, 50460408833).
 
 Still required:
@@ -249,6 +251,10 @@ Still required:
 ### Confirmed bugs
 
 No reproducible open bug is currently recorded. Do not label missing features or unverified integrations as bugs.
+
+### Resolved bugs
+
+- [x] BUG-COMFY-RESOURCE-PROFILE-STAGING — GUI typecheck could not resolve the new `comfyui-model-resources` module because the CI staging script did not copy it into the upstream GUI plugin runtime directory. Fixed by explicitly staging and asserting the module exists before typecheck (commits `c189407`, `598f2ca`); regression verified by successful run `50462670604`.
 
 Bug template:
 - [ ] BUG-XXX — title; severity; affected version/commit; OS/environment; reproduction steps; expected result; actual result; logs; owner/fix; regression test.
@@ -295,4 +301,5 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 
 - 2026-12-19 — Connected ComfyUI resource planning to an explicit hardware-probe action. The editor now displays detected platform, system RAM, GPU identity/VRAM when available, runtime candidates, and safety-reserved capacity budgets. The probe is on-demand rather than run on every inspection; unknown per-model requirements remain unknown. Also declared readiness diagnostics in the strict RPC output schema so the UI contract matches the server response.
 
-- 2026-12-19 — Audited the CI workflow after the ComfyUI hardware RPC integration. Confirmed run 50462164529 on commit 9422ee6 completed successfully: runtime tests and Windows installer syntax both passed. Added per-branch concurrency cancellation and bounded job timeouts to prevent stale overlapping runs and indefinitely stuck jobs. Added a live develop Actions badge to README. New workflow-hardening commit is awaiting its own CI run; do not mark that commit green until its run completes.
+- 2026-12-19 — Audited the CI workflow after the ComfyUI hardware RPC integration. Confirmed run 50462164529 on commit 9422ee6 completed successfully: runtime tests and Windows installer syntax both passed. Added per-branch concurrency cancellation and bounded job timeouts to prevent stale overlapping runs and indefinitely stuck jobs. Added a live develop Actions badge to README. Workflow-hardening commit `c9a071e` passed run 50462399041.
+- 2026-12-19 — Added persistent ComfyUI model resource profiles with validation, case-insensitive upsert, deletion, and resource-estimator integration. Added five unit tests covering normalization, invalid numbers, duplicates, immutability, and the 200-profile cap. First CI attempt found a real staging defect: the GUI typecheck sandbox did not copy the new runtime module. Fixed the staging workflow and added an explicit pre-typecheck file assertion. Final run 50462670604 on commit 598f2ca passed runtime tests, GUI SDK typecheck, plugin bundle build, OpenCode config staging/host-loader validation, and Windows installer syntax. Resolved bug BUG-COMFY-RESOURCE-PROFILE-STAGING; real ComfyUI and physical GPU validation remain open.
