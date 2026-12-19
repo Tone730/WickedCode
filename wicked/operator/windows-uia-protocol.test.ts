@@ -34,9 +34,10 @@ describe("Windows UIA helper protocol", () => {
     expect(() => parseWindowsUiaSnapshot(JSON.stringify({
       ...response, window: { ...response.window, processId: 0 },
     }), "x")).toThrow("process ID");
-    expect(() => parseWindowsUiaSnapshot(JSON.stringify({
+    const invalidBounds = parseWindowsUiaSnapshot(JSON.stringify({
       ...response, root: { ...response.root, bounds: { x: 0, y: 0, width: -1, height: 1 } },
-    }), "x")).toThrow("width");
+    }), "x");
+    expect(invalidBounds.root).not.toHaveProperty("bounds");
   });
 
   test("rejects excessive depth and node counts before normalization", () => {
@@ -48,6 +49,11 @@ describe("Windows UIA helper protocol", () => {
     expect(() => parseWindowsUiaSnapshot(JSON.stringify({
       ...response, root: { role: "Window", children: many },
     }), "x")).toThrow("node count");
+  });
+
+  test("preserves the helper's truncation flag", () => {
+    const snapshot = parseWindowsUiaSnapshot(JSON.stringify({ ...response, truncated: true }), "x");
+    expect(snapshot.truncated).toBe(true);
   });
 
   test("password controls remain redacted through normalization", () => {
