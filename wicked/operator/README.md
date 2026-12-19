@@ -194,7 +194,7 @@ The server plugin exposes this planner as `wicked_media_plan`. It supports GIF p
 
 The Operator panel can enumerate up to 16 connected displays, labels the primary display, and lets the user select a display for a one-shot screenshot. The main process revalidates the selected display ID against the current display list and asks for native confirmation naming the display and resolution before capture. Captures use a bounded 1600×900 thumbnail and an 8 MiB PNG limit. The image is returned only to the local panel; it is not persisted, continuously streamed, or automatically sent to a model.
 
-This is screen capture/preview only. Screenshot-to-vision handoff, OCR, Windows UI Automation, mouse/keyboard input, focus-loss detection, and physical multi-monitor Windows smoke tests remain future work.
+This is screen capture/preview plus an explicit screenshot-to-vision handoff to a selected OpenCode session (second native confirmation required; remote providers may receive the image). OCR, host integration of the new read-only Windows UIA helper, mouse/keyboard input, focus-loss enforcement, and physical multi-monitor Windows smoke tests remain future work.
 
 
 ## Screenshot-to-vision handoff
@@ -222,4 +222,4 @@ This is screen capture/preview only. Screenshot-to-vision handoff, OCR, Windows 
 - The helper exports accessible role/name, automation ID, class name, enabled/offscreen/focused/password flags, and valid bounds. It deliberately does not read ValuePattern/TextPattern contents and does not inject mouse or keyboard input.
 - `windows-uia-protocol.ts` parses the versioned JSON response, caps it at 2 MiB, validates foreground identity and tree limits, and sends nodes through the shared password-redaction normalizer.
 - The helper and protocol are not yet launched by the Operator host or exposed in the panel. Packaging/path resolution, native consent, IPC integration, and live Windows desktop testing remain unfinished.
-- Windows CI now parses the helper's PowerShell syntax. Full CI run 50507789403 is still in progress; check its GUI typecheck and unit-test job before treating this addition as verified.
+- CI run 50507789403 passed: 698 tests, 0 failures; PowerShell helper syntax, GUI/server typechecks, plugin build, OpenCode host-loader staging, and artifact upload all passed. This is source/build verification, not a live Windows UIA integration test.
