@@ -41,16 +41,16 @@ public static class WickedForegroundWindow {
 
   function Find-Target {
     param([System.Windows.Automation.AutomationElement]$Element, [int]$Depth)
-    if ($script:Index -gt 499 -or $Depth -gt 12) { return }
+    if ($script:Index -gt 299 -or $Depth -gt 8) { return }
     $currentIndex = $script:Index
     $script:Index++
     if ($currentIndex -eq $PreorderIndex) {
       $script:Target = $Element
       return
     }
-    if ($Depth -ge 12) { return }
+    if ($Depth -ge 8) { return }
     $child = [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetFirstChild($Element)
-    while ($null -ne $child -and $null -eq $script:Target -and $script:Index -le 499) {
+    while ($null -ne $child -and $null -eq $script:Target -and $script:Index -le 299) {
       Find-Target -Element $child -Depth ($Depth + 1)
       if ($null -eq $script:Target) {
         $child = [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetNextSibling($child)
