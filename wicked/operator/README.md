@@ -218,29 +218,29 @@ This is screen capture/preview plus an explicit screenshot-to-vision handoff to 
 ## Windows UI Automation snapshot helper (experimental, read-only)
 
 - `windows-uia-snapshot.ps1` is a fixed-purpose Windows PowerShell helper using the built-in .NET UI Automation client assemblies.
-- It reads the current foreground window identity (HWND, process ID, title) and a bounded Control View tree. Traversal is limited to 500 nodes and depth 12 and includes truncation metadata.
+- It reads the current foreground window identity (HWND, process ID, title) and a bounded Control View tree. The shipped host invokes it with a maximum of 300 nodes and depth 8 and includes truncation metadata.
 - The helper exports accessible role/name, automation ID, class name, enabled/offscreen/focused/password flags, and valid bounds. It deliberately does not read ValuePattern/TextPattern contents and does not inject mouse or keyboard input.
 - `windows-uia-protocol.ts` parses the versioned JSON response, caps it at 2 MiB, validates foreground identity and tree limits, and sends nodes through the shared password-redaction normalizer.
 - The helper is packaged in `dist/windows-uia-snapshot.ps1`, resolved from the configured OpenCode plugin directory (with a project-local `.opencode` fallback), and launched by the main process only after a native confirmation. The Operator panel shows the bounded JSON snapshot locally. The tree is not sent to AI or written to the action journal.
 - CI run 50508240156 passed: 700 tests, 0 failures; PowerShell helper syntax, GUI/server typechecks, plugin build, OpenCode host-loader staging, packaged helper verification, and artifact upload all passed. This is not a live Windows UIA runtime test; test against Windows 10/11 and different application frameworks before enabling input actions.
 
 
-## Windows UI Automation action policy (planning only)
+## Windows UI Automation action policy (implemented foundation)
 
 - `windows-uia-actions.ts` creates a bounded action plan for InvokePattern, TogglePattern, and SelectionItemPattern operations.
 - Each plan is tied to one snapshot ID, the captured foreground HWND/PID, the preorder index, and the target's role/name/AutomationId/class fingerprint.
 - Only narrow role/action pairs are accepted. Disabled/offscreen controls, stale references, changed foreground windows, malformed selectors, and potentially sensitive labels are rejected.
-- Every plan declares that a native confirmation is required. This is a policy/test layer only: it does not call Windows UI Automation, perform an action, or grant an input-control permission.
-- ValuePattern writes, mouse/keyboard injection, and action execution remain disabled pending the Windows helper, main-process approval gate, emergency stop, and physical Windows tests.
+- Every plan declares that a native confirmation is required. The main-process host now consumes these plans through fresh-snapshot validation, native per-action approval, and the packaged helper.
+- ValuePattern writes and mouse/keyboard injection remain disabled pending separate design/review and physical Windows testing.
 
 
-## Guarded Windows UI Automation action helper (not yet wired)
+## Guarded Windows UI Automation action helper
 
 - `windows-uia-action.ps1` is a separate fixed-purpose helper for `invoke`, `toggle`, and `select`. It accepts only a validated action kind and bounded fingerprint fields; it does not accept arbitrary PowerShell, shell commands, or filesystem paths.
 - It resolves the current foreground HWND/PID, walks the bounded Control View tree to the planned preorder index, and compares the exact role/name/AutomationId/class fingerprint before proceeding.
 - It rejects disabled, offscreen, password-marked, sensitive-label, and role/action mismatches. It rechecks foreground identity immediately before calling the UIA pattern.
 - The build packages this helper beside the read-only snapshot helper, and Windows CI parses both scripts for syntax.
-- **It is not yet connected to Operator IPC or the panel.** The main-process native confirmation, fresh-snapshot orchestration, cancellation/emergency-stop control, and interactive Windows behavior tests must be completed before the helper is exposed. Do not manually launch it as a substitute for the missing approval path.
+- The helper is connected to Operator IPC through the main-process approval gate and local control picker. CI validates packaging and PowerShell syntax; physical Windows interactive tests are still required before claiming live desktop compatibility.
 - ValuePattern writes and mouse/keyboard injection remain out of scope for this helper.
 
 
@@ -249,7 +249,7 @@ This is screen capture/preview plus an explicit screenshot-to-vision handoff to 
 - `windows-uia-action-args.ts` maps a validated `WindowsUiaActionPlan` to a fixed sequence of PowerShell parameters. It validates the HWND/PID, preorder index, role/action allowlist, bounded fingerprint fields, snapshot ID/time, and the mandatory native-confirmation marker.
 - Each value is passed as a separate process argument. Shell metacharacters remain ordinary argument text; no shell is involved and no caller-controlled executable or script path is accepted.
 - Regression tests cover exact argv shape and malformed plans. The module is included in GUI SDK typecheck staging.
-- This is not an execution gate: Operator IPC does not yet invoke it. Fresh snapshot orchestration, per-action native approval, and emergency-stop revocation must precede any exposed action.
+- This argument builder is used by the fresh-snapshot executor before the trusted host inserts its resolved helper path and launches PowerShell with `shell: false`.
 
 
 
@@ -261,7 +261,7 @@ This is screen capture/preview plus an explicit screenshot-to-vision handoff to 
 - `computer-use.ts` now invalidates in-flight permission prompts and action confirmations whenever stop, emergency stop, or scope revocation occurs. Late permission responses cannot restore the session, and late confirmation responses cannot perform an action.
 - Regression tests cover changed foreground windows, changed fingerprints, disabled controls, stale timestamps, denied permission, helper failure, and emergency-stop races.
 - The executor is included in the GUI SDK typecheck workspace.
-- **Not yet wired:** the Windows main process and Operator IPC do not call this executor yet. A persistent emergency-stop control, host-resolved PowerShell/helper path, `spawn` with `shell: false`, process cancellation, and physical Windows interactive tests are still required.
+- The Windows main process and Operator IPC now call this executor. The host resolves the PowerShell/helper path, launches with `shell: false`, and connects cancellation to Emergency stop. Physical Windows interactive tests are still required.
 - Keep ValuePattern writes and mouse/keyboard injection disabled.
 
 
@@ -272,7 +272,7 @@ This is screen capture/preview plus an explicit screenshot-to-vision handoff to 
 - Every action displays a native confirmation naming the operation and control. The main process resolves the packaged action helper and standard Windows PowerShell path itself, builds fixed argv, and uses the existing shell-disabled process runner.
 - Emergency stop is always available in the control section. It revokes the session permission, invalidates pending approval, clears the selected snapshot, and aborts the active helper process. A late permission dialog cannot restore authorization after stop.
 - This path supports only InvokePattern, TogglePattern, and SelectionItemPattern on the reviewed role allowlist. It does not type, write values, inject mouse/keyboard input, or accept arbitrary commands.
-- CI verification for this integration is pending. Physical Windows interactive tests are still required before claiming real desktop compatibility.
+- CI verification passed in run [50518425913](https://github.com/Tone730/WickedCode/actions/runs/50518425913): 724 tests across 105 files, GUI/server typechecks, plugin build/staging, artifact upload, and Windows helper syntax. Physical Windows interactive tests are still required before claiming real desktop compatibility.
 
 
 ## Foreground-safe target capture

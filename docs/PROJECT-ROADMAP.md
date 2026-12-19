@@ -453,10 +453,12 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 - [x] Revoke controller permissions before invoking the emergency-stop host hook, so a rejected/hung stop hook cannot leave the policy controller authorized; regression tests cover rejection.
 - [x] Add screenshot-to-vision attachment builder and selected-session prompt handoff with a second native confirmation and an 8 MiB PNG limit. CI and end-to-end verification for this latest code are pending.
 - [x] Connect the snapshot normalizer to a real Windows UI Automation reader through the packaged, read-only PowerShell/.NET helper and consent-gated host IPC.
-- [ ] Revalidate the foreground window immediately before every input action and abort on focus changes.
-- [x] Add the pure policy layer for bounded Invoke/Toggle/SelectionItem action plans, role allowlists, snapshot-local refs, HWND/PID checks, and mandatory confirmation metadata.\n- [ ] Implement actual UIA pattern execution with fresh foreground/element revalidation and per-action native approval; ValuePattern writes remain disabled.
+- [x] Revalidate the foreground window immediately before each supported UIA action and abort on focus changes.
+- [x] Add the pure policy layer for bounded Invoke/Toggle/SelectionItem action plans, role allowlists, snapshot-local refs, HWND/PID checks, and mandatory confirmation metadata.
+- [x] Implement actual Invoke/Toggle/SelectionItem execution with fresh foreground/element revalidation and per-action native approval; ValuePattern writes remain disabled.
 - [ ] Add OCR fallback only when UIA/MSAA provides insufficient text, with explicit screenshot consent and redaction controls.
-- [ ] Add a persistent, user-visible emergency-stop control and test it while actions are in progress.
+- [x] Add a persistent, user-visible emergency-stop control that revokes permission and aborts pending hotkey waits/helper processes.
+- [ ] Test emergency-stop behavior during live UIA operations on Windows 10/11.
 - [ ] Add Windows interactive-session tests for focus changes, password fields, stale references, multi-monitor/DPI geometry, and locked/UAC/secure-desktop behavior.
 - [x] Select and package the built-in PowerShell/.NET UIA helper; no third-party native binding was added. Continue reviewing Windows runtime behavior before enabling actions.
 
@@ -478,7 +480,7 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 ### Read-only Windows UIA helper — implementation progress
 
 - [x] Add a fixed-purpose PowerShell/.NET helper that reads the foreground HWND, process ID, title, and bounded Windows UI Automation Control View tree.
-- [x] Bound helper traversal to at most 500 nodes and depth 12; return explicit truncation metadata.
+- [x] Bound helper traversal to at most 300 nodes and depth 8; return explicit truncation metadata. The TypeScript protocol parser remains capable of accepting its broader schema limits, but the shipped PowerShell helper uses the stricter 300/8 limits.
 - [x] Include role/name/automation ID/class, enabled/offscreen/focused/password flags, and finite bounding rectangles only.
 - [x] Do not read ValuePattern or TextPattern contents and do not inject mouse/keyboard input in this first adapter slice.
 - [x] Add a versioned JSON response parser with a 2 MiB response cap, strict identity checks, geometry validation, and the shared password-redaction normalizer.
@@ -486,9 +488,9 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 - [x] Add the PowerShell helper to the Windows CI syntax-parse step and stage the TypeScript protocol into the pinned OpenCode GUI typecheck workspace.
 - [x] Package the helper script beside the installable plugin and resolve it from the configured OpenCode plugin directory or project-local `.opencode` directory.
 - [x] Add a native, user-visible consent prompt and IPC method for on-demand accessibility snapshots; keep snapshots out of persistent logs by default.
-- [ ] Revalidate HWND + PID immediately before every future action; abort if focus changes or the target window disappears.
-- [ ] Add UIA InvokePattern, TogglePattern, SelectionItemPattern, and ValuePattern actions one at a time, each with fresh-snapshot references and per-action approval policy.
-- [ ] Add mouse/keyboard injection only as a separate permission scope; require unlocked interactive desktop, foreground target, coordinate/window bounds, rate limits, and emergency stop.
+- [x] Revalidate HWND + PID immediately before every supported action; abort if focus changes or the target window disappears.
+- [x] Add UIA InvokePattern, TogglePattern, and SelectionItemPattern actions with fresh-snapshot references and per-action approval policy.
+- [ ] Keep ValuePattern writes and mouse/keyboard injection disabled pending a separate permission design, threat review, and Windows interactive tests.
 - [ ] Add Windows interactive-session integration tests for desktop lock, UAC secure desktop, elevated process boundaries, focus changes, Electron Chromium accessibility, DPI scaling, and multi-monitor coordinates.
 
 ### Current verification blockers (updated 2026-12-19)
@@ -506,7 +508,7 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 - [x] Include the snapshot timestamp, foreground identity, bounded preorder index, and element fingerprint in the action plan so a future Windows helper can re-resolve and verify the target instead of trusting a stale runtime element.
 - [x] Require a native confirmation flag in every generated plan; this module does not execute actions or grant permission.
 - [x] Implement the fixed-purpose PowerShell action helper: re-resolve the foreground HWND/PID and bounded preorder element, compare role/name/AutomationId/class fingerprint, reject password/sensitive/disabled/offscreen controls, and re-check focus immediately before Invoke/Toggle/Select. Source and packaging added; Windows runtime testing remains open.
-- [ ] Wire the helper through the main-process gate with a fresh snapshot, per-action native confirmation, cancellation/emergency-stop checks, and strict argument construction. The helper is packaged but is not yet callable from the UI.
+- [x] Wire the helper through the main-process gate with a fresh snapshot, per-action native confirmation, cancellation/emergency-stop checks, and strict argument construction.
 - [ ] Add interactive Windows 10/11 tests for provider pattern availability, focus changes, duplicate/recycled elements, locked desktop, UAC, elevation boundaries, DPI and multiple displays.
 - [ ] Keep ValuePattern writes disabled until a separate sensitive-field policy and explicit value-entry consent flow are reviewed.
 
@@ -533,7 +535,7 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 - [x] Pass all helper values as individual process argv entries. The helper executable and script path remain host-resolved; no shell, script body, or arbitrary command is accepted.
 - [x] Add regression tests for exact argument order, inert shell metacharacters, invalid identities, role mismatch, oversized fingerprint and malformed metadata.
 - [x] Stage the module into the GUI typecheck workspace.
-- [ ] Wire this boundary into a fresh-snapshot main-process executor with exact per-action native approval and a user-visible emergency-stop revocation path. No action execution is exposed yet.
+- [x] Wire this boundary into the fresh-snapshot main-process executor with exact per-action native approval and a user-visible emergency-stop revocation path.
 - [ ] Run interactive Windows tests for actual provider patterns, focus races, and desktop security boundaries.
 
 
@@ -547,12 +549,12 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 - [x] Fix a controller race: emergency stop/stop/revoke now invalidates in-flight permission requests and sensitive-action confirmations; late permission responses cannot restore authorization and late confirmations cannot reach the OS adapter.
 - [x] Add race-condition tests for pending native confirmation and late permission prompts.
 - [x] Stage the executor and computer-use controller in the GUI SDK typecheck workspace.
-- [ ] Wire the executor into the Windows main-process host and IPC. The host must freshly capture UIA, show an OS-native dialog naming the exact operation/control, re-check the live authorization generation, and spawn the fixed helper with `shell: false`.
-- [ ] Add a persistent emergency-stop control that revokes authorization before cancelling any in-flight helper process.
+- [x] Wire the executor into the Windows main-process host and IPC; freshly capture UIA, show an OS-native dialog naming the exact operation/control, re-check the live authorization generation, and spawn the fixed helper with `shell: false`.
+- [x] Add a persistent emergency-stop control that revokes authorization before cancelling any in-flight helper process.
 - [ ] Add Windows interactive tests for UIA pattern support, focus changes, duplicate/recycled elements, UAC/locked desktop, and elevation boundaries.
 - [ ] Keep ValuePattern writes and mouse/keyboard injection disabled until separately reviewed and tested.
 
-**Status:** pure executor/orchestration and controller race protection are implemented and staged for CI. The main-process IPC/UI integration is still pending; actions remain unavailable from Operator. Physical Windows behavior is unverified.
+**Historical checkpoint:** the pure executor was initially completed before host integration. The subsequent Operator integration below supersedes the pending items in this checkpoint; guarded Invoke/Toggle/Select actions are now exposed through Operator IPC and UI. Physical Windows behavior remains unverified.
 
 
 ### Operator Windows UIA control integration — 2026-12-19
@@ -565,12 +567,12 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 - [x] Invoke only the packaged fixed PowerShell helper using a host-resolved executable/script path, fixed argv, and `shell: false`.
 - [x] Add persistent Operator Emergency stop; revoke permission and abort any active helper process before returning.
 - [x] Prevent late session-permission dialogs from re-enabling control after emergency stop.
-- [ ] Verify latest CI run for runtime tests, GUI SDK typecheck, and installable plugin packaging.
+- [x] Verify runtime tests, GUI SDK typecheck, plugin packaging, host-loader staging, and Windows PowerShell syntax in [CI run 50518425913](https://github.com/Tone730/WickedCode/actions/runs/50518425913): 724 tests across 105 files, 0 failures; artifact `wicked-code-plugin` uploaded.
 - [ ] Run physical Windows tests for UIA provider support, focus changes, duplicate/recycled controls, UAC/locked desktop, and elevation boundaries.
 - [ ] Add a more discoverable live control refresh/action status view once real Windows behavior is validated.
 - [ ] Keep ValuePattern writes and mouse/keyboard injection disabled pending separate review.
 
-**Status:** guarded UIA execution is now wired through Operator IPC and the local control picker. CI is pending; real Windows desktop behavior is not yet verified.
+**Status:** guarded UIA execution is wired through Operator IPC and the local control picker. CI passed in run [50518425913](https://github.com/Tone730/WickedCode/actions/runs/50518425913) with 724 tests across 105 files, GUI/server typechecks, plugin build/staging, artifact upload, and Windows PowerShell syntax validation. Real Windows desktop behavior is not yet verified.
 
 
 ### Foreground-safe UIA hotkey workflow — 2026-12-19
@@ -589,3 +591,13 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 - [x] Reject future-dated snapshot metadata beyond a five-second clock-skew allowance.
 - [x] Add a regression test for implausibly future-dated snapshots.
 - [ ] Verify full CI and physically test duplicate controls, deep trees, focus changes, and recycled elements on Windows.
+
+
+### Latest verified UIA integration state — 2026-12-19
+
+- [x] Confirm CI run [50518425913](https://github.com/Tone730/WickedCode/actions/runs/50518425913) passed on tested code SHA `e64803e57aeda84ece539e79b30effbb452417b8`.
+- [x] 724 tests passed across 105 files; GUI SDK typecheck and server typecheck passed; both plugin bundles built; OpenCode host-loader staging/evaluation passed; installable plugin artifact uploaded.
+- [x] Windows installer and both UIA PowerShell helper syntax checks passed.
+- [ ] Run physical Windows 10/11 tests for UIA provider support, focus/hotkey behavior, duplicate/recycled elements, multi-monitor/DPI, UAC/secure desktop, and elevation boundaries.
+- [ ] Verify screenshot-to-vision delivery against a real selected OpenCode session/provider.
+- [ ] Keep ValuePattern writes, mouse/keyboard injection, and unrestricted command entry disabled pending separate security review.

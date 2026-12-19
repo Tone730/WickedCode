@@ -72,7 +72,7 @@ The application must detect available hardware and recommend settings rather tha
 - `wicked/runtime/README.md` — runtime and model-management integration contract.
 - `docs/windows-smoke-test.md` — reproducible manual validation matrix for Windows install, plugin discovery, model routing, AMD/NVIDIA/CPU inference, Operator permissions, and uninstall recovery.
 
-These files are a product overlay beside the pinned upstream submodule. The Model Hub GUI-to-server assignment bridge, server-side persistence, default agent-role mapping, eight game and engineering specialist agents, local-plugin installer, Ollama/LM Studio/llama.cpp discovery, Hugging Face model search, Ollama pull UI, verified GGUF downloads, local llama.cpp server lifecycle controls, universal opaque file attachments, and the first native Wicked Operator command/file workflow are implemented. CI builds the bundles and validates them through OpenCode's actual plugin entrypoint resolver. Remaining work is a real Windows desktop smoke test, computer-use accessibility integration, deeper document/media parsing, and end-to-end session routing verification; CI does not claim those have been run.
+These files are a product overlay beside the pinned upstream submodule. The Model Hub GUI-to-server assignment bridge, server-side persistence, default agent-role mapping, specialist agents, local-plugin installer, Ollama/LM Studio/llama.cpp discovery, Hugging Face model search, Ollama pull UI, verified GGUF downloads, local llama.cpp server lifecycle controls, universal opaque file attachments, and the native Wicked Operator command/file/screen/accessibility workflows are implemented at the code-integration level. CI builds the bundles and validates them through OpenCode's actual plugin entrypoint resolver. Remaining work includes physical Windows desktop testing, deeper document/media parsing, and end-to-end session routing verification; CI does not claim those have been run.
 
 ## Repository layout (target)
 
@@ -242,7 +242,9 @@ The latest confirmed green baseline before this addition is [CI run 50496212226]
 
 - [x] Extend the Operator screen preview to enumerate connected displays and capture a user-selected display after native confirmation; preview remains local and is not sent to AI automatically (commits `820eb24`, `9b64e93`, `c33a492`; CI run [50502430215](https://github.com/Tone730/WickedCode/actions/runs/50502430215) pending at this update).
 - [ ] Verify multi-monitor capture on real Windows hardware and add a screenshot-to-vision handoff; the current implementation is preview-only.
-- [x] Implement and package the read-only Windows UI Automation snapshot adapter behind native consent.\n- [ ] Implement real UIA control actions and mouse/keyboard input adapters behind the existing approval policy.
+- [x] Implement and package the read-only Windows UI Automation snapshot adapter behind native consent.
+- [x] Implement guarded Invoke/Toggle/Select UIA actions through Operator IPC, fresh-snapshot checks, native per-action approval, foreground-safe hotkey capture, and Emergency stop.
+- [ ] Complete physical Windows UIA provider, foreground-focus, UAC/locked-desktop, and multi-monitor testing; keep ValuePattern and mouse/keyboard injection disabled pending separate review.
 
 
 - [x] Add a tested display-selection policy: explicit stale monitor IDs are rejected, and an unselected capture defaults to the primary display (five regression cases; CI run [50502544763](https://github.com/Tone730/WickedCode/actions/runs/50502544763) pending).
@@ -257,10 +259,10 @@ The detailed, continuously maintained checklist is in [docs/PROJECT-ROADMAP.md](
 
 Recent additions on develop:
 - Screenshot-to-vision handoff with a selected OpenCode session, second native confirmation, remote-provider warning, PNG validation, and an 8 MiB limit. CI passed in run [50503711738](https://github.com/Tone730/WickedCode/actions/runs/50503711738); live session/provider verification is still pending.
-- A bounded accessibility snapshot policy plus a read-only PowerShell/.NET Windows UIA helper, strict JSON parser, plugin packaging, native consent, IPC, and a local-only Operator panel view. It remains untested on a physical Windows desktop.
-- The read-only Windows UIA snapshot reader is implemented and packaged. Safe UIA action planning is now covered by unit tests; execution, per-action native approval, foreground-window revalidation at execution time, emergency stop, mouse/keyboard input, and physical Windows tests remain on the roadmap.
+- A bounded accessibility snapshot policy plus a read-only PowerShell/.NET Windows UIA helper, strict JSON parser, plugin packaging, native consent, IPC, and a local-only Operator panel view.
+- Guarded Invoke/Toggle/Select actions are now wired into the main process and panel with temporary permission, native per-action approval, fresh foreground snapshots, fixed helper arguments, cancellation, and Emergency stop. `Ctrl+Shift+F12` lets the user switch to the target app without Operator stealing focus.
 
-**Verification status:** latest UIA host-integration CI run [50508240156](https://github.com/Tone730/WickedCode/actions/runs/50508240156) passed: 700 tests, 0 failures; Windows PowerShell syntax parsing, GUI/server typechecks, plugin build, host-loader staging, packaged helper verification, and artifact upload all passed. Real Windows desktop-control and live provider/session tests remain outstanding. See the roadmap for exact handoff details.
+**Verification status:** latest UIA integration CI run [50518425913](https://github.com/Tone730/WickedCode/actions/runs/50518425913) passed: 724 tests across 105 files; GUI/server typechecks, plugin build, OpenCode host-loader staging, artifact upload, and Windows PowerShell syntax all passed. Real Windows desktop-control and live provider/session tests remain outstanding. See the roadmap for exact handoff details.
 
 
 - [x] Add tested UIA action-plan policy for Invoke, Toggle, and SelectionItem requests with role allowlists, snapshot-local references, HWND/PID checks, sensitive-label rejection, and mandatory native-confirmation metadata.
