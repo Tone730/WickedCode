@@ -77,6 +77,59 @@ describe("Operator task runner host composition", () => {
     await host.executeStep(command, { workspace: plan.workspace, planId: plan.id });
     expect(calls).toEqual(["write:" + "a".repeat(64), "command:test"]);
   });
+  test("defers edit approval to the existing native file-edit handler", async () => {
+    const caller = new AbortController();
+    let promptCalls = 0;
+    const host = createOperatorTaskRunnerHost({
+      listWorkspaceFiles: async () => [],
+      readTextFile: async () => ({}),
+      writeTextFile: async () => ({}),
+      runCommand: async () => ({ status: "completed", reason: "ok", exitCode: 0 }),
+    }, { signal: caller.signal }, async () => { promptCalls += 1; return true; });
+    const edit: TaskStep = {
+      ...plan.steps[0]!, id: "edit", kind: "edit", operation: {
+        type: "edit", path: "src/a.ts", content: "updated", expectedSha256: "a".repeat(64),
+      },
+    };
+    expect(await host.requestApproval(edit, plan, {})).toBe(true);
+    expect(promptCalls).toBe(0);
+  });
+
+  test("defers command approval to the existing native command handler", async () => {
+    const caller = new AbortController();
+    let promptCalls = 0;
+    const host = createOperatorTaskRunnerHost({
+      listWorkspaceFiles: async () => [],
+      readTextFile: async () => ({}),
+      writeTextFile: async () => ({}),
+      runCommand: async () => ({ status: "completed", reason: "ok", exitCode: 0 }),
+    }, { signal: caller.signal }, async () => { promptCalls += 1; return true; });
+    const command: TaskStep = {
+      ...plan.steps[0]!, id: "command", kind: "command", operation: {
+        type: "command", executable: "bun", args: ["test"], purpose: "Run tests",
+      },
+    };
+    expect(await host.requestApproval(command, plan, {})).toBe(true);
+    expect(promptCalls).toBe(0);
+  });
+
+  test("does not treat a pre-cancelled handler-owned approval as granted", async () => {
+    const caller = new AbortController();
+    caller.abort();
+    const host = createOperatorTaskRunnerHost({
+      listWorkspaceFiles: async () => [],
+      readTextFile: async () => ({}),
+      writeTextFile: async () => ({}),
+      runCommand: async () => ({ status: "completed", reason: "ok", exitCode: 0 }),
+    }, { signal: caller.signal }, async () => true);
+    const edit: TaskStep = {
+      ...plan.steps[0]!, id: "edit", kind: "edit", operation: {
+        type: "edit", path: "src/a.ts", content: "updated", expectedSha256: "a".repeat(64),
+      },
+    };
+    expect(await host.requestApproval(edit, plan, {})).toBe(false);
+  });
+
   test("does not accept a late approval after task cancellation", async () => {
     const caller = new AbortController();
     const task = new AbortController();

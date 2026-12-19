@@ -1,9 +1,23 @@
 import { describe, expect, test } from "bun:test";
-import { evaluateCommand } from "./command-policy";
+import { evaluateCommand, requiresNativeCommandApproval } from "./command-policy";
 
 const base = { cwd: "C:/work/game", workspaceRoot: "C:/work/game", purpose: "inspect source" };
 
 describe("operator command policy", () => {
+  test("requires one native confirmation for every task-bound allowed command", () => {
+    const safeRead = evaluateCommand({ ...base, executable: "git", args: ["status"] });
+    const autoApprovedBuild = evaluateCommand({ ...base, executable: "tsc", args: ["--noEmit"], autonomy: "autonomous" });
+    const reviewedBuild = evaluateCommand({ ...base, executable: "bun", args: ["test"] });
+    const blocked = evaluateCommand({ ...base, executable: "powershell.exe", args: ["--help"] });
+
+    expect(requiresNativeCommandApproval(safeRead, false)).toBe(false);
+    expect(requiresNativeCommandApproval(safeRead, true)).toBe(true);
+    expect(requiresNativeCommandApproval(autoApprovedBuild, true)).toBe(true);
+    expect(requiresNativeCommandApproval(reviewedBuild, true)).toBe(true);
+    expect(requiresNativeCommandApproval(reviewedBuild, false)).toBe(true);
+    expect(requiresNativeCommandApproval(blocked, true)).toBe(false);
+  });
+
   test("routes native OS package managers through explicit build approval", () => {
     for (const executable of ["winget", "choco", "scoop", "apt", "apt-get", "dnf", "yum", "pacman", "brew"]) {
       const decision = evaluateCommand({ ...base, executable, args: ["install", "ffmpeg"] });

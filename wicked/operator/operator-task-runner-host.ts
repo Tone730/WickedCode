@@ -21,7 +21,15 @@ export function createOperatorTaskRunnerHost(
   const operationHost = createOperatorTaskHost(handlers, caller);
   const executeOperation = createTaskOperationExecutor(operationHost);
   return {
-    requestApproval: (step, plan, context) => requestTaskStepApproval(context.signal, () => requestApproval(step, plan, context)),
+    requestApproval: (step, plan, context) => {
+      // Edits and commands are approved by their existing main-process handlers.
+      // The task-level prompt remains for other step kinds; handler-owned prompts
+      // are the sole confirmation for writes and commands to avoid double dialogs.
+      if (step.operation?.type === "edit" || step.operation?.type === "command") {
+        return Promise.resolve(!caller.signal.aborted && !context.signal?.aborted);
+      }
+      return requestTaskStepApproval(context.signal, () => requestApproval(step, plan, context));
+    },
     executeStep: (step, context) => executeOperation(step, context),
   };
 }

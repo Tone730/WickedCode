@@ -101,6 +101,19 @@ function approved(
   return { allowed: true, risk, approval: "per-command", reason };
 }
 
+/**
+ * Task-bound commands always receive one fresh main-process confirmation, even
+ * when an autonomy profile would normally auto-approve that command. This lets
+ * the task runner defer to the native handler without weakening task approval.
+ */
+export function requiresNativeCommandApproval(
+  decision: CommandDecision,
+  taskBound: boolean,
+): boolean {
+  return decision.allowed && decision.approval !== "blocked" &&
+    (decision.approval === "per-command" || taskBound);
+}
+
 /** Conservative command gate. Host adapters must also realpath the workspace and executable. */
 export function evaluateCommand(request: CommandRequest): CommandDecision {
   const executable = basename(request.executable);

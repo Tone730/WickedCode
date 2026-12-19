@@ -8,7 +8,7 @@ import { Schema } from "effect";
 import type { Plugin } from "@opencode/plugin/gui";
 import { OperatorIpc } from "./operator-ipc";
 import { classifyIncomingFile } from "../runtime/file-intake";
-import { evaluateCommand, type CommandRequest } from "../operator/command-policy";
+import { evaluateCommand, requiresNativeCommandApproval, type CommandRequest } from "../operator/command-policy";
 import { authorizeFileOperation, validateWorkspaceRelativePath } from "../operator/file-management";
 import { authorizeFileRestore, isFileRecoveryExpired, type FileRecoverySnapshot } from "../operator/file-recovery";
 import { createOperatorJournal, type OperatorJournalEvent } from "../operator/action-journal";
@@ -1120,7 +1120,8 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
         ctx.log.write("warn", "Wicked Operator command denied", { executable: input.executable, reason: decision.reason });
         return { status: "denied", risk: decision.risk, approval: decision.approval, reason: decision.reason };
       }
-      if (decision.approval === "per-command") {
+      const nativeApprovalRequired = requiresNativeCommandApproval(decision, caller.workspaceRoot !== undefined);
+      if (nativeApprovalRequired) {
         const details = [
           "Purpose: " + input.purpose,
           "Executable: " + input.executable,
@@ -1143,13 +1144,13 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
         const resolvedExecutable = await resolveTool(input.executable, root);
         const output = await runProcess(resolvedExecutable, [...input.args], cwd, caller.signal);
         audit.set([...audit.value.slice(-199), { at: new Date().toISOString(), executable: input.executable, purpose: input.purpose, risk: decision.risk, status: "completed", exitCode: output.exitCode }]);
-        recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "command", status: output.exitCode === 0 ? "completed" : "failed", title: "Command finished", summary: "Exit code: " + output.exitCode + ". " + input.purpose, workspace: root, tool: input.executable, durationMs: output.durationMs, risk: decision.risk, approval: decision.approval === "none" ? "not-required" : "approved" });
+        recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "command", status: output.exitCode === 0 ? "completed" : "failed", title: "Command finished", summary: "Exit code: " + output.exitCode + ". " + input.purpose, workspace: root, tool: input.executable, durationMs: output.durationMs, risk: decision.risk, approval: nativeApprovalRequired ? "approved" : "not-required" });
         ctx.log.write("info", "Wicked Operator command completed", { executable: input.executable, risk: decision.risk, exitCode: output.exitCode });
         return { status: "completed", risk: decision.risk, approval: decision.approval, reason: decision.reason, ...output };
       } catch (error) {
         const message = error instanceof Error ? error.message : "Command failed.";
         audit.set([...audit.value.slice(-199), { at: new Date().toISOString(), executable: input.executable, purpose: input.purpose, risk: decision.risk, status: "failed" }]);
-        recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "command", status: "failed", title: "Command failed", summary: message, workspace: root, tool: input.executable, risk: decision.risk, approval: decision.approval === "none" ? "not-required" : "approved" });
+        recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "command", status: "failed", title: "Command failed", summary: message, workspace: root, tool: input.executable, risk: decision.risk, approval: nativeApprovalRequired ? "approved" : "not-required" });
         ctx.log.write("error", "Wicked Operator command failed", { executable: input.executable, error: message });
         return { status: "failed", risk: decision.risk, approval: decision.approval, reason: message };
       }

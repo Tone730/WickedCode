@@ -402,3 +402,7 @@ The task workspace comparison is isolated in a small pure helper with regression
 
 
 The Operator task adapter now fails before dispatch if either the original IPC caller or task signal is already aborted, and rechecks the composed signal immediately before invoking a handler. Regression coverage verifies pre-cancelled requests cannot start list/read/write/command work. In-flight handler cancellation still depends on each handler's own signal handling.
+
+### Task approval boundary — 2026-12-19
+
+Task-bound file edits and commands use one main-process-owned native confirmation rather than stacking a task-level prompt on top of the existing file/command dialog. The task runner delegates those two step kinds to their trusted handlers; the handlers still enforce workspace binding, file hash checks and recovery backups, command policy, and fresh native confirmation. Task-bound commands are always confirmed in the main process, including commands that a non-task autonomy profile might otherwise auto-approve. Other step kinds continue to use the task-level approval callback. This is an integration seam only: saved-plan execution remains disabled until the provider service, IPC lifecycle, cancellation, and restart tests are complete.

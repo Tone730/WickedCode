@@ -879,3 +879,17 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 - [ ] Verify this adapter hardening in GitHub Actions; no CI result is claimed yet.
 
 **Boundary:** this prevents new handler dispatch after cancellation has already occurred. It does not make synchronous filesystem operations interruptible once started; task execution remains disabled pending provider lifecycle integration.
+
+### Single native approval for task edits and commands — 2026-12-19
+
+- [x] Prevent duplicate task-level and handler-level dialogs for typed file-edit and command steps.
+- [x] Keep the existing main-process file-edit confirmation as the sole approval for task edits; preserve hash preconditions, recovery backups, and post-approval rechecks.
+- [x] Add a task-bound command approval rule so every allowed command receives one fresh native confirmation, even if an autonomy profile would auto-approve it outside a task.
+- [x] Keep blocked commands blocked and preserve the existing command policy and argv-only execution.
+- [x] Add unit coverage for task-bound safe reads, autonomy-auto-approved build tools, normal per-command approval, and blocked commands.
+- [x] Add composition tests proving edit/command steps do not open a second task-level dialog and pre-cancelled callers are not treated as approved.
+- [ ] Verify the changes in the next GitHub Actions run; no CI result is claimed until a run is visible.
+- [ ] Add live Electron/provider tests proving each task edit/command opens exactly one native dialog, declined commands/edits pause and persist, and cancellation prevents dispatch.
+- [ ] Wire the task service into the provider only after caller lifetime, workspace binding, shutdown, and restart recovery are covered.
+
+**Boundary:** this removes duplicate prompts at the task-host composition layer without granting renderer approval or bypassing native handler checks. The live provider still does not instantiate the task service, and saved-plan execution controls remain disabled.
