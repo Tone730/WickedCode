@@ -929,3 +929,20 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 - [ ] Add IPC start/cancel/status and provider integration tests before enabling execution UI.
 
 **Boundary:** this factory is tested and ready for provider composition, but it is not yet used by the live provider. No task execution controls are enabled.
+
+
+### Main-process task service wiring — 2026-12-19
+
+- [x] Extract the exact existing workspace file-list, text-read, text-write, and command handlers into a typed shared handler object.
+- [x] Keep those same handler functions exposed by normal Operator IPC and reuse them for task execution; no duplicate filesystem or process implementation.
+- [x] Instantiate one persistent task-plan service for the main-provider lifetime.
+- [x] Resolve the selected workspace to its canonical real path in the main process for each start request; never accept a renderer-supplied root.
+- [x] Compose the service host with live workspace-selection checks and the existing caller cancellation signal.
+- [x] Use a native per-step confirmation for approval-gated non-edit/non-command steps; edits and commands retain their existing main-process native confirmation.
+- [x] Add main-process start, cancel, and running-state IPC contracts.
+- [x] Make provider cleanup asynchronous and await task-service close/checkpoint completion before disposing IPC.
+- [ ] Add main-provider integration tests for start, workspace switch, cancellation, declined native approvals, persisted pause/restart, and cleanup.
+- [ ] Add panel controls and visible progress only after integration tests pass.
+- [ ] Connect review/report steps to a real model session before claiming full plan execution.
+
+**Safety boundary:** the renderer cannot choose the task workspace or approve an operation. The panel remains review-only; the new execution IPC is not yet exposed as user controls.

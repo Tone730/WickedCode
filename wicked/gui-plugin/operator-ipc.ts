@@ -71,6 +71,9 @@ export const OperatorIpc = Ipc.define({
     listTaskPlans: { output: Schema.Array(Schema.Struct({ id: Schema.String, goal: Schema.String, status: Schema.String, stepCount: Schema.Number, completedSteps: Schema.Number, updatedAt: Schema.String })) },
     readTaskPlan: { input: Schema.Struct({ id: Schema.String }), output: Schema.String },
     deleteTaskPlan: { input: Schema.Struct({ id: Schema.String }), output: Schema.Boolean },
+    startTaskPlan: { input: Schema.Struct({ id: Schema.String }), output: Schema.String },
+    cancelTaskPlan: { output: Schema.Boolean },
+    isTaskPlanRunning: { output: Schema.Boolean },
     listWorkspaceFiles: {
       input: Schema.Struct({ path: Schema.optional(Schema.String) }),
       output: Schema.Array(Schema.String),

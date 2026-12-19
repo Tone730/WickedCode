@@ -416,3 +416,10 @@ A provider-integration prerequisite is now enforced by the task service itself: 
 
 
 The Operator task-host composition now has one canonical workspace-bound factory. It binds the immutable plan workspace into the existing main-process handler calls, wraps approval and execution with live workspace-selection checks, and rejects a mismatched provider caller before constructing capabilities. Regression tests exercise both edit and command dispatch through the existing handler interfaces and verify a later workspace switch blocks subsequent work. This is still an integration-ready adapter; the live provider has not yet instantiated the task service or exposed execution IPC.
+
+
+### Persistent task execution is now connected to the main Operator provider
+
+The main-process provider now owns a persistent task-plan service. Start requests resolve the currently selected workspace to its canonical real path in the main process (the renderer cannot supply or override it), then the service verifies that the saved plan is bound to exactly that root. The provider composes the service with the workspace-bound task host and the same protected list/read/write/command handlers exposed through Operator IPC. Inspection and other approval-gated steps use a fresh native confirmation; edits and commands continue to use their existing native confirmations and command policy. The asynchronous provider cleanup revokes desktop-control permission, awaits task-service cancellation/checkpoint persistence, and only then disposes IPC.
+
+Execution IPC is available internally, but the saved-plan panel remains review-only until UI-level start/cancel/status handling and provider lifecycle tests are complete. Review/report model steps remain unsupported by the local operation executor until a real model-session adapter is connected.

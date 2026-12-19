@@ -28,6 +28,9 @@ import { importTaskTemplate } from "../operator/task-template";
 import { deleteTaskPlan, listTaskPlans, readTaskPlan, saveTaskPlan } from "../operator/task-plan-store";
 import { TaskOperationApprovalRequiredError } from "../operator/task-errors";
 import { assertTaskWorkspace, getTaskWorkspaceRoot } from "../operator/task-workspace-binding";
+import { createTaskPlanService } from "../operator/task-plan-service";
+import { createWorkspaceBoundOperatorTaskRunnerHost } from "../operator/operator-task-runner-host";
+import type { OperatorTaskIpcHandlers, OperatorTaskCaller } from "../operator/operator-task-host";
 
 let llamaServerProcess: ChildProcess | undefined;
 let llamaServerState = { running: false, port: 8080, modelId: "", executable: "", log: "" };
@@ -237,6 +240,225 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
     activeUiaController = undefined;
   };
 
+
+  const taskHandlers: OperatorTaskIpcHandlers = {
+      listWorkspaceFiles: async (input, caller) => {
+        if (!workspace.value) throw new Error("Choose a workspace first.");
+        const root = await realpath(workspace.value);
+        assertTaskWorkspace(root, getTaskWorkspaceRoot(caller));
+        const requested = resolve(root, input.path ?? ".");
+        const directory = await realpath(requested);
+        if (!within(root, directory)) throw new Error("Directory is outside the selected workspace.");
+        const entries = await readdir(directory, { withFileTypes: true });
+        return entries.slice(0, 500).map((entry) => (entry.isDirectory() ? "[DIR] " : "") + entry.name).sort();
+      },
+      readTextFile: async (input, caller) => {
+        if (!workspace.value) throw new Error("Choose a workspace first.");
+        const relativePath = validateWorkspaceRelativePath(input.path);
+        const decision = authorizeFileOperation({ kind: "read", path: relativePath }, ["workspace-read"]);
+        if (!decision.allowed) throw new Error(decision.reason);
+        const root = await realpath(workspace.value);
+        assertTaskWorkspace(root, getTaskWorkspaceRoot(caller));
+        const requested = resolve(root, ...relativePath.split("/"));
+        const parent = await realpath(dirname(requested));
+        if (!within(root, parent)) throw new Error("File parent directory is outside the selected workspace.");
+        const target = join(parent, basename(requested));
+        const entry = await lstat(target);
+        if (entry.isSymbolicLink() || !entry.isFile()) throw new Error("Text preview only supports regular, non-symlink files.");
+        const file = await realpath(target);
+        if (!within(root, file)) throw new Error("File is outside the selected workspace.");
+        const info = await stat(file);
+        const maxTextBytes = 2 * 1024 * 1024;
+        if (info.size > maxTextBytes) throw new Error("Text preview is limited to 2 MiB.");
+        const bytes = await readFile(file);
+        if (bytes.byteLength !== info.size || bytes.byteLength > maxTextBytes) throw new Error("File changed during preview or exceeded the size limit.");
+        if (bytes.includes(0)) throw new Error("Binary files cannot be opened in the text editor.");
+        let content: string;
+        try { content = new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
+        catch { throw new Error("File is not valid UTF-8 text and cannot be opened in the text editor."); }
+        const displayPath = relative(root, file).split(sep).join("/");
+        recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "file", status: "completed", title: "Read text file", target: displayPath, workspace: root, summary: "Read-only UTF-8 preview (" + bytes.byteLength + " bytes)." });
+        return { path: displayPath, content, sizeBytes: bytes.byteLength, sha256: createHash("sha256").update(bytes).digest("hex") };
+      },
+      writeTextFile: async (input, caller) => {
+        if (!workspace.value) throw new Error("Choose a workspace first.");
+        const relativePath = validateWorkspaceRelativePath(input.path);
+        const contentBytes = Buffer.byteLength(input.content, "utf8");
+        const decision = authorizeFileOperation({ kind: "write-file", path: relativePath, contentBytes }, ["workspace-write"]);
+        if (!decision.allowed) throw new Error(decision.reason);
+        if (!/^[a-f0-9]{64}$/.test(input.expectedSha256)) throw new Error("A valid original file hash is required before editing.");
+        const root = await realpath(workspace.value);
+        assertTaskWorkspace(root, getTaskWorkspaceRoot(caller));
+        const requested = resolve(root, ...relativePath.split("/"));
+        const parent = await realpath(dirname(requested));
+        if (!within(root, parent)) throw new Error("File parent directory is outside the selected workspace.");
+        const target = join(parent, basename(requested));
+        const entry = await lstat(target);
+        if (entry.isSymbolicLink() || !entry.isFile()) throw new Error("Editing only supports existing regular, non-symlink files.");
+        const file = await realpath(target);
+        if (!within(root, file)) throw new Error("File is outside the selected workspace.");
+        const original = await readFile(file);
+        if (original.byteLength > 2 * 1024 * 1024) throw new Error("Text editing is limited to 2 MiB.");
+        if (original.includes(0)) throw new Error("Binary files cannot be edited in the text editor.");
+        try { new TextDecoder("utf-8", { fatal: true }).decode(original); }
+        catch { throw new Error("Only valid UTF-8 text files can be edited."); }
+        const originalHash = createHash("sha256").update(original).digest("hex");
+        if (originalHash !== input.expectedSha256) throw new Error("File changed since it was opened. Reopen it before saving to avoid overwriting newer work.");
+        if (caller.signal.aborted) throw new Error("File editing was cancelled.");
+        const details = [
+          "Path: " + relativePath,
+          "Workspace: " + root,
+          "Original bytes: " + original.byteLength,
+          "New bytes: " + contentBytes,
+          "Backup: a recovery copy will be saved under .wicked/recovery before replacement.",
+          "Conflict check: the original SHA-256 must still match before the replacement.",
+        ].join("\n");
+        const parentWindow = ctx.windows.focused();
+        const confirmation = parentWindow
+          ? await dialog.showMessageBox(parentWindow, { type: "warning", title: "Save changes to workspace file?", message: "Wicked Code wants to replace an existing file.", detail: details, buttons: ["Back up and save", "Cancel"], defaultId: 1, cancelId: 1, noLink: true })
+          : await dialog.showMessageBox({ type: "warning", title: "Save changes to workspace file?", message: "Wicked Code wants to replace an existing file.", detail: details, buttons: ["Back up and save", "Cancel"], defaultId: 1, cancelId: 1, noLink: true });
+        if (confirmation.response !== 0) throw new TaskOperationApprovalRequiredError("User declined the native file-edit confirmation.");
+        if (caller.signal.aborted) throw new Error("File editing was cancelled.");
+        const approvedEntry = await lstat(file);
+        if (approvedEntry.isSymbolicLink() || !approvedEntry.isFile()) throw new Error("File was replaced by a link or non-regular entry after approval.");
+        const approvedFile = await realpath(file);
+        if (approvedFile !== file || !within(root, approvedFile)) throw new Error("File target changed after approval.");
+        const current = await readFile(approvedFile);
+        const currentHash = createHash("sha256").update(current).digest("hex");
+        if (currentHash !== originalHash) throw new Error("File changed after approval. No changes were saved; reopen it and review the newer contents.");
+        const recoveryRoot = join(root, ".wicked", "recovery");
+        await mkdir(recoveryRoot, { recursive: true });
+        const recoveryDirectory = await realpath(recoveryRoot);
+        if (!within(root, recoveryDirectory)) throw new Error("Recovery directory escaped the selected workspace.");
+        const recoveryId = randomUUID();
+        const backupPath = join(recoveryDirectory, recoveryId + ".bak");
+        const temporary = join(parent, "." + basename(requested) + "." + randomUUID() + ".wicked-tmp");
+        const manifestPath = join(recoveryDirectory, recoveryId + ".json");
+        let backupWritten = false;
+        try {
+          await writeFile(backupPath, original, { flag: "wx", mode: 0o600 });
+          backupWritten = true;
+          await writeFile(temporary, input.content, { encoding: "utf8", flag: "wx", mode: 0o600 });
+          const newHash = createHash("sha256").update(input.content, "utf8").digest("hex");
+          const createdAt = new Date().toISOString();
+          const recoveryManifest = { id: recoveryId, path: relative(root, file).split(sep).join("/"), beforeSha256: originalHash, afterSha256: newHash, backupArtifactId: recoveryId, createdAt, byteLength: original.byteLength };
+          // Persist metadata before replacement; incomplete snapshots are filtered from the browser.
+          await writeFile(manifestPath, JSON.stringify(recoveryManifest), { encoding: "utf8", flag: "wx", mode: 0o600 });
+          if (caller.signal.aborted) throw new Error("File editing was cancelled.");
+          const latestParent = await realpath(parent);
+          if (latestParent !== parent || !within(root, latestParent)) throw new Error("Workspace parent changed while the replacement was being prepared.");
+          const latestEntry = await lstat(file);
+          if (latestEntry.isSymbolicLink() || !latestEntry.isFile() || await realpath(file) !== file) {
+            throw new Error("File target changed while the replacement was being prepared.");
+          }
+          const latest = await readFile(file);
+          if (createHash("sha256").update(latest).digest("hex") !== originalHash) {
+            throw new Error("File changed while the replacement was being prepared. The recovery copy was retained and no replacement was made.");
+          }
+          await rename(temporary, file);
+        } catch (error) {
+          if (backupWritten) {
+            recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "file", status: "completed", title: "Saved file recovery copy", target: relative(root, file).split(sep).join("/"), workspace: root, summary: "Original content retained in .wicked/recovery/" + recoveryId + ".bak after an interrupted or rejected edit." });
+          }
+          throw error;
+        } finally {
+          await unlink(temporary).catch(() => undefined);
+        }
+        const newHash = createHash("sha256").update(input.content, "utf8").digest("hex");
+        const createdAt = new Date().toISOString();
+        recordAction({ id: randomUUID(), timestamp: createdAt, kind: "file", status: "completed", title: "Updated workspace text file", target: relative(root, file).split(sep).join("/"), workspace: root, summary: contentBytes + " UTF-8 bytes saved; recovery copy .wicked/recovery/" + recoveryId + ".bak; SHA-256 " + newHash.slice(0, 12) + ".", approval: "approved", risk: "write" });
+        ctx.log.write("info", "Wicked Operator updated workspace text file", { relativePath, sizeBytes: contentBytes, recoveryId });
+        return { path: relative(root, file).split(sep).join("/"), sizeBytes: contentBytes, recoveryId, sha256: newHash };
+      },
+      runCommand: async (input, caller) => {
+        if (!workspace.value) throw new Error("Choose a workspace first.");
+        const root = await realpath(workspace.value);
+        assertTaskWorkspace(root, getTaskWorkspaceRoot(caller));
+        const cwd = await realpath(resolve(root, input.cwd));
+        if (!within(root, cwd)) throw new Error("Command working directory escaped the workspace.");
+        const request: CommandRequest = {
+          executable: input.executable,
+          args: [...input.args],
+          cwd,
+          workspaceRoot: root,
+          purpose: input.purpose,
+        };
+        const decision = evaluateCommand(request);
+        if (!decision.allowed || decision.approval === "blocked") {
+          recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "command", status: "denied", title: "Command blocked", summary: decision.reason, workspace: root, tool: input.executable, risk: decision.risk, approval: "denied" });
+          ctx.log.write("warn", "Wicked Operator command denied", { executable: input.executable, reason: decision.reason });
+          return { status: "denied", risk: decision.risk, approval: decision.approval, reason: decision.reason };
+        }
+        const nativeApprovalRequired = requiresNativeCommandApproval(decision, getTaskWorkspaceRoot(caller) !== undefined);
+        if (nativeApprovalRequired) {
+          const details = [
+            "Purpose: " + input.purpose,
+            "Executable: " + input.executable,
+            "Arguments: " + JSON.stringify(input.args),
+            "Working directory: " + cwd,
+            "Risk: " + decision.risk,
+            "Reason: " + decision.reason,
+          ].join("\n");
+          const parent = ctx.windows.focused();
+          const confirmation = parent
+            ? await dialog.showMessageBox(parent, { type: "warning", title: "Approve Wicked Operator command?", message: "Wicked Code wants to run a command that can change files or affect external services.", detail: details, buttons: ["Run command", "Cancel"], defaultId: 1, cancelId: 1, noLink: true })
+            : await dialog.showMessageBox({ type: "warning", title: "Approve Wicked Operator command?", message: "Wicked Code wants to run a command.", detail: details, buttons: ["Run command", "Cancel"], defaultId: 1, cancelId: 1, noLink: true });
+          if (confirmation.response !== 0) {
+            recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "command", status: "approval-required", title: "Command approval declined", summary: decision.reason, workspace: root, tool: input.executable, risk: decision.risk, approval: "denied" });
+            return { status: "approval-required", risk: decision.risk, approval: decision.approval, reason: "User declined or did not approve the command." };
+          }
+        }
+        if (caller.signal.aborted) return { status: "failed", risk: decision.risk, approval: decision.approval, reason: "Request cancelled." };
+        try {
+          const resolvedExecutable = await resolveTool(input.executable, root);
+          const output = await runProcess(resolvedExecutable, [...input.args], cwd, caller.signal);
+          audit.set([...audit.value.slice(-199), { at: new Date().toISOString(), executable: input.executable, purpose: input.purpose, risk: decision.risk, status: "completed", exitCode: output.exitCode }]);
+          recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "command", status: output.exitCode === 0 ? "completed" : "failed", title: "Command finished", summary: "Exit code: " + output.exitCode + ". " + input.purpose, workspace: root, tool: input.executable, durationMs: output.durationMs, risk: decision.risk, approval: nativeApprovalRequired ? "approved" : "not-required" });
+          ctx.log.write("info", "Wicked Operator command completed", { executable: input.executable, risk: decision.risk, exitCode: output.exitCode });
+          return { status: "completed", risk: decision.risk, approval: decision.approval, reason: decision.reason, ...output };
+        } catch (error) {
+          const message = error instanceof Error ? error.message : "Command failed.";
+          audit.set([...audit.value.slice(-199), { at: new Date().toISOString(), executable: input.executable, purpose: input.purpose, risk: decision.risk, status: "failed" }]);
+          recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "command", status: "failed", title: "Command failed", summary: message, workspace: root, tool: input.executable, risk: decision.risk, approval: nativeApprovalRequired ? "approved" : "not-required" });
+          ctx.log.write("error", "Wicked Operator command failed", { executable: input.executable, error: message });
+          return { status: "failed", risk: decision.risk, approval: decision.approval, reason: message };
+        }
+      },
+  };
+  const taskService = createTaskPlanService(configuredTaskPlanDirectory(), (caller, plan) =>
+    createWorkspaceBoundOperatorTaskRunnerHost(
+      taskHandlers,
+      caller,
+      async (step, taskPlan, context) => {
+        if (caller.signal.aborted || context.signal?.aborted) return false;
+        const detail = [
+          "Task: " + taskPlan.goal,
+          "Workspace: " + taskPlan.workspace,
+          "Step: " + step.title,
+          "Type: " + step.kind,
+          "This approval allows this step only. File edits and commands require their own native confirmations.",
+        ].join("\n");
+        const parent = ctx.windows.focused();
+        const options = {
+          type: "warning" as const,
+          title: "Approve task step?",
+          message: "Wicked Code wants to perform a task step.",
+          detail,
+          buttons: ["Approve this step", "Cancel"],
+          defaultId: 1,
+          cancelId: 1,
+          noLink: true,
+        };
+        const confirmation = parent
+          ? await dialog.showMessageBox(parent, options)
+          : await dialog.showMessageBox(options);
+        return confirmation.response === 0 && !caller.signal.aborted && !context.signal?.aborted;
+      },
+      plan.workspace,
+      async () => workspace.value ? realpath(workspace.value).catch(() => undefined) : undefined,
+    ),
+  );
+
   const provider = ctx.provide(OperatorIpc, {
     state,
     listTaskTemplates: async () => listTaskTemplates(configuredTaskTemplateDirectory()),
@@ -257,6 +479,14 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       return deleted;
     },
     listTaskPlans: async () => listTaskPlans(configuredTaskPlanDirectory()),
+    startTaskPlan: async (input, caller: OperatorTaskCaller) => {
+      if (!workspace.value) throw new Error("Choose a workspace before starting a task plan.");
+      const root = await realpath(workspace.value);
+      const result = await taskService.start(input.id, { signal: caller.signal, workspaceRoot: root });
+      return JSON.stringify(result, null, 2);
+    },
+    cancelTaskPlan: async () => taskService.cancel(),
+    isTaskPlanRunning: async () => taskService.active,
     readTaskPlan: async (input) => JSON.stringify(await readTaskPlan(configuredTaskPlanDirectory(), input.id), null, 2),
     deleteTaskPlan: async (input) => {
       const parent = ctx.windows.focused();
@@ -572,134 +802,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
         if (activeUiaController === controller) activeUiaController = undefined;
       }
     },
-    listWorkspaceFiles: async (input, caller) => {
-      if (!workspace.value) throw new Error("Choose a workspace first.");
-      const root = await realpath(workspace.value);
-      assertTaskWorkspace(root, getTaskWorkspaceRoot(caller));
-      const requested = resolve(root, input.path ?? ".");
-      const directory = await realpath(requested);
-      if (!within(root, directory)) throw new Error("Directory is outside the selected workspace.");
-      const entries = await readdir(directory, { withFileTypes: true });
-      return entries.slice(0, 500).map((entry) => (entry.isDirectory() ? "[DIR] " : "") + entry.name).sort();
-    },
-    readTextFile: async (input, caller) => {
-      if (!workspace.value) throw new Error("Choose a workspace first.");
-      const relativePath = validateWorkspaceRelativePath(input.path);
-      const decision = authorizeFileOperation({ kind: "read", path: relativePath }, ["workspace-read"]);
-      if (!decision.allowed) throw new Error(decision.reason);
-      const root = await realpath(workspace.value);
-      assertTaskWorkspace(root, getTaskWorkspaceRoot(caller));
-      const requested = resolve(root, ...relativePath.split("/"));
-      const parent = await realpath(dirname(requested));
-      if (!within(root, parent)) throw new Error("File parent directory is outside the selected workspace.");
-      const target = join(parent, basename(requested));
-      const entry = await lstat(target);
-      if (entry.isSymbolicLink() || !entry.isFile()) throw new Error("Text preview only supports regular, non-symlink files.");
-      const file = await realpath(target);
-      if (!within(root, file)) throw new Error("File is outside the selected workspace.");
-      const info = await stat(file);
-      const maxTextBytes = 2 * 1024 * 1024;
-      if (info.size > maxTextBytes) throw new Error("Text preview is limited to 2 MiB.");
-      const bytes = await readFile(file);
-      if (bytes.byteLength !== info.size || bytes.byteLength > maxTextBytes) throw new Error("File changed during preview or exceeded the size limit.");
-      if (bytes.includes(0)) throw new Error("Binary files cannot be opened in the text editor.");
-      let content: string;
-      try { content = new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
-      catch { throw new Error("File is not valid UTF-8 text and cannot be opened in the text editor."); }
-      const displayPath = relative(root, file).split(sep).join("/");
-      recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "file", status: "completed", title: "Read text file", target: displayPath, workspace: root, summary: "Read-only UTF-8 preview (" + bytes.byteLength + " bytes)." });
-      return { path: displayPath, content, sizeBytes: bytes.byteLength, sha256: createHash("sha256").update(bytes).digest("hex") };
-    },
-    writeTextFile: async (input, caller) => {
-      if (!workspace.value) throw new Error("Choose a workspace first.");
-      const relativePath = validateWorkspaceRelativePath(input.path);
-      const contentBytes = Buffer.byteLength(input.content, "utf8");
-      const decision = authorizeFileOperation({ kind: "write-file", path: relativePath, contentBytes }, ["workspace-write"]);
-      if (!decision.allowed) throw new Error(decision.reason);
-      if (!/^[a-f0-9]{64}$/.test(input.expectedSha256)) throw new Error("A valid original file hash is required before editing.");
-      const root = await realpath(workspace.value);
-      assertTaskWorkspace(root, getTaskWorkspaceRoot(caller));
-      const requested = resolve(root, ...relativePath.split("/"));
-      const parent = await realpath(dirname(requested));
-      if (!within(root, parent)) throw new Error("File parent directory is outside the selected workspace.");
-      const target = join(parent, basename(requested));
-      const entry = await lstat(target);
-      if (entry.isSymbolicLink() || !entry.isFile()) throw new Error("Editing only supports existing regular, non-symlink files.");
-      const file = await realpath(target);
-      if (!within(root, file)) throw new Error("File is outside the selected workspace.");
-      const original = await readFile(file);
-      if (original.byteLength > 2 * 1024 * 1024) throw new Error("Text editing is limited to 2 MiB.");
-      if (original.includes(0)) throw new Error("Binary files cannot be edited in the text editor.");
-      try { new TextDecoder("utf-8", { fatal: true }).decode(original); }
-      catch { throw new Error("Only valid UTF-8 text files can be edited."); }
-      const originalHash = createHash("sha256").update(original).digest("hex");
-      if (originalHash !== input.expectedSha256) throw new Error("File changed since it was opened. Reopen it before saving to avoid overwriting newer work.");
-      if (caller.signal.aborted) throw new Error("File editing was cancelled.");
-      const details = [
-        "Path: " + relativePath,
-        "Workspace: " + root,
-        "Original bytes: " + original.byteLength,
-        "New bytes: " + contentBytes,
-        "Backup: a recovery copy will be saved under .wicked/recovery before replacement.",
-        "Conflict check: the original SHA-256 must still match before the replacement.",
-      ].join("\n");
-      const parentWindow = ctx.windows.focused();
-      const confirmation = parentWindow
-        ? await dialog.showMessageBox(parentWindow, { type: "warning", title: "Save changes to workspace file?", message: "Wicked Code wants to replace an existing file.", detail: details, buttons: ["Back up and save", "Cancel"], defaultId: 1, cancelId: 1, noLink: true })
-        : await dialog.showMessageBox({ type: "warning", title: "Save changes to workspace file?", message: "Wicked Code wants to replace an existing file.", detail: details, buttons: ["Back up and save", "Cancel"], defaultId: 1, cancelId: 1, noLink: true });
-      if (confirmation.response !== 0) throw new TaskOperationApprovalRequiredError("User declined the native file-edit confirmation.");
-      if (caller.signal.aborted) throw new Error("File editing was cancelled.");
-      const approvedEntry = await lstat(file);
-      if (approvedEntry.isSymbolicLink() || !approvedEntry.isFile()) throw new Error("File was replaced by a link or non-regular entry after approval.");
-      const approvedFile = await realpath(file);
-      if (approvedFile !== file || !within(root, approvedFile)) throw new Error("File target changed after approval.");
-      const current = await readFile(approvedFile);
-      const currentHash = createHash("sha256").update(current).digest("hex");
-      if (currentHash !== originalHash) throw new Error("File changed after approval. No changes were saved; reopen it and review the newer contents.");
-      const recoveryRoot = join(root, ".wicked", "recovery");
-      await mkdir(recoveryRoot, { recursive: true });
-      const recoveryDirectory = await realpath(recoveryRoot);
-      if (!within(root, recoveryDirectory)) throw new Error("Recovery directory escaped the selected workspace.");
-      const recoveryId = randomUUID();
-      const backupPath = join(recoveryDirectory, recoveryId + ".bak");
-      const temporary = join(parent, "." + basename(requested) + "." + randomUUID() + ".wicked-tmp");
-      const manifestPath = join(recoveryDirectory, recoveryId + ".json");
-      let backupWritten = false;
-      try {
-        await writeFile(backupPath, original, { flag: "wx", mode: 0o600 });
-        backupWritten = true;
-        await writeFile(temporary, input.content, { encoding: "utf8", flag: "wx", mode: 0o600 });
-        const newHash = createHash("sha256").update(input.content, "utf8").digest("hex");
-        const createdAt = new Date().toISOString();
-        const recoveryManifest = { id: recoveryId, path: relative(root, file).split(sep).join("/"), beforeSha256: originalHash, afterSha256: newHash, backupArtifactId: recoveryId, createdAt, byteLength: original.byteLength };
-        // Persist metadata before replacement; incomplete snapshots are filtered from the browser.
-        await writeFile(manifestPath, JSON.stringify(recoveryManifest), { encoding: "utf8", flag: "wx", mode: 0o600 });
-        if (caller.signal.aborted) throw new Error("File editing was cancelled.");
-        const latestParent = await realpath(parent);
-        if (latestParent !== parent || !within(root, latestParent)) throw new Error("Workspace parent changed while the replacement was being prepared.");
-        const latestEntry = await lstat(file);
-        if (latestEntry.isSymbolicLink() || !latestEntry.isFile() || await realpath(file) !== file) {
-          throw new Error("File target changed while the replacement was being prepared.");
-        }
-        const latest = await readFile(file);
-        if (createHash("sha256").update(latest).digest("hex") !== originalHash) {
-          throw new Error("File changed while the replacement was being prepared. The recovery copy was retained and no replacement was made.");
-        }
-        await rename(temporary, file);
-      } catch (error) {
-        if (backupWritten) {
-          recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "file", status: "completed", title: "Saved file recovery copy", target: relative(root, file).split(sep).join("/"), workspace: root, summary: "Original content retained in .wicked/recovery/" + recoveryId + ".bak after an interrupted or rejected edit." });
-        }
-        throw error;
-      } finally {
-        await unlink(temporary).catch(() => undefined);
-      }
-      const newHash = createHash("sha256").update(input.content, "utf8").digest("hex");
-      const createdAt = new Date().toISOString();
-      recordAction({ id: randomUUID(), timestamp: createdAt, kind: "file", status: "completed", title: "Updated workspace text file", target: relative(root, file).split(sep).join("/"), workspace: root, summary: contentBytes + " UTF-8 bytes saved; recovery copy .wicked/recovery/" + recoveryId + ".bak; SHA-256 " + newHash.slice(0, 12) + ".", approval: "approved", risk: "write" });
-      ctx.log.write("info", "Wicked Operator updated workspace text file", { relativePath, sizeBytes: contentBytes, recoveryId });
-      return { path: relative(root, file).split(sep).join("/"), sizeBytes: contentBytes, recoveryId, sha256: newHash };
-    },
+    ...taskHandlers,
 
     listFileRecovery: async () => {
       if (!workspace.value) return [];
@@ -1101,67 +1204,14 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       ctx.log.write("info", "Wicked local llama.cpp server stopped", { port: llamaServerState.port });
       return { ...llamaServerState };
     },
-    runCommand: async (input, caller) => {
-      if (!workspace.value) throw new Error("Choose a workspace first.");
-      const root = await realpath(workspace.value);
-      assertTaskWorkspace(root, getTaskWorkspaceRoot(caller));
-      const cwd = await realpath(resolve(root, input.cwd));
-      if (!within(root, cwd)) throw new Error("Command working directory escaped the workspace.");
-      const request: CommandRequest = {
-        executable: input.executable,
-        args: [...input.args],
-        cwd,
-        workspaceRoot: root,
-        purpose: input.purpose,
-      };
-      const decision = evaluateCommand(request);
-      if (!decision.allowed || decision.approval === "blocked") {
-        recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "command", status: "denied", title: "Command blocked", summary: decision.reason, workspace: root, tool: input.executable, risk: decision.risk, approval: "denied" });
-        ctx.log.write("warn", "Wicked Operator command denied", { executable: input.executable, reason: decision.reason });
-        return { status: "denied", risk: decision.risk, approval: decision.approval, reason: decision.reason };
-      }
-      const nativeApprovalRequired = requiresNativeCommandApproval(decision, getTaskWorkspaceRoot(caller) !== undefined);
-      if (nativeApprovalRequired) {
-        const details = [
-          "Purpose: " + input.purpose,
-          "Executable: " + input.executable,
-          "Arguments: " + JSON.stringify(input.args),
-          "Working directory: " + cwd,
-          "Risk: " + decision.risk,
-          "Reason: " + decision.reason,
-        ].join("\n");
-        const parent = ctx.windows.focused();
-        const confirmation = parent
-          ? await dialog.showMessageBox(parent, { type: "warning", title: "Approve Wicked Operator command?", message: "Wicked Code wants to run a command that can change files or affect external services.", detail: details, buttons: ["Run command", "Cancel"], defaultId: 1, cancelId: 1, noLink: true })
-          : await dialog.showMessageBox({ type: "warning", title: "Approve Wicked Operator command?", message: "Wicked Code wants to run a command.", detail: details, buttons: ["Run command", "Cancel"], defaultId: 1, cancelId: 1, noLink: true });
-        if (confirmation.response !== 0) {
-          recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "command", status: "approval-required", title: "Command approval declined", summary: decision.reason, workspace: root, tool: input.executable, risk: decision.risk, approval: "denied" });
-          return { status: "approval-required", risk: decision.risk, approval: decision.approval, reason: "User declined or did not approve the command." };
-        }
-      }
-      if (caller.signal.aborted) return { status: "failed", risk: decision.risk, approval: decision.approval, reason: "Request cancelled." };
-      try {
-        const resolvedExecutable = await resolveTool(input.executable, root);
-        const output = await runProcess(resolvedExecutable, [...input.args], cwd, caller.signal);
-        audit.set([...audit.value.slice(-199), { at: new Date().toISOString(), executable: input.executable, purpose: input.purpose, risk: decision.risk, status: "completed", exitCode: output.exitCode }]);
-        recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "command", status: output.exitCode === 0 ? "completed" : "failed", title: "Command finished", summary: "Exit code: " + output.exitCode + ". " + input.purpose, workspace: root, tool: input.executable, durationMs: output.durationMs, risk: decision.risk, approval: nativeApprovalRequired ? "approved" : "not-required" });
-        ctx.log.write("info", "Wicked Operator command completed", { executable: input.executable, risk: decision.risk, exitCode: output.exitCode });
-        return { status: "completed", risk: decision.risk, approval: decision.approval, reason: decision.reason, ...output };
-      } catch (error) {
-        const message = error instanceof Error ? error.message : "Command failed.";
-        audit.set([...audit.value.slice(-199), { at: new Date().toISOString(), executable: input.executable, purpose: input.purpose, risk: decision.risk, status: "failed" }]);
-        recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "command", status: "failed", title: "Command failed", summary: message, workspace: root, tool: input.executable, risk: decision.risk, approval: nativeApprovalRequired ? "approved" : "not-required" });
-        ctx.log.write("error", "Wicked Operator command failed", { executable: input.executable, error: message });
-        return { status: "failed", risk: decision.risk, approval: decision.approval, reason: message };
-      }
-    },
   });
 
-  return () => {
+  return async () => {
     // Revoke desktop-control permission before tearing down IPC or child processes.
     // This also clears the expiry timer, invalidates in-flight generations, and
     // aborts any foreground-hotkey wait or UIA helper still running.
     revokeWindowsUiaPermission();
+    await taskService.close();
     llamaServerProcess?.kill();
     llamaServerProcess = undefined;
     provider.dispose();
