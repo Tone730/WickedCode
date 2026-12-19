@@ -75,7 +75,7 @@ describe("WickedExecutionLedger", () => {
     await ledger.append({
       ...event,
       sessionId: "ghp_abcdefghijklmnopqrstuvwxyz1234",
-      workspaceId: "workspace-ak=not-a-secret",
+      workspaceId: "api_key=not-a-secret",
     });
     const rows = await ledger.list();
     expect(rows[0]!.sessionId).toBe("[REDACTED_TOKEN]");
