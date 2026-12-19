@@ -22,7 +22,7 @@ export interface NodeRuntimeVersion {
 }
 
 export function parseNodeRuntimeVersion(input: string): NodeRuntimeVersion | undefined {
-  const match = /^v?(\d+)\.(\d+)\.(\d+)(?:[-+][0-9A-Za-z.-]+)?$/.exec(input.trim());
+  const match = /^v?(\d+)\.(\d+)\.(\d+)$/.exec(input.trim());
   if (!match) return undefined;
   const [major, minor, patch] = match.slice(1).map(Number);
   if (![major, minor, patch].every(Number.isSafeInteger)) return undefined;
