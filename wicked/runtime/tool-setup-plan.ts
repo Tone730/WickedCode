@@ -17,6 +17,17 @@ export interface DeveloperToolSetupPlan {
   approvalRequired: true;
 }
 
+function comfyCliSetupCommands(platform: ToolHostPlatform): SetupCommand[] {
+  const python = platform === "win32" ? "python" : "python3";
+  const venvPython = platform === "win32" ? ".venv\\Scripts\\python.exe" : ".venv/bin/python";
+  return [
+    { executable: python, args: ["--version"], purpose: "Verify Python is installed and is version 3.10 or newer before changing the project.", phase: "inspect" },
+    { executable: python, args: ["-m", "venv", ".venv"], purpose: "Create an isolated Comfy CLI environment inside the selected project; do not install into global Python.", phase: "install" },
+    { executable: venvPython, args: ["-m", "pip", "install", "--upgrade", "pip"], purpose: "Update pip inside the project virtual environment.", phase: "install" },
+    { executable: venvPython, args: ["-m", "pip", "install", "comfy-cli"], purpose: "Install Comfy CLI into the project virtual environment. Pin a reviewed version before reproducible team/CI use.", phase: "install" },
+  ];
+}
+
 const PROJECT_DEPENDENCIES: Record<string, SetupCommand[]> = {
   playwright: [{ executable: "npm", args: ["install", "--save-dev", "@playwright/test"], purpose: "Add Playwright to this project.", phase: "install" }],
   "axe-core": [{ executable: "npm", args: ["install", "--save-dev", "axe-core", "@axe-core/playwright"], purpose: "Add accessibility testing dependencies to this project.", phase: "install" }],
@@ -62,6 +73,16 @@ export function createDeveloperToolSetupPlan(toolId: string, platform = process.
   const tool = DEVELOPER_TOOL_CATALOG.find((entry) => entry.id === toolId);
   if (!tool) throw new Error("Unknown developer tool.");
   const host: ToolHostPlatform = platform === "win32" || platform === "darwin" || platform === "linux" ? platform : "unknown";
+  if (toolId === "comfy-cli") {
+    if (host === "unknown") {
+      return { toolId, toolName: tool.name, platform: host, status: "manual", summary: "Use Python 3.10+ and create a project-local virtual environment before installing Comfy CLI.", commands: [], approvalRequired: true };
+    }
+    return {
+      toolId, toolName: tool.name, platform: host, status: "supported",
+      summary: "Project-local Comfy CLI setup. Select the target project first; review Python 3.10+ and approve each virtual-environment/install step. No global Python packages are changed.",
+      commands: comfyCliSetupCommands(host), approvalRequired: true,
+    };
+  }
   const projectCommands = PROJECT_DEPENDENCIES[toolId];
   if (projectCommands) {
     return {
