@@ -33,6 +33,30 @@ describe("ComfyUI API client", () => {
     expect(calls.map((call) => call.url)).toEqual(["http://127.0.0.1:8188/system_stats", "http://127.0.0.1:8188/object_info", "http://127.0.0.1:8188/queue"]);
     expect(calls.every((call) => call.init?.redirect === "error")).toBe(true);
   });
+  test("applies bounded no-cache request settings and a timeout signal to every API call", async () => {
+    const requests: Array<{ url: string; init?: RequestInit }> = [];
+    const client = createComfyUiClient("http://localhost:8188", {
+      timeoutMs: 2_500,
+      fetcher: (async (input: RequestInfo | URL, init?: RequestInit) => {
+        requests.push({ url: String(input), init });
+        return Response.json({ ok: true });
+      }) as typeof fetch,
+    });
+
+    await client.getSystemStats();
+    await client.getNodeCatalog();
+    await client.getQueue();
+    await client.getHistory("prompt-1");
+
+    expect(requests).toHaveLength(4);
+    for (const request of requests) {
+      expect(request.init?.redirect).toBe("error");
+      expect(request.init?.cache).toBe("no-store");
+      expect(request.init?.signal).toBeInstanceOf(AbortSignal);
+      expect(request.init?.headers).toMatchObject({ Accept: "application/json" });
+    }
+  });
+
   test("requires approval before workflow submission", async () => {
     let captured: { url: string; init?: RequestInit } | undefined;
     const client = createComfyUiClient(undefined, { fetcher: (async (input: RequestInfo | URL, init?: RequestInit) => {
