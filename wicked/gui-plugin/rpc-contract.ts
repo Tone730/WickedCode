@@ -295,6 +295,20 @@ const UnrealMcpToggle = {
   required: ["enabled", "port"],
 } as const;
 
+const GitHubMcpToggle = {
+  type: "object",
+  additionalProperties: false,
+  properties: { enabled: { type: "boolean" } },
+  required: ["enabled"],
+} as const;
+
+const GitHubMcpResult = {
+  type: "object",
+  additionalProperties: false,
+  properties: { enabled: { type: "boolean" }, message: { type: "string" }, serverUrl: { type: "string" } },
+  required: ["enabled", "message", "serverUrl"],
+} as const;
+
 const ElevenLabsMcpToggle = {
   type: "object",
   additionalProperties: false,
@@ -565,6 +579,14 @@ export const AgentRouterRpc = {
     setRobloxStudioMcp: {
       input: RobloxMcpToggle,
       output: RobloxMcpResult,
+    },
+    getGitHubMcp: {
+      input: { type: "object", additionalProperties: false, properties: {} },
+      output: GitHubMcpResult,
+    },
+    setGitHubMcp: {
+      input: GitHubMcpToggle,
+      output: GitHubMcpResult,
     },
     getElevenLabsMcp: {
       input: { type: "object", additionalProperties: false, properties: {} },
