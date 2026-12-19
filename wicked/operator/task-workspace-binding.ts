@@ -16,7 +16,7 @@ export function assertTaskWorkspace(root: string, expectedWorkspace: string | un
  * so the extension is checked at this narrow boundary instead of widening or
  * modifying the upstream SDK contract.
  */
-export function getTaskWorkspaceRoot(caller: { signal: AbortSignal }): string | undefined {
+export function getTaskWorkspaceRoot<T extends { signal: AbortSignal }>(caller: T): string | undefined {
   const workspaceRoot = (caller as { workspaceRoot?: unknown }).workspaceRoot;
   return typeof workspaceRoot === "string" && workspaceRoot.length > 0 ? workspaceRoot : undefined;
 }
