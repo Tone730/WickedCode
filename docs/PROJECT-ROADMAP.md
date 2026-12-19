@@ -1145,3 +1145,21 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 - [x] Compare the full checkpoint snapshot before applying a recovery decision, rather than relying only on a millisecond timestamp.
 - [x] Add regression coverage for checkpoint changes that retain the same `updatedAt` value.
 - [x] Persist redacted recovery decisions atomically with the checkpoint they change; validate the audit metadata and cap history at 100 decisions per run.\n- [ ] Build the Operator recovery UI showing the checkpoint, audit history, duplicate-side-effect warning, and explicit Retry/Abandon controls.
+
+### Agent runtime architecture expansion — 2026-12-19
+
+- [x] Research local-first agent runtimes and harnesses: Orqenix, ECA, AgentForge, ZAP, and DeepCode.
+- [x] Identify reusable patterns for execution ledgers, unified policy gates, AST-aware code maps, deferred tool discovery, portable workflows, observability, and durable goal-oriented tasks.
+- [x] Record sources, recommended implementation order, and integration boundaries in [agent-feature-parity.md](ai/agent-feature-parity.md).
+- [ ] Add a redacted append-only execution ledger with monotonic sequence numbers, event hashes, run/workspace identity, and replay/export.
+- [ ] Consolidate native, MCP, ACP, hook, and external-agent authorization behind one host-owned policy decision point.
+- [ ] Build incremental syntax-aware repository indexing with lexical fallback, symbol/import navigation, and file/line citations.
+- [ ] Add deferred MCP/tool schema loading with user-visible capability inspection and per-tool permission review.
+- [ ] Add portable, versioned workflow and skill bundles with provenance, license, compatibility, and secret-free import/export checks.
+- [ ] Add local-first OpenTelemetry-compatible traces for model/tool latency, usage, approvals, retries, cancellation, and verification.
+- [ ] Upgrade long-running work into durable goal records with editable requirements, pause/continue/cancel, bounded budgets, checkpoints, artifacts, and reviewer gates.
+- [ ] Add named configuration variants for model routing, context budgets, reasoning effort, and response style without granting permissions.
+- [ ] Add authenticated, expiring, workspace-scoped remote observation with visible disconnect and audit history.
+
+**Boundary:** this is a prioritized architecture backlog, not an implementation claim. Reuse the existing task runner, checkpoint/recovery, observation store, custom-agent registry, and approval infrastructure; do not add a competing runtime or weaken host policy.
+
