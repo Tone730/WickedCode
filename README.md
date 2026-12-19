@@ -217,3 +217,6 @@ The latest confirmed green baseline before this addition is [CI run 50496212226]
 - [ ] Add template library UI, saved templates, reusable workflow launch, and task-runner replay integration.
 
 - [x] Verify latest task-template and Operator-history changes with [CI run 50497820117](https://github.com/Tone730/WickedCode/actions/runs/50497820117): 672 tests passed, 0 failed; GUI typecheck, plugin build/staging/host-loader checks, and Windows installer syntax passed (code through `b09f654`).
+
+- [x] Add approval-gated existing-file text editing with SHA-256 conflict detection, automatic `.wicked/recovery` backup, and temporary-file replacement (2 MiB UTF-8 limit).
+- [ ] Finish recovery browser/restore/undo UI and add Windows reparse-point, ACL, and hostile concurrent filesystem integration tests.
