@@ -338,7 +338,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
         ? await dialog.showMessageBox(parentWindow, { type: "warning", title: "Inspect foreground window?", message: "Allow Wicked Code to read the foreground window's accessibility tree?", detail, buttons: ["Inspect locally", "Cancel"], defaultId: 1, cancelId: 1, noLink: true })
         : await dialog.showMessageBox({ type: "warning", title: "Inspect foreground window?", message: "Allow Wicked Code to read the foreground window's accessibility tree?", detail, buttons: ["Inspect locally", "Cancel"], defaultId: 1, cancelId: 1, noLink: true });
       if (confirmation.response !== 0) {
-        recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "desktop", status: "denied", title: "Foreground accessibility inspection declined", approval: "declined", risk: "read" });
+        recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "desktop", status: "denied", title: "Foreground accessibility inspection declined", approval: "denied", risk: "read" });
         throw new Error("Foreground accessibility inspection was cancelled.");
       }
       const controller = new AbortController();
