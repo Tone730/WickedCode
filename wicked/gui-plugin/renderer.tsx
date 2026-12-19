@@ -76,7 +76,7 @@ type UnrealMcpResult = { enabled: boolean; port: number; message?: string };
 type ElevenLabsMcpResult = { enabled: boolean; serverUrl?: string; message?: string };
 type ComfyUiDashboard = { available: boolean; message: string; running: number; pending: number; jobs: Array<{ promptId: string; state: "running" | "pending" | "completed" | "failed" | "unknown"; kind?: "image" | "video" | "gif" | "audio"; createdAt?: number; updatedAt?: number; error?: string; outputs: Array<{ filename: string; mediaKind: "image" | "video" | "animated" | "audio" | "unknown"; viewPath: string }> }> };
 type ComfyUiCatalog = { available: boolean; message: string; nodeTypeCount: number; truncated: boolean; warnings: string[]; selectors: Array<{ nodeType: string; nodeName: string; inputName: string; kind: "checkpoint" | "lora" | "vae" | "controlnet" | "upscaler" | "embedding" | "clip" | "unet" | "other"; choices: string[] }> };
-type ComfyUiWorkflowReport = { available: boolean; message: string; nodeCount: number; classTypes: string[]; missingNodeTypes: string[]; outputs: Array<{ nodeId: string; classType: string; displayName: string; mediaKind: "image" | "video" | "animated" | "audio" | "unknown" }>; mediaKinds: Array<"image" | "video" | "animated" | "audio">; canSubmit: boolean; warnings: string[] };
+type ComfyUiWorkflowReport = { available: boolean; message: string; nodeCount: number; classTypes: string[]; missingNodeTypes: string[]; outputs: Array<{ nodeId: string; classType: string; displayName: string; mediaKind: "image" | "video" | "animated" | "audio" | "unknown" }>; mediaKinds: Array<"image" | "video" | "animated" | "audio">; canSubmit: boolean; warnings: string[]; readiness: { catalogStatus: "available" | "unavailable"; nodeCount: number; outputCount: number; missingNodeTypes: string[]; checkedModelCount: number; staleModelCount: number; blockers: string[]; warnings: string[]; readyToSubmit: boolean } };
 
 export const ROLES: readonly { id: Role; agentId: string; title: string; description: string }[] = [
   { id: "orchestrator", agentId: "general", title: "Orchestrator", description: "Coordinates work and delegates tasks." },
@@ -2903,8 +2903,14 @@ export function ModelHubPage(props: {
             <Show when={report().missingNodeTypes.length > 0}><p>Missing node types: {report().missingNodeTypes.join(", ")}</p></Show>
             <Show when={report().outputs.length > 0}><div class="wicked-media-options"><For each={report().outputs}>{(output) => <div class="wicked-media-track"><strong>{output.displayName}</strong><span>{output.mediaKind.toUpperCase()} · node {output.nodeId}</span></div>}</For></div></Show>
             <Show when={report().warnings.length > 0}><p>{report().warnings.join(" ")}</p></Show>
-            <p>Submission readiness: {report().canSubmit ? "All node types found in local catalog" : "Not ready · missing node types"}. Inspection does not execute or submit the workflow.</p>
-            <Show when={report().canSubmit}><ctx.ui.Button variant="submit" busy={comfyUiWorkflowSubmitBusy()} disabled={comfyUiWorkflowSubmitBusy() || comfyUiWorkflowBusy()} onClick={() => void submitComfyUiWorkflow()}>Review and approve · submit to ComfyUI</ctx.ui.Button></Show>
+            <div class="wicked-media-track">
+              <div class="wicked-media-output-heading"><strong>Pre-generation readiness</strong><span>{report().readiness.readyToSubmit ? "Ready for approval" : "Blocked"}</span></div>
+              <p>Node catalog: {report().readiness.catalogStatus} · {report().readiness.missingNodeTypes.length} unavailable node types · {report().readiness.checkedModelCount} model selections checked · {report().readiness.staleModelCount} stale selections · {report().readiness.outputCount} outputs.</p>
+              <Show when={report().readiness.blockers.length > 0}><p>Resolve before submission: {report().readiness.blockers.join(" ")}</p></Show>
+              <Show when={report().readiness.warnings.length > 0}><p>{report().readiness.warnings.join(" ")}</p></Show>
+            </div>
+            <p>Inspection does not execute or submit the workflow. Generation starts only after the separate approval step.</p>
+            <Show when={report().readiness.readyToSubmit}><ctx.ui.Button variant="submit" busy={comfyUiWorkflowSubmitBusy()} disabled={comfyUiWorkflowSubmitBusy() || comfyUiWorkflowBusy()} onClick={() => void submitComfyUiWorkflow()}>Review and approve · submit to ComfyUI</ctx.ui.Button></Show>
             <Show when={comfyUiWorkflowPromptId()}><p>ComfyUI prompt ID: {comfyUiWorkflowPromptId()}</p></Show>
           </div>}</Show>
         </div>
