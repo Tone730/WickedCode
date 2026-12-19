@@ -412,3 +412,19 @@ The operation validator also caps the aggregate argv text at 16 KiB (in addition
 - [ ] Wire the adapter into the provider using the actual handler object and a lifecycle-owned task controller before enabling execution controls.
 
 **Boundary:** this hardens cancellation composition only. It does not connect task plans to live execution or expose Start/Resume/Pause/Cancel controls.
+
+
+### Single-run task execution controller — 2026-12-19
+
+- [x] Add a lifecycle controller that owns one in-process task run and rejects overlapping starts.
+- [x] Add explicit cancellation that aborts the runner signal and waits for the active host operation to settle before releasing the controller.
+- [x] Compose an external IPC caller signal with the controller-owned cancellation signal.
+- [x] Release controller state and listeners in a `finally` path after completion, failure, or cancellation.
+- [x] Add tests for normal completion, duplicate-start rejection, active-step cancellation, external caller cancellation, and controller cleanup.
+- [x] Stage the controller in the pinned OpenCode GUI SDK typecheck workflow.
+- [ ] Connect the controller to Operator IPC with an actual caller-scoped lifetime and task-plan checkpoint callback.
+- [ ] Add native per-step approval orchestration and map typed operations through the existing file/command handlers; review/report steps remain unavailable until model-session wiring exists.
+- [ ] Add shutdown handling and integration tests for approval-dialog cancellation, child-process termination, recovery backup consistency, and restart resume.
+- [ ] Keep task execution controls hidden until the full provider integration is tested.
+
+**Boundary:** this is an in-process lifecycle primitive, not yet a user-facing execution feature. It does not persist plans by itself, grant approvals, or make review/report operations executable.

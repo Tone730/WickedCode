@@ -33,7 +33,7 @@ describe("task execution controller", () => {
       executeStep: async () => new Promise<string>((resolve) => { release = () => resolve("done"); }),
     };
     const pending = controller.start(plan, blockingHost);
-    await Promise.resolve();
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(controller.active).toBe(true);
     await expect(controller.start(plan, host)).rejects.toThrow("already running");
     release();
@@ -52,7 +52,7 @@ describe("task execution controller", () => {
       }),
     };
     const pending = controller.start(plan, blockingHost);
-    await Promise.resolve();
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(controller.cancel()).toBe(true);
     expect(observedSignal?.aborted).toBe(true);
     expect((await pending).outcome).toBe("cancelled");
@@ -70,7 +70,7 @@ describe("task execution controller", () => {
       }),
     };
     const pending = controller.start(plan, blockingHost, { signal: external.signal });
-    await Promise.resolve();
+    await new Promise((resolve) => setTimeout(resolve, 0));
     external.abort();
     expect((await pending).outcome).toBe("cancelled");
   });
