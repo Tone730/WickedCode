@@ -414,3 +414,5 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 - 2026-12-19 — Added existing-file text editing to the Operator panel and IPC. Save requires native approval, matching SHA-256 revision, a recovery copy under `.wicked/recovery`, and a temporary-file replacement. Rejects symlinks, binary/invalid UTF-8 and oversized files. Regression policy tests added; CI pending. Commits `eeee1b3`, `57325cf`, `7eebd27`, `bd9a095`.
 
 - Follow-up hardening: revalidate the canonical parent and regular-file identity after approval and immediately before atomic replacement to detect path/link substitution during the save flow (commit `0645283`). Windows handle-based reparse-point protections remain an open integration requirement.
+
+- CI correction: run [50498294270](https://github.com/Tone730/WickedCode/actions/runs/50498294270) passed unit tests but GUI typecheck rejected a journal status not in the shared event union (`recovery-saved`). Changed the recovery-copy event to the supported `completed` status (commit `849431e`). Re-run pending.
