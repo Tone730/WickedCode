@@ -12,7 +12,7 @@ import { parseSilenceDetectionLog, createSmartCutSegments } from "../runtime/sma
 import { createFillerWordCutPlan, editTranscriptWords, listTranscriptSpeakers, renameTranscriptSpeaker, mergeTranscriptSpeakers, formatTranscriptAsAss, formatTranscriptAsSrt, formatTranscriptAsWebVtt, parseWhisperWordTimestamps, searchTranscriptWords, formatTranscriptAsPlainText, formatTranscriptAsCsv, formatTranscriptAsJson, parseTranscriptJson, type FillerCutPlan } from "../runtime/filler-word-cuts";
 import { parseTranscriptSpeakerProfileLibrary, upsertTranscriptSpeakerProfile, removeTranscriptSpeakerProfile, formatTranscriptSpeakerProfileLibrary } from "../runtime/transcript-speaker-profiles";
 import { OperatorIpc } from "./operator-ipc";
-import { listComfyUiWorkflowEditableInputs, listComfyUiWorkflowModelInputs, inspectComfyUiWorkflowModels, updateComfyUiWorkflowInput, updateComfyUiWorkflowModelInput, type ComfyUiWorkflowModelReport } from "../runtime/comfyui-workflow";
+import { listComfyUiWorkflowEditableInputs, listComfyUiWorkflowModelInputs, inspectComfyUiWorkflowModels, inspectComfyUiWorkflowResources, updateComfyUiWorkflowInput, updateComfyUiWorkflowModelInput, type ComfyUiWorkflowModelReport } from "../runtime/comfyui-workflow";
 import { exportComfyUiWorkflowBundle, importComfyUiWorkflowBundle, mergeComfyUiWorkflowPresets } from "../runtime/comfyui-workflow-library";
 import { countBinaryAuditCasesByDisposition, queryBinaryAuditCases, type BinaryAuditCaseFindingFilter, type BinaryAuditCaseReviewFilter, type BinaryAuditCaseSort } from "../runtime/binary-audit-case-query";
 
@@ -76,6 +76,7 @@ type UnrealMcpResult = { enabled: boolean; port: number; message?: string };
 type ElevenLabsMcpResult = { enabled: boolean; serverUrl?: string; message?: string };
 type ComfyUiDashboard = { available: boolean; message: string; running: number; pending: number; jobs: Array<{ promptId: string; state: "running" | "pending" | "completed" | "failed" | "unknown"; kind?: "image" | "video" | "gif" | "audio"; createdAt?: number; updatedAt?: number; error?: string; outputs: Array<{ filename: string; mediaKind: "image" | "video" | "animated" | "audio" | "unknown"; viewPath: string }> }> };
 type ComfyUiCatalog = { available: boolean; message: string; nodeTypeCount: number; truncated: boolean; warnings: string[]; selectors: Array<{ nodeType: string; nodeName: string; inputName: string; kind: "checkpoint" | "lora" | "vae" | "controlnet" | "upscaler" | "embedding" | "clip" | "unet" | "other"; choices: string[] }> };
+type ComfyUiHardwareReport = { snapshot: { platform: "windows" | "linux" | "macos" | "unknown"; systemMemoryGiB: number; gpu?: { vendor: "nvidia" | "amd" | "intel" | "apple" | "unknown"; name?: string; memoryGiB?: number }; availableBackends: Array<"cuda" | "rocm" | "vulkan" | "metal" | "cpu">; localServers?: Array<"ollama" | "lmstudio" | "llamacpp"> }; backendCandidates: Array<"cuda" | "rocm" | "vulkan" | "metal" | "cpu">; diagnostics: Array<{ probe: string; ok: boolean; detail: string }> };
 type ComfyUiWorkflowReport = { available: boolean; message: string; nodeCount: number; classTypes: string[]; missingNodeTypes: string[]; outputs: Array<{ nodeId: string; classType: string; displayName: string; mediaKind: "image" | "video" | "animated" | "audio" | "unknown" }>; mediaKinds: Array<"image" | "video" | "animated" | "audio">; canSubmit: boolean; warnings: string[]; readiness: { catalogStatus: "available" | "unavailable"; nodeCount: number; outputCount: number; missingNodeTypes: string[]; checkedModelCount: number; staleModelCount: number; invalidLinks: Array<{ nodeId: string; inputName: string; reason: "malformed-link" | "missing-node" | "invalid-output-index"; targetNodeId?: string; outputIndex?: number }>; invalidInputs: Array<{ nodeId: string; classType: string; inputName: string; reason: "missing-required-input" | "invalid-input-type" | "invalid-choice" | "out-of-range" }>; blockers: string[]; warnings: string[]; readyToSubmit: boolean } };
 
 export const ROLES: readonly { id: Role; agentId: string; title: string; description: string }[] = [
@@ -324,6 +325,9 @@ export function ModelHubPage(props: {
   const [comfyUiHistoryState, setComfyUiHistoryState] = createSignal("all");
   const [comfyUiHistoryKind, setComfyUiHistoryKind] = createSignal("all");
   const [comfyUiCatalog, setComfyUiCatalog] = createSignal<ComfyUiCatalog>();
+  const [comfyUiHardware, setComfyUiHardware] = createSignal<ComfyUiHardwareReport>();
+  const [comfyUiHardwareBusy, setComfyUiHardwareBusy] = createSignal(false);
+  const [comfyUiHardwareMessage, setComfyUiHardwareMessage] = createSignal("");
   const [comfyUiCatalogBusy, setComfyUiCatalogBusy] = createSignal(false);
   const [comfyUiCatalogKind, setComfyUiCatalogKind] = createSignal("all");
   const [comfyUiWorkflowSource, setComfyUiWorkflowSource] = createSignal("");
@@ -1639,6 +1643,26 @@ export function ModelHubPage(props: {
     return selectors.filter((selector) => comfyUiCatalogKind() === "all" || selector.kind === comfyUiCatalogKind()).slice(0, 100);
   });
 
+  const probeComfyUiHardware = async () => {
+    if (comfyUiHardwareBusy()) return;
+    setComfyUiHardwareBusy(true);
+    setComfyUiHardwareMessage("");
+    try {
+      const report = await getRouter().probeComfyUiHardware({});
+      setComfyUiHardware(report);
+      setComfyUiHardwareMessage("Hardware snapshot refreshed. Runtime candidates are not treated as usable inference backends until initialization is verified.");
+    } catch (cause) {
+      setComfyUiHardwareMessage(cause instanceof Error ? cause.message : "Could not inspect local hardware.");
+    } finally {
+      setComfyUiHardwareBusy(false);
+    }
+  };
+
+  const comfyUiResourceEstimate = createMemo(() => {
+    const hardware = comfyUiHardware()?.snapshot;
+    return inspectComfyUiWorkflowResources(comfyUiModelFields().map((field) => field.value), hardware);
+  });
+
   const inspectComfyUiWorkflow = async () => {
     if (comfyUiWorkflowBusy()) return;
     setComfyUiWorkflowBusy(true);
@@ -2894,9 +2918,21 @@ export function ModelHubPage(props: {
           </Show>
           <div class="wicked-media-options">
             <ctx.ui.Button variant="submit" busy={comfyUiWorkflowBusy()} disabled={comfyUiWorkflowBusy() || !comfyUiWorkflowSource().trim()} onClick={() => void inspectComfyUiWorkflow()}>Inspect workflow</ctx.ui.Button>
+            <ctx.ui.Button variant="neutral" busy={comfyUiHardwareBusy()} disabled={comfyUiHardwareBusy()} onClick={() => void probeComfyUiHardware()}>Probe hardware</ctx.ui.Button>
             <ctx.ui.Button variant="neutral" disabled={comfyUiWorkflowBusy() || (!comfyUiWorkflowSource() && !comfyUiWorkflowReport())} onClick={() => { setComfyUiWorkflowSource(""); setComfyUiWorkflowReport(undefined); setComfyUiWorkflowPromptId(""); setComfyUiWorkflowMessage(""); }}>Clear</ctx.ui.Button>
           </div>
           <Show when={comfyUiWorkflowMessage()}><p>{comfyUiWorkflowMessage()}</p></Show>
+          <Show when={comfyUiHardwareMessage()}><p>{comfyUiHardwareMessage()}</p></Show>
+          <Show when={comfyUiHardware()}>
+            <div class="wicked-media-track">
+              <strong>Detected hardware · {comfyUiHardware()!.snapshot.platform}</strong>
+              <p>System RAM: {comfyUiHardware()!.snapshot.systemMemoryGiB.toFixed(1)} GiB · GPU: {comfyUiHardware()!.snapshot.gpu?.name ?? "Not identified"} · {comfyUiHardware()!.snapshot.gpu?.memoryGiB !== undefined ? comfyUiHardware()!.snapshot.gpu!.memoryGiB!.toFixed(1) + " GiB VRAM" : "VRAM unknown"}.</p>
+              <p>Runtime candidates: {comfyUiHardware()!.backendCandidates.join(", ") || "None detected"}. These are discovery candidates, not proof of a working inference backend.</p>
+              <p>Planning budgets: {comfyUiResourceEstimate().availableRamBudgetGiB !== undefined ? comfyUiResourceEstimate().availableRamBudgetGiB + " GiB system RAM" : "RAM budget unknown"} · {comfyUiResourceEstimate().availableVramBudgetGiB !== undefined ? comfyUiResourceEstimate().availableVramBudgetGiB + " GiB VRAM" : "VRAM budget unknown"}.</p>
+              <p>Model requirements: {comfyUiResourceEstimate().knownModelCount}/{comfyUiResourceEstimate().selectedModelCount} selected model(s) have explicit resource metadata. {comfyUiResourceEstimate().status === "unknown" ? "Per-model requirements are unknown; no fit claim is made." : "Estimate status: " + comfyUiResourceEstimate().status + ". " + comfyUiResourceEstimate().fit + "."}</p>
+              <Show when={comfyUiHardware()!.diagnostics.length > 0}><details><summary>Hardware probe diagnostics</summary><For each={comfyUiHardware()!.diagnostics}>{(item) => <p>{item.probe}: {item.ok ? "detected" : "not detected"}{item.detail ? " · " + item.detail : ""}</p>}</For></details></Show>
+            </div>
+          </Show>
           <Show when={comfyUiWorkflowReport()}>{(report) => <div class="wicked-media-options">
             <div class="wicked-media-output-heading"><strong>{report().nodeCount} workflow nodes</strong><span>{report().outputs.length} output nodes</span></div>
             <p>Node types: {report().classTypes.join(", ")}</p>
