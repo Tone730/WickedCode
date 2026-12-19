@@ -41,7 +41,7 @@ import { parseComfyUiModelCatalog } from "../../runtime/comfyui-models";
 import { discoverProjectInstructions } from "../../runtime/project-instructions";
 import { AgentLoopGuard } from "../agent-loop-guard";
 import { createCustomAgentRegistry } from "../../runtime/custom-agent-registry";
-import { resolveCustomAgentModel } from "../../runtime/custom-agent";
+import { resolveCustomAgentModel, resolveCustomAgentPermissionEffect } from "../../runtime/custom-agent";
 import { inspectComfyUiWorkflow, inspectComfyUiWorkflowReadiness, parseComfyUiWorkflow } from "../../runtime/comfyui-workflow";
 import { createBinaryAuditPlan, createBinaryAuditReport } from "../../runtime/binary-audit";
 import { createBinaryAuditCaseLibrary } from "../../runtime/binary-audit-cases";
@@ -1598,6 +1598,23 @@ export default definePlugin({
     // Guard actual tool execution per session. The before hook can reject a repeated call
     // before it runs; the idle hook releases the bounded session state between turns.
     const loopGuards = new Map<string, AgentLoopGuard>();
+    // Apply custom-agent preferences inside OpenCode's native permission evaluation.
+    // A profile may add ask/deny restrictions, but "allow" never bypasses host policy.
+    const customAgentPermissionRegistration = await ctx.permission.hook("evaluate", (event) => {
+      const profile = customAgentRegistry.get(event.agent);
+      if (!profile) return;
+      const effect = resolveCustomAgentPermissionEffect(
+        profile,
+        event.action,
+        event.resources,
+        event.effect,
+      );
+      if (effect === event.effect) return;
+      event.effect = effect;
+      if (effect === "deny") event.message = "Denied by the active Wicked custom-agent profile: " + profile.name;
+      else if (effect === "ask") event.message = "Approval required by the active Wicked custom-agent profile: " + profile.name;
+    });
+
     const toolLoopRegistration = await ctx.tool.hook("execute.before", (event) => {
       // Custom profile permission preferences are metadata only. They never block
       // tools or replace the host's own permission and approval decisions.
@@ -1674,6 +1691,7 @@ export default definePlugin({
 
     return async () => {
       await operatorToolRegistration.dispose();
+      await customAgentPermissionRegistration.dispose();
       await toolLoopRegistration.dispose();
       await loopIdleRegistration.dispose();
       loopGuards.clear();
