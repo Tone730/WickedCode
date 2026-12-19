@@ -20,10 +20,10 @@ function boundedString(value: unknown, label: string, max: number, required = fa
     if (required) throw new Error(`${label} is required.`);
     return undefined;
   }
-  if (typeof value !== "string" || value.length > max || (required && !value.trim())) {
-    throw new Error(`${label} must be a string of at most ${max} characters.`);
+  if (typeof value !== "string" || (required && !value.trim())) {
+    throw new Error(`${label} must be a valid string.`);
   }
-  return value;
+  return value.slice(0, max);
 }
 
 function finiteNumber(value: unknown, label: string): number {
