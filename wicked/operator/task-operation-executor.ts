@@ -11,7 +11,13 @@ export interface TaskOperationHost {
 }
 
 function serialize(value: unknown): string {
-  return typeof value === "string" ? value : JSON.stringify(value);
+  if (typeof value === "string") return value;
+  const serialized = JSON.stringify(value);
+  return serialized === undefined ? String(value) : serialized;
+}
+
+function throwIfCancelled(signal?: AbortSignal): void {
+  if (signal?.aborted) throw new Error("Task operation cancelled.");
 }
 
 /**
@@ -29,9 +35,19 @@ export function createTaskOperationExecutor(host: TaskOperationHost) {
 
     const operation = step.operation;
     if (operation.type === "inspect") {
-      if (operation.target === "workspace") return serialize(await host.listWorkspaceFiles(undefined, context.signal));
-      if (operation.target === "file-list") return serialize(await host.listWorkspaceFiles(operation.path, context.signal));
-      return serialize(await host.readTextFile(operation.path!, context.signal));
+      if (operation.target === "workspace") {
+        const result = await host.listWorkspaceFiles(undefined, context.signal);
+        throwIfCancelled(context.signal);
+        return serialize(result);
+      }
+      if (operation.target === "file-list") {
+        const result = await host.listWorkspaceFiles(operation.path, context.signal);
+        throwIfCancelled(context.signal);
+        return serialize(result);
+      }
+      const result = await host.readTextFile(operation.path!, context.signal);
+      throwIfCancelled(context.signal);
+      return serialize(result);
     }
     if (operation.type === "edit") {
       return serialize(await host.writeTextFile({
@@ -47,6 +63,7 @@ export function createTaskOperationExecutor(host: TaskOperationHost) {
         cwd: ".",
         purpose: operation.purpose,
       }, context.signal);
+      throwIfCancelled(context.signal);
       if (result.status !== "completed" || result.exitCode !== 0) {
         throw new Error(result.reason || "Approved command did not complete successfully.");
       }
