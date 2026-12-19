@@ -28,11 +28,9 @@ import { importTaskTemplate } from "../operator/task-template";
 import { deleteTaskPlan, listTaskPlans, readTaskPlan, saveTaskPlan } from "../operator/task-plan-store";
 import { TaskOperationApprovalRequiredError } from "../operator/task-errors";
 import { assertTaskWorkspace, getTaskWorkspaceRoot } from "../operator/task-workspace-binding";
-import { createTaskPlanService } from "../operator/task-plan-service";
-import { createWorkspaceBoundOperatorTaskRunnerHost } from "../operator/operator-task-runner-host";
+import { createOperatorTaskProvider } from "../operator/operator-task-provider";
 import type { OperatorTaskIpcHandlers, OperatorTaskCaller } from "../operator/operator-task-host";
 import { awaitWithAbort } from "../operator/abortable";
-import { createTaskPlanProviderApi } from "../operator/task-plan-provider";
 
 let llamaServerProcess: ChildProcess | undefined;
 let llamaServerState = { running: false, port: 8080, modelId: "", executable: "", log: "" };
@@ -427,43 +425,39 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
         }
       },
   };
-  const taskService = createTaskPlanService(configuredTaskPlanDirectory(), (caller, plan) =>
-    createWorkspaceBoundOperatorTaskRunnerHost(
-      taskHandlers,
-      caller,
-      async (step, taskPlan, context) => {
-        if (caller.signal.aborted || context.signal?.aborted) return false;
-        const detail = [
-          "Task: " + taskPlan.goal,
-          "Workspace: " + taskPlan.workspace,
-          "Step: " + step.title,
-          "Type: " + step.kind,
-          "This approval allows this step only. File edits and commands require their own native confirmations.",
-        ].join("\n");
-        const parent = ctx.windows.focused();
-        const options = {
-          type: "warning" as const,
-          title: "Approve task step?",
-          message: "Wicked Code wants to perform a task step.",
-          detail,
-          buttons: ["Approve this step", "Cancel"],
-          defaultId: 1,
-          cancelId: 1,
-          noLink: true,
-        };
-        const confirmation = parent
-          ? await dialog.showMessageBox(parent, options)
-          : await dialog.showMessageBox(options);
-        return confirmation.response === 0 && !caller.signal.aborted && !context.signal?.aborted;
-      },
-      plan.workspace,
-      async () => workspace.value ? realpath(workspace.value).catch(() => undefined) : undefined,
-    ),
-  );
-
-  const taskProvider = createTaskPlanProviderApi(taskService, async () =>
-    workspace.value ? realpath(workspace.value).catch(() => undefined) : undefined,
-  );
+  const taskProvider = createOperatorTaskProvider({
+    directory: configuredTaskPlanDirectory(),
+    handlers: taskHandlers,
+    resolveCanonicalWorkspace: async () =>
+      workspace.value ? realpath(workspace.value).catch(() => undefined) : undefined,
+    getCurrentWorkspace: async () =>
+      workspace.value ? realpath(workspace.value).catch(() => undefined) : undefined,
+    requestApproval: async (step, taskPlan, context) => {
+      if (context.signal?.aborted) return false;
+      const detail = [
+        "Task: " + taskPlan.goal,
+        "Workspace: " + taskPlan.workspace,
+        "Step: " + step.title,
+        "Type: " + step.kind,
+        "This approval allows this step only. File edits and commands require their own native confirmations.",
+      ].join("\n");
+      const parent = ctx.windows.focused();
+      const options = {
+        type: "warning" as const,
+        title: "Approve task step?",
+        message: "Wicked Code wants to perform a task step.",
+        detail,
+        buttons: ["Approve this step", "Cancel"],
+        defaultId: 1,
+        cancelId: 1,
+        noLink: true,
+      };
+      const confirmation = parent
+        ? await dialog.showMessageBox(parent, options)
+        : await dialog.showMessageBox(options);
+      return confirmation.response === 0 && !context.signal?.aborted;
+    },
+  }).api;
 
   const provider = ctx.provide(OperatorIpc, {
     state,
