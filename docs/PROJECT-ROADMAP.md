@@ -1126,7 +1126,7 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 - [x] Add recovery workflow regression tests.
 - [ ] Present this review and its decisions in the Operator UI; require the user to confirm before invoking the model-session host.
 
-**Boundary:** recovery inspection and checkpoint decisions are implemented as backend primitives. The user-facing recovery UI and live model-session integration are still pending.
+**Boundary:** recovery inspection, explicit decisions, stale-review protection, and checkpoint-atomic audit metadata are backend primitives. The user-facing recovery UI and live model-session integration are still pending.
 
 - [x] CI verified for the recovery inspection/decision implementation: unit tests, OpenCode SDK type-check, plugin bundle build/staging, artifact upload, and Windows installer syntax all passed in [GitHub Actions run 50540521224](https://github.com/Tone730/WickedCode/actions/runs/50540521224).
 
@@ -1135,4 +1135,4 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 
 - [x] Compare the full checkpoint snapshot before applying a recovery decision, rather than relying only on a millisecond timestamp.
 - [x] Add regression coverage for checkpoint changes that retain the same `updatedAt` value.
-- [ ] Continue with the Operator recovery UI and a durable, redacted decision audit trail.
+- [x] Persist redacted recovery decisions atomically with the checkpoint they change; validate the audit metadata and cap history at 100 decisions per run.\n- [ ] Build the Operator recovery UI showing the checkpoint, audit history, duplicate-side-effect warning, and explicit Retry/Abandon controls.
