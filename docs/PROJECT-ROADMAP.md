@@ -142,8 +142,9 @@ Remaining:
 - [x] Surface exact node/input model availability diagnostics in the workflow editor, including unknown state when no catalog is available. UI integration is implemented; live ComfyUI verification remains pending.
 - [ ] Distinguish unsupported custom nodes from catalog-fetch failures and add clearer catalog freshness/error states.
 - [ ] Add custom-node compatibility diagnostics, dependency/version detection, restart-required indicators.
-- [x] Add pre-submit readiness report: live catalog required, unavailable node types and stale model selections block submission, output nodes counted, and warnings displayed. No resource estimate or full link validation yet.
-- [ ] Add workflow link/reference validation, unsupported input checks, and conservative VRAM/RAM estimates.
+- [x] Add pre-submit readiness report: live catalog required, unavailable node types and stale model selections block submission, output nodes counted, and warnings displayed.
+- [x] Validate API-format connection tuple shape, referenced node existence, and output indexes when the catalog exposes output slots; show exact link issues in the editor and block submission.
+- [ ] Validate input names/types against node schemas and add conservative VRAM/RAM estimates.
 - [ ] Add safe custom-node install/update with source allowlist, license review, version pinning, and restart approval.
 - [ ] Add model download manager with folder mapping, hash/size verification, duplicate detection.
 - [ ] Add workflow gallery with tags, search, favorites, version history, provenance.
@@ -285,3 +286,4 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 - 2026-12-19 — Living roadmap and handoff checklist created. Existing foundations are separated from live integration and manual verification still required.
 - 2026-12-19 — Added a platform-aware Comfy CLI setup plan that checks Python first, creates a project-local `.venv`, and installs Comfy CLI only through that environment. Added Windows and POSIX plan tests. CI runs 50460693763 and 50460703148 completed successfully.
 - 2026-12-19 — Added ComfyUI workflow model availability reports. Reports identify exact node/input selections that are not in the supplied catalog, count available/stale selections, and report unknown when no catalog is available. Tests cover stale values and the no-catalog state. UI integration and real-server verification remain open.
+- 2026-12-19 — Added a pre-generation readiness report and enforced it again in the server-side submission handler. A live catalog is required; unavailable node types and stale model selections block submission. Added connection tuple, target-node, and catalog-advertised output-index checks with editor diagnostics. Real ComfyUI integration and full input-schema validation remain open.
