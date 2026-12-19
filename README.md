@@ -215,3 +215,5 @@ The latest confirmed green baseline before this addition is [CI run 50496212226]
 
 - [x] Add portable, versioned task-template export/import with dependency-cycle validation and mandatory approval reset; workspace paths and previous execution results are excluded.
 - [ ] Add template library UI, saved templates, reusable workflow launch, and task-runner replay integration.
+
+- [x] Verify latest task-template and Operator-history changes with [CI run 50497820117](https://github.com/Tone730/WickedCode/actions/runs/50497820117): 672 tests passed, 0 failed; GUI typecheck, plugin build/staging/host-loader checks, and Windows installer syntax passed (code through `b09f654`).
