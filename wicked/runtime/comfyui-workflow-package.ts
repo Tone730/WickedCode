@@ -45,6 +45,14 @@ function validateReport(value: unknown): ComfyUiWorkflowPortabilityReport {
       !Array.isArray(value.warnings) || !value.warnings.every((item) => typeof item === "string" && item.length <= 2000)) {
     throw new Error("Workflow package contains an invalid portability report.");
   }
+  if (!value.nodes.every((item) => record(item) &&
+      typeof item.classType === "string" && ["advertised", "unadvertised", "unknown"].includes(String(item.status))) ||
+      !value.models.every((item) => record(item) &&
+        typeof item.nodeId === "string" && typeof item.classType === "string" &&
+        typeof item.inputName === "string" && typeof item.requestedValue === "string" &&
+        ["advertised", "unadvertised", "unknown"].includes(String(item.status)))) {
+    throw new Error("Workflow package contains invalid node or model requirement details.");
+  }
   exportComfyUiWorkflowPortabilityReport(value as unknown as ComfyUiWorkflowPortabilityReport);
   return value as unknown as ComfyUiWorkflowPortabilityReport;
 }
@@ -63,10 +71,18 @@ function buildPackage(workflowSource: string, portability: ComfyUiWorkflowPortab
     inputName: item.inputName,
     value: item.requestedValue,
   }));
+  const expectedVisibleNodes = nodeClasses.slice(0, 500);
   if (report.nodeCount !== inspection.nodeCount ||
-      nodeClasses.length !== new Set(report.nodes.map((item) => item.classType)).size &&
-      report.nodes.length === report.nodeCount) {
+      report.nodes.length !== expectedVisibleNodes.length ||
+      report.nodes.some((item, index) => item.classType !== expectedVisibleNodes[index])) {
     throw new Error("Workflow package portability report does not match its workflow.");
+  }
+  for (const model of report.models) {
+    const node = (workflow as Record<string, unknown>)[model.nodeId];
+    if (!record(node) || node.class_type !== model.classType || !record(node.inputs) ||
+        node.inputs[model.inputName] !== model.requestedValue) {
+      throw new Error("Workflow package model requirements do not match the embedded workflow.");
+    }
   }
   if (!Number.isSafeInteger(createdAt) || createdAt < 0) throw new Error("Workflow package timestamp must be a non-negative safe integer.");
   if (nodeClasses.length > MAX_REQUIREMENTS || modelSelections.length > MAX_REQUIREMENTS) {
