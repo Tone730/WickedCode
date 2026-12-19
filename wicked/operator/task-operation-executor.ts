@@ -2,7 +2,6 @@ import type { TaskStep } from "./task-plan";
 import { validateTaskStepOperation } from "./task-step-operation";
 
 export interface TaskOperationHost {
-  inspectWorkspace(workspace: string, signal?: AbortSignal): Promise<unknown>;
   listWorkspaceFiles(path: string | undefined, signal?: AbortSignal): Promise<unknown>;
   readTextFile(path: string, signal?: AbortSignal): Promise<unknown>;
   writeTextFile(input: { path: string; content: string; expectedSha256: string }, signal?: AbortSignal): Promise<unknown>;
@@ -30,7 +29,7 @@ export function createTaskOperationExecutor(host: TaskOperationHost) {
 
     const operation = step.operation;
     if (operation.type === "inspect") {
-      if (operation.target === "workspace") return serialize(await host.inspectWorkspace(context.workspace, context.signal));
+      if (operation.target === "workspace") return serialize(await host.listWorkspaceFiles(undefined, context.signal));
       if (operation.target === "file-list") return serialize(await host.listWorkspaceFiles(operation.path, context.signal));
       return serialize(await host.readTextFile(operation.path!, context.signal));
     }

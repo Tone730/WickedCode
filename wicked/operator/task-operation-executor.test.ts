@@ -8,7 +8,6 @@ function step(operation: NonNullable<TaskStep["operation"]>, kind = operation.ty
 
 function fakeHost(overrides: Partial<TaskOperationHost> = {}): TaskOperationHost {
   return {
-    inspectWorkspace: async (workspace) => ({ workspace }),
     listWorkspaceFiles: async (path) => ({ path }),
     readTextFile: async (path) => ({ path, content: "text" }),
     writeTextFile: async (input) => ({ ...input, recoveryId: "recovery" }),
@@ -21,14 +20,13 @@ describe("typed task operation executor", () => {
   test("routes workspace, list and text inspection to existing host methods", async () => {
     const calls: string[] = [];
     const executor = createTaskOperationExecutor(fakeHost({
-      inspectWorkspace: async () => { calls.push("workspace"); return "root"; },
-      listWorkspaceFiles: async (path) => { calls.push("list:" + path); return []; },
+      listWorkspaceFiles: async (path) => { calls.push("list:" + String(path)); return []; },
       readTextFile: async (path) => { calls.push("read:" + path); return "file"; },
     }));
     await executor(step({ type: "inspect", target: "workspace" }), { workspace: "/project" });
     await executor(step({ type: "inspect", target: "file-list", path: "src" }), { workspace: "/project" });
     await executor(step({ type: "inspect", target: "text-file", path: "src/app.ts" }), { workspace: "/project" });
-    expect(calls).toEqual(["workspace", "list:src", "read:src/app.ts"]);
+    expect(calls).toEqual(["list:undefined", "list:src", "read:src/app.ts"]);
   });
 
   test("passes edit hash precondition unchanged to the host write boundary", async () => {
