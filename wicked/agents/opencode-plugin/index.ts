@@ -76,6 +76,8 @@ const KLIPY_APP_KEY_STORAGE = "wicked-klipy-app-key";
 const GHIDRA_MCP_STORAGE_KEY = "ghidra-mcp-settings";
 const ELEVENLABS_MCP_STORAGE_KEY = "elevenlabs-mcp-enabled";
 const ELEVENLABS_MCP_SERVER_URL = "https://api.elevenlabs.io/v1/mcp";
+const GITHUB_MCP_STORAGE_KEY = "github-mcp-enabled";
+const GITHUB_MCP_SERVER_URL = "https://api.githubcopilot.com/mcp/";
 const LLAMACPP_PORT_STORAGE_KEY = "llamacpp-provider-port";
 const LLAMACPP_PROVIDER_CONFIG_KEY = "llamacpp-provider-config";
 const LLAMACPP_PROVIDER_ID = "wicked-llamacpp";
@@ -330,6 +332,45 @@ export default definePlugin({
           : "ElevenLabs Creative MCP disconnected from Wicked Code.",
       };
     };
+    let githubMcpRegistration: { dispose(): Promise<void> } | undefined;
+    const configureGitHubMcp = async (enabled: boolean) => {
+      await githubMcpRegistration?.dispose();
+      githubMcpRegistration = undefined;
+      await ctx.storage.set(GITHUB_MCP_STORAGE_KEY, false);
+      try {
+        if (enabled) {
+          githubMcpRegistration = await ctx.mcp.transform((editor) => {
+            editor.set("Wicked_GitHub", {
+              type: "remote",
+              url: GITHUB_MCP_SERVER_URL,
+              oauth: {},
+              timeout: { startup: 30_000, execution: 180_000 },
+            });
+          });
+        }
+        await ctx.mcp.reload();
+        await ctx.storage.set(GITHUB_MCP_STORAGE_KEY, enabled);
+      } catch (error) {
+        await githubMcpRegistration?.dispose();
+        githubMcpRegistration = undefined;
+        await ctx.storage.set(GITHUB_MCP_STORAGE_KEY, false);
+        throw error;
+      }
+      return {
+        enabled,
+        serverUrl: GITHUB_MCP_SERVER_URL,
+        message: enabled
+          ? "GitHub MCP configured. Complete GitHub OAuth when prompted, then review the available repository, pull-request, issue, and Actions tools. Write operations remain subject to GitHub permissions and Wicked Code approvals."
+          : "GitHub MCP disconnected from Wicked Code.",
+      };
+    };
+    if (await ctx.storage.get(GITHUB_MCP_STORAGE_KEY) === true) {
+      try { await configureGitHubMcp(true); }
+      catch (error) {
+        await ctx.storage.set(GITHUB_MCP_STORAGE_KEY, false);
+        console.warn("[wicked.agent-router] Could not restore GitHub MCP:", error);
+      }
+    }
     if (await ctx.storage.get(ELEVENLABS_MCP_STORAGE_KEY) === true) {
       try { await configureElevenLabsMcp(true); }
       catch (error) {
@@ -762,6 +803,11 @@ export default definePlugin({
       },
       getRobloxStudioMcp: async () => ({ enabled: await ctx.storage.get(ROBLOX_MCP_STORAGE_KEY) === true }),
       setRobloxStudioMcp: async (input: unknown) => configureRobloxStudioMcp((input as { enabled: boolean }).enabled),
+      getGitHubMcp: async () => ({
+        enabled: await ctx.storage.get(GITHUB_MCP_STORAGE_KEY) === true,
+        serverUrl: GITHUB_MCP_SERVER_URL,
+      }),
+      setGitHubMcp: async (input: unknown) => configureGitHubMcp((input as { enabled: boolean }).enabled),
       getElevenLabsMcp: async () => ({
         enabled: await ctx.storage.get(ELEVENLABS_MCP_STORAGE_KEY) === true,
         serverUrl: ELEVENLABS_MCP_SERVER_URL,
