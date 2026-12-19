@@ -1127,3 +1127,5 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 - [ ] Present this review and its decisions in the Operator UI; require the user to confirm before invoking the model-session host.
 
 **Boundary:** recovery inspection and checkpoint decisions are implemented as backend primitives. The user-facing recovery UI and live model-session integration are still pending.
+
+- [x] CI verified for the recovery inspection/decision implementation: unit tests, OpenCode SDK type-check, plugin bundle build/staging, artifact upload, and Windows installer syntax all passed in [GitHub Actions run 50540521224](https://github.com/Tone730/WickedCode/actions/runs/50540521224).
