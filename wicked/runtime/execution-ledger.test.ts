@@ -111,6 +111,20 @@ describe("WickedExecutionLedger", () => {
     expect(JSON.stringify(stored)).not.toContain("not-a-secret");
   });
 
+  test("redacts additional payment, webhook, cloud, email, and chat provider tokens", () => {
+    const secrets = [
+      "sk_" + "live_" + "1234567890abcdefghijklmnop",
+      "rk_" + "test_" + "1234567890abcdefghijklmnop",
+      "whsec_" + "1234567890abcdefghijklmnop",
+      "SG." + "1234567890abcdefghijklmnop" + "." + "zyxwvutsrqponmlkjihgfedcba",
+      "AIza" + "1234567890abcdefghijklmnopqrstuv",
+      "mfa." + "a".repeat(60),
+    ];
+    const redacted = redactExecutionLedgerText(secrets.join(" | "));
+    for (const secret of secrets) expect(redacted).not.toContain(secret);
+    expect(redacted.match(/\\[REDACTED_TOKEN\\]/g)).toHaveLength(secrets.length);
+  });
+
   test("redacts common provider tokens, JWTs, private keys, and URL query secrets", () => {
     const text = [
       "glpat-abcdefghijklmnopqrstuvwxyz",
