@@ -2,7 +2,7 @@
 
 > Keep this document current as development continues. It is the durable handoff record if work moves to another chat, developer, or machine. Update the checkboxes, bugs, suggestions, and progress log whenever code changes.
 >
-> Last updated after typed task-operation dispatch was added. The runner and persistent plan store are implemented and unit-tested; the Electron host adapter and user-facing execution controls remain intentionally disconnected. Re-check live HEAD and CI before continuing. Work on develop; do not alter main without explicit approval.
+> Last updated after the live Operator task-provider composition was connected. The provider now reuses the existing workspace-bound file/command handlers and native approvals; UI execution controls remain gated on broader lifecycle and Windows validation. Re-check live HEAD and CI before continuing. Work on develop; do not alter main without explicit approval.
 
 ## Checklist rules
 
@@ -89,7 +89,7 @@ Remaining:
 - [x] Add bounded local task-template library primitives: validated list/read/save/delete, explicit replacement, atomic writes, symlink rejection, traversal-safe IDs, 256 KiB documents, and 200-entry cap.
 - [x] Connect list/load/save/delete and prepare-plan operations to Operator IPC and GUI controls; deletion requires native confirmation and saves never silently replace existing IDs.
 - [x] Imported templates prepare a fresh pending task plan for the selected workspace, with new ID, reset results/status/approvals, and mandatory approval flags for edit/command steps. Preparation never executes steps.
-- [ ] Connect reviewed plans to a task execution engine with per-step approval gates; no automatic replay.
+- [x] Connect reviewed plans to the task execution engine with per-step approval gates; no automatic replay. Production provider composition is integration-tested; broader lifecycle/Windows coverage remains.
 - [ ] Add task cancellation, pause/resume, retry, deadlines, and restart recovery.
 - [ ] Add durable task/event history and auditable agent actions.
 - [ ] Add context-budget management and source-linked summarization.
@@ -638,12 +638,12 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 - [x] Persist plans when created from portable templates.
 - [x] Add Saved task plans UI with progress/status summary, refresh, load-for-review, and native-confirmed deletion.
 - [x] Verify task-store and runner checkpoint tests plus GUI/server typechecks and packaging in [CI run 50521204840](https://github.com/Tone730/WickedCode/actions/runs/50521204840) for commit `b05ce8071f297393f448d68a3c2cdcc988a5c72e` (the subsequent UI commit is awaiting its own CI result).
-- [ ] Wire a trusted host adapter to the existing command-policy and file-management handlers; never execute arbitrary shell strings or bypass their native approvals.
+- [x] Wire a trusted host adapter into the live main-process provider using existing command-policy and file-management handlers; never execute arbitrary shell strings or bypass their native approvals.
 - [ ] Add explicit start/resume/pause/retry/cancel controls after the host adapter is safe and covered by integration tests.
 - [ ] Test persistence failures, app shutdown during command execution, subprocess tree termination, and restart recovery on Windows.
 - [ ] Physically verify filesystem reparse-point/ACL behavior and interrupted file recovery on supported Windows versions.
 
-**Current boundary:** task plans can be saved and reviewed; loading them is read-only. The tested runner still has no real command/file host adapter and the UI does not yet offer execution controls. A plan being listed or loaded must never be interpreted as permission to execute it.
+**Current boundary:** the live provider composes the task service with existing workspace-bound Operator handlers, host-owned step approval, and handler-owned native edit/command confirmations. The UI remains review-only: listing or loading a plan is never permission to execute it. Start/Cancel controls stay hidden pending broader cancellation, restart-recovery, and Windows integration coverage.
 
 
 ## Typed task operation contracts — 2026-12-19
