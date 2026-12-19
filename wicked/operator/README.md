@@ -188,3 +188,10 @@ The server plugin exposes this planner as `wicked_media_plan`. It supports GIF p
 - The Operator panel offers a separate "Remove expired snapshots" action. It displays the number of entries and asks for native confirmation before permanently deleting anything.
 - Cleanup only targets valid UUID-named manifest/backup pairs with a valid expired timestamp and regular-file artifacts. Malformed records and symlinks are preserved for manual inspection; workspace source files are never changed.
 - Cleanup is never automatic. The user must explicitly approve each cleanup run.
+
+
+## Multi-display screen preview
+
+The Operator panel can enumerate up to 16 connected displays, labels the primary display, and lets the user select a display for a one-shot screenshot. The main process revalidates the selected display ID against the current display list and asks for native confirmation naming the display and resolution before capture. Captures use a bounded 1600×900 thumbnail and an 8 MiB PNG limit. The image is returned only to the local panel; it is not persisted, continuously streamed, or automatically sent to a model.
+
+This is screen capture/preview only. Screenshot-to-vision handoff, OCR, Windows UI Automation, mouse/keyboard input, focus-loss detection, and physical multi-monitor Windows smoke tests remain future work.
