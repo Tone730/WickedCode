@@ -622,37 +622,6 @@ export const AgentRouterRpc = {
         required: ["available", "message", "nodeCount", "classTypes", "missingNodeTypes", "outputs", "mediaKinds", "canSubmit", "warnings", "readiness"],
       },
     },
-    probeComfyUiHardware: {
-      input: { type: "object", additionalProperties: false, properties: {} },
-      output: {
-        type: "object", additionalProperties: false,
-        properties: {
-          snapshot: {
-            type: "object", additionalProperties: false,
-            properties: {
-              platform: { type: "string", enum: ["windows", "linux", "macos", "unknown"] },
-              systemMemoryGiB: { type: "number", minimum: 0 },
-              gpu: {
-                type: "object", additionalProperties: false,
-                properties: {
-                  vendor: { type: "string", enum: ["nvidia", "amd", "intel", "apple", "unknown"] },
-                  name: { type: "string" }, memoryGiB: { type: "number", minimum: 0 },
-                },
-                required: ["vendor"],
-              },
-              availableBackends: { type: "array", items: { type: "string", enum: ["cuda", "rocm", "vulkan", "metal", "cpu"] } },
-              localServers: { type: "array", items: { type: "string", enum: ["ollama", "lmstudio", "llamacpp"] } },
-            },
-            required: ["platform", "systemMemoryGiB", "availableBackends"],
-          },
-          backendCandidates: { type: "array", items: { type: "string", enum: ["cuda", "rocm", "vulkan", "metal", "cpu"] } },
-          diagnostics: { type: "array", items: { type: "object", additionalProperties: false, properties: {
-            probe: { type: "string" }, ok: { type: "boolean" }, detail: { type: "string" },
-          }, required: ["probe", "ok", "detail"] } },
-        },
-        required: ["snapshot", "backendCandidates", "diagnostics"],
-      },
-    },
     getComfyUiCatalog: {
       input: { type: "object", additionalProperties: false, properties: {} },
       output: {
@@ -660,6 +629,28 @@ export const AgentRouterRpc = {
         properties: {
           available: { type: "boolean" }, message: { type: "string" }, nodeTypeCount: { type: "integer", minimum: 0 },
           truncated: { type: "boolean" }, warnings: { type: "array", items: { type: "string" } },
+          hardware: {
+            type: "object", additionalProperties: false,
+            properties: {
+              snapshot: {
+                type: "object", additionalProperties: false,
+                properties: {
+                  platform: { type: "string", enum: ["windows", "linux", "macos", "unknown"] },
+                  systemMemoryGiB: { type: "number", minimum: 0 },
+                  gpu: { type: "object", additionalProperties: false, properties: {
+                    vendor: { type: "string", enum: ["nvidia", "amd", "intel", "apple", "unknown"] },
+                    name: { type: "string" }, memoryGiB: { type: "number", minimum: 0 },
+                  }, required: ["vendor"] },
+                  availableBackends: { type: "array", items: { type: "string", enum: ["cuda", "rocm", "vulkan", "metal", "cpu"] } },
+                  localServers: { type: "array", items: { type: "string", enum: ["ollama", "lmstudio", "llamacpp"] } },
+                }, required: ["platform", "systemMemoryGiB", "availableBackends"],
+              },
+              backendCandidates: { type: "array", items: { type: "string", enum: ["cuda", "rocm", "vulkan", "metal", "cpu"] } },
+              diagnostics: { type: "array", items: { type: "object", additionalProperties: false, properties: {
+                probe: { type: "string" }, ok: { type: "boolean" }, detail: { type: "string" },
+              }, required: ["probe", "ok", "detail"] } },
+            }, required: ["snapshot", "backendCandidates", "diagnostics"],
+          },
           selectors: { type: "array", items: {
             type: "object", additionalProperties: false,
             properties: {
