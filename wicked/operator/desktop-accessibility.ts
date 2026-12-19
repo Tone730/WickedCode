@@ -61,7 +61,7 @@ export interface AccessibilitySnapshotOptions {
   maxNodes?: number;
 }
 
-/** UIA references are snapshot-local and must never be treated as durable element IDs. */
+/** UIA references are snapshot-local and must never be treated as durable element IDs. The adapter must re-check window identity before acting. */
 export function buildAccessibilitySnapshot(
   root: RawAccessibilityNode,
   options: AccessibilitySnapshotOptions,
