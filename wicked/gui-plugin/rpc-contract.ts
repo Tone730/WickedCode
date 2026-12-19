@@ -661,6 +661,27 @@ export const AgentRouterRpc = {
         required: ["available", "message", "nodeCount", "classTypes", "missingNodeTypes", "outputs", "mediaKinds", "canSubmit", "warnings", "readiness"],
       },
     },
+    getComfyUiInstalledExtensions: {
+      input: { type: "object", additionalProperties: false, properties: {} },
+      output: {
+        type: "object", additionalProperties: false,
+        properties: {
+          available: { type: "boolean" },
+          complete: { type: "boolean" },
+          message: { type: "string" },
+          installed: { type: "array", items: {
+            type: "object", additionalProperties: false,
+            properties: {
+              id: { type: "string" }, name: { type: "string" }, version: { type: "string" },
+              repository: { type: "string" }, nodeClasses: { type: "array", items: { type: "string" } },
+              pythonDependencies: { type: "array", items: { type: "string" } }, restartRequired: { type: "boolean" },
+            },
+            required: ["id", "name", "nodeClasses", "pythonDependencies"],
+          } },
+        },
+        required: ["available", "complete", "message", "installed"],
+      },
+    },
     getComfyUiCatalog: {
       input: { type: "object", additionalProperties: false, properties: {} },
       output: {
