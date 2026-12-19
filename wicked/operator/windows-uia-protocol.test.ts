@@ -63,6 +63,12 @@ describe("Windows UIA helper protocol", () => {
     }), "x")).toThrow("node count");
   });
 
+  test("rejects malformed accessibility state flags", () => {
+    expect(() => parseWindowsUiaSnapshot(JSON.stringify({
+      ...response, root: { ...response.root, isEnabled: "false" },
+    }), "x")).toThrow("isEnabled must be boolean");
+  });
+
   test("preserves the helper's truncation flag", () => {
     const snapshot = parseWindowsUiaSnapshot(JSON.stringify({ ...response, truncated: true }), "x");
     expect(snapshot.truncated).toBe(true);
