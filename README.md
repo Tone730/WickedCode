@@ -204,3 +204,7 @@ The latest confirmed green baseline before this addition is [CI run 50496212226]
 
 - [x] Add a read-only Operator system diagnostics dashboard for OS, CPU, RAM, workspace disk, GPU/VRAM, and inference backend probes; unavailable values remain unknown.
 - [ ] Expand diagnostics to installed tool versions, driver details, PATH issues, and downloadable redacted reports.
+
+- [x] Harden action-history redaction for secret-like path segments including standalone `.env` names, SSH keys, and private-key/certificate extensions; regression tests added.
+
+- [ ] Complete CI verification of the new system diagnostics dashboard and hardware-probe staging after the latest typecheck correction.
