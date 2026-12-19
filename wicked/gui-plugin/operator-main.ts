@@ -383,6 +383,30 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       ctx.log.write("info", "Wicked Operator updated workspace text file", { relativePath, sizeBytes: contentBytes, recoveryId });
       return { path: relative(root, file).split(sep).join("/"), sizeBytes: contentBytes, recoveryId, sha256: newHash };
     },
+
+    listFileRecovery: async () => {
+      if (!workspace.value) return [];
+      const root = await realpath(workspace.value);
+      const recoveryRoot = join(root, ".wicked", "recovery");
+      const directory = await realpath(recoveryRoot).catch(() => undefined);
+      if (!directory || !within(root, directory)) return [];
+      const entries = await readdir(directory, { withFileTypes: true });
+      const snapshots: Array<{ id: string; path: string; beforeSha256: string; afterSha256: string; backupArtifactId: string; createdAt: string; byteLength: number }> = [];
+      for (const entry of entries.filter((item) => item.isFile() && item.name.endsWith(".json")).slice(0, 100)) {
+        try {
+          const manifestPath = join(directory, entry.name);
+          const info = await lstat(manifestPath);
+          if (info.isSymbolicLink() || !info.isFile() || info.size > 16 * 1024) continue;
+          const parsed = JSON.parse(await readFile(manifestPath, "utf8")) as Record<string, unknown>;
+          if (typeof parsed.id !== "string" || entry.name !== parsed.id + ".json" || typeof parsed.path !== "string" || typeof parsed.beforeSha256 !== "string" || typeof parsed.afterSha256 !== "string" || typeof parsed.createdAt !== "string" || typeof parsed.byteLength !== "number" || parsed.backupArtifactId !== parsed.id) continue;
+          const backup = join(directory, parsed.id + ".bak");
+          const backupInfo = await lstat(backup);
+          if (backupInfo.isSymbolicLink() || !backupInfo.isFile() || backupInfo.size !== parsed.byteLength) continue;
+          snapshots.push(parsed as typeof snapshots[number]);
+        } catch { /* Ignore incomplete or malformed recovery records. */ }
+      }
+      return snapshots.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    },
     createTextFile: async (input, caller) => {
       if (!workspace.value) throw new Error("Choose a workspace first.");
       const relativePath = validateWorkspaceRelativePath(input.path);
