@@ -39,8 +39,10 @@ describe("task plan service", () => {
     const root = await directory();
     await saveTaskPlan(root, samplePlan());
     let seenCaller: AbortSignal | undefined;
-    const service = createTaskPlanService(root, (caller) => {
+    let hostPlanId = "";
+    const service = createTaskPlanService(root, (caller, plan) => {
       seenCaller = caller.signal;
+      hostPlanId = plan.id;
       return {
         requestApproval: async () => false,
         executeStep: async () => "workspace inspected",
@@ -50,6 +52,7 @@ describe("task plan service", () => {
     const result = await service.start("service-plan", { signal: caller.signal });
     expect(result.outcome).toBe("completed");
     expect(seenCaller).toBe(caller.signal);
+    expect(hostPlanId).toBe("service-plan");
     const stored = await readTaskPlan(root, "service-plan");
     expect(stored.status).toBe("completed");
     expect(stored.steps[0]?.result).toBe("workspace inspected");

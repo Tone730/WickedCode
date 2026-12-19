@@ -19,7 +19,7 @@ export interface TaskPlanService {
  */
 export function createTaskPlanService(
   directory: string,
-  createHost: (caller: TaskPlanServiceCaller) => TaskRunnerHost,
+  createHost: (caller: TaskPlanServiceCaller, plan: Readonly<import("./task-plan").TaskPlan>) => TaskRunnerHost,
   controller: TaskExecutionController = createTaskExecutionController(),
 ): TaskPlanService {
   return {
@@ -28,7 +28,7 @@ export function createTaskPlanService(
       if (caller.signal.aborted) throw new Error("Task start request was cancelled.");
       const plan = await readTaskPlan(directory, planId);
       if (caller.signal.aborted) throw new Error("Task start request was cancelled.");
-      return controller.start(plan, createHost(caller), {
+      return controller.start(plan, createHost(caller, structuredClone(plan)), {
         signal: caller.signal,
         onCheckpoint: async (checkpoint) => {
           await saveTaskPlan(directory, checkpoint);
