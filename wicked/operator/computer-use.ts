@@ -175,12 +175,14 @@ export function createComputerUseController(host: ComputerUseHost, permissions: 
 
     async execute(action: DesktopAction): Promise<ComputerUseResult> {
       if (action.kind === "emergency-stop") {
-        await host.stop();
+        // Revoke controller permissions before awaiting the host stop hook. If the adapter
+        // hangs or rejects, subsequent actions still fail closed at this policy boundary.
         active = false;
         screenRead = false;
         accessibilityRead = false;
         inputControl = false;
         externalActions = false;
+        await host.stop();
         return { status: "stopped" };
       }
       if (!active) return { status: "unavailable", reason: "Start a user-authorized computer-use session first." };
@@ -208,12 +210,13 @@ export function createComputerUseController(host: ComputerUseHost, permissions: 
     },
 
     async stop(): Promise<void> {
-      await host.stop();
+      // Revoke first so a failing OS adapter cannot leave the controller authorized.
       active = false;
       screenRead = false;
       accessibilityRead = false;
       inputControl = false;
       externalActions = false;
+      await host.stop();
     },
   };
 }
