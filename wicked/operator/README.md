@@ -103,3 +103,10 @@ The server plugin exposes this planner as `wicked_media_plan`. It supports GIF p
 - New-file creation requires workspace-write policy approval plus a native confirmation dialog. It creates UTF-8 files exclusively via a same-directory temporary file and hard-link publication; existing targets are never overwritten. It validates parent containment, bounds content to 2 MiB, and cleans up the temporary file.
 - The GUI currently exposes read-only text preview and approved new-file creation. Existing-file editing, delete/move/copy, directory creation, trash/undo UI, and durable recovery remain unimplemented.
 - Host caveat: canonical checks reduce path escape risk but cannot fully eliminate filesystem TOCTOU races in a path-based Node API. Before broad CRUD/restore support, use handle-relative operations where available and repeat canonical/reparse-point checks immediately before mutation; test Windows junctions, symlinks, and concurrent path replacement.
+
+
+## Persistent action history integration
+
+- The Electron main process now hydrates the bounded action journal from plugin storage and persists sanitized events. Command outcomes (blocked, declined, completed, failed) and successful text-file reads/creates are recorded; command stdout/stderr and file contents are not stored.
+- Operator IPC exposes the latest 200 events and the GUI displays a refreshable recent-activity timeline.
+- The journal remains local plugin storage with a 1,000-event cap. User-facing export, retention settings, clear-history control, and artifact linking remain future work. Screen-control and other file-operation events will be added when those adapters are implemented.
