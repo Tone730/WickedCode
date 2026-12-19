@@ -306,7 +306,7 @@ const GitHubMcpResult = {
   type: "object",
   additionalProperties: false,
   properties: { enabled: { type: "boolean" }, message: { type: "string" }, serverUrl: { type: "string" } },
-  required: ["enabled", "message", "serverUrl"],
+  required: ["enabled", "serverUrl"],
 } as const;
 
 const ElevenLabsMcpToggle = {
