@@ -98,4 +98,11 @@ describe("WickedExecutionLedger", () => {
     expect(await ledger.verify()).toBe(false);
     await expect(ledger.list()).rejects.toThrow("integrity check failed");
   });
+
+  test("returns false rather than throwing for an invalid ledger document", async () => {
+    const { ledger, storage } = setup();
+    storage.values.set("wicked.execution-ledger.v1.workspace-a", { version: 99, events: [] });
+    expect(await ledger.verify()).toBe(false);
+    await expect(ledger.list()).rejects.toThrow("unsupported version");
+  });
 });
