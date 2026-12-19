@@ -152,7 +152,7 @@ The checklist is deliberately detailed and separates implemented foundations fro
 6. **Hardware:** AMD/NVIDIA paths have unit coverage but need validation on physical target hardware.
 7. **Windows release readiness:** CI validates plugin build/staging and installer syntax, not a complete desktop install/use/uninstall cycle.
 
-Latest completed CI: run [50465709873](https://github.com/Tone730/WickedCode/actions/runs/50465709873) passed runtime tests, GUI SDK typecheck, plugin build/staging/host-loader validation, and Windows installer syntax on code commit `752ceb82fda15f1e19f6307db8e80b4ab0484465`. The preceding custom-node/catalog diagnostic tests passed run [50464770271](https://github.com/Tone730/WickedCode/actions/runs/50464770271) on commit `562509a75d3e2175def93212ca75720406f526e9`.
+Latest fully green integration run currently recorded: [50465709873](https://github.com/Tone730/WickedCode/actions/runs/50465709873). A later run [50495990672](https://github.com/Tone730/WickedCode/actions/runs/50495990672) passed Windows installer syntax but failed one newly added file-policy test because workspace-root `.` was rejected. The code was corrected in `2867f9e` and regression coverage expanded in `587303d`; a new full CI run is required before declaring the file-management policy green.
 
 No reproducible open bug is currently confirmed in the roadmap. Unverified integrations and unfinished features are tracked separately rather than mislabeled as bugs. When a defect is reproduced, add exact steps, expected/actual behavior, environment, logs, severity, fix commit, and regression test to the roadmap.
 
@@ -163,3 +163,16 @@ No reproducible open bug is currently confirmed in the roadmap. Unverified integ
 - [x] Add a ComfyUI workflow-inspector panel for comparing required and installed extension manifest JSON, showing explicit node-class/Python dependency declarations, version mismatches, incomplete discovery, and restart metadata. The panel is diagnostic-only; it does not install, update, enable, or restart extensions. The CI workflow stages the shared diagnostic module for GUI typechecking. A live ComfyUI Manager inventory adapter remains open.
 
 - [x] Normalize the documented ComfyUI-Manager `/customnode/installed` inventory format for the extension diagnostics panel. The adapter preserves only metadata actually returned (package ID/name/version); node classes, Python dependencies, and restart state remain absent unless explicitly supplied. Regression tests cover real Manager-style keyed records and malformed inventory shapes.
+
+
+### Wicked Operator — current file-management and desktop-control status
+
+- [x] Add workspace-relative path validation and a permission decision policy for file listing, reading, preview, create/edit, copy/move/rename, and delete; require explicit approval for mutations.
+- [x] Add independent sensitive-file and bulk-delete permissions, text-write and bulk-operation limits, unknown-operation rejection, and same-path move rejection.
+- [ ] Connect the policy to a real main-process filesystem adapter with canonical-path checks, symlink/junction defenses, atomic writes, and TOCTOU protection.
+- [ ] Add file browser CRUD UI, diff/overwrite previews, trash/undo, snapshots, and recovery.
+- [ ] Implement real Windows screen capture, UI Automation, mouse/keyboard control, action timeline, and emergency stop; the existing computer-use controller is only the permission contract.
+- [ ] Add bounded OCR and vision-model routing for screenshots, photos, diagrams, and rendered document pages.
+- [ ] Add system diagnostics, plugin/MCP trust center, reusable workflows, and task recording/replay.
+
+See [`docs/PROJECT-ROADMAP.md`](docs/PROJECT-ROADMAP.md) for the detailed handoff checklist, bugs, and progress log.
