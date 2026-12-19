@@ -257,7 +257,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
         ? await dialog.showMessageBox(parentWindow, { type: "warning", title: "Share screenshot with AI?", message: "Send this screenshot to the selected AI session?", detail, buttons: ["Send screenshot", "Cancel"], defaultId: 1, cancelId: 1, noLink: true })
         : await dialog.showMessageBox({ type: "warning", title: "Share screenshot with AI?", message: "Send this screenshot to the selected AI session?", detail, buttons: ["Send screenshot", "Cancel"], defaultId: 1, cancelId: 1, noLink: true });
       const approved = confirmation.response === 0;
-      recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "desktop", status: approved ? "completed" : "denied", title: approved ? "Approved screenshot sharing with AI" : "Declined screenshot sharing with AI", summary: input.displayLabel + " · session " + input.sessionTitle.slice(0, 120) + ". Screenshot bytes are not stored in the journal.", approval: approved ? "approved" : "denied", risk: "external" });
+      recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "desktop", status: approved ? "completed" : "denied", title: approved ? "Approved screenshot sharing with AI" : "Declined screenshot sharing with AI", summary: input.displayLabel + " · session " + input.sessionTitle.slice(0, 120) + ". Screenshot bytes are not stored in the journal.", approval: approved ? "approved" : "denied", risk: "network" });
       return approved;
     },
     capturePrimaryScreen: async (input) => {
