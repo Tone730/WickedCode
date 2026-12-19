@@ -1,9 +1,9 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { arch, cpus, freemem, homedir, platform, release, totalmem } from "node:os";
-import { access, copyFile, link, lstat, mkdir, realpath, readdir, stat, statfs, readFile, unlink, writeFile } from "node:fs/promises";
+import { access, copyFile, link, lstat, mkdir, realpath, readdir, rename, stat, statfs, readFile, unlink, writeFile } from "node:fs/promises";
 import { constants } from "node:fs";
 import { delimiter, basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { Schema } from "effect";
 import type { Plugin } from "@opencode/plugin/gui";
 import { OperatorIpc } from "./operator-ipc";
@@ -295,7 +295,79 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       catch { throw new Error("File is not valid UTF-8 text and cannot be opened in the text editor."); }
       const displayPath = relative(root, file).split(sep).join("/");
       recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "file", status: "completed", title: "Read text file", target: displayPath, workspace: root, summary: "Read-only UTF-8 preview (" + bytes.byteLength + " bytes)." });
-      return { path: displayPath, content, sizeBytes: bytes.byteLength };
+      return { path: displayPath, content, sizeBytes: bytes.byteLength, sha256: createHash("sha256").update(bytes).digest("hex") };
+    },
+    writeTextFile: async (input, caller) => {
+      if (!workspace.value) throw new Error("Choose a workspace first.");
+      const relativePath = validateWorkspaceRelativePath(input.path);
+      const contentBytes = Buffer.byteLength(input.content, "utf8");
+      const decision = authorizeFileOperation({ kind: "write-file", path: relativePath, contentBytes }, ["workspace-write"]);
+      if (!decision.allowed) throw new Error(decision.reason);
+      if (!/^[a-f0-9]{64}$/.test(input.expectedSha256)) throw new Error("A valid original file hash is required before editing.");
+      const root = await realpath(workspace.value);
+      const requested = resolve(root, ...relativePath.split("/"));
+      const parent = await realpath(dirname(requested));
+      if (!within(root, parent)) throw new Error("File parent directory is outside the selected workspace.");
+      const target = join(parent, basename(requested));
+      const entry = await lstat(target);
+      if (entry.isSymbolicLink() || !entry.isFile()) throw new Error("Editing only supports existing regular, non-symlink files.");
+      const file = await realpath(target);
+      if (!within(root, file)) throw new Error("File is outside the selected workspace.");
+      const original = await readFile(file);
+      if (original.byteLength > 2 * 1024 * 1024) throw new Error("Text editing is limited to 2 MiB.");
+      if (original.includes(0)) throw new Error("Binary files cannot be edited in the text editor.");
+      try { new TextDecoder("utf-8", { fatal: true }).decode(original); }
+      catch { throw new Error("Only valid UTF-8 text files can be edited."); }
+      const originalHash = createHash("sha256").update(original).digest("hex");
+      if (originalHash !== input.expectedSha256) throw new Error("File changed since it was opened. Reopen it before saving to avoid overwriting newer work.");
+      if (caller.signal.aborted) throw new Error("File editing was cancelled.");
+      const details = [
+        "Path: " + relativePath,
+        "Workspace: " + root,
+        "Original bytes: " + original.byteLength,
+        "New bytes: " + contentBytes,
+        "Backup: a recovery copy will be saved under .wicked/recovery before replacement.",
+        "Conflict check: the original SHA-256 must still match before the replacement.",
+      ].join("\n");
+      const parentWindow = ctx.windows.focused();
+      const confirmation = parentWindow
+        ? await dialog.showMessageBox(parentWindow, { type: "warning", title: "Save changes to workspace file?", message: "Wicked Code wants to replace an existing file.", detail: details, buttons: ["Back up and save", "Cancel"], defaultId: 1, cancelId: 1, noLink: true })
+        : await dialog.showMessageBox({ type: "warning", title: "Save changes to workspace file?", message: "Wicked Code wants to replace an existing file.", detail: details, buttons: ["Back up and save", "Cancel"], defaultId: 1, cancelId: 1, noLink: true });
+      if (confirmation.response !== 0) throw new Error("User declined file editing.");
+      if (caller.signal.aborted) throw new Error("File editing was cancelled.");
+      const current = await readFile(file);
+      const currentHash = createHash("sha256").update(current).digest("hex");
+      if (currentHash !== originalHash) throw new Error("File changed after approval. No changes were saved; reopen it and review the newer contents.");
+      const recoveryRoot = join(root, ".wicked", "recovery");
+      await mkdir(recoveryRoot, { recursive: true });
+      const recoveryDirectory = await realpath(recoveryRoot);
+      if (!within(root, recoveryDirectory)) throw new Error("Recovery directory escaped the selected workspace.");
+      const recoveryId = randomUUID();
+      const backupPath = join(recoveryDirectory, recoveryId + ".bak");
+      const temporary = join(parent, "." + basename(requested) + "." + randomUUID() + ".wicked-tmp");
+      let backupWritten = false;
+      try {
+        await writeFile(backupPath, original, { flag: "wx", mode: 0o600 });
+        backupWritten = true;
+        await writeFile(temporary, input.content, { encoding: "utf8", flag: "wx", mode: 0o600 });
+        if (caller.signal.aborted) throw new Error("File editing was cancelled.");
+        const latest = await readFile(file);
+        if (createHash("sha256").update(latest).digest("hex") !== originalHash) {
+          throw new Error("File changed while the replacement was being prepared. The recovery copy was retained and no replacement was made.");
+        }
+        await rename(temporary, file);
+      } catch (error) {
+        if (backupWritten) {
+          recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "file", status: "recovery-saved", title: "Saved file recovery copy", target: relative(root, file).split(sep).join("/"), workspace: root, summary: "Original content retained in .wicked/recovery/" + recoveryId + ".bak after an interrupted or rejected edit." });
+        }
+        throw error;
+      } finally {
+        await unlink(temporary).catch(() => undefined);
+      }
+      const newHash = createHash("sha256").update(input.content, "utf8").digest("hex");
+      recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "file", status: "completed", title: "Updated workspace text file", target: relative(root, file).split(sep).join("/"), workspace: root, summary: contentBytes + " UTF-8 bytes saved; recovery copy .wicked/recovery/" + recoveryId + ".bak; SHA-256 " + newHash.slice(0, 12) + ".", approval: "approved", risk: "write" });
+      ctx.log.write("info", "Wicked Operator updated workspace text file", { relativePath, sizeBytes: contentBytes, recoveryId });
+      return { path: relative(root, file).split(sep).join("/"), sizeBytes: contentBytes, recoveryId, sha256: newHash };
     },
     createTextFile: async (input, caller) => {
       if (!workspace.value) throw new Error("Choose a workspace first.");
