@@ -131,6 +131,7 @@ jobs:
           bun run ../../wicked/plugin/build.ts
           test -s ../../wicked/plugin/dist/server.js
           test -s ../../wicked/plugin/dist/gui-experimental.js
+          test -s ../../wicked/plugin/dist/windows-uia-snapshot.ps1
       - name: Stage Wicked Code plugin into OpenCode config discovery
         shell: bash
         run: |
@@ -139,6 +140,7 @@ jobs:
           test -s .opencode/plugins/wicked-code/package.json
           test -s .opencode/plugins/wicked-code/dist/server.js
           test -s .opencode/plugins/wicked-code/dist/gui-experimental.js
+          test -s .opencode/plugins/wicked-code/dist/windows-uia-snapshot.ps1
           test -s .opencode/agents/wicked-code/reviewer.md
           test -s .opencode/plugins/wicked-code/node_modules/effect/package.json
           bun -e 'const pkg = await Bun.file("./.opencode/plugins/wicked-code/node_modules/effect/package.json").json(); if (pkg.version !== "4.1.0") throw new Error("Expected Effect 4.1.0, got " + pkg.version)'
