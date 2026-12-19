@@ -451,3 +451,11 @@ The operation validator also caps the aggregate argv text at 16 KiB (in addition
 
 
 - Native file-edit decline now emits the same typed approval-required signal as command decline, allowing the task runner to pause rather than misclassify a user's cancellation as a file-write failure. The existing file confirmation and recovery checks are unchanged.
+
+
+## Bounded continuous runs
+
+- `continuous-run-profile.ts`: validates finite run budgets, retry caps, prompt rotation inputs, and mandatory mutation approval.
+- `continuous-run-engine.ts`: executes bounded rounds through an injected host, checkpoints every attempt, enforces token/spend telemetry, supports cancellation and session rollover, and reports failed rounds as a failed run.
+- `continuous-run-store.ts`: atomically persists up to 100 bounded local checkpoints, rejects malformed/inconsistent state, and uses private temporary files before replacement.
+- These modules are tested independently. They are not yet connected to the live model-session adapter or a provider-owned continuous-run service; no pause/resume UI or run-profile editor is exposed.
