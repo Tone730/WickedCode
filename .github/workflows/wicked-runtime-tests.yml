@@ -118,6 +118,7 @@ jobs:
           cp ../../wicked/operator/file-recovery.ts packages/gui-plugins/src/operator/file-recovery.ts
           cp ../../wicked/operator/action-journal.ts packages/gui-plugins/src/operator/action-journal.ts
           cp ../../wicked/operator/screen-capture.ts packages/gui-plugins/src/operator/screen-capture.ts
+          cp ../../wicked/operator/vision-attachment.ts packages/gui-plugins/src/operator/vision-attachment.ts
           bun run --cwd packages/gui-plugins typecheck
           bun x tsc --noEmit -p ../../wicked/plugin/tsconfig.server.json
 
