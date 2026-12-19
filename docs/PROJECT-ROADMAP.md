@@ -1003,7 +1003,7 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 #### GitHub and source hosting
 - [x] Add the official GitHub remote MCP endpoint to the developer tool catalog.
 - [x] Add a Model Hub connection toggle using OpenCode-managed OAuth; do not store a PAT in plugin settings.
-- [x] Persist the enabled state and restore the MCP registration on plugin startup.
+- [x] Persist the enabled state, restore the MCP registration on plugin startup, and dispose the GitHub registration on plugin shutdown.
 - [x] Add typed RPC methods and UI status/connect/disconnect controls.
 - [x] Document the source-host workflow and existing local Git approval policy.
 - [x] Keep Git push/fetch/pull under native approval; force-push and history rewrite remain blocked.
