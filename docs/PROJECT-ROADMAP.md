@@ -469,7 +469,7 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 
 ### Current verification blockers
 
-- CI run 50503571722 succeeded on code head f4e5d047c6cbbace03ca96bc335174b167aea5f2: 691 tests passed, 0 failed; GUI plugin typecheck, server typecheck, plugin build, OpenCode host-loader staging, artifact upload, and Windows installer syntax all passed. The unsupported `primary` button variant was corrected to `neutral`. Artifact: https://github.com/Tone730/WickedCode/actions/runs/50503571722/artifacts/17315777482.
+- CI run 50503711738 succeeded on code head 8c0b270731de6b525e403f6065b907e1c0f57097: 692 tests passed, 0 failed; GUI plugin typecheck, server typecheck, plugin build, OpenCode host-loader staging, artifact upload, and Windows installer syntax all passed. The unsupported `primary` button variant was corrected to `neutral`; a combined foreground-window/snapshot action gate was added and tested. Artifact: https://github.com/Tone730/WickedCode/actions/runs/50503711738/artifacts/17315504574.
 - Earlier run 50502940372 still has Windows installer job 155830093022 marked in progress without step results. A new concurrency group was introduced to isolate fresh CI runs from that stale run.
 - Last fully green baseline is run 50502544763 at commit 9c43315b876fc094876d7ab71c8d267492d3301a; it predates the vision handoff and new accessibility snapshot files.
 - Do not describe the latest changes as CI-verified until a new run completes successfully.
