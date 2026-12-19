@@ -91,6 +91,11 @@ export function parseWindowsUiaSnapshot(
   if (!Number.isSafeInteger(window.processId) || window.processId <= 0) throw new Error("Windows UIA foreground process ID is invalid.");
   const capturedAt = boundedString(response.capturedAt, "capturedAt", 64, true)!;
   const count = { value: 0 };
+  if (response.truncated !== undefined && typeof response.truncated !== "boolean") {
+    throw new Error("Windows UIA truncation metadata must be boolean.");
+  }
   const root = parseNode(response.root, 0, count);
-  return buildAccessibilitySnapshot(root, { snapshotId, capturedAt, window, maxDepth: MAX_DEPTH, maxNodes: MAX_NODES });
+  const snapshot = buildAccessibilitySnapshot(root, { snapshotId, capturedAt, window, maxDepth: MAX_DEPTH, maxNodes: MAX_NODES });
+  snapshot.truncated = snapshot.truncated || response.truncated === true;
+  return snapshot;
 }
