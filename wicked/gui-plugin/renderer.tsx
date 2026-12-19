@@ -14,6 +14,7 @@ import { parseTranscriptSpeakerProfileLibrary, upsertTranscriptSpeakerProfile, r
 import { OperatorIpc } from "./operator-ipc";
 import { listComfyUiWorkflowEditableInputs, listComfyUiWorkflowModelInputs, inspectComfyUiWorkflowModels, inspectComfyUiWorkflowResources, updateComfyUiWorkflowInput, updateComfyUiWorkflowModelInput, type ComfyUiWorkflowModelReport } from "../runtime/comfyui-workflow";
 import { createComfyUiWorkflowPortabilityReport, exportComfyUiWorkflowPortabilityReport } from "../runtime/comfyui-portability";
+import { exportComfyUiWorkflowPackage, importComfyUiWorkflowPackage } from "../runtime/comfyui-workflow-package";
 import { exportComfyUiWorkflowBundle, importComfyUiWorkflowBundle, mergeComfyUiWorkflowPresets } from "../runtime/comfyui-workflow-library";
 import { upsertComfyUiModelResourceProfile, removeComfyUiModelResourceProfile, exportComfyUiModelResourceBundle, importComfyUiModelResourceBundle, mergeComfyUiModelResourceProfiles } from "../runtime/comfyui-model-resources";
 import { countBinaryAuditCasesByDisposition, queryBinaryAuditCases, type BinaryAuditCaseFindingFilter, type BinaryAuditCaseReviewFilter, type BinaryAuditCaseSort } from "../runtime/binary-audit-case-query";
@@ -350,6 +351,8 @@ export function ModelHubPage(props: {
   const [comfyUiWorkflowSubmitBusy, setComfyUiWorkflowSubmitBusy] = createSignal(false);
   const [comfyUiWorkflowPromptId, setComfyUiWorkflowPromptId] = createSignal("");
   const [comfyUiPortabilityExport, setComfyUiPortabilityExport] = createSignal("");
+  const [comfyUiWorkflowPackageSource, setComfyUiWorkflowPackageSource] = createSignal("");
+  const [comfyUiWorkflowPackageExport, setComfyUiWorkflowPackageExport] = createSignal("");
   const comfyUiWorkflowPresets = () => comfyUiWorkflowLibraryStore.value?.workflows ?? [];
   const comfyUiEditableFields = createMemo(() => {
     try { return listComfyUiWorkflowEditableInputs(JSON.parse(comfyUiWorkflowSource())); }
@@ -378,6 +381,28 @@ export function ModelHubPage(props: {
       );
     } catch { return undefined; }
   });
+  const exportComfyUiWorkflowHandoffPackage = () => {
+    try {
+      const report = comfyUiPortabilityReport();
+      if (!report) throw new Error("Import a valid API-format workflow before exporting a handoff package.");
+      setComfyUiWorkflowPackageExport(exportComfyUiWorkflowPackage(comfyUiWorkflowSource(), report));
+      setComfyUiWorkflowMessage("Workflow handoff package prepared. It includes workflow JSON, node/model requirements, and the current portability snapshot.");
+    } catch (cause) {
+      setComfyUiWorkflowMessage(cause instanceof Error ? cause.message : "Could not export the workflow handoff package.");
+    }
+  };
+  const loadComfyUiWorkflowHandoffPackage = () => {
+    try {
+      const imported = importComfyUiWorkflowPackage(comfyUiWorkflowPackageSource());
+      setComfyUiWorkflowSource(imported.workflow.source);
+      setComfyUiWorkflowPackageSource("");
+      setComfyUiWorkflowPackageExport("");
+      setComfyUiPortabilityExport("");
+      setComfyUiWorkflowMessage("Validated workflow package loaded into the editor. Nothing was submitted to ComfyUI and no extensions or models were installed.");
+    } catch (cause) {
+      setComfyUiWorkflowMessage(cause instanceof Error ? cause.message : "Could not import the workflow handoff package.");
+    }
+  };
   const prepareComfyUiPortabilityExport = () => {
     try {
       const report = comfyUiPortabilityReport();
@@ -3091,6 +3116,16 @@ export function ModelHubPage(props: {
               <For each={portability().checklist}>{(item) => <p>□ {item}</p>}</For>
               <Show when={portability().warnings.length > 0}><p>{portability().warnings.join(" ")}</p></Show>
               <ctx.ui.Button variant="neutral" onClick={prepareComfyUiPortabilityExport}>Prepare JSON portability export</ctx.ui.Button>
+              <div class="wicked-media-track">
+                <div class="wicked-media-output-heading"><strong>Portable workflow handoff package</strong><span>Versioned JSON · 12 MB max</span></div>
+                <p>Includes the API workflow, required node classes, known model selections, and this target's portability snapshot. Import validates the package and loads the workflow into the editor only; it never submits, installs, or overwrites saved presets.</p>
+                <ctx.ui.Button variant="neutral" onClick={exportComfyUiWorkflowHandoffPackage}>Export handoff package</ctx.ui.Button>
+                <Show when={comfyUiWorkflowPackageExport()}>
+                  <label class="wicked-media-wide-field">Handoff package JSON<textarea rows={8} readonly value={comfyUiWorkflowPackageExport()} /></label>
+                </Show>
+                <label class="wicked-media-wide-field">Import handoff package JSON<textarea rows={6} maxlength="12000000" placeholder="Paste a Wicked Code ComfyUI workflow package" value={comfyUiWorkflowPackageSource()} onInput={(event) => setComfyUiWorkflowPackageSource(event.currentTarget.value)} /></label>
+                <ctx.ui.Button variant="neutral" onClick={loadComfyUiWorkflowHandoffPackage} disabled={!comfyUiWorkflowPackageSource().trim()}>Validate and load into editor</ctx.ui.Button>
+              </div>
               <Show when={comfyUiPortabilityExport()}>
                 <label class="wicked-media-wide-field">Versioned portability report JSON<textarea rows={8} readonly value={comfyUiPortabilityExport()} /></label>
                 <p>Copy this report to transfer the compatibility findings to another machine or project handoff.</p>
