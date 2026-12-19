@@ -367,3 +367,6 @@ Recent additions on develop:
 
 
 - [x] Bound aggregate command arguments to 16 KiB, reject duplicate review/report input IDs, and require canonical lowercase SHA-256 edit preconditions.
+
+
+The task execution foundation now includes typed operation dispatch, an adapter for existing Operator file/command handlers, a single-run cancellation controller, and cancellation-aware approval callbacks. The latest CI run for `develop` (run [50526284402](https://github.com/Tone730/WickedCode/actions/runs/50526284402)) passed. Saved task plans remain review-only: the adapter/controller are not yet connected to the live Operator provider, and execution controls remain intentionally disabled until that integration and its lifecycle tests are complete.

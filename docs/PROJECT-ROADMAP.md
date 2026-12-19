@@ -720,3 +720,16 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 **Boundary:** this is an in-process lifecycle primitive, not yet a user-facing execution feature. It does not persist plans by itself, grant approvals, or make review/report operations executable.
 
 - [x] Extend the runner approval callback with the controller AbortSignal so an in-flight host-owned approval flow can observe cancellation; add a regression test proving cancellation prevents the step from executing.
+
+
+### Latest task-runner cancellation verification — 2026-12-19
+
+- [x] Extend `TaskRunnerHost.requestApproval` with the task `AbortSignal`, allowing a host-owned approval prompt to observe task cancellation.
+- [x] Add a regression test proving cancellation during approval returns a cancelled task and never invokes the step executor.
+- [x] Verify the updated `develop` commit in [CI run 50526284402](https://github.com/Tone730/WickedCode/actions/runs/50526284402); the run completed successfully.
+- [ ] Connect `createTaskExecutionController`, `createOperatorTaskHost`, and `createTaskOperationExecutor` to the actual Operator provider using caller-scoped lifecycle ownership and persisted checkpoints.
+- [ ] Design cancellable native per-step approval without weakening the existing file-write and command native confirmations.
+- [ ] Add provider-level tests for caller disconnect, approval cancellation, command child-process termination, file recovery, and app shutdown/restart.
+- [ ] Keep execution controls disabled until supported operation kinds have a complete trusted provider path. Review/report operations still require model-session integration.
+
+**Verified boundary:** CI success confirms automated tests, typechecks, packaging, and configured PowerShell syntax checks only. It does not establish physical Windows desktop behavior or live provider execution. The saved-plan UI remains review-only.
