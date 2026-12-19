@@ -182,6 +182,24 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       return root;
     },
     getActionHistory: async () => journal.list({ limit: 200 }),
+    exportActionHistory: async () => JSON.stringify({
+      format: "wicked-code-operator-history",
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      events: journal.list({ limit: 1_000 }),
+    }, null, 2),
+    clearActionHistory: async () => {
+      const parentWindow = ctx.windows.focused();
+      const detail = "This clears the local redacted Operator action history. It does not delete workspace files or model data.";
+      const confirmation = parentWindow
+        ? await dialog.showMessageBox(parentWindow, { type: "warning", title: "Clear Operator history?", message: "Delete the saved Operator action history?", detail, buttons: ["Clear history", "Cancel"], defaultId: 1, cancelId: 1, noLink: true })
+        : await dialog.showMessageBox({ type: "warning", title: "Clear Operator history?", message: "Delete the saved Operator action history?", detail, buttons: ["Clear history", "Cancel"], defaultId: 1, cancelId: 1, noLink: true });
+      if (confirmation.response !== 0) return false;
+      journal.clear();
+      actionHistory.set([]);
+      ctx.log.write("info", "Wicked Operator action history cleared");
+      return true;
+    },
     getSystemDiagnostics: async () => {
       const processors = cpus();
       const totalMemoryGiB = Number((totalmem() / 1024 ** 3).toFixed(2));
