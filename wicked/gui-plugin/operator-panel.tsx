@@ -9,7 +9,6 @@ import type { definition } from "./definition";
 
 type Context = Parameters<Plugin.Setup<typeof definition>>[0];
 
-type UiaAction = "invoke" | "toggle" | "select";
 type UiaAction = UiaControlOption["action"];
 
 function getUiaControlOptions(snapshotJson: string): UiaControlOption[] {
