@@ -259,6 +259,70 @@ export function listComfyUiWorkflowModelInputs(
   return fields.slice(0, MAX_WORKFLOW_MODEL_INPUTS);
 }
 
+/**
+ * Calculates resource estimates only from explicit per-model metadata.
+ * File size or model name alone is never treated as a VRAM requirement.
+ */
+export function inspectComfyUiWorkflowResources(
+  selectedModels: readonly string[],
+  hardware?: import("./profile").HardwareSnapshot,
+  metadata: readonly ComfyUiModelResourceMetadata[] = [],
+): ComfyUiWorkflowResourceEstimate {
+  const requirements = new Map<string, ComfyUiModelResourceMetadata>();
+  for (const item of metadata) {
+    if (!item || typeof item.model !== "string" || !item.model.trim()) continue;
+    const vramValid = item.estimatedVramGiB === undefined ||
+      (Number.isFinite(item.estimatedVramGiB) && item.estimatedVramGiB >= 0);
+    const ramValid = item.estimatedRamGiB === undefined ||
+      (Number.isFinite(item.estimatedRamGiB) && item.estimatedRamGiB >= 0);
+    if (!vramValid || !ramValid ||
+        (item.estimatedVramGiB === undefined && item.estimatedRamGiB === undefined)) continue;
+    requirements.set(item.model, item);
+  }
+  const models = [...new Set(selectedModels.filter((model) => typeof model === "string" && model.trim()))];
+  const unknownModels: string[] = [];
+  let estimatedVramGiB = 0;
+  let estimatedRamGiB = 0;
+  let hasVramEstimate = false;
+  let hasRamEstimate = false;
+  for (const model of models) {
+    const item = requirements.get(model);
+    if (!item) { unknownModels.push(model); continue; }
+    if (item.estimatedVramGiB !== undefined) { estimatedVramGiB += item.estimatedVramGiB; hasVramEstimate = true; }
+    if (item.estimatedRamGiB !== undefined) { estimatedRamGiB += item.estimatedRamGiB; hasRamEstimate = true; }
+    if (item.source === "user") continue;
+  }
+  const vram = hardware?.gpu?.memoryGiB;
+  const ram = hardware?.systemMemoryGiB;
+  const availableVramBudgetGiB = typeof vram === "number" && Number.isFinite(vram) && vram > 0
+    ? Math.max(0, Math.min(vram - 2, vram * 0.75)) : undefined;
+  const availableRamBudgetGiB = typeof ram === "number" && Number.isFinite(ram) && ram > 0
+    ? Math.max(0, (ram - 5) * 0.7) : undefined;
+  const allKnown = models.length > 0 && unknownModels.length === 0;
+  const status: ComfyUiWorkflowResourceEstimate["status"] = !models.length || !hasVramEstimate && !hasRamEstimate
+    ? "unknown" : allKnown && (hasVramEstimate || hasRamEstimate) ? "estimated" : "partial";
+  const checks: boolean[] = [];
+  if (hasVramEstimate && availableVramBudgetGiB !== undefined) checks.push(estimatedVramGiB <= availableVramBudgetGiB);
+  if (hasRamEstimate && availableRamBudgetGiB !== undefined) checks.push(estimatedRamGiB <= availableRamBudgetGiB);
+  const fit: ComfyUiWorkflowResourceEstimate["fit"] = checks.length === 0
+    ? "unknown" : checks.every(Boolean) ? "within-budget" : "over-budget";
+  const warnings = [
+    "Estimates are advisory and depend on supplied per-model metadata; they do not guarantee generation will fit.",
+  ];
+  if (unknownModels.length) warnings.push("Some selected models have no explicit resource metadata; capacity cannot be fully assessed.");
+  if (!hardware?.gpu?.memoryGiB) warnings.push("GPU memory capacity is unknown; no VRAM budget comparison was made.");
+  if (!hardware?.systemMemoryGiB) warnings.push("System memory capacity is unknown; no RAM budget comparison was made.");
+  if (models.length && !hasVramEstimate && !hasRamEstimate) warnings.push("No trustworthy per-model VRAM or RAM estimates were supplied.");
+  return {
+    status, fit, selectedModelCount: models.length, knownModelCount: models.length - unknownModels.length,
+    ...(hasVramEstimate ? { estimatedVramGiB: Number(estimatedVramGiB.toFixed(2)) } : {}),
+    ...(hasRamEstimate ? { estimatedRamGiB: Number(estimatedRamGiB.toFixed(2)) } : {}),
+    ...(availableVramBudgetGiB !== undefined ? { availableVramBudgetGiB: Number(availableVramBudgetGiB.toFixed(2)) } : {}),
+    ...(availableRamBudgetGiB !== undefined ? { availableRamBudgetGiB: Number(availableRamBudgetGiB.toFixed(2)) } : {}),
+    unknownModels, warnings: [...new Set(warnings)],
+  };
+}
+
 export type ComfyUiWorkflowModelDiagnostic = {
   nodeId: string;
   classType: string;
@@ -303,6 +367,26 @@ export type ComfyUiWorkflowInputIssue = {
   classType: string;
   inputName: string;
   reason: "missing-required-input" | "invalid-input-type" | "invalid-choice" | "out-of-range";
+};
+
+export type ComfyUiWorkflowResourceEstimate = {
+  status: "unknown" | "partial" | "estimated";
+  fit: "unknown" | "within-budget" | "over-budget";
+  selectedModelCount: number;
+  knownModelCount: number;
+  estimatedVramGiB?: number;
+  estimatedRamGiB?: number;
+  availableVramBudgetGiB?: number;
+  availableRamBudgetGiB?: number;
+  unknownModels: string[];
+  warnings: string[];
+};
+
+export type ComfyUiModelResourceMetadata = {
+  model: string;
+  estimatedVramGiB?: number;
+  estimatedRamGiB?: number;
+  source: "user" | "runtime";
 };
 
 function inspectWorkflowInputs(
