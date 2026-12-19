@@ -191,10 +191,10 @@ describe("operator command policy", () => {
   });
 
   test("routes common developer and creative tools through approval", () => {
-    for (const executable of ["uv", "ruff", "mypy", "pytest", "cargo", "rustc", "playwright", "ffmpeg", "magick", "blender"]) {
+    for (const executable of ["uv", "ruff", "mypy", "pytest", "cargo", "rustc", "playwright", "mcp-inspector", "spectral", "buf", "postman", "bru", "ffmpeg", "magick", "blender"]) {
       expect(evaluateCommand({ ...base, executable, args: ["--version"] })).toMatchObject({ allowed: true, approval: "per-command" });
     }
-    for (const executable of ["dig", "whois", "traceroute", "mtr", "iperf3", "subfinder"]) {
+    for (const executable of ["dig", "whois", "traceroute", "mtr", "iperf3", "subfinder", "grpcurl"]) {
       expect(evaluateCommand({ ...base, executable, args: ["example.com"] })).toMatchObject({ allowed: true, risk: "network", approval: "per-command" });
     }
     expect(evaluateCommand({ ...base, executable: "figlet", args: ["Wicked"] })).toMatchObject({ allowed: true, risk: "read", approval: "none" });
