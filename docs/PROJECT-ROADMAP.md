@@ -484,8 +484,8 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 - [x] Add a versioned JSON response parser with a 2 MiB response cap, strict identity checks, geometry validation, and the shared password-redaction normalizer.
 - [x] Add parser regression tests for malformed JSON, protocol version, oversized payloads, invalid process identity, geometry, depth/node caps, truncation, and password redaction.
 - [x] Add the PowerShell helper to the Windows CI syntax-parse step and stage the TypeScript protocol into the pinned OpenCode GUI typecheck workspace.
-- [ ] Package the helper script beside the installable plugin and resolve its path reliably in the OpenCode/Electron host.
-- [ ] Add a native, user-visible consent prompt and IPC method for on-demand accessibility snapshots; keep snapshots out of persistent logs by default.
+- [x] Package the helper script beside the installable plugin and resolve it from the configured OpenCode plugin directory or project-local `.opencode` directory.
+- [x] Add a native, user-visible consent prompt and IPC method for on-demand accessibility snapshots; keep snapshots out of persistent logs by default.
 - [ ] Revalidate HWND + PID immediately before every future action; abort if focus changes or the target window disappears.
 - [ ] Add UIA InvokePattern, TogglePattern, SelectionItemPattern, and ValuePattern actions one at a time, each with fresh-snapshot references and per-action approval policy.
 - [ ] Add mouse/keyboard injection only as a separate permission scope; require unlocked interactive desktop, foreground target, coordinate/window bounds, rate limits, and emergency stop.
@@ -494,6 +494,6 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 ### Current verification blockers (updated 2026-12-19)
 
 - New CI run [50507789403](https://github.com/Tone730/WickedCode/actions/runs/50507789403) is testing code head `868aecfaba74c3c3008123b7c2d5cd39bd0283e2`. The Windows PowerShell syntax job passed, including parsing `windows-uia-snapshot.ps1`; unit tests passed; GUI SDK typecheck is still in progress at last check.
-- The helper/protocol code is CI-verified at build/test/syntax level. This does not mean the helper has been packaged into the plugin, launched by the host, or exercised against a real Windows desktop.
-- Previous green baseline [50503711738](https://github.com/Tone730/WickedCode/actions/runs/50503711738) passed 692 tests; the newer run 50507789403 supersedes it for the helper/protocol source and CI syntax checks.
+- The helper is packaged and launched by the host after native consent; source/build/typecheck/PowerShell syntax are CI-verified. It has not yet been exercised against a real Windows desktop, so UIA runtime compatibility remains unverified.
+- The new green run supersedes prior baselines for the UIA host integration and packaging.
 - Screenshot-to-vision live provider/session testing and physical Windows UIA testing remain outstanding.
