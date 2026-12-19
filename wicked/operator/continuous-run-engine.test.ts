@@ -150,8 +150,11 @@ describe("continuous run engine", () => {
       session: 1,
       rounds: [],
     };
-    await expect(runContinuousProfile(profile(), {
+    const result = await runContinuousProfile(profile(), {
       executeRound: async () => ({ result: "unused", tokensUsed: 1 }),
-    }, { checkpoint })).rejects.toThrow("does not match");
+    }, { checkpoint });
+    expect(result.checkpoint.status).toBe("failed");
+    expect(result.message).toContain("does not match");
+    expect(result.checkpoint.rounds).toHaveLength(0);
   });
 });
