@@ -326,7 +326,7 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 
 ## Progress log
 
-- 2026-12-19 — Added a pinned REA MCP launch-profile/preflight module (`rea-mcp-profile.ts`) and boundary tests. It validates the upstream Node.js engine range and absolute workspace paths, but intentionally does not install or launch REA; MCP manager, skill installer, and Evidence UI remain open. The latest prior CI run 50538214745 failed during test-file parsing (843 tests passed; one test file had three literal escaped newlines). Corrected the test file and added the REA preflight; CI run [50538528692](https://github.com/Tone730/WickedCode/actions/runs/50538528692) exposed a NUL-test fixture that used a literal backslash-zero; corrected the fixture in commit `09b5156`. Follow-up CI run [50538602098](https://github.com/Tone730/WickedCode/actions/runs/50538602098) is in progress and must be checked before claiming success.
+- 2026-12-19 — Added a pinned REA MCP launch-profile/preflight module (`rea-mcp-profile.ts`) and boundary tests. It validates the upstream Node.js engine range and absolute workspace paths, but intentionally does not install or launch REA; MCP manager, skill installer, and Evidence UI remain open. The prior CI run [50538528692](https://github.com/Tone730/WickedCode/actions/runs/50538528692) exposed a NUL-test fixture encoded as literal backslash-zero; corrected it in commit `09b5156`. Follow-up run [50538602098](https://github.com/Tone730/WickedCode/actions/runs/50538602098) passed: runtime tests, pinned OpenCode SDK type-check, plugin build/staging, artifact upload, and Windows installer syntax.
 - 2026-12-19 — CLI catalog expanded and Comfy CLI setup metadata clarified; CLI-only GUI filter added; targeted CI runs 50460394302, 50460403369, 50460408833 completed successfully. This is catalog/discovery/UI work, not yet a real CLI installer or execution adapter.
 - 2026-12-19 — Living roadmap and handoff checklist created. Existing foundations are separated from live integration and manual verification still required.
 - 2026-12-19 — Added a platform-aware Comfy CLI setup plan that checks Python first, creates a project-local `.venv`, and installs Comfy CLI only through that environment. Added Windows and POSIX plan tests. CI runs 50460693763 and 50460703148 completed successfully.
@@ -1049,6 +1049,12 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 - [x] Add Venice AI and hosted Abliterator provider contracts, dynamic model metadata parsers, and regression tests.
 - [x] Add OBLITERATUS as a separate AGPL-3.0 local research tool; do not bundle it without license review.
 - [x] Add REA and complementary reverse-engineering tool entries (Ghidra, Rizin, Cutter, angr, Frida, Binwalk, JADX, Apktool, ILSpy).
+- [x] Expand reverse-engineering discovery with radare2, x64dbg, Detect It Easy, Qiling, DynamoRIO, QBDI, Kaitai Struct, Sysinternals, FLOSS, capa, RetDec, rev.ng, and GoReSym.
+- [x] Add OpenCode Infinity as a long-running automation reference and document native bounded-runner integration rather than inheriting external full-auto defaults.
+- [x] Expand DNS inventory with PureDNS, shuffledns, MassDNS, DNSRecon, dnsgen, dnstwist, and Fierce.
+- [x] Expand OSINT/attack-surface inventory with SpiderFoot, recon-ng, Photon, gau, waybackurls, ProjectDiscovery httpx, Naabu, Nmap, and Nuclei.
+- [x] Expand ISP/network diagnostics with ASNmap, PathPing, ethtool, and PsPing; document packet-capture consent and redaction.
+- [x] Add regression tests for the new catalog IDs and passive-versus-active safety classifications.
 - [x] Document model privacy/capability display, cloud cost consent, local model provenance, REA Evidence workflow, and integration boundaries.
 - [ ] Add Venice and Abliterator to the live Model Hub provider registry with host-managed secret references.
 - [ ] Implement Venice live /models and /models/traits refresh, model capability gating, streaming, web-search options, and usage reporting.
@@ -1056,6 +1062,11 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 - [ ] Add optional REA MCP connection manager with setup preview, backup/diff, tool inventory, health, and official skill install/update.
 - [ ] Add REA Evidence viewer with source links, coverage/unknowns, report export, and traceable claim citations.
 - [ ] Add guided workflows for static binary/package analysis, Android/.NET/Electron inspection, firmware inventory, recorded network captures, and authorized runtime observation.
+- [ ] Build the native Infinity-style run-profile editor and bounded loop UI: prompt rotation, finite default rounds, duration/spend limits, capped retries, token-aware session rollover, checkpoints, pause/resume/stop, and per-round audit logs.
+- [ ] Add an optional pinned OpenCode Infinity companion launcher only after upstream license verification, Python/runtime checks, user approval, and isolated workspace validation; never inherit full-auto or unlimited-run defaults.
+- [ ] Build scoped DNS/OSINT/ISP workflows with passive-first profiles, explicit domain/IP allowlists, rate/depth/time budgets, consent, and structured source-linked results.
+- [ ] Add local network diagnostics for adapter/link state, DNS resolution, latency/loss, traceroute/PathPing, throughput tests, ASN/ISP metadata, and consent-gated packet capture.
+- [ ] Add a network-scan results workspace with redaction, export, timestamps, tool/version provenance, and separation of passive findings from active probes.
 - [ ] Add isolated analysis workspaces, artifact hashing/provenance, resource budgets, and approval-gated instrumentation/extraction/patching.
 - [ ] Add a model provenance and evaluation workflow for third-party abliterated checkpoints; benchmark against unchanged baselines and verify licenses.
 
