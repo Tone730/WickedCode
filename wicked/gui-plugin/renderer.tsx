@@ -199,7 +199,7 @@ export function ModelHubPage(props: {
   const visibleDeveloperTools = createMemo(() => DEVELOPER_TOOL_CATALOG.filter((tool) => {
     const query = toolQuery().trim().toLowerCase();
     const matchesQuery = !query || [tool.name, tool.id, tool.purpose, tool.category, tool.command ?? ""].some((value) => value.toLowerCase().includes(query));
-    return matchesQuery && (toolCategory() === "all" || tool.category === toolCategory());
+    return matchesQuery && (toolCategory() === "all" || (toolCategory() === "cli" ? tool.kind === "cli" : tool.category === toolCategory()));
   }));
   const [localRuntimes, setLocalRuntimes] = createSignal<LocalRuntime[]>([]);
   const [installedModels, setInstalledModels] = createSignal<InstalledModel[]>([]);
@@ -3501,7 +3501,8 @@ export function ModelHubPage(props: {
         <div class="wicked-hub-tool-filters">
           <input aria-label="Search developer tools" placeholder="Search tools, commands, or skills..." value={toolQuery()} onInput={(event) => setToolQuery(event.currentTarget.value)} />
           <select aria-label="Filter tools by category" value={toolCategory()} onChange={(event) => setToolCategory(event.currentTarget.value)}>
-            <option value="all">All categories</option>
+            <option value="all">All tools and categories</option>
+            <option value="cli">CLI tools only</option>
             <For each={[...new Set(DEVELOPER_TOOL_CATALOG.map((tool) => tool.category))]}>{(category) => <option value={category}>{category}</option>}</For>
           </select>
           <span>{visibleDeveloperTools().length} of {DEVELOPER_TOOL_CATALOG.length} tools</span>
@@ -3513,7 +3514,7 @@ export function ModelHubPage(props: {
               <details class="wicked-hub-tool-card">
                 <summary>
                   <strong>{tool.name}</strong>
-                  <span>{tool.category} · {status()?.status ?? "not scanned"}</span>
+                  <span>{tool.kind.toUpperCase()} · {tool.category} · {status()?.status ?? "not scanned"}</span>
                 </summary>
                 <p>{tool.purpose}</p>
                 <p><strong>Command:</strong> {tool.command ?? "Library / application / workflow"}</p>
