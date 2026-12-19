@@ -17,8 +17,8 @@ describe("bounded accessibility snapshots", () => {
     };
     const snapshot = buildAccessibilitySnapshot(root, { snapshotId: "snap-1", window: windowIdentity });
     expect(snapshot.nodeCount).toBe(2);
-    expect(resolveSnapshotElement(snapshot, "snap-1", "e2")).toMatchObject({ role: "Button", name: "Seven" });
-    expect(resolveSnapshotElement(snapshot, "snap-old", "e2")).toBeUndefined();
+    expect(resolveSnapshotElement(snapshot, "snap-1", "e1")).toMatchObject({ role: "Button", name: "Seven" });
+    expect(resolveSnapshotElement(snapshot, "snap-old", "e1")).toBeUndefined();
   });
 
   test("never exports password values or text", () => {
@@ -49,8 +49,8 @@ describe("bounded accessibility snapshots", () => {
         { role: "Button", name: "Hidden", isOffscreen: true },
       ],
     }, { snapshotId: "snap-4", window: windowIdentity });
+    expect(resolveSnapshotElement(snapshot, "snap-4", "e1")).toBeUndefined();
     expect(resolveSnapshotElement(snapshot, "snap-4", "e2")).toBeUndefined();
-    expect(resolveSnapshotElement(snapshot, "snap-4", "e3")).toBeUndefined();
   });
 
   test("requires the exact foreground window handle and process identity", () => {
