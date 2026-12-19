@@ -2,7 +2,7 @@
 
 > Keep this document current as development continues. It is the durable handoff record if work moves to another chat, developer, or machine. Update the checkboxes, bugs, suggestions, and progress log whenever code changes.
 >
-> Last updated after ComfyUI catalog-failure and missing-node diagnostics were added. Re-check live HEAD and CI before continuing. Work on develop; do not alter main without explicit approval.
+> Last updated after ComfyUI workflow portability reporting was integrated. Re-check live HEAD and CI before continuing. Work on develop; do not alter main without explicit approval.
 
 ## Checklist rules
 
@@ -143,6 +143,7 @@ Remaining:
 - [x] Distinguish a failed `/object_info` request from a successful catalog that does not advertise a workflow node class. A fetch failure now leaves node availability unknown and blocks submission; it does not label every class missing.
 - [x] Give actionable guidance for unadvertised classes: check the exact class name, install/enable the matching extension, restart ComfyUI, and inspect again. The diagnostic explicitly allows for missing, disabled, renamed, or version-incompatible extensions rather than guessing which cause applies.
 - [x] In the workflow editor, label these as classes not advertised by the catalog (not proof of absence) and explain catalog error versus not-yet-checked states. Follow-up UI wording commit `752ceb8`; CI run 50465709873 pending at last check.
+- [x] Add a versioned ComfyUI workflow portability report: deduplicated node-class requirements, target-catalog comparison, exact catalog-backed model selections, conservative unknown/error states, preparation checklist, and bounded JSON export. Utility tests passed run 50466212552; GUI/catalog integration CI run 50493485518 is pending.
 - [ ] Add actual custom-node dependency/version detection and restart-required indicators; this requires live ComfyUI/custom-node manager integration.
 - [x] Add pre-submit readiness report: live catalog required, unavailable node types and stale model selections block submission, output nodes counted, and warnings displayed.
 - [x] Validate API-format connection tuple shape, referenced node existence, and output indexes when the catalog exposes output slots; show exact link issues in the editor and block submission.
@@ -273,7 +274,7 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 - [ ] Reproducible generation manifest: workflow hash, node versions, model hashes, seed, parameters, runtime versions.
 - [ ] MCP/ACP connection manager: inspect servers, permissions, tools, health, logs, and per-project enablement.
 - [ ] Signed plugin marketplace: manifests, source/license, permission declarations, pinned versions, rollback.
-- [ ] Workflow portability checker: compare required nodes/models with target ComfyUI and generate readiness/install plan.
+- [x] Workflow portability checker: compare required nodes/models with target ComfyUI and generate a reviewable preparation checklist and versioned JSON report. Safe installation remains a separate approval-gated task.
 - [ ] Prompt/workflow diff and restore.
 - [ ] Shared bounded local queue for model downloads, ComfyUI jobs, FFmpeg renders, and agent tasks.
 - [ ] Resource monitor for VRAM/RAM/CPU/disk and job estimates.
@@ -315,3 +316,5 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 - 2026-12-19 — Follow-up ComfyUI editor clarity pass: replaced the potentially misleading “Missing node types” label with “Node classes not advertised by the current catalog,” explicitly noting that this is not proof an extension is absent. Added separate UI explanations for a failed catalog request and a catalog that has not been checked. Commit 752ceb8; run 50465709873 is pending at the last status check (Windows installer syntax passed; runtime checkout still running). The preceding diagnostic implementation and tests passed run 50464770271.
 
 - CI completion update — run 50465709873 completed successfully on code commit 752ceb82fda15f1e19f6307db8e80b4ab0484465. Runtime tests, GUI SDK typecheck, plugin bundle build, OpenCode staging/host-loader validation, and Windows installer syntax all passed. This verifies the editor wording and unknown/error-state presentation in the staged GUI build; it does not replace live ComfyUI or Windows hardware testing.
+
+- 2026-12-19 — Added ComfyUI workflow portability analysis and regression tests. The report deduplicates node classes, compares node/model requirements with a target catalog, distinguishes unknown/error from unadvertised items, and exports a versioned JSON handoff checklist. Added the target catalog node-class list to the ComfyUI catalog RPC and integrated the report into the workflow inspector. Commits: `e7b927e` portability utility, `ea886f2` tests, `79dc752` initial UI, `2ddf1d4` catalog node-class exposure, `96f990e` corrected target catalog mapping, `de1192c` complete catalog class list, `c6f66dc` parser regression test. Utility/runtime test run `50466212552` passed; latest integration run `50493485518` was pending at documentation update. Real ComfyUI server, custom-node version/dependency detection, and physical GPU testing remain open.
