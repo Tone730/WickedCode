@@ -335,7 +335,11 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
         : await dialog.showMessageBox({ type: "warning", title: "Save changes to workspace file?", message: "Wicked Code wants to replace an existing file.", detail: details, buttons: ["Back up and save", "Cancel"], defaultId: 1, cancelId: 1, noLink: true });
       if (confirmation.response !== 0) throw new Error("User declined file editing.");
       if (caller.signal.aborted) throw new Error("File editing was cancelled.");
-      const current = await readFile(file);
+      const approvedEntry = await lstat(file);
+      if (approvedEntry.isSymbolicLink() || !approvedEntry.isFile()) throw new Error("File was replaced by a link or non-regular entry after approval.");
+      const approvedFile = await realpath(file);
+      if (approvedFile !== file || !within(root, approvedFile)) throw new Error("File target changed after approval.");
+      const current = await readFile(approvedFile);
       const currentHash = createHash("sha256").update(current).digest("hex");
       if (currentHash !== originalHash) throw new Error("File changed after approval. No changes were saved; reopen it and review the newer contents.");
       const recoveryRoot = join(root, ".wicked", "recovery");
@@ -351,6 +355,12 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
         backupWritten = true;
         await writeFile(temporary, input.content, { encoding: "utf8", flag: "wx", mode: 0o600 });
         if (caller.signal.aborted) throw new Error("File editing was cancelled.");
+        const latestParent = await realpath(parent);
+        if (latestParent !== parent || !within(root, latestParent)) throw new Error("Workspace parent changed while the replacement was being prepared.");
+        const latestEntry = await lstat(file);
+        if (latestEntry.isSymbolicLink() || !latestEntry.isFile() || await realpath(file) !== file) {
+          throw new Error("File target changed while the replacement was being prepared.");
+        }
         const latest = await readFile(file);
         if (createHash("sha256").update(latest).digest("hex") !== originalHash) {
           throw new Error("File changed while the replacement was being prepared. The recovery copy was retained and no replacement was made.");
