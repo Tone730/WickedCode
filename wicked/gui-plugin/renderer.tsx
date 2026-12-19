@@ -12,7 +12,7 @@ import { parseSilenceDetectionLog, createSmartCutSegments } from "../runtime/sma
 import { createFillerWordCutPlan, editTranscriptWords, listTranscriptSpeakers, renameTranscriptSpeaker, mergeTranscriptSpeakers, formatTranscriptAsAss, formatTranscriptAsSrt, formatTranscriptAsWebVtt, parseWhisperWordTimestamps, searchTranscriptWords, formatTranscriptAsPlainText, formatTranscriptAsCsv, formatTranscriptAsJson, parseTranscriptJson, type FillerCutPlan } from "../runtime/filler-word-cuts";
 import { parseTranscriptSpeakerProfileLibrary, upsertTranscriptSpeakerProfile, removeTranscriptSpeakerProfile, formatTranscriptSpeakerProfileLibrary } from "../runtime/transcript-speaker-profiles";
 import { OperatorIpc } from "./operator-ipc";
-import { listComfyUiWorkflowEditableInputs, listComfyUiWorkflowModelInputs, updateComfyUiWorkflowInput, updateComfyUiWorkflowModelInput } from "../runtime/comfyui-workflow";
+import { listComfyUiWorkflowEditableInputs, listComfyUiWorkflowModelInputs, inspectComfyUiWorkflowModels, updateComfyUiWorkflowInput, updateComfyUiWorkflowModelInput, type ComfyUiWorkflowModelReport } from "../runtime/comfyui-workflow";
 import { exportComfyUiWorkflowBundle, importComfyUiWorkflowBundle, mergeComfyUiWorkflowPresets } from "../runtime/comfyui-workflow-library";
 import { countBinaryAuditCasesByDisposition, queryBinaryAuditCases, type BinaryAuditCaseFindingFilter, type BinaryAuditCaseReviewFilter, type BinaryAuditCaseSort } from "../runtime/binary-audit-case-query";
 
@@ -344,6 +344,13 @@ export function ModelHubPage(props: {
     if (!comfyUiCatalog()?.available) return [];
     try { return listComfyUiWorkflowModelInputs(JSON.parse(comfyUiWorkflowSource()), comfyUiCatalog()?.selectors ?? []); }
     catch { return []; }
+  });
+  const comfyUiModelReport = createMemo<ComfyUiWorkflowModelReport | undefined>(() => {
+    try {
+      const workflow = JSON.parse(comfyUiWorkflowSource());
+      const catalog = comfyUiCatalog();
+      return inspectComfyUiWorkflowModels(workflow, catalog?.available ? catalog.selectors : undefined);
+    } catch { return undefined; }
   });
   const [promptQuery, setPromptQuery] = createSignal("");
   const [promptCategoryFilter, setPromptCategoryFilter] = createSignal<"all" | PromptCategory>("all");
@@ -2875,6 +2882,14 @@ export function ModelHubPage(props: {
                   </select>
                 </label>}</For>
               </div>
+              <Show when={comfyUiModelReport()}>{(modelReport) => <div class="wicked-media-track" aria-live="polite">
+                <div class="wicked-media-output-heading"><strong>Model availability check</strong><span>{modelReport().checkedCount} checked · {modelReport().availableCount} advertised · {modelReport().missingCount} stale</span></div>
+                <Show when={modelReport().diagnostics.length > 0} fallback={<p>Model availability is unknown: no matching model selectors were found in this workflow and catalog.</p>}>
+                  <For each={modelReport().diagnostics}>{(item) => <p><strong>{item.status === "available" ? "Available" : "Not advertised"}</strong> · {item.classType} · node {item.nodeId} · {item.inputName}: {item.requestedModel}{item.status === "missing" ? " — this may be a stale catalog selection; it does not prove the model file is absent." : ""}</p>}</For>
+                </Show>
+                <Show when={modelReport().warnings.length > 0}><p>{modelReport().warnings.join(" ")}</p></Show>
+                <Show when={!comfyUiCatalog()?.available}><p>Connect to ComfyUI and refresh its model catalog to check current advertised choices.</p></Show>
+              </div>}</Show>
             </div>
           </Show>
           <div class="wicked-media-options">
