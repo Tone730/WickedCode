@@ -18,6 +18,9 @@ import { modelArtifactFilename } from "../runtime/download";
 import { probeHardware } from "../runtime/probe";
 import { resolveScreenDisplayId } from "../operator/screen-capture";
 import { parseWindowsUiaSnapshot } from "../operator/windows-uia-protocol";
+import type { AccessibilitySnapshot } from "../operator/desktop-accessibility";
+import { prepareWindowsUiaAction, type WindowsUiaActionRequest } from "../operator/windows-uia-actions";
+import { executeWindowsUiaAction } from "../operator/windows-uia-executor";
 
 let llamaServerProcess: ChildProcess | undefined;
 let llamaServerState = { running: false, port: 8080, modelId: "", executable: "", log: "" };
@@ -154,7 +157,7 @@ async function runProcess(executable: string, args: string[], cwd: string, signa
   });
 }
 
-async function resolveWindowsUiaHelper(): Promise<string> {
+async function resolveWindowsUiaHelper(filename: "windows-uia-snapshot.ps1" | "windows-uia-action.ps1" = "windows-uia-snapshot.ps1"): Promise<string> {
   const roots = [...new Set([
     configuredOpenCodeConfigDirectory(),
     resolve(process.cwd(), ".opencode"),
@@ -165,7 +168,7 @@ async function resolveWindowsUiaHelper(): Promise<string> {
       const pluginDirectory = join(root, "plugins", "wicked-code", "dist");
       const realDirectory = await realpath(pluginDirectory);
       if (!within(realRoot, realDirectory)) continue;
-      const candidate = join(realDirectory, "windows-uia-snapshot.ps1");
+      const candidate = join(realDirectory, filename);
       const entry = await lstat(candidate);
       if (entry.isSymbolicLink() || !entry.isFile()) continue;
       const script = await realpath(candidate);
@@ -203,6 +206,10 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
     actionHistory.set(journal.list({ limit: 1_000 }).reverse());
   };
   const state = () => ({ workspaceRoot: workspace.value, active: Boolean(workspace.value) });
+  let uiaAuthorized = false;
+  let uiaGeneration = 0;
+  let lastAccessibilitySnapshot: AccessibilitySnapshot | undefined;
+  let activeUiaController: AbortController | undefined;
 
   const provider = ctx.provide(OperatorIpc, {
     state,
@@ -350,6 +357,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
         ], process.cwd(), controller.signal);
         if (result.exitCode !== 0) throw new Error("Windows UI Automation helper failed: " + result.stderr.slice(0, 1_000));
         const snapshot = parseWindowsUiaSnapshot(result.stdout, randomUUID());
+        lastAccessibilitySnapshot = snapshot;
         recordAction({
           id: randomUUID(),
           timestamp: new Date().toISOString(),
@@ -377,6 +385,93 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
         throw cause;
       } finally {
         clearTimeout(timeout);
+      }
+    },
+    getWindowsUiaControlState: async () => uiaAuthorized,
+    enableWindowsUiaControl: async () => {
+      if (process.platform !== "win32") throw new Error("Windows UI Automation control is available only on Windows.");
+      const parentWindow = ctx.windows.focused();
+      const detail = "This grants Wicked Code a temporary local input-control permission for the current app session. It does not permit actions without a separate native confirmation for each selected control. You can revoke it at any time with Emergency stop.";
+      const confirmation = parentWindow
+        ? await dialog.showMessageBox(parentWindow, { type: "warning", title: "Enable Windows control permission?", message: "Allow Wicked Code to activate selected accessible controls?", detail, buttons: ["Enable control permission", "Cancel"], defaultId: 1, cancelId: 1, noLink: true })
+        : await dialog.showMessageBox({ type: "warning", title: "Enable Windows control permission?", message: "Allow Wicked Code to activate selected accessible controls?", detail, buttons: ["Enable control permission", "Cancel"], defaultId: 1, cancelId: 1, noLink: true });
+      if (confirmation.response !== 0) return false;
+      uiaGeneration += 1;
+      uiaAuthorized = true;
+      recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "desktop", status: "completed", title: "Enabled temporary Windows control permission", approval: "approved", risk: "input" });
+      return true;
+    },
+    emergencyStopWindowsUia: async () => {
+      uiaGeneration += 1;
+      uiaAuthorized = false;
+      activeUiaController?.abort();
+      activeUiaController = undefined;
+      recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "desktop", status: "stopped", title: "Windows control emergency stop", summary: "Temporary input-control permission revoked; pending helper execution cancelled.", approval: "revoked", risk: "input" });
+      return true;
+    },
+    executeWindowsUiaAction: async (input) => {
+      if (process.platform !== "win32") throw new Error("Windows UI Automation control is available only on Windows.");
+      if (!uiaAuthorized) return { status: "denied", reason: "Enable temporary Windows control permission first." };
+      const snapshot = lastAccessibilitySnapshot;
+      if (!snapshot || snapshot.snapshotId !== input.snapshotId ||
+          !Number.isFinite(Date.parse(snapshot.capturedAt)) ||
+          Date.now() - Date.parse(snapshot.capturedAt) > 120_000) {
+        return { status: "denied", reason: "The selected accessibility snapshot is missing or older than two minutes. Inspect the foreground window again." };
+      }
+      const request: WindowsUiaActionRequest = { snapshotId: input.snapshotId, ref: input.ref, action: input.action };
+      let plan;
+      try {
+        plan = prepareWindowsUiaAction(snapshot, snapshot.window, request);
+      } catch (cause) {
+        return { status: "denied", reason: cause instanceof Error ? cause.message : "The selected control is not eligible for this action." };
+      }
+      const generation = uiaGeneration;
+      const controller = new AbortController();
+      activeUiaController?.abort();
+      activeUiaController = controller;
+      const started = Date.now();
+      try {
+        const result = await executeWindowsUiaAction(plan, {
+          isAuthorized: () => uiaAuthorized && generation === uiaGeneration && !controller.signal.aborted,
+          captureFreshSnapshot: async () => {
+            const snapshotScript = await resolveWindowsUiaHelper();
+            const powershell = await resolveWindowsPowerShell();
+            if (!uiaAuthorized || generation !== uiaGeneration || controller.signal.aborted) throw new Error("Control permission was revoked.");
+            const capture = await runProcess(powershell, [
+              "-NoLogo", "-NoProfile", "-NonInteractive", "-File", snapshotScript, "-MaxNodes", "300", "-MaxDepth", "8",
+            ], process.cwd(), controller.signal);
+            if (capture.exitCode !== 0) throw new Error("Fresh UIA snapshot failed.");
+            return parseWindowsUiaSnapshot(capture.stdout, randomUUID());
+          },
+          confirmNative: async (approvedPlan) => {
+            const operation = approvedPlan.action === "invoke" ? "activate" : approvedPlan.action === "toggle" ? "toggle" : "select";
+            const controlName = approvedPlan.element.name || "(unnamed " + approvedPlan.element.role + ")";
+            const detail = "Operation: " + operation + ". Control: " + controlName.slice(0, 180) + ". Role: " + approvedPlan.element.role + ". The foreground window and control identity will be rechecked by the Windows helper. This approval applies to this one action only.";
+            const parentWindow = ctx.windows.focused();
+            const confirmation = parentWindow
+              ? await dialog.showMessageBox(parentWindow, { type: "warning", title: "Approve one Windows control action?", message: "Allow Wicked Code to " + operation + " this control?", detail, buttons: ["Allow this action", "Cancel"], defaultId: 1, cancelId: 1, noLink: true })
+              : await dialog.showMessageBox({ type: "warning", title: "Approve one Windows control action?", message: "Allow Wicked Code to " + operation + " this control?", detail, buttons: ["Allow this action", "Cancel"], defaultId: 1, cancelId: 1, noLink: true });
+            const approved = confirmation.response === 0;
+            recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "desktop", status: approved ? "approved" : "denied", title: (approved ? "Approved" : "Declined") + " one Windows UIA " + approvedPlan.action + " action", summary: "Role " + approvedPlan.element.role + "; control label omitted from journal.", approval: approved ? "approved" : "denied", risk: "input" });
+            return approved;
+          },
+          invokeHelper: async (helperArgs) => {
+            if (!uiaAuthorized || generation !== uiaGeneration || controller.signal.aborted) throw new Error("Control permission was revoked before helper launch.");
+            const actionScript = await resolveWindowsUiaHelper("windows-uia-action.ps1");
+            const powershell = await resolveWindowsPowerShell();
+            if (!uiaAuthorized || generation !== uiaGeneration || controller.signal.aborted) throw new Error("Control permission was revoked before helper launch.");
+            const fileIndex = helperArgs.indexOf("-File");
+            if (fileIndex < 0) throw new Error("Fixed helper arguments are malformed.");
+            const args = [...helperArgs];
+            args.splice(fileIndex + 1, 0, actionScript);
+            const execution = await runProcess(powershell, args, process.cwd(), controller.signal);
+            return { exitCode: execution.exitCode, stderr: execution.stderr.slice(0, 1_000) };
+          },
+        });
+        recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "desktop", status: result.status, title: result.status === "completed" ? "Completed Windows UIA action" : "Windows UIA action denied", summary: "Action " + plan.action + " on role " + plan.element.role + "; control label and helper output omitted.", durationMs: Date.now() - started, approval: result.status === "completed" ? "approved" : "denied", risk: "input" });
+        return result;
+      } finally {
+        if (activeUiaController === controller) activeUiaController = undefined;
       }
     },
     listWorkspaceFiles: async (input) => {
