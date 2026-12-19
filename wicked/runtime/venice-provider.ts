@@ -39,6 +39,9 @@ export interface VeniceProviderProfile {
   supportsVision: "per-model";
   supportsWebSearch: "venice_parameters";
   privacyMustBeShownPerModel: true;
+  /** Do not silently add application-level content filtering or response rewriting. */
+  contentHandling: "provider-and-model-controlled";
+  responseTransformation: "passthrough";
 }
 
 export const VENICE_PROVIDER_PROFILE: VeniceProviderProfile = {
@@ -60,6 +63,8 @@ export const VENICE_PROVIDER_PROFILE: VeniceProviderProfile = {
   supportsVision: "per-model",
   supportsWebSearch: "venice_parameters",
   privacyMustBeShownPerModel: true,
+  contentHandling: "provider-and-model-controlled",
+  responseTransformation: "passthrough",
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
