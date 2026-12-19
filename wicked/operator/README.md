@@ -232,3 +232,13 @@ This is screen capture/preview plus an explicit screenshot-to-vision handoff to 
 - Only narrow role/action pairs are accepted. Disabled/offscreen controls, stale references, changed foreground windows, malformed selectors, and potentially sensitive labels are rejected.
 - Every plan declares that a native confirmation is required. This is a policy/test layer only: it does not call Windows UI Automation, perform an action, or grant an input-control permission.
 - ValuePattern writes, mouse/keyboard injection, and action execution remain disabled pending the Windows helper, main-process approval gate, emergency stop, and physical Windows tests.
+
+
+## Guarded Windows UI Automation action helper (not yet wired)
+
+- `windows-uia-action.ps1` is a separate fixed-purpose helper for `invoke`, `toggle`, and `select`. It accepts only a validated action kind and bounded fingerprint fields; it does not accept arbitrary PowerShell, shell commands, or filesystem paths.
+- It resolves the current foreground HWND/PID, walks the bounded Control View tree to the planned preorder index, and compares the exact role/name/AutomationId/class fingerprint before proceeding.
+- It rejects disabled, offscreen, password-marked, sensitive-label, and role/action mismatches. It rechecks foreground identity immediately before calling the UIA pattern.
+- The build packages this helper beside the read-only snapshot helper, and Windows CI parses both scripts for syntax.
+- **It is not yet connected to Operator IPC or the panel.** The main-process native confirmation, fresh-snapshot orchestration, cancellation/emergency-stop control, and interactive Windows behavior tests must be completed before the helper is exposed. Do not manually launch it as a substitute for the missing approval path.
+- ValuePattern writes and mouse/keyboard injection remain out of scope for this helper.
