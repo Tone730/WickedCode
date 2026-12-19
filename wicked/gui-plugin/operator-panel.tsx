@@ -20,7 +20,7 @@ function getUiaControlOptions(snapshotJson: string): UiaControlOption[] {
       CheckBox: "toggle", ToggleButton: "toggle",
       ListItem: "select", TabItem: "select", TreeItem: "select", RadioButton: "select",
     };
-    const sensitive = /password|passcode|one[ -]?time code|security code|recovery code|credit.?card|\\bcvv\\b|social security|\\bssn\\b|api.?key|secret|token/i;
+    const sensitive = /password|passcode|one[ -]?time code|security code|recovery code|credit.?card|\bcvv\b|social security|\bssn\b|api.?key|secret|token/i;
     const found: UiaControlOption[] = [];
     const visit = (node: AccessibilityNode) => {
       if (!node || typeof node !== "object" || found.length >= 500) return;
