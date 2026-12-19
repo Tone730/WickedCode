@@ -1,61 +1,92 @@
 import { describe, expect, test } from "bun:test";
-import { createTaskRunner, type TaskStore } from "./task-runner";
-import type { TaskPlan } from "./task-plan";
+import { runTaskPlan, type TaskRunnerHost } from "./task-runner";
+import type { TaskPlan, TaskStep } from "./task-plan";
 
-function fixture(): { store: TaskStore; plan: TaskPlan } {
-  const plan: TaskPlan = {
-    id: "game-build", goal: "Build and test", workspace: "/game", status: "planned",
+function makePlan(): TaskPlan {
+  return {
+    id: "task-1", goal: "Build and verify", workspace: "/workspace", status: "planned",
     steps: [
       { id: "inspect", kind: "inspect", title: "Inspect project", status: "pending", requiresApproval: false, dependsOn: [] },
-      { id: "build", kind: "command", title: "Build", status: "pending", requiresApproval: true, dependsOn: ["inspect"] },
-      { id: "review", kind: "review", title: "Review build", status: "pending", requiresApproval: false, dependsOn: ["build"] },
+      { id: "edit", kind: "edit", title: "Edit source", status: "pending", requiresApproval: false, dependsOn: ["inspect"], approved: false },
+      { id: "build", kind: "command", title: "Run build", status: "pending", requiresApproval: true, dependsOn: ["edit"], approved: false },
+      { id: "report", kind: "report", title: "Summarize", status: "pending", requiresApproval: false, dependsOn: ["build"] },
     ],
-  };
-  let current = structuredClone(plan);
-  return {
-    plan,
-    store: {
-      load: async (id) => id === current.id ? structuredClone(current) : undefined,
-      save: async (value) => { current = structuredClone(value); },
-    },
   };
 }
 
-describe("resumable task runner", () => {
-  test("checkpoints each step and pauses at command approval", async () => {
-    const state = fixture();
-    const calls: string[] = [];
-    const runner = createTaskRunner(state.store, {
-      execute: async (step, options) => {
-        calls.push(step.id + ":" + options.approvalGranted);
-        return step.id === "build" && !options.approvalGranted
-          ? { status: "approval-required", result: "Build requires approval." }
-          : { status: "completed", result: "ok" };
+function hostFor(
+  approve: (step: TaskStep) => Promise<boolean> = async () => true,
+  execute: (step: TaskStep) => Promise<string> = async (step) => "ok:" + step.id,
+): TaskRunnerHost {
+  return { requestApproval: async (step) => approve(step), executeStep: async (step) => execute(step) };
+}
+
+describe("reviewed task runner", () => {
+  test("runs dependency order and requests approval for edit and command regardless of template flags", async () => {
+    const order: string[] = [];
+    const approvals: string[] = [];
+    const result = await runTaskPlan(makePlan(), hostFor(
+      async (step) => { approvals.push(step.id); return true; },
+      async (step) => { order.push(step.id); return "done"; },
+    ));
+    expect(result.outcome).toBe("completed");
+    expect(order).toEqual(["inspect", "edit", "build", "report"]);
+    expect(approvals).toEqual(["edit", "build"]);
+    expect(result.plan.steps.every((step) => step.status === "completed")).toBe(true);
+    expect(result.plan.steps.find((step) => step.id === "edit")?.approved).toBe(true);
+  });
+
+  test("pauses before executing a step when approval is declined", async () => {
+    const executed: string[] = [];
+    const result = await runTaskPlan(makePlan(), hostFor(async () => false, async (step) => { executed.push(step.id); return "ok"; }));
+    expect(result.outcome).toBe("paused");
+    expect(result.plan.status).toBe("paused");
+    expect(result.plan.steps.find((step) => step.id === "edit")?.status).toBe("waiting-approval");
+    expect(executed).toEqual(["inspect"]);
+  });
+
+  test("stops after a failed step and never runs dependants", async () => {
+    const executed: string[] = [];
+    const result = await runTaskPlan(makePlan(), hostFor(async () => true, async (step) => {
+      executed.push(step.id);
+      if (step.id === "edit") throw new Error("write rejected");
+      return "ok";
+    }));
+    expect(result.outcome).toBe("failed");
+    expect(executed).toEqual(["inspect", "edit"]);
+    expect(result.plan.steps.find((step) => step.id === "build")?.status).toBe("pending");
+  });
+
+  test("bounds step result text", async () => {
+    const result = await runTaskPlan(makePlan(), hostFor(async () => true, async () => "x".repeat(20_000)));
+    expect(result.plan.steps[0]!.result?.length).toBe(16_000);
+  });
+
+  test("rejects cyclic dependencies", async () => {
+    const plan = makePlan();
+    plan.steps[0]!.dependsOn = ["report"];
+    await expect(runTaskPlan(plan, hostFor())).rejects.toThrow("cycle");
+  });
+
+  test("cancels before starting another step", async () => {
+    const controller = new AbortController();
+    const executed: string[] = [];
+    const result = await runTaskPlan(makePlan(), {
+      requestApproval: async () => true,
+      executeStep: async (step) => {
+        executed.push(step.id);
+        controller.abort();
+        return "cancelled";
       },
-    });
-    const paused = await runner.run(state.plan.id);
-    expect(paused.status).toBe("paused");
-    expect(paused.plan.steps[1]?.status).toBe("waiting-approval");
-    const completed = await runner.approve(state.plan.id, "build");
-    expect(completed.status).toBe("completed");
-    expect(calls).toEqual(["inspect:false", "build:false", "build:true", "review:false"]);
+    }, { signal: controller.signal });
+    expect(result.outcome).toBe("cancelled");
+    expect(executed).toEqual(["inspect"]);
+    expect(result.plan.status).toBe("cancelled");
   });
 
-  test("does not run a command step without explicit approval", async () => {
-    const state = fixture();
-    const runner = createTaskRunner(state.store, {
-      execute: async (step) => step.kind === "command"
-        ? { status: "approval-required" }
-        : { status: "completed" },
-    });
-    const result = await runner.run(state.plan.id);
-    expect(result.plan.steps[1]?.status).toBe("waiting-approval");
-    expect(result.plan.steps[2]?.status).toBe("pending");
-  });
-
-  test("reports missing plans without creating state", async () => {
-    const state = fixture();
-    const runner = createTaskRunner(state.store, { execute: async () => ({ status: "completed" }) });
-    expect((await runner.run("missing")).status).toBe("not-found");
+  test("does not resume terminal plans", async () => {
+    const plan = makePlan();
+    plan.status = "completed";
+    await expect(runTaskPlan(plan, hostFor())).rejects.toThrow("terminal");
   });
 });

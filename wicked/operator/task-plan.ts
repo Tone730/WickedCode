@@ -35,6 +35,24 @@ export function validateTaskPlan(plan: TaskPlan): string[] {
       if (!ids.has(dependency) || dependency === step.id) errors.push("Task step dependency is missing or self-referential.");
     }
   }
+  const byId = new Map(plan.steps.map((step) => [step.id, step]));
+  const visiting = new Set<string>();
+  const visited = new Set<string>();
+  const visit = (id: string): boolean => {
+    if (visiting.has(id)) return false;
+    if (visited.has(id)) return true;
+    const step = byId.get(id);
+    if (!step) return false;
+    visiting.add(id);
+    for (const dependency of step.dependsOn) if (!visit(dependency)) return false;
+    visiting.delete(id);
+    visited.add(id);
+    return true;
+  };
+  for (const step of plan.steps) if (!visit(step.id)) {
+    errors.push("Task step dependencies contain a cycle.");
+    break;
+  }
   return errors;
 }
 

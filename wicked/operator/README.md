@@ -329,3 +329,16 @@ The action helper now uses the same Control View preorder depth and node-count l
 - [x] Stage the task-plan type dependency alongside the template modules in the CI GUI-plugin typecheck.
 
 The library stores templates only. It does not execute steps, grant permissions, preserve workspace paths, or carry approvals across imports.
+
+
+
+## Reviewed task execution engine
+
+- [x] Add a sequential runner that executes only dependency-ready steps and returns the updated plan with bounded per-step results.
+- [x] Require a fresh host approval callback for every edit/command step, even if an imported template omitted the approval flag; never execute the step if approval is declined.
+- [x] Stop on failure, preserve completed step results, and do not run dependent steps after a failure.
+- [x] Support AbortSignal cancellation and reject terminal plans from accidental replay.
+- [x] Detect cyclic dependencies in the shared task-plan validator so malformed plans cannot deadlock the runner.
+- [ ] Wire a trusted desktop host adapter to existing command/file policy and native per-step approval dialogs; the runner intentionally has no direct filesystem, process, or shell access.
+- [ ] Persist active plans and add pause/resume/recovery controls in the Operator panel.
+- [ ] Add end-to-end host tests and physical Windows filesystem/process cancellation tests.

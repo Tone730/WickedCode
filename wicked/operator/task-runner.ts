@@ -1,127 +1,105 @@
 import { nextRunnableSteps, validateTaskPlan, type TaskPlan, type TaskStep } from "./task-plan";
 
-export interface TaskStore {
-  load(id: string): Promise<TaskPlan | undefined>;
-  save(plan: TaskPlan): Promise<void>;
+const MAX_STEP_RESULT_CHARS = 16_000;
+
+export interface TaskRunnerHost {
+  /** Must present a fresh, explicit host-owned approval prompt for this exact step. */
+  requestApproval(step: TaskStep, plan: Readonly<TaskPlan>): Promise<boolean>;
+  /** Host adapter must route each kind through its own existing policy boundary. */
+  executeStep(step: TaskStep, context: { workspace: string; planId: string; signal?: AbortSignal }): Promise<string>;
 }
 
-export interface TaskStepResult {
-  status: "completed" | "approval-required" | "failed";
-  result?: string;
-}
-
-export interface TaskStepExecutor {
-  execute(step: TaskStep, options: { signal: AbortSignal; approvalGranted: boolean }): Promise<TaskStepResult>;
-}
-
-export interface TaskRunResult {
+export interface TaskRunnerResult {
   plan: TaskPlan;
-  status: "completed" | "paused" | "failed" | "cancelled" | "not-found";
+  outcome: "completed" | "paused" | "failed" | "cancelled";
+  message: string;
 }
 
-export function createTaskRunner(store: TaskStore, executor: TaskStepExecutor) {
-  const active = new Map<string, AbortController>();
-  const read = async (id: string) => {
-    const plan = await store.load(id);
-    return plan ? structuredClone(plan) : undefined;
-  };
-  const persist = async (plan: TaskPlan) => {
-    await store.save(structuredClone(plan));
-  };
+function boundedResult(value: string): string {
+  return value.slice(0, MAX_STEP_RESULT_CHARS);
+}
 
-  const run = async (id: string): Promise<TaskRunResult> => {
-    if (active.has(id)) {
-      const plan = await read(id);
-      return plan ? { plan, status: "paused" } : { plan: undefined as never, status: "not-found" };
-    }
-    const plan = await read(id);
-    if (!plan) return { plan: undefined as never, status: "not-found" };
-    const errors = validateTaskPlan(plan);
-    if (errors.length) {
-      plan.status = "failed";
-      await persist(plan);
-      return { plan, status: "failed" };
-    }
-    const controller = new AbortController();
-    active.set(id, controller);
-    plan.status = "running";
-    await persist(plan);
-    try {
-      while (!controller.signal.aborted) {
-        const step = nextRunnableSteps(plan)[0];
-        if (!step) break;
-        const current = plan.steps.find((item) => item.id === step.id)!;
-        current.status = "running";
-        await persist(plan);
-        let result: TaskStepResult;
-        try {
-          result = await executor.execute(structuredClone(current), {
-            signal: controller.signal,
-            approvalGranted: current.approved === true,
-          });
-        } catch (error) {
-          result = { status: "failed", result: error instanceof Error ? error.message : "Step execution failed." };
-        }
-        if (controller.signal.aborted) {
-          current.status = "cancelled";
-          plan.status = "cancelled";
-          await persist(plan);
-          return { plan, status: "cancelled" };
-        }
-        current.result = result.result;
-        current.approved = false;
-        if (result.status === "approval-required") {
-          current.status = "waiting-approval";
-          plan.status = "paused";
-          await persist(plan);
-          return { plan, status: "paused" };
-        }
-        if (result.status === "failed") {
-          current.status = "failed";
-          plan.status = "failed";
-          await persist(plan);
-          return { plan, status: "failed" };
-        }
-        current.status = "completed";
-        await persist(plan);
-      }
-      if (controller.signal.aborted) {
-        plan.status = "cancelled";
-        for (const step of plan.steps) if (step.status === "pending" || step.status === "running") step.status = "cancelled";
-        await persist(plan);
-        return { plan, status: "cancelled" };
-      }
-      const complete = plan.steps.every((step) => step.status === "completed");
-      plan.status = complete ? "completed" : "paused";
-      await persist(plan);
-      return { plan, status: complete ? "completed" : "paused" };
-    } finally {
-      active.delete(id);
-    }
-  };
+/**
+ * Execute a plan sequentially, one dependency-ready step at a time.
+ * This engine does not execute commands itself: all side effects are delegated
+ * to the trusted host adapter, which must retain its own path/command policies.
+ */
+export async function runTaskPlan(
+  input: TaskPlan,
+  host: TaskRunnerHost,
+  options: { signal?: AbortSignal } = {},
+): Promise<TaskRunnerResult> {
+  const plan = structuredClone(input);
+  const errors = validateTaskPlan(plan);
+  if (errors.length) throw new Error(errors.join(" "));
+  if (plan.status === "completed" || plan.status === "cancelled" || plan.status === "failed") {
+    throw new Error("A terminal task plan cannot be resumed.");
+  }
 
-  return {
-    read,
-    run,
-    async approve(id: string, stepId: string): Promise<TaskRunResult> {
-      const plan = await read(id);
-      if (!plan) return { plan: undefined as never, status: "not-found" };
-      const step = plan.steps.find((item) => item.id === stepId);
-      if (!step || step.status !== "waiting-approval") return { plan, status: "paused" };
+  plan.status = "running";
+  while (true) {
+    if (options.signal?.aborted) {
+      for (const step of plan.steps) if (step.status === "pending" || step.status === "running") step.status = "cancelled";
+      plan.status = "cancelled";
+      return { plan, outcome: "cancelled", message: "Task cancelled; no further steps will run." };
+    }
+
+    const runnable = nextRunnableSteps(plan);
+    if (runnable.length === 0) {
+      const waiting = plan.steps.find((step) => step.status === "waiting-approval");
+      if (waiting) {
+        plan.status = "paused";
+        return { plan, outcome: "paused", message: "Waiting for explicit approval of: " + waiting.title };
+      }
+      const failed = plan.steps.find((step) => step.status === "failed");
+      if (failed) {
+        plan.status = "failed";
+        return { plan, outcome: "failed", message: "Task stopped after a failed step: " + failed.title };
+      }
+      const unfinished = plan.steps.find((step) => step.status !== "completed");
+      if (unfinished) {
+        plan.status = "failed";
+        return { plan, outcome: "failed", message: "Task has blocked or unresolved dependencies at: " + unfinished.title };
+      }
+      plan.status = "completed";
+      return { plan, outcome: "completed", message: "All task steps completed." };
+    }
+
+    const step = plan.steps.find((candidate) => candidate.id === runnable[0]!.id)!;
+    const approvalRequired = step.requiresApproval || step.kind === "edit" || step.kind === "command";
+    if (approvalRequired && step.approved !== true) {
+      step.status = "waiting-approval";
+      const approved = await host.requestApproval(structuredClone(step), structuredClone(plan));
+      if (options.signal?.aborted) continue;
+      if (!approved) {
+        plan.status = "paused";
+        return { plan, outcome: "paused", message: "Approval declined or dismissed for: " + step.title };
+      }
       step.approved = true;
       step.status = "pending";
-      plan.status = "paused";
-      await persist(plan);
-      return run(id);
-    },
-    async cancel(id: string): Promise<TaskRunResult> {
-      active.get(id)?.abort();
-      const plan = await read(id);
-      if (!plan) return { plan: undefined as never, status: "not-found" };
-      plan.status = "cancelled";
-      for (const step of plan.steps) if (step.status === "pending" || step.status === "waiting-approval") step.status = "cancelled";
-      await persist(plan);
-      return { plan, status: "cancelled" };
-    },
-  };
+      continue;
+    }
+
+    step.status = "running";
+    try {
+      const result = await host.executeStep(structuredClone(step), {
+        workspace: plan.workspace,
+        planId: plan.id,
+        signal: options.signal,
+      });
+      if (options.signal?.aborted) {
+        step.status = "cancelled";
+        step.result = "Cancelled while the step was running.";
+        continue;
+      }
+      step.result = boundedResult(result);
+      step.status = "completed";
+    } catch (error) {
+      step.status = options.signal?.aborted ? "cancelled" : "failed";
+      step.result = boundedResult(error instanceof Error ? error.message : "Task step failed.");
+      if (step.status === "cancelled") continue;
+      plan.status = "failed";
+      return { plan, outcome: "failed", message: "Task step failed: " + step.title };
+    }
+  }
 }

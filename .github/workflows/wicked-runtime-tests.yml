@@ -129,6 +129,7 @@ jobs:
           cp ../../wicked/operator/windows-foreground-hotkey.ts packages/gui-plugins/src/operator/windows-foreground-hotkey.ts
           cp ../../wicked/operator/task-template.ts packages/gui-plugins/src/operator/task-template.ts
           cp ../../wicked/operator/task-plan.ts packages/gui-plugins/src/operator/task-plan.ts
+          cp ../../wicked/operator/task-runner.ts packages/gui-plugins/src/operator/task-runner.ts
           cp ../../wicked/operator/task-template-library.ts packages/gui-plugins/src/operator/task-template-library.ts
           cp ../../wicked/operator/computer-use.ts packages/gui-plugins/src/operator/computer-use.ts
           bun run --cwd packages/gui-plugins typecheck
