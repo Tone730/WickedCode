@@ -39,6 +39,17 @@ describe("task plan operation references", () => {
     expect(validateTaskPlan({ ...base, steps: [{ ...base.steps[0], operation: { type: "review", prompt: "Review output", inputStepIds: ["review-1"] } }] }).some((error) => error.includes("input references"))).toBe(true);
   });
 
+  test("requires every review input to be an explicit dependency", () => {
+    const base = {
+      id: "plan-3", goal: "Review a change", workspace: "/workspace", status: "planned" as const,
+      steps: [
+        { id: "inspect-1", kind: "inspect" as const, title: "Inspect", status: "pending" as const, requiresApproval: false, dependsOn: [], operation: { type: "inspect" as const, target: "workspace" as const } },
+        { id: "review-1", kind: "review" as const, title: "Review", status: "pending" as const, requiresApproval: false, dependsOn: [], operation: { type: "review" as const, prompt: "Review output", inputStepIds: ["inspect-1"] } },
+      ],
+    };
+    expect(validateTaskPlan(base).some((error) => error.includes("explicit dependency"))).toBe(true);
+  });
+
   test("does not throw while reporting malformed review operation shapes", () => {
     const base = {
       id: "plan-2", goal: "Review a change", workspace: "/workspace", status: "planned" as const,
