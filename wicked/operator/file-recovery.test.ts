@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { authorizeFileRestore, type FileRecoveryRequest } from "./file-recovery";
+import { authorizeFileRestore, isFileRecoveryExpired, type FileRecoveryRequest } from "./file-recovery";
 
 const before = "a".repeat(64);
 const after = "b".repeat(64);
@@ -18,6 +18,15 @@ const base: FileRecoveryRequest = {
   backupByteLength: 128,
   now: "2026-12-19T12:00:00.000Z",
 };
+
+describe("recovery retention policy", () => {
+  test("marks only valid timestamps older than 30 days as expired", () => {
+    expect(isFileRecoveryExpired("2026-11-01T12:00:00.000Z", "2026-12-19T12:00:00.000Z")).toBe(true);
+    expect(isFileRecoveryExpired("2026-12-10T12:00:00.000Z", "2026-12-19T12:00:00.000Z")).toBe(false);
+    expect(isFileRecoveryExpired("2027-01-01T12:00:00.000Z", "2026-12-19T12:00:00.000Z")).toBe(false);
+    expect(isFileRecoveryExpired("not-a-date", "2026-12-19T12:00:00.000Z")).toBe(false);
+  });
+});
 
 describe("compare-before-restore file recovery policy", () => {
   test("allows a verified restore but still requires explicit approval", () => {
