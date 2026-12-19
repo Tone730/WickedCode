@@ -1,9 +1,9 @@
 /**
  * Safety policy for Infinity-style long-running Operator runs.
  *
- * This is a validation/decision layer only. It does not create model sessions,
- * schedule timers, or execute tools. The eventual runner must re-check budgets
- * before every round and keep native approvals authoritative.
+ * This module validates policy and exposes budget decisions for the bounded
+ * continuous-run engine. Model sessions and tools remain injected host
+ * responsibilities; native approvals stay authoritative for every mutation.
  */
 export interface ContinuousRunProfile {
   id: string;
