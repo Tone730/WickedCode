@@ -237,4 +237,43 @@ describe("ComfyUI workflow readiness preflight", () => {
     });
     expect(report.readyToSubmit).toBe(false);
   });
+
+  test("validates required inputs, primitive types, ranges, and combo choices from object_info", () => {
+    const schemaCatalog = {
+      CheckpointLoaderSimple: {
+        input: { required: { ckpt_name: ["COMBO", { choices: ["old.safetensors"] }] } },
+      },
+      KSampler: {
+        input: { required: {
+          model: ["MODEL", {}],
+          seed: ["INT", { min: 0, max: 100 }],
+          steps: ["INT", { min: 1, max: 50 }],
+          sampler_name: ["COMBO", { choices: ["euler", "heun"] }],
+        } },
+      },
+      SaveImage: {
+        output_node: true,
+        input: { required: { images: ["IMAGE", {}], filename_prefix: ["STRING", {}] } },
+      },
+    };
+    const invalid = {
+      "1": { class_type: "CheckpointLoaderSimple", inputs: {} },
+      "2": { class_type: "KSampler", inputs: { model: ["1", 0], seed: -1, steps: "20", sampler_name: "unknown" } },
+      "3": { class_type: "SaveImage", inputs: { images: ["2", 0], filename_prefix: "out" } },
+    };
+    const report = inspectComfyUiWorkflowReadiness(invalid, schemaCatalog, []);
+    expect(report.invalidInputs.map((issue) => issue.reason).sort()).toEqual([
+      "invalid-choice", "invalid-input-type", "missing-required-input", "out-of-range",
+    ]);
+    expect(report.readyToSubmit).toBe(false);
+    expect(report.blockers.join(" ")).toContain("workflow input");
+  });
+
+  test("does not flag ordinary arrays as malformed workflow links", () => {
+    const workflowWithArrayValue = {
+      "1": { class_type: "CustomNode", inputs: { values: ["alpha", "beta", "gamma"] } },
+    };
+    const report = inspectComfyUiWorkflowReadiness(workflowWithArrayValue, { CustomNode: {} }, []);
+    expect(report.invalidLinks).toEqual([]);
+  });
 });
