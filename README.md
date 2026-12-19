@@ -188,3 +188,6 @@ See [`docs/PROJECT-ROADMAP.md`](docs/PROJECT-ROADMAP.md) for the detailed handof
 The latest confirmed green baseline before this addition is [CI run 50496212226](https://github.com/Tone730/WickedCode/actions/runs/50496212226). New journal commits require their own CI verification.
 
 - [x] Add compare-before-restore recovery policy with SHA-256 integrity checks, conflict detection, bounded backup size/age, and mandatory approval (unit-tested policy; no live filesystem restore adapter yet).
+
+- [x] Connect Operator GUI to read-only UTF-8 text-file preview (2 MiB cap) and approval-gated exclusive new-file creation; existing files cannot be overwritten by this feature.
+- [ ] Add existing-file editing with verified backups, file diffs, copy/move/rename/delete, trash/undo, and durable recovery.
