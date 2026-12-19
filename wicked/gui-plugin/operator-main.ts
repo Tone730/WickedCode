@@ -27,6 +27,7 @@ import { deleteTaskTemplate, listTaskTemplates, readTaskTemplate, saveTaskTempla
 import { importTaskTemplate } from "../operator/task-template";
 import { deleteTaskPlan, listTaskPlans, readTaskPlan, saveTaskPlan } from "../operator/task-plan-store";
 import { TaskOperationApprovalRequiredError } from "../operator/task-errors";
+import { assertTaskWorkspace } from "../operator/task-workspace-binding";
 
 let llamaServerProcess: ChildProcess | undefined;
 let llamaServerState = { running: false, port: 8080, modelId: "", executable: "", log: "" };
@@ -86,12 +87,6 @@ function within(root: string, target: string): boolean {
   return rel === "" || (!rel.startsWith(".."+sep) && rel !== ".." && !isAbsolute(rel));
 }
 
-/** Reject task-originated operations if the selected workspace no longer matches the saved plan. */
-function assertTaskWorkspace(root: string, expectedWorkspace: string | undefined): void {
-  if (expectedWorkspace !== undefined && root !== expectedWorkspace) {
-    throw new Error("The selected workspace no longer matches this task's original workspace.");
-  }
-}
 
 function envForTools(): NodeJS.ProcessEnv {
   const allowed = ["PATH", "PATHEXT", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "USERPROFILE", "HOME", "APPDATA", "LOCALAPPDATA", "PROGRAMFILES", "PROGRAMFILES(X86)", "COMMONPROGRAMFILES", "LANG", "LC_ALL"];

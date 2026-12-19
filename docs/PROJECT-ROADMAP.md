@@ -863,3 +863,8 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 - [ ] Keep Start/Resume controls disabled until provider lifecycle, native approval, cancellation, and shutdown tests pass.
 
 **Boundary:** the handlers now understand an immutable task workspace when one is supplied, but no live task service currently supplies it. Existing UI remains review-only.
+
+
+- [x] Extract the immutable task-workspace equality check into a pure helper and add tests for matching, changed, missing, and non-task workspace contexts.
+- [x] Stage the helper in the pinned OpenCode GUI SDK typecheck workflow.
+- [ ] Verify the complete workspace-binding change in GitHub Actions; no CI result is claimed until the run is visible.

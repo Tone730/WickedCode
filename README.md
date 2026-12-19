@@ -396,3 +396,6 @@ Latest task-service hardening: duplicate starts now fail before plan loading whe
 
 
 Task workspace binding is now carried as an explicit optional `workspaceRoot` on the Operator task caller context. The adapter preserves that value while composing caller/task cancellation signals. The existing main-process list/read/write/command handlers compare the canonical selected root against the task's saved root before touching files or launching a process. This is a handler-level guard; it does not yet wire the task service into the live provider or enable execution controls.
+
+
+The task workspace comparison is isolated in a small pure helper with regression tests for exact match, changed root, missing selected root, and ordinary non-task calls. CI stages this helper into the pinned OpenCode GUI SDK typecheck alongside the Operator adapter.
