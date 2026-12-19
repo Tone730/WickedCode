@@ -76,10 +76,11 @@ Use a staged evidence workflow: identify and hash the artifact; preserve the ori
 Implemented in this change:
 - Catalog entry for OpenCode Infinity and expanded DNS, ISP, OSINT, and reverse-engineering tools.
 - Catalog tests for new tool IDs and safety classifications.
+- `wicked/operator/continuous-run-profile.ts` adds a bounded run-profile policy: finite round/duration/token limits, capped retries, prompt rotation, explicit mutation-approval requirement, optional spend ceiling, and fail-closed behavior when configured spend telemetry is missing. Its tests cover these rules.
 - This research and integration blueprint.
 
 Not implemented yet:
-- A live Infinity-compatible run-profile UI and full native loop orchestration.
+- A live Infinity-compatible run-profile UI and full native loop orchestration; the new profile module is a tested policy foundation only and does not schedule or execute rounds.
 - The optional external Infinity installer/launcher.
 - Managed DNS/OSINT/ISP scan workflows, live adapters, scope editor, and result viewer.
 - REA tool installation/connection management, Evidence viewer, and sandboxed analysis runner.
