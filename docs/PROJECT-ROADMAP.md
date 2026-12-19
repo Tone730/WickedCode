@@ -1096,3 +1096,14 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 **Boundary:** research and checklist are complete; the listed feature implementations remain pending and must preserve the current workspace, native approval, and credential boundaries.
 
 - 2026-12-19 — Added `continuous-run-engine.ts` and tests for capped retries, per-attempt persistence, monotonic attempted-round numbering, failed-round reporting, token/spend limits, cancellation, and session rollover. Added `continuous-run-store.ts` with atomic private-file persistence, bounded size/count, and checkpoint consistency checks. The live model-session adapter and provider-owned service remain pending; CI is being re-run for these commits.
+
+
+### Workspace-bound continuous-run persistence adapter — 2026-12-19
+
+- [x] Add a persistence composition helper that loads an existing checkpoint or starts a fresh run when none exists.
+- [x] Validate the run profile before reading or writing checkpoint state.
+- [x] Bind checkpoint reads and writes to the exact profile ID and selected workspace root; reject cross-workspace resume and writes.
+- [x] Add regression tests for fresh-run creation, durable reload, workspace mismatch, and invalid profiles.
+- [ ] Connect the persistence adapter to the live Operator model-session/task host and expose pause/resume/stop controls only after provider lifecycle tests pass.
+
+**Boundary:** this is a reusable persistence adapter over the atomic local checkpoint store. It does not yet launch model sessions, automatically recover interrupted runs, or expose execution controls in the UI.
