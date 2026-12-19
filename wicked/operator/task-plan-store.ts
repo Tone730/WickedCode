@@ -81,6 +81,8 @@ async function readEntry(root: string, id: string): Promise<{ plan: TaskPlan; en
   try { parsed = JSON.parse(await readFile(file, "utf8")); }
   catch { throw new Error("Stored task plan contains malformed JSON."); }
   const plan = recoverForResume(parseStoredTaskPlan(parsed));
+  if (plan.id !== id) throw new Error("Stored task plan ID does not match its filename.");
+  validId(plan.id);
   const errors = validateTaskPlan(plan);
   if (errors.length) throw new Error("Stored task plan failed validation: " + errors.join(" "));
   return {
