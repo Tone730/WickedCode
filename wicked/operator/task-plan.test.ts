@@ -35,8 +35,8 @@ describe("task plan operation references", () => {
         { id: "review-1", kind: "review" as const, title: "Review", status: "pending" as const, requiresApproval: false, dependsOn: [], operation: { type: "review" as const, prompt: "Review output", inputStepIds: ["missing"] } },
       ],
     };
-    expect(validateTaskPlan(base).some((error) => error.includes("input references"))).toBe(true);
-    expect(validateTaskPlan({ ...base, steps: [{ ...base.steps[0], operation: { type: "review", prompt: "Review output", inputStepIds: ["review-1"] } }] }).some((error) => error.includes("input references"))).toBe(true);
+    expect(validateTaskPlan(base).some((error) => error.includes("Review/report inputs"))).toBe(true);
+    expect(validateTaskPlan({ ...base, steps: [{ ...base.steps[0], operation: { type: "review", prompt: "Review output", inputStepIds: ["review-1"] } }] }).some((error) => error.includes("Review/report inputs"))).toBe(true);
   });
 
   test("requires every review input to be an explicit dependency", () => {
