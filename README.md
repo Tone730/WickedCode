@@ -452,3 +452,8 @@ See [GitHub integration and source-hosting workflow](docs/developer/github-integ
 The tool catalog now lists DeepSeek as an optional API provider, and `wicked/runtime/deepseek-api-profile.ts` defines conservative model-specific capability hints for `deepseek-flash` and `deepseek-v4-pro`. The profile covers supported API protocols, tool calls, JSON output, thinking modes, beta FIM gating, and the documented Flash app-feature set. It is metadata and test coverage—not a connected provider yet.
 
 The planned integration includes web/deep-thinking search, citations, URL reading, file parsing, structured output, OCR, ASR, TTS, conversation import/export, and provider safety checks, all behind model capability gates and user-visible cost/data controls. See [DeepSeek API integration blueprint](docs/ai/deepseek-integration.md).
+
+
+## AI coding-agent feature roadmap
+
+We are also tracking proven capabilities from Aider, OpenHands, Continue, and Goose: repository maps and hybrid RAG, architect/editor model routing, Chat/Plan/Act modes, context providers, bounded test/fix loops, sandboxed task workspaces, background task recovery, autocomplete, voice/image context, and ACP/MCP interoperability. The researched checklist is in [agent feature parity](docs/ai/agent-feature-parity.md).
