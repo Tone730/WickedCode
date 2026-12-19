@@ -51,6 +51,13 @@ describe("persistent task plan store", () => {
     await writeFile(join(dir, "malformed.json"), JSON.stringify(malformed));
     await expect(readTaskPlan(dir, "malformed")).rejects.toThrow("invalid step shape");
   });
+  test("rejects a stored plan whose ID does not match its filename", async () => {
+    const dir = await setup();
+    await mkdir(dir, { recursive: true });
+    await writeFile(join(dir, "requested-plan.json"), JSON.stringify({ ...sample(), id: "different-plan" }));
+    await expect(readTaskPlan(dir, "requested-plan")).rejects.toThrow("ID does not match its filename");
+    await expect(listTaskPlans(dir)).rejects.toThrow("ID does not match its filename");
+  });
   test("deletes only existing plans", async () => {
     const dir = await setup();
     await saveTaskPlan(dir, sample());
