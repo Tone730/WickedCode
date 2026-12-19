@@ -35,9 +35,16 @@ async function withCombinedSignal<T>(
   };
   if (callerSignal.aborted) forward(callerSignal);
   if (taskSignal.aborted) forward(taskSignal);
-  callerSignal.addEventListener("abort", () => forward(callerSignal), { once: true });
-  taskSignal.addEventListener("abort", () => forward(taskSignal), { once: true });
-  return operation(combined.signal);
+  const abortCaller = () => forward(callerSignal);
+  const abortTask = () => forward(taskSignal);
+  callerSignal.addEventListener("abort", abortCaller, { once: true });
+  taskSignal.addEventListener("abort", abortTask, { once: true });
+  try {
+    return await operation(combined.signal);
+  } finally {
+    callerSignal.removeEventListener("abort", abortCaller);
+    taskSignal.removeEventListener("abort", abortTask);
+  }
 }
 
 /**
