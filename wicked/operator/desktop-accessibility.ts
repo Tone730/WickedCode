@@ -90,6 +90,7 @@ export function buildAccessibilitySnapshot(
     return { x: value.x, y: value.y, width: value.width, height: value.height };
   };
   const visit = (node: RawAccessibilityNode, depth: number): AccessibilityNode => {
+    const ref = "e" + count.toString(36);
     count += 1;
     const password = node.isPassword === true;
     const children: AccessibilityNode[] = [];
@@ -101,7 +102,7 @@ export function buildAccessibilitySnapshot(
       }
     }
     return {
-      ref: "e" + count.toString(36),
+      ref,
       role: clean(node.role, 80) || "unknown",
       name: clean(node.name, 300),
       ...(password ? {} : { ...(clean(node.value, 500) ? { value: clean(node.value, 500) } : {}) }),
