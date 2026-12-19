@@ -249,3 +249,15 @@ The latest confirmed green baseline before this addition is [CI run 50496212226]
 
 
 - [x] Verify multi-display Operator capture and stale-display rejection in full CI: [50502544763](https://github.com/Tone730/WickedCode/actions/runs/50502544763) — 679 tests across 98 files, 0 failures; GUI typecheck, plugin bundle build, staged host-loader validation, artifact upload, and Windows installer syntax passed (tested code SHA `9c43315b876fc094876d7ab71c8d267492d3301a`).
+
+
+## Current development handoff
+
+The detailed, continuously maintained checklist is in [docs/PROJECT-ROADMAP.md](docs/PROJECT-ROADMAP.md). The current Operator implementation notes and known limitations are in [wicked/operator/README.md](wicked/operator/README.md).
+
+Recent additions on develop:
+- Screenshot-to-vision handoff with a selected OpenCode session, second native confirmation, remote-provider warning, PNG validation, and an 8 MiB limit. Latest CI and live session/provider verification are still pending.
+- A bounded accessibility snapshot policy with password-value redaction, ephemeral element references, disabled/offscreen filtering, and foreground-window identity checks. This is not yet connected to a real Windows UI Automation adapter.
+- The Windows desktop-control adapter remains unfinished: foreground-window monitoring, UI Automation reading, mouse/keyboard input, emergency stop, and physical Windows tests are still on the roadmap.
+
+**Verification status:** do not infer success from a queued Actions run. The latest vision CI run is pending with no jobs reported; the last fully green baseline predates these latest changes. See the roadmap for exact run IDs and handoff details.
