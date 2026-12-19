@@ -33,6 +33,34 @@ describe("probeHardware", () => {
     expect(report.snapshot.availableBackends).toEqual(["cpu"])
   })
 
+  test("parses AMD VRAM from AMD SMI output without treating used memory as total", async () => {
+    const report = await probeHardware({
+      platform: "win32",
+      totalMemoryBytes: 16 * 1024 ** 3,
+      runner: (command, args) => {
+        if (command === "amd-smi") return success("GPU Name: AMD Radeon RX 7900 XTX\\nVRAM: 24576 MB");
+        return missing();
+      },
+    });
+    expect(report.snapshot.gpu?.vendor).toBe("amd");
+    expect(report.snapshot.gpu?.name).toBe("AMD Radeon RX 7900 XTX");
+    expect(report.snapshot.gpu?.memoryGiB).toBe(24);
+  });
+
+  test("parses AMD VRAM total reported in bytes by ROCm SMI", async () => {
+    const report = await probeHardware({
+      platform: "linux",
+      totalMemoryBytes: 16 * 1024 ** 3,
+      runner: (command, args) => {
+        if (command === "rocm-smi" && args[0] === "--showproductname") return success("Card Series: AMD Radeon RX 7900 XT");
+        if (command === "rocm-smi" && args[0] === "--showmeminfo") return success("VRAM Total Memory (B): 25769803776\\nVRAM Total Used Memory (B): 1073741824");
+        return missing();
+      },
+    });
+    expect(report.snapshot.gpu?.vendor).toBe("amd");
+    expect(report.snapshot.gpu?.memoryGiB).toBe(24);
+  });
+
   test("discovers llama.cpp only through its fixed loopback OpenAI-compatible endpoint", async () => {
     const urls: string[] = [];
     const report = await probeHardware({
