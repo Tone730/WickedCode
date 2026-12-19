@@ -178,6 +178,25 @@ describe("WickedExecutionLedger", () => {
     const key = "wicked.execution-ledger.v1.workspace-a";
     const stored = storage.values.get(key) as { version: number; events: Array<Record<string, unknown>> };
     stored.events[0]!.summary = "token=ghp_" + "abcdefghijklmnopqrstuvwxyz1234";
+    // Recompute the digest so this test isolates credential-field rejection,
+    // rather than passing only because the original hash no longer matches.
+    const unsafe = stored.events[0]!;
+    const unsigned = {
+      sequence: unsafe.sequence,
+      timestamp: unsafe.timestamp,
+      sessionId: unsafe.sessionId,
+      workspaceId: unsafe.workspaceId,
+      actor: unsafe.actor,
+      action: unsafe.action,
+      outcome: unsafe.outcome,
+      summary: unsafe.summary,
+      previousHash: unsafe.previousHash,
+    };
+    const digest = await globalThis.crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(JSON.stringify(unsigned)),
+    );
+    unsafe.hash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
     storage.values.set(key, stored);
     expect(await ledger.verify()).toBe(false);
     await expect(ledger.list()).rejects.toThrow("integrity check failed");
