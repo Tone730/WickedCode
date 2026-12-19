@@ -25,6 +25,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [newFileContent, setNewFileContent] = createSignal("");
   const [attachments, setAttachments] = createSignal<Array<{ name: string; relativePath: string; kind: string; extraction: string; sizeBytes: number; warnings: string[] }>>([]);
   const [actionHistory, setActionHistory] = createSignal<Array<{ id: string; timestamp: string; kind: string; status: string; title: string; summary?: string; workspace?: string; tool?: string; target?: string; durationMs?: number; risk?: string; approval?: string }>>([]);
+  const [historyExport, setHistoryExport] = createSignal("");
   const [screenCapture, setScreenCapture] = createSignal<{ dataUrl: string; width: number; height: number; capturedAt: string }>();
   const [systemDiagnostics, setSystemDiagnostics] = createSignal<{ os: string; cpuModel: string; logicalCores: number; totalMemoryGiB: number; freeMemoryGiB: number; workspaceDiskTotalGiB?: number; workspaceDiskFreeGiB?: number; gpuName: string; gpuVendor: string; gpuMemoryGiB?: number; backendCandidates: string[]; diagnostics: Array<{ probe: string; ok: boolean; detail: string }> }>();
   const [executable, setExecutable] = createSignal("bun");
@@ -168,6 +169,26 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
       await refreshActionHistory();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not capture the primary screen.");
+    } finally { setBusy(false); }
+  };
+
+  const exportHistory = async () => {
+    setError("");
+    try { setHistoryExport(await operator.exportActionHistory({ signal: ctx.signal })); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "Could not export Operator history."); }
+  };
+
+  const clearHistory = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      if (await operator.clearActionHistory({ signal: ctx.signal })) {
+        setActionHistory([]);
+        setHistoryExport("");
+        setOutput("Operator action history cleared.");
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not clear Operator history.");
     } finally { setBusy(false); }
   };
 
@@ -354,7 +375,12 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
       </Show>
       <div class="wicked-operator-attachments">
         <div><strong>Recent Operator actions</strong><p>Redacted activity history. Command output and file contents are not stored.</p></div>
-        <Button variant="neutral" onClick={() => void refreshActionHistory()}>Refresh history</Button>
+        <div class="wicked-operator-llama-actions">
+          <Button variant="neutral" onClick={() => void refreshActionHistory()}>Refresh history</Button>
+          <Button variant="neutral" onClick={() => void exportHistory()}>Export redacted JSON</Button>
+          <Button variant="ghost" busy={busy()} disabled={busy() || actionHistory().length === 0} onClick={() => void clearHistory()}>Clear history</Button>
+        </div>
+        <Show when={historyExport()}><pre class="wicked-operator-output">{historyExport()}</pre></Show>
         <Show when={actionHistory().length > 0} fallback={<p class="wicked-operator-note">No recorded actions yet.</p>}>
           <For each={actionHistory().slice(0, 20)}>{(event) => (
             <div>
