@@ -29,7 +29,10 @@ describe("developer tool catalog", () => {
       expect(findDeveloperTool(id)).toBeDefined();
     }
     expect(findDeveloperTool("sherlock")?.safeUse).toBe("passive");
-    expect(findDeveloperTool("tcpdump")?.safeUse).toBe("authorized-targets");\n    expect(findDeveloperTool("rea-agents")?.safeUse).toBe("authorized-targets");\n    expect(findDeveloperTool("frida")?.safeUse).toBe("authorized-targets");\n    expect(findDeveloperTool("obliteratus")?.installHint).toContain("AGPL-3.0");
+    expect(findDeveloperTool("tcpdump")?.safeUse).toBe("authorized-targets");
+    expect(findDeveloperTool("rea-agents")?.safeUse).toBe("authorized-targets");
+    expect(findDeveloperTool("frida")?.safeUse).toBe("authorized-targets");
+    expect(findDeveloperTool("obliteratus")?.installHint).toContain("AGPL-3.0");
   });
 
   test("exposes a dedicated CLI list with ComfyUI, coding, API, and build tools", () => {
