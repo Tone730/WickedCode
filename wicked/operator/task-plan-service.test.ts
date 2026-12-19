@@ -125,6 +125,22 @@ describe("task plan service", () => {
     expect(service.cancel()).toBe(false);
   });
 
+  test("gives host setup an isolated copy of the loaded plan", async () => {
+    const root = await directory();
+    await saveTaskPlan(root, samplePlan());
+    const service = createTaskPlanService(root, (_caller, plan) => {
+      expect(plan.id).toBe("service-plan");
+      (plan as TaskPlan).goal = "mutated host copy";
+      return {
+        requestApproval: async () => false,
+        executeStep: async () => "unchanged",
+      };
+    });
+    const result = await service.start("service-plan", { signal: new AbortController().signal });
+    expect(result.plan.goal).toBe("Inspect workspace");
+    expect((await readTaskPlan(root, "service-plan")).goal).toBe("Inspect workspace");
+  });
+
   test("rejects an unknown plan without activating the controller", async () => {
     const root = await directory();
     const service = createTaskPlanService(root, () => ({
