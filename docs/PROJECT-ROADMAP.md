@@ -718,3 +718,5 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 - [ ] Keep task execution controls hidden until the full provider integration is tested.
 
 **Boundary:** this is an in-process lifecycle primitive, not yet a user-facing execution feature. It does not persist plans by itself, grant approvals, or make review/report operations executable.
+
+- [x] Extend the runner approval callback with the controller AbortSignal so an in-flight host-owned approval flow can observe cancellation; add a regression test proving cancellation prevents the step from executing.

@@ -4,7 +4,7 @@ const MAX_STEP_RESULT_CHARS = 16_000;
 
 export interface TaskRunnerHost {
   /** Must present a fresh, explicit host-owned approval prompt for this exact step. */
-  requestApproval(step: TaskStep, plan: Readonly<TaskPlan>): Promise<boolean>;
+  requestApproval(step: TaskStep, plan: Readonly<TaskPlan>, context: { signal?: AbortSignal }): Promise<boolean>;
   /** Host adapter must route each kind through its own existing policy boundary. */
   executeStep(step: TaskStep, context: { workspace: string; planId: string; signal?: AbortSignal }): Promise<string>;
 }
@@ -84,7 +84,7 @@ export async function runTaskPlan(
     if (approvalRequired && step.approved !== true) {
       step.status = "waiting-approval";
       await checkpoint();
-      const approved = await host.requestApproval(structuredClone(step), structuredClone(plan));
+      const approved = await host.requestApproval(structuredClone(step), structuredClone(plan), { signal: options.signal });
       if (options.signal?.aborted) continue;
       if (!approved) {
         plan.status = "paused";
