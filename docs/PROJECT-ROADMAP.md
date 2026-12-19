@@ -1185,6 +1185,18 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 
 **Boundary:** the coordinator and tests are committed as integration primitives. They do not open sockets, implement OAuth, persist server registrations, or enable remote MCP by themselves. The production host/transport integration remains pending.
 
+### Native MCP lifecycle visibility and cleanup — 2026-12-19
+
+- [x] Expose OpenCode's live MCP server status (connected, pending, disabled, failed, needs-auth) through the Wicked RPC bridge.
+- [x] Display the actual registered MCP server status and bounded failure details in the Model Hub integration panel.
+- [x] Refresh live status after GitHub, ElevenLabs, and Roblox connection changes.
+- [x] Fix a cross-integration cleanup bug where disabling Roblox Studio MCP also disposed the IDA Pro MCP registration.
+- [ ] Add live status refresh after every MCP toggle (IDA Pro, Ghidra, Unreal included) and a manual refresh action.
+- [ ] Add lifecycle tests for every integration's enable/disable/restore path, including failure rollback and independent disposal.
+- [ ] Keep host transport DNS pinning/redirect revalidation as a separate upstream integration requirement; status visibility does not establish transport hardening.
+
+**Boundary:** the GUI now reports OpenCode's actual MCP server status instead of inferring connection from saved configuration. OAuth and connection execution remain owned by OpenCode; the separate remote lifecycle coordinator is still not the production transport.
+
 ### Remote MCP endpoint security preflight — 2026-12-19
 
 - [x] Add HTTPS-first URL validation for remote MCP endpoints.
