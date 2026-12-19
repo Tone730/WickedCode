@@ -18,7 +18,9 @@ export function waitForWindowsForegroundHotkey(
       settled = true;
       clearTimeout(timer);
       signal.removeEventListener("abort", abort);
-      if (registered) shortcuts.unregister(accelerator);
+      if (registered) {
+        try { shortcuts.unregister(accelerator); } catch { /* Authorization is already revoked; cleanup is best-effort. */ }
+      }
       if (error) reject(error);
       else resolvePromise();
     };
