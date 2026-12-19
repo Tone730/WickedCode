@@ -496,6 +496,8 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
             const snapshotScript = await resolveWindowsUiaHelper();
             const powershell = await resolveWindowsPowerShell();
             if (!uiaAuthorized || generation !== uiaGeneration || controller.signal.aborted) throw new Error("Control permission was revoked.");
+            await waitForWindowsForegroundHotkey(globalShortcut, controller.signal);
+            if (!uiaAuthorized || generation !== uiaGeneration || controller.signal.aborted) throw new Error("Control permission was revoked.");
             const captureTimeout = setTimeout(() => controller.abort(), 15_000);
             let capture: Awaited<ReturnType<typeof runProcess>>;
             try {
@@ -511,14 +513,16 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
           confirmNative: async (approvedPlan) => {
             const operation = approvedPlan.action === "invoke" ? "activate" : approvedPlan.action === "toggle" ? "toggle" : "select";
             const controlName = approvedPlan.element.name || "(unnamed " + approvedPlan.element.role + ")";
-            const detail = "Operation: " + operation + ". Control: " + controlName.slice(0, 180) + ". Role: " + approvedPlan.element.role + ". The foreground window and control identity will be rechecked by the Windows helper. This approval applies to this one action only.";
+            const detail = "Operation: " + operation + ". Control: " + controlName.slice(0, 180) + ". Role: " + approvedPlan.element.role + ". After approving, switch to the target application and press Ctrl+Shift+F12 within 45 seconds. The helper will then recheck the foreground window and control identity. This approval applies to this one action only.";
             const parentWindow = ctx.windows.focused();
             const confirmation = parentWindow
               ? await dialog.showMessageBox(parentWindow, { type: "warning", title: "Approve one Windows control action?", message: "Allow Wicked Code to " + operation + " this control?", detail, buttons: ["Allow this action", "Cancel"], defaultId: 1, cancelId: 1, noLink: true })
               : await dialog.showMessageBox({ type: "warning", title: "Approve one Windows control action?", message: "Allow Wicked Code to " + operation + " this control?", detail, buttons: ["Allow this action", "Cancel"], defaultId: 1, cancelId: 1, noLink: true });
             const approved = confirmation.response === 0;
             recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "desktop", status: approved ? "completed" : "denied", title: (approved ? "Approved" : "Declined") + " one Windows UIA " + approvedPlan.action + " action", summary: "Role " + approvedPlan.element.role + "; control label omitted from journal.", approval: approved ? "approved" : "denied", risk: "sensitive" });
-            return approved;
+            if (!approved) return false;
+            await waitForWindowsForegroundHotkey(globalShortcut, controller.signal);
+            return true;
           },
           invokeHelper: async (helperArgs) => {
             if (!uiaAuthorized || generation !== uiaGeneration || controller.signal.aborted) throw new Error("Control permission was revoked before helper launch.");
