@@ -1683,6 +1683,7 @@ export default definePlugin({
       await loopIdleRegistration.dispose();
       loopGuards.clear();
       await registration.dispose();
+      await githubMcpRegistration?.dispose();
       await robloxMcpRegistration?.dispose();
     };
   },
