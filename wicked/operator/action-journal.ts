@@ -33,7 +33,7 @@ function safeText(value: unknown, maxLength: number): string | undefined {
   if (typeof value !== "string") return undefined;
   const redacted = value
     .replace(SECRET_VALUE, "[REDACTED]")
-    .replace(/([\\/])([^\\/]+)/g, (whole, separator: string, segment: string) =>
+    .replace(/(^|[\\/])([^\\/]+)/g, (whole, separator: string, segment: string) =>
       SECRET_SEGMENT.test(segment) ? separator + "[REDACTED]" : whole,
     )
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, " ")
