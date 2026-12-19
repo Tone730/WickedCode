@@ -88,6 +88,10 @@ export const OperatorIpc = Ipc.define({
     listScreenDisplays: {
       output: Schema.Array(Schema.Struct({ id: Schema.String, label: Schema.String, width: Schema.Number, height: Schema.Number, primary: Schema.Boolean })),
     },
+    confirmScreenShare: {
+      input: Schema.Struct({ displayLabel: Schema.String, width: Schema.Number, height: Schema.Number, sessionTitle: Schema.String }),
+      output: Schema.Boolean,
+    },
     capturePrimaryScreen: {
       input: Schema.Struct({ displayId: Schema.optional(Schema.String) }),
       output: Schema.Struct({ dataUrl: Schema.String, width: Schema.Number, height: Schema.Number, capturedAt: Schema.String, displayId: Schema.String, displayLabel: Schema.String }),
