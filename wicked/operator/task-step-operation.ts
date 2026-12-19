@@ -31,9 +31,15 @@ function validPath(value: unknown): value is string {
 }
 
 function validArgs(value: unknown): value is string[] {
-  return Array.isArray(value) && value.length <= MAX_ARGS &&
-    value.every((arg) => typeof arg === "string" && arg.length <= MAX_ARG_CHARS && !arg.includes("\0")) &&
-    value.reduce((total, arg) => total + arg.length, 0) <= MAX_TOTAL_ARG_CHARS;
+  if (!Array.isArray(value) || value.length > MAX_ARGS) return false;
+  let total = 0;
+  for (let index = 0; index < value.length; index += 1) {
+    const arg: unknown = value[index];
+    if (typeof arg !== "string" || arg.length > MAX_ARG_CHARS || arg.includes("\0")) return false;
+    total += arg.length;
+    if (total > MAX_TOTAL_ARG_CHARS) return false;
+  }
+  return true;
 }
 
 /** Strictly validate declarative step data. This module never performs I/O or launches a process. */
