@@ -13,6 +13,7 @@ import { createFillerWordCutPlan, editTranscriptWords, listTranscriptSpeakers, r
 import { parseTranscriptSpeakerProfileLibrary, upsertTranscriptSpeakerProfile, removeTranscriptSpeakerProfile, formatTranscriptSpeakerProfileLibrary } from "../runtime/transcript-speaker-profiles";
 import { OperatorIpc } from "./operator-ipc";
 import { listComfyUiWorkflowEditableInputs, listComfyUiWorkflowModelInputs, inspectComfyUiWorkflowModels, inspectComfyUiWorkflowResources, updateComfyUiWorkflowInput, updateComfyUiWorkflowModelInput, type ComfyUiWorkflowModelReport } from "../runtime/comfyui-workflow";
+import { createComfyUiWorkflowPortabilityReport, exportComfyUiWorkflowPortabilityReport } from "../runtime/comfyui-portability";
 import { exportComfyUiWorkflowBundle, importComfyUiWorkflowBundle, mergeComfyUiWorkflowPresets } from "../runtime/comfyui-workflow-library";
 import { upsertComfyUiModelResourceProfile, removeComfyUiModelResourceProfile, exportComfyUiModelResourceBundle, importComfyUiModelResourceBundle, mergeComfyUiModelResourceProfiles } from "../runtime/comfyui-model-resources";
 import { countBinaryAuditCasesByDisposition, queryBinaryAuditCases, type BinaryAuditCaseFindingFilter, type BinaryAuditCaseReviewFilter, type BinaryAuditCaseSort } from "../runtime/binary-audit-case-query";
@@ -348,6 +349,7 @@ export function ModelHubPage(props: {
   const [comfyUiWorkflowMessage, setComfyUiWorkflowMessage] = createSignal("");
   const [comfyUiWorkflowSubmitBusy, setComfyUiWorkflowSubmitBusy] = createSignal(false);
   const [comfyUiWorkflowPromptId, setComfyUiWorkflowPromptId] = createSignal("");
+  const [comfyUiPortabilityExport, setComfyUiPortabilityExport] = createSignal("");
   const comfyUiWorkflowPresets = () => comfyUiWorkflowLibraryStore.value?.workflows ?? [];
   const comfyUiEditableFields = createMemo(() => {
     try { return listComfyUiWorkflowEditableInputs(JSON.parse(comfyUiWorkflowSource())); }
@@ -365,6 +367,26 @@ export function ModelHubPage(props: {
       return inspectComfyUiWorkflowModels(workflow, catalog?.available ? catalog.selectors : undefined);
     } catch { return undefined; }
   });
+  const comfyUiPortabilityReport = createMemo(() => {
+    try {
+      const catalog = comfyUiCatalog();
+      return createComfyUiWorkflowPortabilityReport(
+        JSON.parse(comfyUiWorkflowSource()),
+        catalog?.available ? Object.fromEntries([]) : undefined,
+        catalog?.available ? catalog.selectors : undefined,
+        !!catalog && !catalog.available,
+      );
+    } catch { return undefined; }
+  });
+  const prepareComfyUiPortabilityExport = () => {
+    try {
+      const report = comfyUiPortabilityReport();
+      if (!report) throw new Error("Import a valid API-format workflow before exporting its portability report.");
+      setComfyUiPortabilityExport(exportComfyUiWorkflowPortabilityReport(report));
+    } catch (cause) {
+      setComfyUiWorkflowMessage(cause instanceof Error ? cause.message : "Could not export the portability report.");
+    }
+  };
   const [promptQuery, setPromptQuery] = createSignal("");
   const [promptCategoryFilter, setPromptCategoryFilter] = createSignal<"all" | PromptCategory>("all");
   const [comfyUiPromptTarget, setComfyUiPromptTarget] = createSignal("");
@@ -3051,6 +3073,29 @@ export function ModelHubPage(props: {
               </Show>
               <Show when={report().readiness.warnings.length > 0}><p>{report().readiness.warnings.join(" ")}</p></Show>
             </div>
+            <Show when={comfyUiPortabilityReport()}>{(portability) => <div class="wicked-media-track">
+              <div class="wicked-media-output-heading"><strong>Workflow portability report</strong><span>{portability().status.replace("-", " ")} · {portability().nodes.length} node classes · {portability().models.length} model selections</span></div>
+              <p>Compares this workflow with the currently loaded target catalog. Unadvertised items are review leads, not proof that extensions or model files are absent.</p>
+              <p>Catalog status: {portability().catalogStatus}</p>
+              <Show when={portability().nodes.length > 0}>
+                <details><summary>Required node classes</summary>
+                  <For each={portability().nodes}>{(item) => <p>{item.status === "advertised" ? "Advertised" : item.status === "unadvertised" ? "Not advertised" : "Unknown"} · {item.classType}</p>}</For>
+                </details>
+              </Show>
+              <Show when={portability().models.length > 0}>
+                <details><summary>Model selections</summary>
+                  <For each={portability().models}>{(item) => <p>{item.status === "advertised" ? "Advertised" : item.status === "unadvertised" ? "Not advertised" : "Unknown"} · node {item.nodeId} · {item.classType} · {item.inputName}: {item.requestedValue}</p>}</For>
+                </details>
+              </Show>
+              <strong>Preparation checklist</strong>
+              <For each={portability().checklist}>{(item) => <p>□ {item}</p>}</For>
+              <Show when={portability().warnings.length > 0}><p>{portability().warnings.join(" ")}</p></Show>
+              <ctx.ui.Button variant="neutral" onClick={prepareComfyUiPortabilityExport}>Prepare JSON portability export</ctx.ui.Button>
+              <Show when={comfyUiPortabilityExport()}>
+                <label class="wicked-media-wide-field">Versioned portability report JSON<textarea rows={8} readonly value={comfyUiPortabilityExport()} /></label>
+                <p>Copy this report to transfer the compatibility findings to another machine or project handoff.</p>
+              </Show>
+            </div>}</Show>
             <p>Inspection does not execute or submit the workflow. Generation starts only after the separate approval step.</p>
             <Show when={report().readiness.readyToSubmit}><ctx.ui.Button variant="submit" busy={comfyUiWorkflowSubmitBusy()} disabled={comfyUiWorkflowSubmitBusy() || comfyUiWorkflowBusy()} onClick={() => void submitComfyUiWorkflow()}>Review and approve · submit to ComfyUI</ctx.ui.Button></Show>
             <Show when={comfyUiWorkflowPromptId()}><p>ComfyUI prompt ID: {comfyUiWorkflowPromptId()}</p></Show>
