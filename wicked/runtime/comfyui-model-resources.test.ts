@@ -1,5 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import {
+  exportComfyUiModelResourceBundle,
+  importComfyUiModelResourceBundle,
+  mergeComfyUiModelResourceProfiles,
   removeComfyUiModelResourceProfile,
   upsertComfyUiModelResourceProfile,
   validateComfyUiModelResourceProfiles,
@@ -40,6 +43,45 @@ describe("ComfyUI model resource profiles", () => {
     const result = removeComfyUiModelResourceProfile(original, " A ");
     expect(result.map((item) => item.model)).toEqual(["b"]);
     expect(original).toHaveLength(2);
+  });
+
+  test("exports and imports a validated portable versioned bundle", () => {
+    const profiles = upsertComfyUiModelResourceProfile([], {
+      model: "checkpoint.safetensors", estimatedVramGiB: 8, estimatedRamGiB: 4,
+    }, 123);
+    const exported = exportComfyUiModelResourceBundle(profiles);
+    expect(JSON.parse(exported)).toMatchObject({
+      format: "wicked-code-comfyui-model-resources", version: 1,
+    });
+    expect(importComfyUiModelResourceBundle(exported)).toEqual(profiles);
+  });
+
+  test("rejects malformed, unsupported, oversized, and invalid-profile bundles", () => {
+    expect(() => importComfyUiModelResourceBundle("{")).toThrow(/valid JSON/);
+    expect(() => importComfyUiModelResourceBundle(JSON.stringify({ format: "other", version: 1, profiles: [] }))).toThrow(/Unsupported/);
+    expect(() => importComfyUiModelResourceBundle(" ".repeat(2_000_001))).toThrow(/2 MB/);
+    expect(() => importComfyUiModelResourceBundle(JSON.stringify({
+      format: "wicked-code-comfyui-model-resources", version: 1,
+      profiles: [{ model: "bad", estimatedVramGiB: -2, updatedAt: 1 }],
+    }))).toThrow(/between 0 and 1024/);
+  });
+
+  test("merges portable profiles without overwriting local entries", () => {
+    const local = [{ model: "local", estimatedVramGiB: 4, updatedAt: 1 }];
+    const incoming = [
+      { model: "LOCAL", estimatedVramGiB: 9, updatedAt: 2 },
+      { model: "new-model", estimatedRamGiB: 3, updatedAt: 3 },
+    ];
+    const result = mergeComfyUiModelResourceProfiles(local, incoming);
+    expect(result).toMatchObject({ imported: 1, skipped: 1 });
+    expect(result.profiles).toEqual([...local, incoming[1]]);
+    expect(local[0].estimatedVramGiB).toBe(4);
+  });
+
+  test("rejects non-integer timestamps in imported profiles", () => {
+    expect(() => validateComfyUiModelResourceProfiles([
+      { model: "model", estimatedVramGiB: 1, updatedAt: 1.5 },
+    ])).toThrow(/timestamp/);
   });
 
   test("enforces the library cap", () => {
