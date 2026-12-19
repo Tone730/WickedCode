@@ -134,6 +134,7 @@ The checklist is deliberately detailed and separates implemented foundations fro
 - [ ] Validate AMD/NVIDIA local inference on real hardware.
 - [x] Surface model availability reports in the workflow editor, including per-node stale/advertised status and unknown state without a catalog.
 - [x] Distinguish a failed `/object_info` request from node classes absent in a successfully loaded catalog; provide targeted custom-node recovery guidance. Verified by CI run 50464770271.
+- [x] Add a versioned ComfyUI workflow portability report with deduplicated required node classes, catalog-backed model selection checks, unknown/error states, a preparation checklist, and JSON export. GUI integration is implemented; CI verification is pending.
 - [x] Clarify in the workflow editor that unadvertised node classes are not proof an extension is absent; display explicit explanations for catalog error and unchecked states. Verified by CI run 50465709873.
 - [ ] Add custom-node dependency/version detection and run end-to-end workflows against a real local server.
 - [ ] Run full Windows FFmpeg render and media preview parity tests.
