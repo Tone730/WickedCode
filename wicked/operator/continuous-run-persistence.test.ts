@@ -71,4 +71,23 @@ describe("continuous run persistence adapter", () => {
     await expect(openContinuousRunPersistence(await directory(), profile("relative/path")))
       .rejects.toThrow("absolute local path");
   });
+
+  test("requires explicit recovery review for a run interrupted mid-execution", async () => {
+    const root = await directory();
+    await saveContinuousRunCheckpoint(root, {
+      ...checkpoint(),
+      status: "running",
+      rounds: [{
+        round: 1,
+        promptIndex: 0,
+        session: 1,
+        attempts: 1,
+        status: "failed",
+        tokensUsed: 0,
+        error: "Process exited before the model result was checkpointed.",
+      }],
+    });
+    await expect(openContinuousRunPersistence(root, profile()))
+      .rejects.toThrow("explicit recovery review is required");
+  });
 });
