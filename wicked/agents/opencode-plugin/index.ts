@@ -218,7 +218,18 @@ export default definePlugin({
         if (existing && existing.provider.name !== spec.name) {
           throw new Error("Provider ID " + spec.id + " is already owned by another provider.");
         }
-        if (existing) editor.remove(providerId);
+        if (existing) {
+          editor.update(providerId, (provider) => {
+            provider.name = spec.name;
+            provider.activation = "enabled";
+            provider.package = "@opencode/ai/providers/openai-compatible";
+            provider.integrationID = Integration.ID.make(spec.integrationID);
+            provider.settings = { ...provider.settings, baseURL: spec.baseURL, provider: spec.id };
+          });
+          // Preserve a previously discovered live catalog if discovery is temporarily unavailable.
+          if (models.length > 0) editor.models.set(providerId, models);
+          return;
+        }
         editor.add({
           info: {
             ...Provider.Info.empty(providerId),
