@@ -31,15 +31,18 @@ describe("Operator task host adapter", () => {
     const callerController = new AbortController();
     const taskController = new AbortController();
     const seen: AbortSignal[] = [];
-    const capture = async (_input: unknown, caller: { signal: AbortSignal }) => {
+    const list = async (_input: { path?: string }, caller: { signal: AbortSignal }) => { seen.push(caller.signal); return []; };
+    const read = async (_input: { path: string }, caller: { signal: AbortSignal }) => { seen.push(caller.signal); return {}; };
+    const write = async (_input: { path: string; content: string; expectedSha256: string }, caller: { signal: AbortSignal }) => { seen.push(caller.signal); return {}; };
+    const command = async (_input: { executable: string; args: string[]; cwd: string; purpose: string }, caller: { signal: AbortSignal }) => {
       seen.push(caller.signal);
       return { status: "completed", reason: "ok", exitCode: 0 };
     };
     const host = createOperatorTaskHost({
-      listWorkspaceFiles: capture,
-      readTextFile: capture,
-      writeTextFile: capture,
-      runCommand: capture,
+      listWorkspaceFiles: list,
+      readTextFile: read,
+      writeTextFile: write,
+      runCommand: command,
     }, { signal: callerController.signal });
 
     await host.listWorkspaceFiles(undefined, taskController.signal);
@@ -52,15 +55,21 @@ describe("Operator task host adapter", () => {
   test("uses the original IPC caller signal when no task signal is supplied", async () => {
     const callerController = new AbortController();
     let seen: AbortSignal | undefined;
-    const capture = async (_input: unknown, caller: { signal: AbortSignal }) => {
+    const list = async (_input: { path?: string }, caller: { signal: AbortSignal }) => {
       seen = caller.signal;
       return [];
     };
+    const read = async (_input: { path: string }, caller: { signal: AbortSignal }) => { seen = caller.signal; return {}; };
+    const write = async (_input: { path: string; content: string; expectedSha256: string }, caller: { signal: AbortSignal }) => { seen = caller.signal; return {}; };
+    const command = async (_input: { executable: string; args: string[]; cwd: string; purpose: string }, caller: { signal: AbortSignal }) => {
+      seen = caller.signal;
+      return { status: "completed", reason: "ok", exitCode: 0 };
+    };
     const host = createOperatorTaskHost({
-      listWorkspaceFiles: capture,
-      readTextFile: capture,
-      writeTextFile: capture,
-      runCommand: capture,
+      listWorkspaceFiles: list,
+      readTextFile: read,
+      writeTextFile: write,
+      runCommand: command,
     }, { signal: callerController.signal });
     await host.listWorkspaceFiles(undefined);
     expect(seen).toBe(callerController.signal);
