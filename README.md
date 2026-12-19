@@ -102,3 +102,42 @@ The exact layout will follow the upstream OpenCode revision selected for the ini
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the current development expectations. Architecture decisions belong in `docs/`. See [upstream integration](docs/upstream-integration.md) for submodule setup and update policy.
+
+
+## Living development checklist and handoff
+
+**The detailed, continuously maintained checklist is [docs/PROJECT-ROADMAP.md](docs/PROJECT-ROADMAP.md).** It is the project's source of truth for remaining implementation, bugs, testing gaps, suggested improvements, and handoff instructions. Read it before starting work in another chat or on another machine.
+
+The checklist is deliberately detailed and separates implemented foundations from features that still need live integration or manual verification. A checked box means code exists; it does not imply a real Windows device or external service has been tested unless the checklist says so.
+
+### Current top-level status
+
+- [x] OpenCode submodule foundation, Wicked plugin overlay, and CI build/staging/entrypoint validation.
+- [x] Hardware probing, model metadata, safe model download foundations, Ollama/LM Studio discovery, and llama.cpp server controls.
+- [x] Wicked Operator workspace/file/argv policy foundations and approval gates.
+- [x] ComfyUI local client, workflow validation, approval-gated submission, bounded model catalog, jobs/history, and workflow library foundations.
+- [x] Media timeline, Smart Cut/transcription, caption/speaker profiles, and KLIPY integration foundations.
+- [x] Binary audit/scanner integration foundations and IDA Pro MCP documentation.
+- [x] CLI tool catalog, CLI-only filter, and Comfy CLI setup guidance.
+- [ ] Mount Model Hub into the upstream app and verify live agent model routing.
+- [ ] Implement actual parallel agent dispatch and live memory/autonomy enforcement.
+- [ ] Add real CLI detection, safe installation plans, and approved per-tool execution adapters.
+- [ ] Complete real Windows desktop install/launch/uninstall smoke tests.
+- [ ] Validate AMD/NVIDIA local inference on real hardware.
+- [ ] Run end-to-end ComfyUI workflows against a real local server, including custom-node/model readiness diagnostics.
+- [ ] Run full Windows FFmpeg render and media preview parity tests.
+- [ ] Complete security regression, fuzz, crash/recovery, and live integration testing.
+
+### Known high-priority gaps
+
+1. **Model Hub and session routing:** panel source and assignment persistence exist, but the panel is not mounted in the upstream UI and live session routing remains to be integrated/verified.
+2. **CLI execution:** catalog entries are descriptive discovery metadata. Tool detection, version checks, platform install plans, and actual approved argv adapters remain to be implemented.
+3. **ComfyUI live readiness:** current tests are mocked. A real Windows ComfyUI smoke test, missing-model/node diagnostics, custom-node compatibility checks, and pre-submit readiness report remain.
+4. **Agent autonomy:** autonomy preferences are currently metadata/UI only; host permission enforcement remains authoritative. Do not describe per-tool autonomy as enforced until implemented.
+5. **Media output:** timeline and FFmpeg plans exist, but real render tests and preview-vs-render synchronization validation remain.
+6. **Hardware:** AMD/NVIDIA paths have unit coverage but need validation on physical target hardware.
+7. **Windows release readiness:** CI validates plugin build/staging and installer syntax, not a complete desktop install/use/uninstall cycle.
+
+No reproducible open bug is currently confirmed in the roadmap. Unverified integrations and unfinished features are tracked separately rather than mislabeled as bugs. When a defect is reproduced, add exact steps, expected/actual behavior, environment, logs, severity, fix commit, and regression test to the roadmap.
+
+**Maintenance rule:** whenever development advances, update the roadmap checkboxes, known issues, suggestions, and progress log. Remove obsolete TODOs, reopen regressions, and record the exact commit and CI result. Keep this README summary synchronized with the detailed roadmap.
