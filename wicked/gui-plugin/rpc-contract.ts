@@ -596,8 +596,30 @@ export const AgentRouterRpc = {
           }, required: ["nodeId", "classType", "displayName", "mediaKind"] } },
           mediaKinds: { type: "array", items: { type: "string", enum: ["image", "video", "animated", "audio"] } },
           canSubmit: { type: "boolean" }, warnings: { type: "array", items: { type: "string" } },
+          readiness: {
+            type: "object", additionalProperties: false,
+            properties: {
+              catalogStatus: { type: "string", enum: ["available", "unavailable"] },
+              nodeCount: { type: "integer", minimum: 0 }, outputCount: { type: "integer", minimum: 0 },
+              missingNodeTypes: { type: "array", items: { type: "string" } },
+              checkedModelCount: { type: "integer", minimum: 0 }, staleModelCount: { type: "integer", minimum: 0 },
+              invalidLinks: { type: "array", items: { type: "object", additionalProperties: false, properties: {
+                nodeId: { type: "string" }, inputName: { type: "string" },
+                reason: { type: "string", enum: ["malformed-link", "missing-node", "invalid-output-index"] },
+                targetNodeId: { type: "string" }, outputIndex: { type: "integer", minimum: 0 },
+              }, required: ["nodeId", "inputName", "reason"] } },
+              invalidInputs: { type: "array", items: { type: "object", additionalProperties: false, properties: {
+                nodeId: { type: "string" }, classType: { type: "string" }, inputName: { type: "string" },
+                reason: { type: "string", enum: ["missing-required-input", "invalid-input-type", "invalid-choice", "out-of-range"] },
+              }, required: ["nodeId", "classType", "inputName", "reason"] } },
+              blockers: { type: "array", items: { type: "string" } },
+              warnings: { type: "array", items: { type: "string" } },
+              readyToSubmit: { type: "boolean" },
+            },
+            required: ["catalogStatus", "nodeCount", "outputCount", "missingNodeTypes", "checkedModelCount", "staleModelCount", "invalidLinks", "invalidInputs", "blockers", "warnings", "readyToSubmit"],
+          },
         },
-        required: ["available", "message", "nodeCount", "classTypes", "missingNodeTypes", "outputs", "mediaKinds", "canSubmit", "warnings"],
+        required: ["available", "message", "nodeCount", "classTypes", "missingNodeTypes", "outputs", "mediaKinds", "canSubmit", "warnings", "readiness"],
       },
     },
     probeComfyUiHardware: {
