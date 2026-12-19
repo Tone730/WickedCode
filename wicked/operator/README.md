@@ -124,3 +124,10 @@ The server plugin exposes this planner as `wicked_media_plan`. It supports GIF p
 - The controller now validates pointer coordinates, scroll deltas, text length, key names, app identifiers, external-action targets, and HTTP(S)-only URL requests before an adapter can act.
 - Secure-attention and workstation-lock shortcuts (Ctrl+Alt+Delete and Win+L) are blocked. This prevents malformed/unbounded action payloads from reaching a future OS adapter; it does not replace OS permissions or adapter-side foreground-window checks.
 - Tests cover valid actions, out-of-range coordinates, oversized text, malformed keys, blocked secure shortcuts, and invalid URL/target values.
+
+
+## System diagnostics
+
+- Operator IPC exposes a read-only diagnostics action for OS/platform, CPU model/logical core count, total/free RAM, optional workspace filesystem capacity, GPU name/vendor/VRAM when detected, backend candidates, and bounded probe details.
+- GPU/backend discovery reuses the existing fixed-argument hardware probe; it does not install drivers, launch arbitrary commands, or claim a backend is usable merely because a CLI is present. Workspace disk capacity is omitted when unavailable.
+- The Operator panel displays the result and records only a summary event. Probe details stay local to the panel response and are not automatically sent to a provider.
