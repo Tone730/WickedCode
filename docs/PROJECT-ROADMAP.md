@@ -416,3 +416,5 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 - Follow-up hardening: revalidate the canonical parent and regular-file identity after approval and immediately before atomic replacement to detect path/link substitution during the save flow (commit `0645283`). Windows handle-based reparse-point protections remain an open integration requirement.
 
 - CI correction: run [50498294270](https://github.com/Tone730/WickedCode/actions/runs/50498294270) passed unit tests but GUI typecheck rejected a journal status not in the shared event union (`recovery-saved`). Changed the recovery-copy event to the supported `completed` status (commit `849431e`). Re-run pending.
+
+- 2026-12-19 — CI run [50498416553](https://github.com/Tone730/WickedCode/actions/runs/50498416553) fully passed: 673 tests, zero failures, GUI typecheck, plugin build/staging and Windows installer syntax. Added recovery JSON manifests and a verified snapshot browser to the Operator panel (`e6fb3e5`, `21eb106`, `5dfe84c`, `6e0d932`). Restore/undo is deliberately still unchecked; hash-verified restore, explicit approval and retention remain open.
