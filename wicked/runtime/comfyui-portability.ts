@@ -23,6 +23,8 @@ export type ComfyUiWorkflowPortabilityReport = {
   status: ComfyUiPortabilityStatus;
   catalogStatus: "available" | "unavailable" | "error";
   nodeCount: number;
+  unadvertisedNodeCount: number;
+  unadvertisedModelCount: number;
   nodes: ComfyUiPortabilityNode[];
   models: ComfyUiPortabilityModel[];
   checklist: string[];
@@ -44,15 +46,15 @@ export function createComfyUiWorkflowPortabilityReport(
 ): ComfyUiWorkflowPortabilityReport {
   const structure = inspectComfyUiWorkflow(workflow);
   const catalogStatus = catalogError ? "error" : catalog ? "available" : "unavailable";
-  const nodeTypes = structure.classTypes.slice(0, MAX_REPORT_ITEMS);
-  const nodes: ComfyUiPortabilityNode[] = nodeTypes.map((classType) => ({
+  const allNodeStatuses: ComfyUiPortabilityNode[] = structure.classTypes.map((classType) => ({
     classType,
     status: !catalog ? "unknown" :
       Object.prototype.hasOwnProperty.call(catalog, classType) ? "advertised" : "unadvertised",
   }));
+  const nodes = allNodeStatuses.slice(0, MAX_REPORT_ITEMS);
 
   const modelInputs = selectors
-    ? listComfyUiWorkflowModelInputs(workflow, selectors).slice(0, MAX_REPORT_ITEMS)
+    ? listComfyUiWorkflowModelInputs(workflow, selectors)
     : [];
   const models: ComfyUiPortabilityModel[] = modelInputs.map((item) => ({
     nodeId: item.nodeId,
@@ -73,10 +75,10 @@ export function createComfyUiWorkflowPortabilityReport(
     checklist.push("Connect to the target ComfyUI server and inspect its /object_info catalog.");
   }
 
-  const unadvertisedNodes = nodes.filter((item) => item.status === "unadvertised");
+  const unadvertisedNodes = allNodeStatuses.filter((item) => item.status === "unadvertised");
   if (unadvertisedNodes.length) {
     warnings.push("Some required node classes are not advertised by the target catalog; this does not prove an extension is absent.");
-    checklist.push("Review unadvertised node classes: " + unadvertisedNodes.map((item) => item.classType).join(", ") + ".");
+    checklist.push("Review unadvertised node classes: " + unadvertisedNodes.slice(0, 100).map((item) => item.classType).join(", ") + (unadvertisedNodes.length > 100 ? " (and " + (unadvertisedNodes.length - 100) + " more)" : "") + ".");
     checklist.push("Check whether the corresponding custom-node extensions are installed, enabled, and compatible; restart ComfyUI after approved changes.");
   }
   const unadvertisedModels = models.filter((item) => item.status === "unadvertised");
@@ -88,7 +90,7 @@ export function createComfyUiWorkflowPortabilityReport(
     warnings.push("Model selectors were not supplied, so model compatibility was not checked.");
     checklist.push("Load target model selectors before treating model compatibility as verified.");
   }
-  if (nodes.length > MAX_REPORT_ITEMS || modelInputs.length > MAX_REPORT_ITEMS) {
+  if (allNodeStatuses.length > MAX_REPORT_ITEMS || modelInputs.length > MAX_REPORT_ITEMS) {
     warnings.push("The report was capped to protect the UI from unusually large requirement lists.");
   }
   if (!checklist.length) checklist.push("No catalog mismatches were detected in the checks that were available; verify model files and runtime dependencies on the target machine.");
@@ -102,6 +104,8 @@ export function createComfyUiWorkflowPortabilityReport(
     status,
     catalogStatus,
     nodeCount: structure.nodeCount,
+    unadvertisedNodeCount: unadvertisedNodes.length,
+    unadvertisedModelCount: unadvertisedModels.length,
     nodes,
     models,
     checklist,
@@ -114,6 +118,7 @@ export function exportComfyUiWorkflowPortabilityReport(
   report: ComfyUiWorkflowPortabilityReport,
 ): string {
   if (!report || report.format !== "wicked-code-comfyui-portability-report" || report.version !== 1 ||
+      typeof report.unadvertisedNodeCount !== "number" || typeof report.unadvertisedModelCount !== "number" ||
       !Array.isArray(report.nodes) || !Array.isArray(report.models) ||
       !Array.isArray(report.checklist) || !Array.isArray(report.warnings)) {
     throw new Error("Invalid ComfyUI portability report.");
