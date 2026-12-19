@@ -13,6 +13,8 @@ describe("task step operation validation", () => {
     expect(validateTaskStepOperation("review", { type: "review", prompt: "Review changed files", inputStepIds: ["inspect-1"] })).toEqual([]);
     expect(validateTaskStepOperation("report", { type: "report", prompt: "", inputStepIds: [] }).length).toBeGreaterThan(0);
     expect(validateTaskStepOperation("review", { type: "review", prompt: "Review", inputStepIds: ["same", "same"] }).length).toBeGreaterThan(0);
+    const sparseIds = new Array(1);
+    expect(validateTaskStepOperation("review", { type: "review", prompt: "Review", inputStepIds: sparseIds }).length).toBeGreaterThan(0);
   });
 
   test("requires edits to carry a safe path and expected content hash", () => {
