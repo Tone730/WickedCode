@@ -524,3 +524,14 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 - [ ] Keep ValuePattern writes and mouse/keyboard injection disabled until separately reviewed and tested.
 
 **Important boundary:** this helper is not yet called by Operator UI or IPC. Its packaging and syntax are validated separately from execution. Do not mark desktop actions enabled until the native confirmation and emergency-stop gate is complete and live Windows testing succeeds.
+
+
+### Fixed Windows UIA helper argument boundary — 2026-12-19
+
+- [x] Add `windows-uia-action-args.ts` to convert a typed, approval-required plan into the helper's fixed parameter list.
+- [x] Validate action allowlists, role/action compatibility, HWND format, positive PID, bounded preorder index, fingerprint lengths, snapshot ID/time, and mandatory native-confirmation metadata.
+- [x] Pass all helper values as individual process argv entries. The helper executable and script path remain host-resolved; no shell, script body, or arbitrary command is accepted.
+- [x] Add regression tests for exact argument order, inert shell metacharacters, invalid identities, role mismatch, oversized fingerprint and malformed metadata.
+- [x] Stage the module into the GUI typecheck workspace.
+- [ ] Wire this boundary into a fresh-snapshot main-process executor with exact per-action native approval and a user-visible emergency-stop revocation path. No action execution is exposed yet.
+- [ ] Run interactive Windows tests for actual provider patterns, focus races, and desktop security boundaries.
