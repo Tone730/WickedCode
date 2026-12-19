@@ -1129,3 +1129,10 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 **Boundary:** recovery inspection and checkpoint decisions are implemented as backend primitives. The user-facing recovery UI and live model-session integration are still pending.
 
 - [x] CI verified for the recovery inspection/decision implementation: unit tests, OpenCode SDK type-check, plugin bundle build/staging, artifact upload, and Windows installer syntax all passed in [GitHub Actions run 50540521224](https://github.com/Tone730/WickedCode/actions/runs/50540521224).
+
+
+### Recovery review freshness hardening — 2026-12-19
+
+- [x] Compare the full checkpoint snapshot before applying a recovery decision, rather than relying only on a millisecond timestamp.
+- [x] Add regression coverage for checkpoint changes that retain the same `updatedAt` value.
+- [ ] Continue with the Operator recovery UI and a durable, redacted decision audit trail.
