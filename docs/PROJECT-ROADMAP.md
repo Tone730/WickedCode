@@ -763,3 +763,17 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 
 
 - [x] Add a task-host composition regression test proving a late positive approval response is ignored after task cancellation.
+
+
+### Persistent task plan execution service — 2026-12-19
+
+- [x] Add a provider-lifetime service abstraction that loads a saved plan from the validated store and builds a caller-bound `TaskRunnerHost`.
+- [x] Route execution through the existing single-run controller so concurrent starts are rejected and caller cancellation is forwarded.
+- [x] Persist every runner checkpoint with the existing atomic task-plan store; completion, failure, pause, and cancellation state survive app restarts.
+- [x] Add tests for successful execution and persisted results, caller cancellation and persisted cancelled state, and missing plan rejection.
+- [x] Add the service module to GUI SDK typecheck staging.
+- [ ] Instantiate the service in `operator-main.ts` with real provider method delegates and a native approval callback.
+- [ ] Add start/cancel IPC methods and UI only after verifying caller lifecycle, approval cancellation, and shutdown cleanup at provider level.
+- [ ] Add integration tests for concurrent callers, app shutdown during a step, and restart recovery of interrupted commands and edits.
+
+**Boundary:** the service is a tested orchestration component, not yet wired into the live Operator provider. It does not expose task execution through IPC and does not change the review-only UI.

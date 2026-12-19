@@ -376,3 +376,6 @@ The task runner now has a small composition adapter (`wicked/operator/operator-t
 
 
 Task approval now has a reusable cancellation-safe wrapper (`wicked/operator/task-step-approval.ts`): it returns a denial immediately on task cancellation and ignores any late response from a still-open native prompt. The native prompt itself may remain visible if the host dialog API cannot dismiss it; execution must still re-check the same abort signal before dispatch. The composition factory now applies this wrapper to its injected approval callback; the factory itself is still not connected to the live Operator provider.
+
+
+A provider-lifetime orchestration service now exists in `wicked/operator/task-plan-service.ts`. It loads saved plans, creates a caller-bound task host, routes execution through the single-run controller, and persists every runner checkpoint. The service is independently tested; it is not yet instantiated by `operator-main.ts` or exposed as execution IPC, so the saved-plan UI remains review-only.
