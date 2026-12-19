@@ -152,24 +152,32 @@ export async function runContinuousProfile(
     return { checkpoint: cloneCheckpoint(checkpoint), message };
   };
 
+  if (!Array.isArray(checkpoint.rounds) ||
+      checkpoint.version !== 1 || checkpoint.profileId !== profile.id ||
+      checkpoint.workspaceRoot !== profile.workspaceRoot ||
+      !Number.isSafeInteger(checkpoint.completedRounds) || checkpoint.completedRounds < 0 ||
+      checkpoint.completedRounds > profile.maxRounds ||
+      checkpoint.rounds.length > profile.maxRounds ||
+      !Number.isSafeInteger(checkpoint.tokensUsed) || checkpoint.tokensUsed < 0 ||
+      !Number.isSafeInteger(checkpoint.session) || checkpoint.session < 1 ||
+      !Number.isFinite(checkpoint.startedAt) || checkpoint.startedAt < 0 ||
+      !Number.isFinite(checkpoint.updatedAt) || checkpoint.updatedAt < 0 ||
+      (checkpoint.spendUsd !== undefined && (!Number.isFinite(checkpoint.spendUsd) || checkpoint.spendUsd < 0)) ||
+      checkpoint.completedRounds !== checkpoint.rounds.filter((round) => round?.status === "completed").length ||
+      checkpoint.rounds.some((round, index) =>
+        !round || round.round !== index + 1 ||
+        !Number.isSafeInteger(round.attempts) || round.attempts < 0 ||
+        !Number.isSafeInteger(round.tokensUsed) || round.tokensUsed < 0 ||
+        (round.status !== "completed" && round.status !== "failed")
+      )) {
+    throw new Error("Saved continuous-run checkpoint is invalid or does not match this profile.");
+  }
+  if (checkpoint.status === "completed" || checkpoint.status === "stopped" || checkpoint.status === "failed") {
+    throw new Error("A terminal continuous run cannot be resumed.");
+  }
+
   try {
-    if (checkpoint.version !== 1 || checkpoint.profileId !== profile.id ||
-        checkpoint.workspaceRoot !== profile.workspaceRoot ||
-        !Number.isSafeInteger(checkpoint.completedRounds) || checkpoint.completedRounds < 0 ||
-        checkpoint.completedRounds > profile.maxRounds ||
-        checkpoint.rounds.length > profile.maxRounds ||
-        !Number.isSafeInteger(checkpoint.tokensUsed) || checkpoint.tokensUsed < 0 ||
-        !Number.isSafeInteger(checkpoint.session) || checkpoint.session < 1 ||
-        !Number.isFinite(checkpoint.startedAt) || checkpoint.startedAt < 0 ||
-        !Number.isFinite(checkpoint.updatedAt) || checkpoint.updatedAt < 0 ||
-        (checkpoint.spendUsd !== undefined && (!Number.isFinite(checkpoint.spendUsd) || checkpoint.spendUsd < 0)) ||
-        !Array.isArray(checkpoint.rounds)) {
-      throw new Error("Saved continuous-run checkpoint is invalid or does not match this profile.");
-    }
-    if (checkpoint.status === "completed" || checkpoint.status === "stopped" || checkpoint.status === "failed") {
-      throw new Error("A terminal continuous run cannot be resumed.");
-    }
-    checkpoint.status = "running";
+
     await persist();
 
     while (checkpoint.rounds.length < profile.maxRounds) {
