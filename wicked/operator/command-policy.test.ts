@@ -131,6 +131,8 @@ describe("operator command policy", () => {
   });
 
   test("allows reviewed GitHub CLI reads and approval-gates repository writes", () => {
+    expect(evaluateCommand({ ...base, executable: "gh", args: ["status"] }))
+      .toMatchObject({ allowed: true, risk: "read", approval: "none" });
     expect(evaluateCommand({ ...base, executable: "gh", args: ["auth", "status"] }))
       .toMatchObject({ allowed: true, risk: "read", approval: "none" });
     expect(evaluateCommand({ ...base, executable: "gh", args: ["repo", "view"] }))
