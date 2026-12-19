@@ -791,6 +791,9 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 - [x] Add regression tests for matching, missing, changed, and cancelled workspace contexts; stage the module in GUI SDK typecheck.
 - [ ] Refactor the live Operator file/command handlers to bind every operation to the task plan's immutable workspace root; a selection check alone is defense-in-depth, not an atomic filesystem boundary.
 - [ ] Wire this guard into the provider-owned task-plan service only after the handler refactor and duplicate-native-approval design are complete.
+- [x] Require the saved plan workspace and runner execution context to match the expected canonical root; reject empty expected roots. Added unit coverage for mismatched plan and execution context.
+- [ ] Keep the workspace guard as defense-in-depth; refactor live Operator file/command handlers to receive and enforce an immutable workspace root before any I/O or process launch.
+
 
 **Boundary:** the guard is a tested composition layer, not live task execution. Saved plans remain review-only and the existing native file/command approval policies remain authoritative.
 
