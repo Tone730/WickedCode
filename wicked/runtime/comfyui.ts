@@ -3,7 +3,7 @@
  * Read operations query metadata; workflow submission requires explicit approval.
  */
 export type ComfyUiEndpoints = {
-  origin: string; systemStats: string; objectInfo: string; queue: string; prompt: string; history: string;
+  origin: string; systemStats: string; objectInfo: string; queue: string; prompt: string; history: string; installedCustomNodes: string;
 };
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 const MAX_RESPONSE_BYTES = 25 * 1024 * 1024;
@@ -19,7 +19,7 @@ export function createComfyUiEndpoints(value = "http://127.0.0.1:8188"): ComfyUi
   if (url.pathname !== "/" && url.pathname !== "") throw new Error("ComfyUI address must be an origin without a path.");
   if (!LOOPBACK_HOSTS.has(url.hostname.toLowerCase())) throw new Error("ComfyUI connections are restricted to localhost or loopback IP addresses.");
   const origin = url.origin;
-  return { origin, systemStats: origin + "/system_stats", objectInfo: origin + "/object_info", queue: origin + "/queue", prompt: origin + "/prompt", history: origin + "/history" };
+  return { origin, systemStats: origin + "/system_stats", objectInfo: origin + "/object_info", queue: origin + "/queue", prompt: origin + "/prompt", history: origin + "/history", installedCustomNodes: origin + "/customnode/installed" };
 }
 
 export function describeComfyUiOperations(endpoints: ComfyUiEndpoints) {
@@ -28,6 +28,7 @@ export function describeComfyUiOperations(endpoints: ComfyUiEndpoints) {
     { id: "node-catalog", method: "GET" as const, url: endpoints.objectInfo, mutates: false },
     { id: "queue-status", method: "GET" as const, url: endpoints.queue, mutates: false },
     { id: "history", method: "GET" as const, url: endpoints.history, mutates: false },
+    { id: "installed-custom-nodes", method: "GET" as const, url: endpoints.installedCustomNodes, mutates: false },
     { id: "submit-workflow", method: "POST" as const, url: endpoints.prompt, mutates: true, approvalRequired: true as const },
   ];
 }
@@ -94,6 +95,8 @@ export function createComfyUiClient(address = "http://127.0.0.1:8188", options: 
     endpoints,
     getSystemStats: () => request(endpoints.systemStats),
     getNodeCatalog: () => request(endpoints.objectInfo),
+    /** Optional ComfyUI-Manager endpoint; absence is reported as unavailable by the caller. */
+    getInstalledCustomNodes: () => request(endpoints.installedCustomNodes),
     getQueue: () => request(endpoints.queue),
     getHistory: (promptId?: string) => {
       if (promptId === undefined) return request(endpoints.history);
