@@ -469,7 +469,7 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 
 ### Current verification blockers
 
-- Latest relevant CI run 50503432579 (tested head 83ce9839fcc95c60a8700ac9954ff3ba3d8a19e7): unit tests passed and Windows installer syntax passed; GUI typecheck is still running. The run does not include the later workflow-only staging/concurrency edits.
+- CI run 50503432579 (tested head 83ce9839fcc95c60a8700ac9954ff3ba3d8a19e7): unit tests passed and Windows installer syntax passed; GUI typecheck failed on an unsupported `primary` button variant in the screenshot handoff UI. Fixed to `neutral` in commit f4e5d047c6cbbace03ca96bc335174b167aea5f2. Follow-up run 50503571722 is queued; do not mark CI green until it completes.
 - Earlier run 50502940372 still has Windows installer job 155830093022 marked in progress without step results. A new concurrency group was introduced to isolate fresh CI runs from that stale run.
 - Last fully green baseline is run 50502544763 at commit 9c43315b876fc094876d7ab71c8d267492d3301a; it predates the vision handoff and new accessibility snapshot files.
 - Do not describe the latest changes as CI-verified until a new run completes successfully.
