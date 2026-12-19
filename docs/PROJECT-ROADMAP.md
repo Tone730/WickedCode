@@ -2,7 +2,7 @@
 
 > Keep this document current as development continues. It is the durable handoff record if work moves to another chat, developer, or machine. Update the checkboxes, bugs, suggestions, and progress log whenever code changes.
 >
-> Last checked before this roadmap commit: develop at 0d02f5914f7ccdfd5b733702c403032487ca6a09. Re-check live HEAD and CI before continuing. Work on develop; do not alter main without explicit approval.
+> Last updated after ComfyUI workflow-editor model diagnostics were integrated on develop. Re-check live HEAD and CI before continuing. Work on develop; do not alter main without explicit approval.
 
 ## Checklist rules
 
@@ -139,7 +139,8 @@ Remaining:
 - [ ] Run end-to-end smoke test against a real local ComfyUI instance on Windows.
 - [ ] Verify server-version variants for object_info, queue, history, system_stats, and prompt endpoints.
 - [x] Add workflow model diagnostics against the supplied live catalog: exact node/input match, currently advertised choices, stale selection warnings, and an explicit unknown state when no catalog is available. A stale choice is not claimed to be absent from disk.
-- [ ] Extend diagnostics to distinguish unsupported custom nodes and catalog-fetch failures, then surface the report in the pre-submit UI.
+- [x] Surface exact node/input model availability diagnostics in the workflow editor, including unknown state when no catalog is available. UI integration is implemented; live ComfyUI verification remains pending.
+- [ ] Distinguish unsupported custom nodes from catalog-fetch failures and add clearer catalog freshness/error states.
 - [ ] Add custom-node compatibility diagnostics, dependency/version detection, restart-required indicators.
 - [ ] Add pre-submit readiness report: missing nodes/models, invalid links, unsupported inputs, resource estimate.
 - [ ] Add safe custom-node install/update with source allowlist, license review, version pinning, and restart approval.
