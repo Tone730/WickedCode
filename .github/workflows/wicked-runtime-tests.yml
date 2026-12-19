@@ -37,7 +37,7 @@ jobs:
       - name: Parse Windows installer and uninstaller
         shell: pwsh
         run: |
-          $files = @("scripts/install-windows.ps1", "scripts/uninstall-windows.ps1")
+          $files = @("scripts/install-windows.ps1", "scripts/uninstall-windows.ps1", "wicked/operator/windows-uia-snapshot.ps1")
           foreach ($file in $files) {
             $tokens = $null
             $errors = $null
@@ -47,7 +47,7 @@ jobs:
               throw "PowerShell syntax validation failed for $file"
             }
           }
-          Write-Host "Windows installer scripts parse successfully."
+          Write-Host "Windows installer and UI Automation helper scripts parse successfully."
 
   runtime-tests:
     runs-on: ubuntu-latest
@@ -120,6 +120,7 @@ jobs:
           cp ../../wicked/operator/screen-capture.ts packages/gui-plugins/src/operator/screen-capture.ts
           cp ../../wicked/operator/vision-attachment.ts packages/gui-plugins/src/operator/vision-attachment.ts
           cp ../../wicked/operator/desktop-accessibility.ts packages/gui-plugins/src/operator/desktop-accessibility.ts
+          cp ../../wicked/operator/windows-uia-protocol.ts packages/gui-plugins/src/operator/windows-uia-protocol.ts
           bun run --cwd packages/gui-plugins typecheck
           bun x tsc --noEmit -p ../../wicked/plugin/tsconfig.server.json
 
