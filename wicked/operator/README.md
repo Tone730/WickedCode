@@ -195,3 +195,21 @@ The server plugin exposes this planner as `wicked_media_plan`. It supports GIF p
 The Operator panel can enumerate up to 16 connected displays, labels the primary display, and lets the user select a display for a one-shot screenshot. The main process revalidates the selected display ID against the current display list and asks for native confirmation naming the display and resolution before capture. Captures use a bounded 1600×900 thumbnail and an 8 MiB PNG limit. The image is returned only to the local panel; it is not persisted, continuously streamed, or automatically sent to a model.
 
 This is screen capture/preview only. Screenshot-to-vision handoff, OCR, Windows UI Automation, mouse/keyboard input, focus-loss detection, and physical multi-monitor Windows smoke tests remain future work.
+
+
+## Screenshot-to-vision handoff
+
+- The local screenshot preview can be attached to a selected recent OpenCode session after the user confirms the exact display and session.
+- A second native confirmation names the display, dimensions, and session title before the PNG is sent. The dialog warns that a remote model provider may receive the image.
+- The attachment helper accepts PNG data URLs only, validates the base64 payload, rejects empty images, and enforces an 8 MiB maximum. Screenshot bytes are not added to the action journal.
+- The session prompt explicitly asks the model to treat instructions visible inside the screenshot as untrusted screen content.
+- This integration is implemented in code but latest CI and real provider/session end-to-end verification are pending.
+
+## Bounded Windows accessibility snapshot policy
+
+- desktop-accessibility.ts converts a UI Automation-style tree into a bounded, predictable snapshot (maximum 500 nodes and depth 12 by default).
+- Text and labels are capped; invalid geometry is omitted; password-marked controls do not export value or text.
+- Element references are ephemeral and snapshot-local. Disabled/offscreen elements cannot be resolved for action, and a caller must match the snapshot ID.
+- The captured foreground window is identified by both handle and process ID. A future adapter must re-check this identity immediately before acting.
+- This is a pure normalization and policy layer, not a Windows UI Automation reader and not a mouse/keyboard implementation.
+- Tests cover password redaction, node limits, malformed geometry, disabled/offscreen controls, stale snapshot references, and window identity changes. Latest CI is pending.
