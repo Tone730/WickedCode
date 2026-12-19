@@ -69,7 +69,11 @@ export const OperatorIpc = Ipc.define({
     },
     readTextFile: {
       input: Schema.Struct({ path: Schema.String }),
-      output: Schema.Struct({ path: Schema.String, content: Schema.String, sizeBytes: Schema.Number }),
+      output: Schema.Struct({ path: Schema.String, content: Schema.String, sizeBytes: Schema.Number, sha256: Schema.String }),
+    },
+    writeTextFile: {
+      input: Schema.Struct({ path: Schema.String, content: Schema.String, expectedSha256: Schema.String }),
+      output: Schema.Struct({ path: Schema.String, sizeBytes: Schema.Number, recoveryId: Schema.String, sha256: Schema.String }),
     },
     createTextFile: {
       input: Schema.Struct({ path: Schema.String, content: Schema.String }),
