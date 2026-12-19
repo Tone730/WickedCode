@@ -644,3 +644,19 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 - [ ] Physically verify filesystem reparse-point/ACL behavior and interrupted file recovery on supported Windows versions.
 
 **Current boundary:** task plans can be saved and reviewed; loading them is read-only. The tested runner still has no real command/file host adapter and the UI does not yet offer execution controls. A plan being listed or loaded must never be interpreted as permission to execute it.
+
+
+## Typed task operation contracts — 2026-12-19
+
+- [x] Define discriminated operation payloads for workspace/file inspection, review/report prompts, compare-before-write edits, and executable-plus-argv commands.
+- [x] Reject kind/payload mismatches, unknown fields, unsafe relative paths, absolute/traversal paths, NUL bytes, oversized edit content, malformed SHA-256 preconditions, oversized argv, and invalid executable identifiers.
+- [x] Validate review/report input references against existing task-step IDs.
+- [x] Validate operation payloads whenever a task plan is saved, loaded, or passed to the runner; persisted operation objects are not trusted just because they are JSON.
+- [x] Keep the payload contract declarative: validation performs no filesystem or process operations, and does not grant approval.
+- [ ] Connect inspect/review/report payloads only to bounded read-only workspace/model operations.
+- [ ] Connect edit payloads to existing file-management authorization, expected-hash checks, backup/recovery, and native per-step confirmation.
+- [ ] Connect command payloads to executable resolution, `evaluateCommand`, native approval, argv-only `spawn`, timeout/output limits, and process-tree cancellation.
+- [ ] Add integration tests proving payload validation cannot bypass command/file policy and that approval is re-requested after restart.
+- [ ] Do not expose Start/Resume UI until all supported operation kinds have a trusted host adapter and lifecycle tests.
+
+**Current boundary:** the operation schema is now part of TaskStep validation and persistent-plan validation. Existing task templates intentionally do not serialize operation payloads; imported templates remain declarative and require a separately reviewed operation binding. No task-plan host adapter or task execution controls are enabled by this change.
