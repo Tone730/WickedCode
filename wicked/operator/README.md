@@ -363,3 +363,12 @@ The library stores templates only. It does not execute steps, grant permissions,
 - [x] Loading a plan remains read-only; it does not start or resume execution.
 - [ ] Connect reviewed plan execution to per-step native approvals and existing command/file policy handlers.
 - [ ] Add explicit resume, retry, and cancel controls after safe host execution integration.
+
+
+## Task operation payload contract
+
+Task steps may now carry an optional discriminated `operation` object. The pure validator enforces kind matching, exact field sets, bounded strings and argv, workspace-relative paths, expected SHA-256 preconditions for edits, and valid review/report input references. Persistent plan save/load passes through the same plan validation. The validator does not read files, execute commands, or grant approvals.
+
+Portable task templates intentionally omit operation payloads. Importing a template therefore creates a fresh plan that still needs explicit operation binding and review. This is deliberate: templates cannot smuggle old paths, file contents, executable arguments, results, or approvals into a new workspace.
+
+**Execution remains disabled.** The next integration must route edit payloads through the existing file-management and recovery methods and command payloads through executable resolution plus `evaluateCommand` and the native approval dialog. Commands must remain argv-only with `shell: false`; raw shell strings and shell wrappers remain blocked. Read-only operations need bounded output and workspace containment. Do not add Start/Resume controls until these adapters and cancellation/restart tests are complete.
