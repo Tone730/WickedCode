@@ -212,6 +212,17 @@ describe("operator command policy", () => {
     }
   });
 
+  test("routes expanded DNS, OSINT, ISP, and reverse-engineering CLIs through approval", () => {
+    for (const executable of ["puredns", "shuffledns", "massdns", "dnsrecon", "dnsgen", "dnstwist", "fierce", "recon-ng", "photon", "gau", "waybackurls", "httpx", "naabu", "nmap", "nuclei", "asnmap", "pathping", "psping", "ethtool"]) {
+      expect(evaluateCommand({ ...base, executable, args: ["--help"] }))
+        .toMatchObject({ allowed: true, risk: "network", approval: "per-command" });
+    }
+    for (const executable of ["r2", "radare2", "rizin", "frida", "frida-trace", "frida-ps", "drrun", "floss", "jadx", "apktool", "ilspycmd", "retdec-decompiler.py", "revng", "goresym", "ksc"]) {
+      expect(evaluateCommand({ ...base, executable, args: ["--help"] }))
+        .toMatchObject({ allowed: true, risk: "build", approval: "per-command" });
+    }
+  });
+
   test("blocks active or brute-force Amass modes", () => {
     expect(evaluateCommand({ ...base, executable: "amass", args: ["enum", "-active", "-d", "example.com"] })).toMatchObject({ allowed: false, approval: "blocked" });
     expect(evaluateCommand({ ...base, executable: "amass", args: ["enum", "-passive", "-d", "example.com"] })).toMatchObject({ allowed: true, risk: "network", approval: "per-command" });
