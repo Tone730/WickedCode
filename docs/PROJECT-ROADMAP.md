@@ -1030,7 +1030,9 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 
 #### MCP, API, CLI, and connector ecosystem
 - [x] Expand curated catalog with GitHub/GitLab/Atlassian/Sentry/Playwright/Docker/PostgreSQL/SQLite/Fetch/Memory/Sequential Thinking MCP entries.
-- [x] Add MCP Inspector, GitLab CLI, Gitea/Forgejo CLI, DeepSeek API, and REAPER/ReaScript discovery entries.
+- [x] Add MCP Inspector, GitLab CLI, Gitea/Forgejo CLI, DeepSeek API, REAPER/ReaScript, Postman/Bruno, Spectral, grpcurl, Buf, Qdrant, Chroma, and LanceDB discovery entries.
+- [x] Route MCP Inspector and API schema/testing CLIs through approval-aware command policy; route grpcurl through network approval.
+- [x] Add a scoped GitHub CLI command policy with read-only inspection and approval-gated remote writes.
 - [ ] Build a managed MCP registry UI: add/edit/disable/remove servers, inspect tools/resources/prompts, test connections, and show per-server permissions.
 - [ ] Support stdio and Streamable HTTP transports, OAuth, environment-based secrets, timeouts, cancellation, and server health state.
 - [ ] Add tool allow/ask/deny policy per server and per tool; start new servers with read-only access where possible.
