@@ -83,6 +83,7 @@ describe("continuous run engine", () => {
     expect(result.checkpoint.rounds).toHaveLength(2);
     expect(result.checkpoint.completedRounds).toBe(0);
     expect(result.checkpoint.status).toBe("completed");
+    expect(result.message).toContain("0 succeeded and 2 failed");
   });
 
   test("stops fail-closed when spend telemetry is missing", async () => {
