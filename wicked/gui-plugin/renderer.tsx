@@ -14,7 +14,7 @@ import { parseTranscriptSpeakerProfileLibrary, upsertTranscriptSpeakerProfile, r
 import { OperatorIpc } from "./operator-ipc";
 import { listComfyUiWorkflowEditableInputs, listComfyUiWorkflowModelInputs, inspectComfyUiWorkflowModels, inspectComfyUiWorkflowResources, updateComfyUiWorkflowInput, updateComfyUiWorkflowModelInput, type ComfyUiWorkflowModelReport } from "../runtime/comfyui-workflow";
 import { exportComfyUiWorkflowBundle, importComfyUiWorkflowBundle, mergeComfyUiWorkflowPresets } from "../runtime/comfyui-workflow-library";
-import { upsertComfyUiModelResourceProfile, removeComfyUiModelResourceProfile } from "../runtime/comfyui-model-resources";
+import { upsertComfyUiModelResourceProfile, removeComfyUiModelResourceProfile, exportComfyUiModelResourceBundle, importComfyUiModelResourceBundle, mergeComfyUiModelResourceProfiles } from "../runtime/comfyui-model-resources";
 import { countBinaryAuditCasesByDisposition, queryBinaryAuditCases, type BinaryAuditCaseFindingFilter, type BinaryAuditCaseReviewFilter, type BinaryAuditCaseSort } from "../runtime/binary-audit-case-query";
 
 function parseTranscriptSource(source: string) {
@@ -334,6 +334,8 @@ export function ModelHubPage(props: {
   const [comfyUiResourceVram, setComfyUiResourceVram] = createSignal("");
   const [comfyUiResourceRam, setComfyUiResourceRam] = createSignal("");
   const [comfyUiResourceProfileMessage, setComfyUiResourceProfileMessage] = createSignal("");
+  const [comfyUiResourceBundleSource, setComfyUiResourceBundleSource] = createSignal("");
+  const [comfyUiResourceBundleExport, setComfyUiResourceBundleExport] = createSignal("");
   const comfyUiResourceProfiles = () => comfyUiModelResourceProfilesStore.value?.profiles ?? [];
   const [comfyUiCatalogBusy, setComfyUiCatalogBusy] = createSignal(false);
   const [comfyUiCatalogKind, setComfyUiCatalogKind] = createSignal("all");
@@ -1702,6 +1704,27 @@ export function ModelHubPage(props: {
       setComfyUiResourceProfileMessage(cause instanceof Error ? cause.message : "Could not save the model resource profile.");
     }
   };
+  const exportComfyUiResourceProfiles = () => {
+    try {
+      setComfyUiResourceBundleExport(exportComfyUiModelResourceBundle(comfyUiResourceProfiles()));
+      setComfyUiResourceProfileMessage("Resource profile bundle exported. Copy the JSON to transfer profiles to another Wicked Code installation.");
+    } catch (cause) {
+      setComfyUiResourceProfileMessage(cause instanceof Error ? cause.message : "Could not export resource profiles.");
+    }
+  };
+  const importComfyUiResourceProfiles = () => {
+    try {
+      const incoming = importComfyUiModelResourceBundle(comfyUiResourceBundleSource());
+      const merged = mergeComfyUiModelResourceProfiles(comfyUiResourceProfiles(), incoming);
+      comfyUiModelResourceProfilesStore.set({ profiles: merged.profiles });
+      setComfyUiResourceBundleSource("");
+      setComfyUiResourceBundleExport("");
+      setComfyUiResourceProfileMessage("Imported " + merged.imported + " profile(s); skipped " + merged.skipped + " name collision(s). Existing local profiles were not overwritten.");
+    } catch (cause) {
+      setComfyUiResourceProfileMessage(cause instanceof Error ? cause.message : "Could not import resource profiles.");
+    }
+  };
+
   const deleteComfyUiResourceProfile = (model: string) => {
     try {
       comfyUiModelResourceProfilesStore.set({ profiles: removeComfyUiModelResourceProfile(comfyUiResourceProfiles(), model) });
@@ -2993,6 +3016,16 @@ export function ModelHubPage(props: {
                     <ctx.ui.Button variant="ghost" onClick={() => deleteComfyUiResourceProfile(profile.model)}>Remove</ctx.ui.Button>
                   </div>}</For>
                 </Show>
+                <div class="wicked-media-track">
+                  <div class="wicked-media-output-heading"><strong>Share model resource profiles</strong><span>Versioned JSON · 2 MB max</span></div>
+                  <p>Export profiles for another Wicked Code installation. Imports are validated and merged; existing local model names are skipped, never overwritten.</p>
+                  <div class="wicked-hub-tool-actions"><ctx.ui.Button variant="neutral" onClick={exportComfyUiResourceProfiles} disabled={!comfyUiResourceProfiles().length}>Export profiles</ctx.ui.Button></div>
+                  <Show when={comfyUiResourceBundleExport()}>
+                    <label class="wicked-media-wide-field">Exported profile bundle JSON<textarea rows="5" readonly value={comfyUiResourceBundleExport()} /></label>
+                  </Show>
+                  <label class="wicked-media-wide-field">Import profile bundle JSON<textarea rows="4" maxlength="2000000" placeholder="Paste a Wicked Code model resource bundle JSON here" value={comfyUiResourceBundleSource()} onInput={(event) => setComfyUiResourceBundleSource(event.currentTarget.value)} /></label>
+                  <ctx.ui.Button variant="neutral" onClick={importComfyUiResourceProfiles} disabled={!comfyUiResourceBundleSource().trim()}>Validate and import profiles</ctx.ui.Button>
+                </div>
               </details>
             </div>
           </Show>
