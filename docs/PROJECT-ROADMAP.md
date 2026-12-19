@@ -1232,6 +1232,7 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 - [x] Expand credential redaction for GitHub/GitLab/Slack/npm tokens, AWS access-key IDs, JWT-shaped strings, PEM private-key blocks, and URL query secrets; add regression coverage and document redaction limits.
 - [x] Connect OpenCode `execute.before` / `execute.after` tool lifecycle hooks to record started, succeeded, and failed events with redacted/minimal metadata; verified against the pinned SDK and CI.
 - [x] Redact credential-shaped session and workspace identifiers before persistence; add regression coverage for identifier fields.
+- [x] Expand execution-ledger redaction for additional payment, webhook, cloud, email, and chat provider token formats; add regression coverage using split test fixtures to avoid committing credential-shaped literals.
 - [ ] Extend ledger coverage to file, approval, MCP, recovery, and other host lifecycle events.
 - [ ] Add durable encrypted storage, retention controls, export, and a user-visible audit timeline.
 
