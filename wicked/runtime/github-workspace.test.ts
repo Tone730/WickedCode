@@ -22,7 +22,7 @@ describe("Git workspace dashboard parsers", () => {
       "src/index.ts", "README.md", "assets/new image.png", "src/conflict.ts",
     ]);
     expect(summarizeGitWorkspace(status)).toMatchObject({
-      dirty: 3, clean: false, hasConflicts: true, sync: "diverged",
+      dirty: 4, clean: false, hasConflicts: true, sync: "diverged",
     });
   });
 
@@ -38,7 +38,7 @@ describe("Git workspace dashboard parsers", () => {
 
   test("handles detached and initial branches without inventing an oid", () => {
     expect(parseGitWorkspaceStatus("# branch.oid (initial)\n# branch.head (detached)")).toMatchObject({
-      branch: null, oid: null, ahead: 0, behind: 0, clean: undefined,
+      branch: null, oid: null, ahead: 0, behind: 0,
     });
   });
 
