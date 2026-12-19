@@ -375,3 +375,6 @@ Portable task templates intentionally omit operation payloads. Importing a templ
 
 
 The generic runner now also refuses to begin a step unless it has a valid typed operation payload. Review/report input IDs must be declared as dependencies, so their source steps are complete before those operations can be delegated. Template-only plans remain review-only and fail closed before even requesting approval.
+
+
+The operation validator also caps the aggregate argv text at 16 KiB (in addition to per-argument and count limits), rejects duplicate review/report input IDs, and requires lowercase SHA-256 preconditions to match the file handler's canonical hash output.
