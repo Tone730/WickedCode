@@ -88,6 +88,22 @@ describe("continuous run recovery review", () => {
     });
   });
 
+  test("derives audit metadata from the checkpoint, not mutable review fields", async () => {
+    const root = await makeDirectory();
+    await saveContinuousRunCheckpoint(root, interrupted());
+    const review = (await inspectContinuousRunRecovery(root, profile))!;
+    review.lastConfirmedRound = 99;
+    review.interruptedRound = undefined;
+    const next = await resolveContinuousRunRecovery(root, review, {
+      action: "retry-interrupted-round",
+      acknowledgePossibleDuplicateSideEffect: true,
+    });
+    expect(next.recoveryAudit?.[0]).toMatchObject({
+      lastConfirmedRound: 1,
+      interruptedRound: 2,
+    });
+  });
+
   test("rejects stale review after checkpoint changes", async () => {
     const root = await makeDirectory();
     await saveContinuousRunCheckpoint(root, interrupted());
