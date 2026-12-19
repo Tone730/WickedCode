@@ -49,6 +49,42 @@ describe("typed task operation executor", () => {
     await expect(denied(step({ type: "command", executable: "bun", args: [], purpose: "Build" }), { workspace: "/project" })).rejects.toThrow("blocked");
   });
 
+  test("does not return inspection results when cancellation arrives during the host read", async () => {
+    const controller = new AbortController();
+    const executor = createTaskOperationExecutor(fakeHost({
+      listWorkspaceFiles: async () => {
+        controller.abort();
+        return ["src"];
+      },
+    }));
+    await expect(executor(step({ type: "inspect", target: "workspace" }), {
+      workspace: "/project",
+      signal: controller.signal,
+    })).rejects.toThrow("cancelled");
+  });
+
+  test("does not accept a command result after cancellation", async () => {
+    const controller = new AbortController();
+    const executor = createTaskOperationExecutor(fakeHost({
+      runCommand: async () => {
+        controller.abort();
+        return { status: "completed", reason: "finished", exitCode: 0 };
+      },
+    }));
+    await expect(executor(step({
+      type: "command", executable: "bun", args: ["run", "build"], purpose: "Build",
+    }), { workspace: "/project", signal: controller.signal })).rejects.toThrow("cancelled");
+  });
+
+  test("serializes an undefined host result without returning an undefined task result", async () => {
+    const executor = createTaskOperationExecutor(fakeHost({
+      listWorkspaceFiles: async () => undefined,
+    }));
+    await expect(executor(step({ type: "inspect", target: "workspace" }), {
+      workspace: "/project",
+    })).resolves.toBe("undefined");
+  });
+
   test("refuses review/report without calling the host", async () => {
     const executor = createTaskOperationExecutor(fakeHost());
     await expect(executor(step({ type: "report", prompt: "Summarize", inputStepIds: [] }), { workspace: "/project" })).rejects.toThrow("not connected");
