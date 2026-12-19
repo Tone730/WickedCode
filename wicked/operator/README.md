@@ -326,5 +326,6 @@ The action helper now uses the same Control View preorder depth and node-count l
 - [x] Preparing a plan creates a fresh ID and selected workspace, resets statuses/results/approvals, and forces edit/command approval flags. The panel shows the plan JSON and explicitly does not execute it.
 - [ ] Connect the reviewed plan to a task execution engine with per-step approval gates; do not add automatic execution.
 - [ ] Test filesystem behavior on Windows, including junctions/reparse points and concurrent replacement/deletion.
+- [x] Stage the task-plan type dependency alongside the template modules in the CI GUI-plugin typecheck.
 
 The library stores templates only. It does not execute steps, grant permissions, preserve workspace paths, or carry approvals across imports.
