@@ -88,8 +88,17 @@ export class RemoteMcpLifecycle {
   ) {}
 
   register(config: RemoteMcpServerConfig): RemoteMcpSnapshot {
-    if (!config || !/^[a-zA-Z0-9_-]{1,80}$/.test(config.id) || !config.name.trim()) {
-      throw new Error("Remote MCP server requires a valid ID and name.");
+    if (
+      !config ||
+      typeof config.id !== "string" ||
+      !/^[a-zA-Z0-9_-]{1,80}$/.test(config.id) ||
+      typeof config.name !== "string" ||
+      !config.name.trim() ||
+      typeof config.endpoint !== "string" ||
+      typeof config.consented !== "boolean" ||
+      (config.permissions !== undefined && (!config.permissions || typeof config.permissions !== "object" || Array.isArray(config.permissions)))
+    ) {
+      throw new Error("Remote MCP server requires a valid ID, name, endpoint, consent flag, and permission map.");
     }
     if (this.entries.has(config.id)) throw new Error("Remote MCP server ID already exists.");
     const permissions = Object.fromEntries(
@@ -119,7 +128,13 @@ export class RemoteMcpLifecycle {
     if (entry.state === "revoked") throw new Error("Remote MCP server has been revoked.");
     if (!entry.config.consented) throw new Error("Explicit user consent is required before connecting.");
     if (entry.operation) return entry.operation as Promise<RemoteMcpSnapshot>;
-    if (entry.session) return this.snapshot(entry);
+    if (entry.session && entry.state === "connected") return this.snapshot(entry);
+    if (entry.session) {
+      const staleSession = entry.session;
+      entry.session = undefined;
+      entry.tools = [];
+      try { await staleSession.close(); } catch { /* reconnect below; the new attempt reports its own failure */ }
+    }
 
     const operation = this.connectEntry(entry);
     entry.operation = operation;
@@ -182,14 +197,20 @@ export class RemoteMcpLifecycle {
 
   async healthCheck(id: string): Promise<RemoteMcpSnapshot> {
     const entry = this.requireEntry(id);
-    if (!entry.session || entry.state !== "connected") throw new Error("Remote MCP server is not connected.");
+    const session = entry.session;
+    if (!session || entry.state !== "connected") throw new Error("Remote MCP server is not connected.");
     try {
-      await entry.session.ping();
+      await session.ping();
+      if (entry.state !== "connected" || entry.session !== session) return this.snapshot(entry);
       entry.lastHealthCheck = this.now();
       this.emit(entry, "health-ok");
     } catch (error) {
+      if (entry.state === "revoked" || entry.session !== session) return this.snapshot(entry);
       entry.state = "unhealthy";
       entry.lastError = error instanceof Error ? error.message : "Remote MCP health check failed.";
+      entry.session = undefined;
+      entry.tools = [];
+      try { await session.close(); } catch { /* preserve unhealthy state and original ping failure */ }
       this.emit(entry, "health-failed", entry.lastError);
     }
     return this.snapshot(entry);
