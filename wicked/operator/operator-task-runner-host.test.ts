@@ -77,4 +77,22 @@ describe("Operator task runner host composition", () => {
     await host.executeStep(command, { workspace: plan.workspace, planId: plan.id });
     expect(calls).toEqual(["write:" + "a".repeat(64), "command:test"]);
   });
+  test("does not accept a late approval after task cancellation", async () => {
+    const caller = new AbortController();
+    const task = new AbortController();
+    let resolvePrompt!: (approved: boolean) => void;
+    const prompt = new Promise<boolean>((resolve) => { resolvePrompt = resolve; });
+    const host = createOperatorTaskRunnerHost({
+      listWorkspaceFiles: async () => [],
+      readTextFile: async () => ({}),
+      writeTextFile: async () => ({}),
+      runCommand: async () => ({ status: "denied", reason: "denied" }),
+    }, { signal: caller.signal }, async () => prompt);
+    const approval = host.requestApproval(plan.steps[0]!, plan, { signal: task.signal });
+    task.abort();
+    expect(await approval).toBe(false);
+    resolvePrompt(true);
+    await Promise.resolve();
+  });
+
 });
