@@ -257,7 +257,7 @@ The detailed, continuously maintained checklist is in [docs/PROJECT-ROADMAP.md](
 
 Recent additions on develop:
 - Screenshot-to-vision handoff with a selected OpenCode session, second native confirmation, remote-provider warning, PNG validation, and an 8 MiB limit. CI passed in run [50503711738](https://github.com/Tone730/WickedCode/actions/runs/50503711738); live session/provider verification is still pending.
-- A bounded accessibility snapshot policy plus a new read-only PowerShell/.NET Windows UIA helper and strict JSON protocol parser. The helper is not yet packaged/launched by the host or exposed through IPC.
+- A bounded accessibility snapshot policy plus a read-only PowerShell/.NET Windows UIA helper, strict JSON parser, plugin packaging, native consent, IPC, and a local-only Operator panel view. It remains untested on a physical Windows desktop.
 - The Windows desktop-control adapter remains unfinished: foreground-window monitoring, UI Automation reading, mouse/keyboard input, emergency stop, and physical Windows tests are still on the roadmap.
 
-**Verification status:** latest UIA helper CI run [50507789403](https://github.com/Tone730/WickedCode/actions/runs/50507789403) passed: 698 tests, 0 failures; Windows PowerShell syntax parsing, GUI/server typechecks, plugin build, host-loader staging, and artifact upload all passed. Real Windows desktop-control and live provider/session tests remain outstanding. See the roadmap for exact handoff details.
+**Verification status:** latest UIA host-integration CI run [50508240156](https://github.com/Tone730/WickedCode/actions/runs/50508240156) passed: 700 tests, 0 failures; Windows PowerShell syntax parsing, GUI/server typechecks, plugin build, host-loader staging, packaged helper verification, and artifact upload all passed. Real Windows desktop-control and live provider/session tests remain outstanding. See the roadmap for exact handoff details.
