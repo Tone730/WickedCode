@@ -135,6 +135,7 @@ jobs:
           cp ../../wicked/operator/task-plan-store.ts packages/gui-plugins/src/operator/task-plan-store.ts
           cp ../../wicked/operator/task-operation-executor.ts packages/gui-plugins/src/operator/task-operation-executor.ts
           cp ../../wicked/operator/operator-task-host.ts packages/gui-plugins/src/operator/operator-task-host.ts
+          cp ../../wicked/operator/operator-task-runner-host.ts packages/gui-plugins/src/operator/operator-task-runner-host.ts
           cp ../../wicked/operator/task-template-library.ts packages/gui-plugins/src/operator/task-template-library.ts
           cp ../../wicked/operator/computer-use.ts packages/gui-plugins/src/operator/computer-use.ts
           bun run --cwd packages/gui-plugins typecheck
