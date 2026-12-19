@@ -23,6 +23,8 @@ import { prepareWindowsUiaAction, type WindowsUiaActionRequest } from "../operat
 import { executeWindowsUiaAction } from "../operator/windows-uia-executor";
 import { waitForWindowsForegroundHotkey } from "../operator/windows-foreground-hotkey";
 import { createTemporaryWindowsUiaPermission } from "../operator/windows-uia-permission";
+import { deleteTaskTemplate, listTaskTemplates, readTaskTemplate, saveTaskTemplate } from "../operator/task-template-library";
+import { importTaskTemplate } from "../operator/task-template";
 
 let llamaServerProcess: ChildProcess | undefined;
 let llamaServerState = { running: false, port: 8080, modelId: "", executable: "", log: "" };
@@ -32,6 +34,10 @@ function configuredOpenCodeConfigDirectory(): string {
   const xdg = process.env.XDG_CONFIG_HOME?.trim();
   const appData = process.env.APPDATA?.trim();
   return explicit ? resolve(explicit) : xdg ? resolve(xdg, "opencode") : appData ? resolve(appData, "opencode") : resolve(homedir(), ".config", "opencode");
+}
+
+function configuredTaskTemplateDirectory(): string {
+  return join(configuredOpenCodeConfigDirectory(), "wicked-code", "task-templates");
 }
 
 function configuredModelDirectory(): string {
@@ -225,6 +231,29 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
 
   const provider = ctx.provide(OperatorIpc, {
     state,
+    listTaskTemplates: async () => listTaskTemplates(configuredTaskTemplateDirectory()),
+    readTaskTemplate: async (input) => JSON.stringify(await readTaskTemplate(configuredTaskTemplateDirectory(), input.id), null, 2),
+    saveTaskTemplate: async (input) => {
+      const saved = await saveTaskTemplate(configuredTaskTemplateDirectory(), input.id, input.serialized);
+      recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "task-template", status: "completed", title: "Saved reusable task template", summary: saved.name + " · " + saved.stepCount + " steps", risk: "local" });
+      return saved;
+    },
+    deleteTaskTemplate: async (input) => {
+      const parent = ctx.windows.focused();
+      const confirmation = parent
+        ? await dialog.showMessageBox(parent, { type: "warning", title: "Delete task template?", message: "Delete this reusable task template from the local library?", detail: "This does not affect existing tasks or workspace files.", buttons: ["Delete template", "Cancel"], defaultId: 1, cancelId: 1, noLink: true })
+        : await dialog.showMessageBox({ type: "warning", title: "Delete task template?", message: "Delete this reusable task template from the local library?", detail: "This does not affect existing tasks or workspace files.", buttons: ["Delete template", "Cancel"], defaultId: 1, cancelId: 1, noLink: true });
+      if (confirmation.response !== 0) return false;
+      const deleted = await deleteTaskTemplate(configuredTaskTemplateDirectory(), input.id);
+      if (deleted) recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "task-template", status: "completed", title: "Deleted reusable task template", summary: "Template " + input.id, risk: "local", approval: "approved" });
+      return deleted;
+    },
+    prepareTaskTemplate: async (input) => {
+      if (!workspace.value) throw new Error("Choose a workspace before preparing a task plan.");
+      const plan = importTaskTemplate(input.serialized, { id: randomUUID(), workspace: await realpath(workspace.value) });
+      recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "task-template", status: "completed", title: "Prepared task plan from template", summary: plan.goal + " · " + plan.steps.length + " steps · no steps executed", risk: "review" });
+      return JSON.stringify(plan, null, 2);
+    },
     chooseWorkspace: async () => {
       const parent = ctx.windows.focused();
       const options = { title: "Choose Wicked Code workspace", properties: ["openDirectory", "createDirectory"] as ("openDirectory" | "createDirectory")[] };

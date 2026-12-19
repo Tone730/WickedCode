@@ -62,6 +62,11 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [attachments, setAttachments] = createSignal<Array<{ name: string; relativePath: string; kind: string; extraction: string; sizeBytes: number; warnings: string[] }>>([]);
   const [actionHistory, setActionHistory] = createSignal<Array<{ id: string; timestamp: string; kind: string; status: string; title: string; summary?: string; workspace?: string; tool?: string; target?: string; durationMs?: number; risk?: string; approval?: string }>>([]);
   const [historyExport, setHistoryExport] = createSignal("");
+  const [taskTemplates, setTaskTemplates] = createSignal<Array<{ id: string; name: string; description: string; stepCount: number; updatedAt: string }>>([]);
+  const [selectedTaskTemplate, setSelectedTaskTemplate] = createSignal("");
+  const [taskTemplateId, setTaskTemplateId] = createSignal("");
+  const [taskTemplateJson, setTaskTemplateJson] = createSignal("");
+  const [preparedTaskPlan, setPreparedTaskPlan] = createSignal("");
   const [screenDisplays, setScreenDisplays] = createSignal<Array<{ id: string; label: string; width: number; height: number; primary: boolean }>>([]);
   const [accessibilitySnapshot, setAccessibilitySnapshot] = createSignal("");
   const [uiaControlEnabled, setUiaControlEnabled] = createSignal(false);
@@ -92,7 +97,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [llamaContext, setLlamaContext] = createSignal("8192");
   const [llamaGpuLayers, setLlamaGpuLayers] = createSignal("0");
 
-  onMount(() => { void refreshRobloxMcp(); void refreshUnrealMcp(); void refreshLlamaRuntime(); void refreshActionHistory(); void refreshScreenDisplays(); void refreshVisionSessions(); void refreshUiaControlState(); });
+  onMount(() => { void refreshRobloxMcp(); void refreshUnrealMcp(); void refreshLlamaRuntime(); void refreshActionHistory(); void refreshScreenDisplays(); void refreshVisionSessions(); void refreshUiaControlState(); void refreshTaskTemplates(); });
 
   const refreshRobloxMcp = async () => {
     try { setRobloxMcpEnabled((await router().getRobloxStudioMcp({})).enabled); }
@@ -377,6 +382,60 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     } finally { setBusy(false); }
   };
 
+  const refreshTaskTemplates = async () => {
+    try {
+      const entries = [...(await operator.listTaskTemplates({ signal: ctx.signal }))];
+      setTaskTemplates(entries);
+      setSelectedTaskTemplate((current) => entries.some((entry) => entry.id === current) ? current : entries[0]?.id ?? "");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not load task templates."); }
+  };
+
+  const loadTaskTemplate = async () => {
+    if (!selectedTaskTemplate()) return;
+    setBusy(true); setError("");
+    try {
+      const serialized = await operator.readTaskTemplate({ id: selectedTaskTemplate() }, { signal: ctx.signal });
+      setTaskTemplateId(selectedTaskTemplate()); setTaskTemplateJson(serialized); setPreparedTaskPlan("");
+      setOutput("Loaded template JSON. Review it before preparing a task plan.");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not load the selected task template."); }
+    finally { setBusy(false); }
+  };
+
+  const saveTaskTemplateToLibrary = async () => {
+    if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(taskTemplateId().trim())) { setError("Template ID must use 1–64 letters, numbers, underscores, or hyphens."); return; }
+    if (!taskTemplateJson().trim()) { setError("Paste or load a valid Wicked Code task-template JSON document first."); return; }
+    setBusy(true); setError("");
+    try {
+      const saved = await operator.saveTaskTemplate({ id: taskTemplateId().trim(), serialized: taskTemplateJson() }, { signal: ctx.signal });
+      setOutput("Saved “" + saved.name + "” (" + saved.stepCount + " steps) to the local template library.");
+      setPreparedTaskPlan(""); await refreshTaskTemplates(); setSelectedTaskTemplate(saved.id); await refreshActionHistory();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not save task template."); }
+    finally { setBusy(false); }
+  };
+
+  const prepareTaskPlanFromTemplate = async () => {
+    if (!workspace()) { setError("Choose a workspace before preparing a task plan."); return; }
+    if (!taskTemplateJson().trim()) { setError("Load or paste a task-template JSON document first."); return; }
+    setBusy(true); setError("");
+    try {
+      setPreparedTaskPlan(await operator.prepareTaskTemplate({ serialized: taskTemplateJson() }, { signal: ctx.signal }));
+      setOutput("Task plan prepared for review. No steps have run; edit and command steps still require fresh approval.");
+      await refreshActionHistory();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not prepare task plan."); }
+    finally { setBusy(false); }
+  };
+
+  const removeTaskTemplate = async () => {
+    if (!selectedTaskTemplate()) return;
+    setBusy(true); setError("");
+    try {
+      const deleted = await operator.deleteTaskTemplate({ id: selectedTaskTemplate() }, { signal: ctx.signal });
+      if (deleted) { setTaskTemplateJson(""); setPreparedTaskPlan(""); setTaskTemplateId(""); setOutput("Task template deleted from the local library."); }
+      await refreshTaskTemplates(); await refreshActionHistory();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not delete task template."); }
+    finally { setBusy(false); }
+  };
+
   const refreshActionHistory = async () => {
     try { setActionHistory([...(await operator.getActionHistory({ signal: ctx.signal }))]); }
     catch (cause) { setError(cause instanceof Error ? cause.message : "Could not load Operator action history."); }
@@ -524,6 +583,27 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
         <Button variant="neutral" onClick={() => void chooseWorkspace()}>Choose workspace</Button>
         <ctx.ui.Button variant="neutral" disabled={!workspace()} onClick={() => void refreshFiles()}>Refresh files</ctx.ui.Button>
         <ctx.ui.Button variant="neutral" busy={busy()} disabled={!workspace()} onClick={() => void attach()}>Attach files</ctx.ui.Button>
+      </div>
+      <div class="wicked-operator-attachments">
+        <div><strong>Reusable task templates</strong><p>Save portable workflow JSON, load it later, and prepare a fresh task plan for the selected workspace. Imported plans never run automatically.</p></div>
+        <div class="wicked-operator-llama-actions">
+          <Button variant="neutral" busy={busy()} onClick={() => void refreshTaskTemplates()}>Refresh library</Button>
+          <Show when={taskTemplates().length > 0}>
+            <select value={selectedTaskTemplate()} onChange={(event) => setSelectedTaskTemplate(event.currentTarget.value)} disabled={busy()}>
+              <For each={taskTemplates()}>{(entry) => <option value={entry.id}>{entry.name} · {entry.stepCount} steps</option>}</For>
+            </select>
+            <Button variant="neutral" busy={busy()} onClick={() => void loadTaskTemplate()}>Load selected</Button>
+            <Button variant="ghost" busy={busy()} onClick={() => void removeTaskTemplate()}>Delete selected</Button>
+          </Show>
+        </div>
+        <label><span>Template library ID</span><input value={taskTemplateId()} onInput={(event) => setTaskTemplateId(event.currentTarget.value)} placeholder="project-review" /></label>
+        <label><span>Portable task-template JSON</span><textarea rows={6} value={taskTemplateJson()} onInput={(event) => { setTaskTemplateJson(event.currentTarget.value); setPreparedTaskPlan(""); }} placeholder="Paste a wicked-code-task-template JSON document here, or load one from the library." /></label>
+        <div class="wicked-operator-llama-actions">
+          <Button variant="neutral" busy={busy()} disabled={busy() || !taskTemplateJson().trim() || !taskTemplateId().trim()} onClick={() => void saveTaskTemplateToLibrary()}>Save to library</Button>
+          <Button variant="neutral" busy={busy()} disabled={busy() || !workspace() || !taskTemplateJson().trim()} onClick={() => void prepareTaskPlanFromTemplate()}>Prepare task plan</Button>
+        </div>
+        <Show when={preparedTaskPlan()}><pre class="wicked-operator-output">{preparedTaskPlan()}</pre></Show>
+        <p class="wicked-operator-note">Templates are stored locally under the OpenCode configuration directory. They exclude prior workspace paths, results, and approvals. Preparing a plan only creates a pending review document; execution is not wired to this library.</p>
       </div>
       <div class="wicked-operator-llama">
         <div class="wicked-operator-llama-heading">

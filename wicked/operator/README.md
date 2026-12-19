@@ -320,10 +320,11 @@ The action helper now uses the same Control View preorder depth and node-count l
 ## Portable task-template library
 
 - [x] Versioned JSON templates validate step IDs, kinds, dependencies, cycles, and size limits; workspace paths, execution results, and prior approvals are excluded.
-- [x] Local library primitives list, validate, read, save, replace only on explicit request, and delete templates under a caller-selected application data directory.
+- [x] Local library primitives list, validate, read, save, replace only on explicit request, and delete templates under the OpenCode configuration directory.
 - [x] Saves use a same-directory exclusive temporary file and atomic rename; library roots and entries reject symbolic links, IDs reject traversal, documents cap at 256 KiB, and libraries cap at 200 entries.
-- [ ] Connect the library to Operator IPC and add save/import/delete controls in the GUI.
-- [ ] Add explicit task-plan creation and review before any imported steps can be executed; imported edit/command steps must continue to require fresh approvals.
+- [x] Operator IPC and UI expose local list, load, save, delete, and prepare-for-review actions. Delete requires a native confirmation; save never silently replaces an existing ID.
+- [x] Preparing a plan creates a fresh ID and selected workspace, resets statuses/results/approvals, and forces edit/command approval flags. The panel shows the plan JSON and explicitly does not execute it.
+- [ ] Connect the reviewed plan to a task execution engine with per-step approval gates; do not add automatic execution.
 - [ ] Test filesystem behavior on Windows, including junctions/reparse points and concurrent replacement/deletion.
 
 The library stores templates only. It does not execute steps, grant permissions, preserve workspace paths, or carry approvals across imports.
