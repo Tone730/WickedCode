@@ -770,6 +770,8 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 - [x] Add a provider-lifetime service abstraction that loads a saved plan from the validated store and builds a caller-bound `TaskRunnerHost`.
 - [x] Route execution through the existing single-run controller so concurrent starts are rejected and caller cancellation is forwarded.
 - [x] Persist every runner checkpoint with the existing atomic task-plan store; completion, failure, pause, and cancellation state survive app restarts.
+- [x] Validate that each stored plan's embedded ID exactly matches its filename and passes the same safe-ID policy; reject mismatched identities during both read and list. Regression tests cover direct reads and listing.
+
 - [x] Add tests for successful execution and persisted results, caller cancellation and persisted cancelled state, and missing plan rejection.
 - [x] Add the service module to GUI SDK typecheck staging.
 - [ ] Instantiate the service in `operator-main.ts` with real provider method delegates and a native approval callback.
