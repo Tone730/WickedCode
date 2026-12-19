@@ -45,6 +45,7 @@ function classify(inputName: string): ComfyUiModelKind | undefined {
  */
 export function parseComfyUiModelCatalog(payload: unknown): {
   selectors: ComfyUiModelSelector[];
+  nodeTypes: string[];
   nodeTypeCount: number;
   truncated: boolean;
   warnings: string[];
@@ -72,7 +73,7 @@ export function parseComfyUiModelCatalog(payload: unknown): {
         if (inspectedInputs > MAX_INPUTS_SCANNED) {
           truncated = true;
           warnings.push("The model catalog scan was capped at 100000 input definitions.");
-          return { selectors, nodeTypeCount: nodeTypes.length, truncated, warnings: [...new Set(warnings)] };
+          return { selectors, nodeTypes: nodeTypes.map(([nodeType]) => nodeType).slice(0, MAX_NODE_TYPES), nodeTypeCount: nodeTypes.length, truncated, warnings: [...new Set(warnings)] };
         }
         const kind = classify(inputName);
         if (!kind || !Array.isArray(rawDefinition) || rawDefinition[0] !== "COMBO" || !isRecord(rawDefinition[1])) continue;
@@ -90,7 +91,7 @@ export function parseComfyUiModelCatalog(payload: unknown): {
         if (selectors.length >= MAX_SELECTORS) {
           truncated = true;
           warnings.push("The model selector catalog was capped at 2000 entries.");
-          return { selectors, nodeTypeCount: nodeTypes.length, truncated, warnings: [...new Set(warnings)] };
+          return { selectors, nodeTypes: nodeTypes.map(([nodeType]) => nodeType).slice(0, MAX_NODE_TYPES), nodeTypeCount: nodeTypes.length, truncated, warnings: [...new Set(warnings)] };
         }
         selectors.push({ nodeType, nodeName: displayName, inputName, kind, choices });
       }
