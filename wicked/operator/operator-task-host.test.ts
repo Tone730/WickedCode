@@ -46,7 +46,7 @@ describe("Operator task host adapter", () => {
   });
 
   test("does not dispatch handlers when caller or task is already cancelled", async () => {
-    const callerController = new AbortController();
+    let callerController = new AbortController();
     const taskController = new AbortController();
     let calls = 0;
     const handlers = {
