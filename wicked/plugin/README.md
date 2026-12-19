@@ -90,6 +90,18 @@ The GUI reads the authenticated server's provider inventory and sends assignment
 
 The pinned `experimental.model.resolve` hook can only switch models within the active provider. Cross-provider assignments are retained but will not route until a supported provider-switching integration exists. Capability support is not inferred. OpenCode's permission, approval, and workspace boundaries remain authoritative.
 
+## GitHub and source-hosting connection
+
+Wicked Model Hub includes a GitHub MCP connection toggle. It registers GitHub's official hosted remote endpoint, `https://api.githubcopilot.com/mcp/`, with OpenCode-managed OAuth. The plugin stores only whether the integration is enabled; OAuth credentials remain managed by the host. The available GitHub tools inherit the signed-in account's repository and organization permissions.
+
+The GitHub MCP integration complements local Git. The Operator's Git command policy already permits reviewed status/diff/log/branch/stage/commit/fetch/pull/push operations. Network writes require a fresh native approval. Force-pushes and destructive history rewrites are blocked. A configured server is not proof that OAuth completed or that write tools were granted.
+
+See [GitHub integration and source-hosting workflow](../../docs/developer/github-integration.md).
+
+## DeepSeek API compatibility roadmap
+
+The runtime now has a model-specific capability profile for `deepseek-flash` and `deepseek-v4-pro`, including protocol, tool-call, structured-output, thinking, and FIM gates. This is discovery metadata only; the DeepSeek provider, key setup, streaming adapters, web/file/voice tools, and citation UI are still planned. See [DeepSeek API integration blueprint](../../docs/ai/deepseek-integration.md).
+
 ## Validation and release gate
 
 CI verifies the pinned upstream revision, runs Wicked unit tests, typechecks the GUI plugin against the pinned SDK, builds both bundles, stages them into OpenCode's supported config discovery layout, and calls the same `Host.resolve` entrypoint resolver used by OpenCode to load the server and GUI exports.
