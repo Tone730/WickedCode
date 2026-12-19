@@ -46,6 +46,36 @@ describe("reviewed task runner", () => {
     expect(executed).toEqual(["inspect"]);
   });
 
+  test("fails closed and checkpoints when the host approval prompt throws", async () => {
+    const checkpoints: TaskPlan[] = [];
+    const executed: string[] = [];
+    const result = await runTaskPlan(makePlan(), {
+      requestApproval: async () => { throw new Error("native approval dialog unavailable"); },
+      executeStep: async (step) => { executed.push(step.id); return "ok"; },
+    }, { onCheckpoint: (plan) => checkpoints.push(plan) });
+    expect(result.outcome).toBe("failed");
+    expect(result.plan.status).toBe("failed");
+    expect(result.plan.steps.find((step) => step.id === "edit")?.status).toBe("failed");
+    expect(result.plan.steps.find((step) => step.id === "edit")?.result).toContain("dialog unavailable");
+    expect(result.plan.steps.find((step) => step.id === "build")?.status).toBe("pending");
+    expect(executed).toEqual(["inspect"]);
+    expect(checkpoints.at(-1)?.status).toBe("failed");
+  });
+
+  test("treats an approval prompt error after cancellation as cancellation", async () => {
+    const controller = new AbortController();
+    const result = await runTaskPlan(makePlan(), {
+      requestApproval: async () => {
+        controller.abort();
+        throw new Error("dialog closed during cancellation");
+      },
+      executeStep: async () => "must not run",
+    }, { signal: controller.signal });
+    expect(result.outcome).toBe("cancelled");
+    expect(result.plan.status).toBe("cancelled");
+    expect(result.plan.steps.find((step) => step.id === "edit")?.status).toBe("cancelled");
+  });
+
   test("stops after a failed step and never runs dependants", async () => {
     const executed: string[] = [];
     const result = await runTaskPlan(makePlan(), hostFor(async () => true, async (step) => {
