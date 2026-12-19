@@ -628,7 +628,7 @@ export const AgentRouterRpc = {
         type: "object", additionalProperties: false,
         properties: {
           available: { type: "boolean" }, message: { type: "string" }, nodeTypeCount: { type: "integer", minimum: 0 },
-          truncated: { type: "boolean" }, warnings: { type: "array", items: { type: "string" } },
+          truncated: { type: "boolean" }, nodeTypes: { type: "array", items: { type: "string" } }, warnings: { type: "array", items: { type: "string" } },
           hardware: {
             type: "object", additionalProperties: false,
             properties: {
@@ -659,7 +659,7 @@ export const AgentRouterRpc = {
               choices: { type: "array", items: { type: "string" } },
             }, required: ["nodeType", "nodeName", "inputName", "kind", "choices"],
           } },
-        }, required: ["available", "message", "nodeTypeCount", "truncated", "warnings", "selectors"],
+        }, required: ["available", "message", "nodeTypeCount", "truncated", "nodeTypes", "warnings", "selectors"],
       },
     },
     getComfyUiStatus: {
