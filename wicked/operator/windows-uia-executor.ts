@@ -46,7 +46,8 @@ export async function executeWindowsUiaAction(
 
   const oldTime = Date.parse(plan.capturedAt);
   const freshTime = Date.parse(fresh.capturedAt);
-  if (!Number.isFinite(oldTime) || !Number.isFinite(freshTime) || freshTime < oldTime) {
+  if (!fresh.snapshotId || fresh.snapshotId === plan.snapshotId ||
+      !Number.isFinite(oldTime) || !Number.isFinite(freshTime) || freshTime < oldTime) {
     return { status: "denied", reason: "The foreground accessibility snapshot is stale or has invalid timing metadata." };
   }
   if (fresh.window.handle.toLowerCase() !== plan.window.handle.toLowerCase() ||
@@ -55,7 +56,8 @@ export async function executeWindowsUiaAction(
   }
 
   const node = nodeAtPreorder(fresh.root, plan.element.preorderIndex);
-  if (!node || !node.enabled || node.offscreen ||
+  const sensitiveLabel = /password|passcode|one[ -]?time code|security code|recovery code|credit.?card|card number|\\bcvv\\b|social security|\\bssn\\b|api.?key|secret|token/i;
+  if (!node || !node.enabled || node.offscreen || sensitiveLabel.test(node.name) ||
       node.role !== plan.element.role ||
       node.name !== plan.element.name ||
       (node.automationId ?? "") !== plan.element.automationId ||
