@@ -535,3 +535,21 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 - [x] Stage the module into the GUI typecheck workspace.
 - [ ] Wire this boundary into a fresh-snapshot main-process executor with exact per-action native approval and a user-visible emergency-stop revocation path. No action execution is exposed yet.
 - [ ] Run interactive Windows tests for actual provider patterns, focus races, and desktop security boundaries.
+
+
+
+### Fresh-snapshot UIA executor and stop-race hardening — 2026-12-19
+
+- [x] Add a fresh-snapshot executor that rejects reused snapshot IDs, older capture timestamps, changed HWND/PID, changed control fingerprints, disabled/offscreen controls, and sensitive labels.
+- [x] Require a native confirmation callback for each action and re-check the live authorization grant after the dialog closes and immediately before invoking the helper callback.
+- [x] Keep helper invocation behind an injected host boundary; executable and script path resolution remain outside model/user-controlled action data.
+- [x] Add regression tests for stale/changed windows, changed controls, disabled targets, missing permission, helper failure, and revocation while the native dialog is open.
+- [x] Fix a controller race: emergency stop/stop/revoke now invalidates in-flight permission requests and sensitive-action confirmations; late permission responses cannot restore authorization and late confirmations cannot reach the OS adapter.
+- [x] Add race-condition tests for pending native confirmation and late permission prompts.
+- [x] Stage the executor and computer-use controller in the GUI SDK typecheck workspace.
+- [ ] Wire the executor into the Windows main-process host and IPC. The host must freshly capture UIA, show an OS-native dialog naming the exact operation/control, re-check the live authorization generation, and spawn the fixed helper with `shell: false`.
+- [ ] Add a persistent emergency-stop control that revokes authorization before cancelling any in-flight helper process.
+- [ ] Add Windows interactive tests for UIA pattern support, focus changes, duplicate/recycled elements, UAC/locked desktop, and elevation boundaries.
+- [ ] Keep ValuePattern writes and mouse/keyboard injection disabled until separately reviewed and tested.
+
+**Status:** pure executor/orchestration and controller race protection are implemented and staged for CI. The main-process IPC/UI integration is still pending; actions remain unavailable from Operator. Physical Windows behavior is unverified.
