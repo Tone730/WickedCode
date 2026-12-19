@@ -36,6 +36,12 @@ describe("bounded redacted Operator action journal", () => {
     expect(serialized).toContain("[REDACTED]");
   });
 
+  test("redacts secret paths when the secret name is the first path segment", () => {
+    const journal = createOperatorJournal();
+    const saved = journal.append(event({ target: ".env.production" }));
+    expect(saved.target).toBe("[REDACTED]");
+  });
+
   test("bounds event count and returned list size", () => {
     const journal = createOperatorJournal({ maxEvents: 10 });
     for (let i = 0; i < 15; i++) journal.append(event({ id: "e-" + i, title: "event " + i }));
