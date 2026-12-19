@@ -746,3 +746,16 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 - [ ] Keep saved-plan execution controls disabled until provider-level cancellation, restart, and recovery integration tests pass.
 
 **Boundary:** this factory is an integration seam only. It is not called by the provider yet, and it does not make saved task plans executable from the UI.
+
+
+### Cancellation-safe native approval wrapper — 2026-12-19
+
+- [x] Add `requestTaskStepApproval` to race host-owned approval prompts against the task AbortSignal.
+- [x] Return denial immediately when cancellation arrives while a prompt is pending; ignore a late positive dialog response so it cannot grant a cancelled step.
+- [x] Add tests for pre-cancelled signals, cancellation during a pending prompt, active positive approval, and prompt errors.
+- [x] Add the helper to the GUI SDK typecheck staging list.
+- [ ] Integrate this wrapper into the Operator provider's native approval callback and verify that cancellation never dispatches a step.
+- [ ] Confirm how the supported Electron dialog lifecycle behaves on app shutdown and whether a pending dialog can be dismissed without closing unrelated windows.
+- [ ] Add provider integration tests for late approval responses and caller disconnect.
+
+**Boundary:** cancellation can stop the task from accepting a late approval, but the wrapper cannot close an already-open native dialog by itself. It is not yet connected to the live provider or execution UI.
