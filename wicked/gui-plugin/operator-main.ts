@@ -31,6 +31,7 @@ import { assertTaskWorkspace, getTaskWorkspaceRoot } from "../operator/task-work
 import { createTaskPlanService } from "../operator/task-plan-service";
 import { createWorkspaceBoundOperatorTaskRunnerHost } from "../operator/operator-task-runner-host";
 import type { OperatorTaskIpcHandlers, OperatorTaskCaller } from "../operator/operator-task-host";
+import { awaitWithAbort } from "../operator/abortable";
 
 let llamaServerProcess: ChildProcess | undefined;
 let llamaServerState = { running: false, port: 8080, modelId: "", executable: "", log: "" };
@@ -400,9 +401,9 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
             "Reason: " + decision.reason,
           ].join("\n");
           const parent = ctx.windows.focused();
-          const confirmation = parent
-            ? await dialog.showMessageBox(parent, { type: "warning", title: "Approve Wicked Operator command?", message: "Wicked Code wants to run a command that can change files or affect external services.", detail: details, buttons: ["Run command", "Cancel"], defaultId: 1, cancelId: 1, noLink: true })
-            : await dialog.showMessageBox({ type: "warning", title: "Approve Wicked Operator command?", message: "Wicked Code wants to run a command.", detail: details, buttons: ["Run command", "Cancel"], defaultId: 1, cancelId: 1, noLink: true });
+          const confirmation = await awaitWithAbort(parent
+            ? dialog.showMessageBox(parent, { type: "warning", title: "Approve Wicked Operator command?", message: "Wicked Code wants to run a command that can change files or affect external services.", detail: details, buttons: ["Run command", "Cancel"], defaultId: 1, cancelId: 1, noLink: true })
+            : dialog.showMessageBox({ type: "warning", title: "Approve Wicked Operator command?", message: "Wicked Code wants to run a command.", detail: details, buttons: ["Run command", "Cancel"], defaultId: 1, cancelId: 1, noLink: true }), caller.signal, "Command request was cancelled.");
           if (confirmation.response !== 0) {
             recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "command", status: "approval-required", title: "Command approval declined", summary: decision.reason, workspace: root, tool: input.executable, risk: decision.risk, approval: "denied" });
             return { status: "approval-required", risk: decision.risk, approval: decision.approval, reason: "User declined or did not approve the command." };

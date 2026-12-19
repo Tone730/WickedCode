@@ -946,3 +946,12 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 - [ ] Connect review/report steps to a real model session before claiming full plan execution.
 
 **Safety boundary:** the renderer cannot choose the task workspace or approve an operation. The panel remains review-only; the new execution IPC is not yet exposed as user controls.
+
+
+### Cancellation-safe native approval waits — 2026-12-19
+
+- [x] Add a reusable abortable-promise helper that observes late promise outcomes and ignores them after cancellation.
+- [x] Use it for task-bound file-edit and command native confirmation dialogs.
+- [x] Add tests for normal resolution, pre-aborted signals, cancellation with a late approval, and operation rejection.
+- [x] Keep the post-dialog cancellation checks and existing native approval requirements.
+- [ ] Verify behavior with real Electron dialogs on Windows; the dialog may remain visible until the user dismisses it, but its late result must not dispatch an operation.
