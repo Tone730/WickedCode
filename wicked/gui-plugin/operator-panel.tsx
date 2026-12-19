@@ -648,7 +648,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
             <Button variant="ghost" busy={busy()} onClick={() => void removeSavedTaskPlan()}>Delete plan</Button>
           </div>
         </Show>
-        <p class="wicked-operator-note">Loading a plan is read-only. Execution, resume, retry, and cancellation controls will be enabled only after the host adapter is connected to the existing native command and file approval policies.</p>
+        <p class="wicked-operator-note">Saved plans are still loaded for review only. The main-process task provider now routes execution through the existing workspace-bound file and command handlers with native approvals; Start and Cancel controls remain hidden until broader lifecycle and Windows recovery tests are complete.</p>
       </div>
       
         <p class="wicked-operator-note">Templates are stored locally under the OpenCode configuration directory. They exclude prior workspace paths, results, and approvals. Preparing a plan only creates a pending review document; execution is not wired to this library.</p>
