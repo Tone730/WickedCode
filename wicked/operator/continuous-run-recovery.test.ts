@@ -79,7 +79,8 @@ describe("continuous run recovery review", () => {
     const root = await makeDirectory();
     await saveContinuousRunCheckpoint(root, interrupted());
     const review = (await inspectContinuousRunRecovery(root, profile))!;
-    await saveContinuousRunCheckpoint(root, { ...interrupted(), updatedAt: 201 });
+    // Same-millisecond writes can retain updatedAt; compare the complete checkpoint.
+    await saveContinuousRunCheckpoint(root, { ...interrupted(), lastError: "checkpoint changed" });
     await expect(resolveContinuousRunRecovery(root, review, { action: "abandon" }))
       .rejects.toThrow("stale");
   });
