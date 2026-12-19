@@ -131,3 +131,9 @@ The server plugin exposes this planner as `wicked_media_plan`. It supports GIF p
 - Operator IPC exposes a read-only diagnostics action for OS/platform, CPU model/logical core count, total/free RAM, optional workspace filesystem capacity, GPU name/vendor/VRAM when detected, backend candidates, and bounded probe details.
 - GPU/backend discovery reuses the existing fixed-argument hardware probe; it does not install drivers, launch arbitrary commands, or claim a backend is usable merely because a CLI is present. Workspace disk capacity is omitted when unavailable.
 - The Operator panel displays the result and records only a summary event. Probe details stay local to the panel response and are not automatically sent to a provider.
+
+
+## Action history user controls
+
+- The Operator panel can export a versioned JSON snapshot of the sanitized event journal and clear saved history after a native confirmation dialog.
+- Export contains event metadata only; the journal's redaction/size limits apply. Clearing history does not delete project files, backups, models, or application data outside this journal.
