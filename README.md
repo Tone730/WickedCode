@@ -110,7 +110,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the current development expectations.
 
 **The detailed, continuously maintained checklist is [docs/PROJECT-ROADMAP.md](docs/PROJECT-ROADMAP.md).** It is the project's source of truth for remaining implementation, bugs, testing gaps, suggested improvements, and handoff instructions. Read it before starting work in another chat or on another machine.
 
-Portable task templates now have validated local storage primitives; the save/import/delete UI and task-runner integration remain outstanding. The checklist is deliberately detailed and separates implemented foundations from features that still need live integration or manual verification. A checked box means code exists; it does not imply a real Windows device or external service has been tested unless the checklist says so.
+Portable task templates now have validated local storage, Operator IPC, and UI controls to list, load, save, delete with native confirmation, and prepare a fresh pending plan for review. Task execution integration remains outstanding; imported plans never run automatically. The checklist is deliberately detailed and separates implemented foundations from features that still need live integration or manual verification. A checked box means code exists; it does not imply a real Windows device or external service has been tested unless the checklist says so.
 
 ### Current top-level status
 
@@ -121,6 +121,7 @@ Portable task templates now have validated local storage primitives; the save/im
 - [x] Add validated, versioned JSON import/export for model resource profiles without overwriting existing local profiles.
 - [x] Improve AMD GPU VRAM probing through AMD SMI/ROCm SMI total-memory output, with unit conversion and regression tests.
 - [x] Wicked Operator workspace/file/argv policy foundations and approval gates.
+- [x] Reusable task-template library in Operator: local list/load/save/delete, native delete confirmation, and fresh pending-plan preview with approvals reset; execution integration remains open.
 - [x] ComfyUI local client, workflow validation, approval-gated submission, bounded model catalog, jobs/history, workflow library, and model availability diagnostic foundations.
 - [x] Media timeline, Smart Cut/transcription, caption/speaker profiles, and KLIPY integration foundations.
 - [x] Binary audit/scanner integration foundations and IDA Pro MCP documentation.
