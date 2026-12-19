@@ -171,7 +171,8 @@ Remaining:
 - [x] Give actionable guidance for unadvertised classes: check the exact class name, install/enable the matching extension, restart ComfyUI, and inspect again. The diagnostic explicitly allows for missing, disabled, renamed, or version-incompatible extensions rather than guessing which cause applies.
 - [x] In the workflow editor, label these as classes not advertised by the catalog (not proof of absence) and explain catalog error versus not-yet-checked states. Follow-up UI wording commit `752ceb8`; CI run 50465709873 pending at last check.
 - [x] Add a versioned ComfyUI workflow portability report: deduplicated node-class requirements, target-catalog comparison, exact catalog-backed model selections, conservative unknown/error states, preparation checklist, and bounded JSON export. Utility tests passed run 50466212552; GUI/catalog integration CI run 50493485518 is pending.
-- [ ] Add actual custom-node dependency/version detection and restart-required indicators; this requires live ComfyUI/custom-node manager integration.
+- [x] Fetch the installed-package inventory from the local ComfyUI-Manager /customnode/installed endpoint and compare it against required manifests in the workflow inspector. The adapter preserves unknown node classes, dependencies, and restart metadata when Manager does not publish them; inventory completeness remains false because packages installed outside Manager may not be represented.
+- [ ] Verify Manager API compatibility across supported versions and test against a real local Windows ComfyUI installation.
 - [x] Add pre-submit readiness report: live catalog required, unavailable node types and stale model selections block submission, output nodes counted, and warnings displayed.
 - [x] Validate API-format connection tuple shape, referenced node existence, and output indexes when the catalog exposes output slots; show exact link issues in the editor and block submission.
 - [x] Validate required inputs, primitive types, numeric ranges, and combo choices when the live object_info schema explicitly describes them; show exact issues and block submission.
@@ -1226,3 +1227,5 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 - [x] Add append-only, hash-chained execution-ledger foundation with redaction and integrity tests.
 - [ ] Connect actual agent, file, command, MCP, approval, and recovery lifecycle events to the ledger.
 - [ ] Add durable storage, retention controls, export, and a user-visible audit timeline.
+
+- 2026-12-19 — Added a loopback-only ComfyUI-Manager installed-package API request and GUI action to fetch /customnode/installed directly from the configured local ComfyUI instance. The Manager response is normalized through the existing bounded adapter; unknown node/dependency/restart metadata stays unknown and the list is never marked complete. Real Manager/version and Windows server verification remain pending.
