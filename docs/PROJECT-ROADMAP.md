@@ -1228,7 +1228,11 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 - [x] Validate every persisted event's required field types, bounds, outcome, timestamp, sequence, previous-hash format, and digest before listing or appending; add malformed-record regression coverage.
 - [x] Make the public integrity check fail closed with `false` for malformed ledger documents while preserving explicit errors for list/append operations.
 - [x] Expand credential redaction for GitHub/GitLab/Slack/npm tokens, AWS access-key IDs, JWT-shaped strings, PEM private-key blocks, and URL query secrets; add regression coverage and document redaction limits.
-- [ ] Connect actual agent, file, command, MCP, approval, and recovery lifecycle events to the ledger.
-- [ ] Add durable storage, retention controls, export, and a user-visible audit timeline.
+- [x] Connect OpenCode `execute.before` / `execute.after` tool lifecycle hooks to record started, succeeded, and failed events with redacted/minimal metadata; verified against the pinned SDK and CI.
+- [ ] Extend ledger coverage to file, approval, MCP, recovery, and other host lifecycle events.
+- [ ] Add durable encrypted storage, retention controls, export, and a user-visible audit timeline.
 
 - 2026-12-19 — Added a loopback-only ComfyUI-Manager installed-package API request and GUI action to fetch /customnode/installed directly from the configured local ComfyUI instance. The Manager response is normalized through the existing bounded adapter; unknown node/dependency/restart metadata stays unknown and the list is never marked complete. Real Manager/version and Windows server verification remain pending.
+
+
+- 2026-12-19 — OpenCode tool lifecycle ledger integration passed GitHub Actions run 50554828950: runtime unit tests, pinned SDK typecheck, plugin build/staging, package upload, and Windows installer syntax all succeeded. Documentation now distinguishes this initial tool-event capture from the remaining UI, durable-storage, and broader lifecycle work.
