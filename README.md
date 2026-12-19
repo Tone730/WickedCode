@@ -176,3 +176,13 @@ No reproducible open bug is currently confirmed in the roadmap. Unverified integ
 - [ ] Add system diagnostics, plugin/MCP trust center, reusable workflows, and task recording/replay.
 
 See [`docs/PROJECT-ROADMAP.md`](docs/PROJECT-ROADMAP.md) for the detailed handoff checklist, bugs, and progress log.
+
+
+### Operator action journal foundation
+
+- [x] Add a bounded, redacted action-journal data layer for command, desktop, file, workflow, approval, and system events.
+- [x] Add filtering, retention caps, text redaction, and opaque artifact references; raw screenshots, command output, environment variables, and file contents are excluded.
+- [ ] Connect the journal to durable app-data storage and a user-visible timeline with export, retention, and deletion controls.
+- [ ] Connect real desktop, filesystem, and task-runner adapters; the journal itself does not perform those operations.
+
+The latest confirmed green baseline before this addition is [CI run 50496212226](https://github.com/Tone730/WickedCode/actions/runs/50496212226). New journal commits require their own CI verification.
