@@ -2,7 +2,6 @@ import { createTaskPlanService, type TaskPlanService } from "./task-plan-service
 import { createWorkspaceBoundOperatorTaskRunnerHost } from "./operator-task-runner-host";
 import type { OperatorTaskCaller, OperatorTaskIpcHandlers } from "./operator-task-host";
 import type { TaskPlan, TaskStep } from "./task-plan";
-import type { TaskPlanProviderApi } from "./task-plan-provider";
 import { createTaskPlanProviderApi } from "./task-plan-provider";
 
 /** The host-owned approval callback must never grant approval after cancellation. */
@@ -22,7 +21,7 @@ export interface OperatorTaskProviderOptions {
 
 export interface OperatorTaskProvider {
   service: TaskPlanService;
-  api: TaskPlanProviderApi;
+  api: ReturnType<typeof createTaskPlanProviderApi>;
   close(): Promise<void>;
 }
 
