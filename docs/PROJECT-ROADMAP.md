@@ -2,7 +2,7 @@
 
 > Keep this document current as development continues. It is the durable handoff record if work moves to another chat, developer, or machine. Update the checkboxes, bugs, suggestions, and progress log whenever code changes.
 >
-> Last updated after screenshot-to-vision handoff and bounded accessibility snapshot policy were added. Re-check live HEAD and CI before continuing. Work on develop; do not alter main without explicit approval.
+> Last updated after typed task-operation dispatch was added. The runner and persistent plan store are implemented and unit-tested; the Electron host adapter and user-facing execution controls remain intentionally disconnected. Re-check live HEAD and CI before continuing. Work on develop; do not alter main without explicit approval.
 
 ## Checklist rules
 

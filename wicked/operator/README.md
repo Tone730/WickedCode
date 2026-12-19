@@ -38,7 +38,7 @@ The desktop host must implement `OperatorHost.run` using a process API that acce
 - [x] Policy and approval contracts.
 - [x] Bind the desktop panel to the Electron main-process file picker, workspace selector, and native command process API.
 - [x] Expose the model-callable `wicked_operator` tool through OpenCode's permission-aware bash tool and shared command-risk policy.
-- [ ] Add a task orchestrator with resumable steps, cancellation, checkpoints, and a review agent.
+- [x] Add a tested task runner with dependency ordering, per-step approval gates, cancellation, bounded results, and durable checkpoints; saved plans recover interrupted work and clear stale approvals on reload.\n- [x] Add a typed operation dispatcher that routes inspect/edit/command operations to a narrow host contract; regression tests cover dispatch, hash preconditions, argv-only commands, denial, cancellation, and unsupported review/report steps.\n- [ ] Wire the dispatcher to the Electron main-process handlers and expose start/pause/resume/retry/cancel controls only after end-to-end approval and recovery tests pass.\n- [ ] Connect review/report operations to a real model session with explicit input-step context and output limits.
 - [x] Implement a Windows UIA adapter with temporary user-visible control permission, local control picker, native per-action approval, foreground revalidation, and Emergency stop. macOS adapter remains open.
 - [x] Define redacted Operator audit events and callback contract.
 - [ ] Connect audit events to durable GUI history, output artifacts, and rollback-aware patch application.
