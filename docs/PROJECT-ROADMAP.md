@@ -660,3 +660,8 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 - [ ] Do not expose Start/Resume UI until all supported operation kinds have a trusted host adapter and lifecycle tests.
 
 **Current boundary:** the operation schema is now part of TaskStep validation and persistent-plan validation. Existing task templates intentionally do not serialize operation payloads; imported templates remain declarative and require a separately reviewed operation binding. No task-plan host adapter or task execution controls are enabled by this change.
+
+
+- [x] Harden the runner to refuse any step without a validated typed operation payload; template-only plans now fail closed before approval or host execution.
+- [x] Require review/report input steps to be explicit dependencies, so the runner cannot request a summary before its source steps complete.
+- [ ] Verify the new runner guard and dependency checks in the latest full CI run.
