@@ -36,6 +36,19 @@ describe("workspace-bound task host", () => {
     expect(await wrapped.executeStep(step, { workspace: plan.workspace, planId: plan.id })).toBe("ok");
   });
 
+  test("rejects a plan or execution context bound to a different workspace", async () => {
+    const wrapped = createWorkspaceBoundTaskRunnerHost(host(), plan.workspace, async () => plan.workspace);
+    await expect(wrapped.requestApproval(step, { ...plan, workspace: "/projects/other" }, {}))
+      .rejects.toThrow("task plan is not bound");
+    await expect(wrapped.executeStep(step, { workspace: "/projects/other", planId: plan.id }))
+      .rejects.toThrow("execution context is not bound");
+  });
+
+  test("rejects an empty expected workspace at construction", () => {
+    expect(() => createWorkspaceBoundTaskRunnerHost(host(), "  ", async () => plan.workspace))
+      .toThrow("canonical task workspace is required");
+  });
+
   test("rejects execution if the selected workspace changed before dispatch", async () => {
     let calls = 0;
     const wrapped = createWorkspaceBoundTaskRunnerHost(host({
