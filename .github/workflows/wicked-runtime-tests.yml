@@ -112,6 +112,8 @@ jobs:
           cp ../../wicked/runtime/install-store.ts packages/gui-plugins/src/runtime/install-store.ts
           cp ../../wicked/runtime/download.ts packages/gui-plugins/src/runtime/download.ts
           cp ../../wicked/operator/command-policy.ts packages/gui-plugins/src/operator/command-policy.ts
+          cp ../../wicked/operator/file-management.ts packages/gui-plugins/src/operator/file-management.ts
+          cp ../../wicked/operator/action-journal.ts packages/gui-plugins/src/operator/action-journal.ts
           bun run --cwd packages/gui-plugins typecheck
           bun x tsc --noEmit -p ../../wicked/plugin/tsconfig.server.json
 
