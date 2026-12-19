@@ -553,3 +553,21 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 - [ ] Keep ValuePattern writes and mouse/keyboard injection disabled until separately reviewed and tested.
 
 **Status:** pure executor/orchestration and controller race protection are implemented and staged for CI. The main-process IPC/UI integration is still pending; actions remain unavailable from Operator. Physical Windows behavior is unverified.
+
+
+### Operator Windows UIA control integration — 2026-12-19
+
+- [x] Add temporary session-level input-control consent through a native OS dialog.
+- [x] Add local control selection from the latest UIA snapshot and restrict available operations by UIA role.
+- [x] Keep snapshot identity and selected control resolution in the main process; renderer sends only snapshot ID, element ref, and one allowlisted action.
+- [x] Capture a new accessibility tree immediately before action; reject expired/reused snapshots, changed foreground HWND/PID, changed fingerprint, disabled/offscreen controls, and sensitive labels.
+- [x] Show a native per-action confirmation with the operation and selected control name.
+- [x] Invoke only the packaged fixed PowerShell helper using a host-resolved executable/script path, fixed argv, and `shell: false`.
+- [x] Add persistent Operator Emergency stop; revoke permission and abort any active helper process before returning.
+- [x] Prevent late session-permission dialogs from re-enabling control after emergency stop.
+- [ ] Verify latest CI run for runtime tests, GUI SDK typecheck, and installable plugin packaging.
+- [ ] Run physical Windows tests for UIA provider support, focus changes, duplicate/recycled controls, UAC/locked desktop, and elevation boundaries.
+- [ ] Add a more discoverable live control refresh/action status view once real Windows behavior is validated.
+- [ ] Keep ValuePattern writes and mouse/keyboard injection disabled pending separate review.
+
+**Status:** guarded UIA execution is now wired through Operator IPC and the local control picker. CI is pending; real Windows desktop behavior is not yet verified.
