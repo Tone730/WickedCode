@@ -436,3 +436,6 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 - [x] Add a display selector and native-confirmation capture path for any currently connected display (implementation committed; CI and real multi-monitor Windows verification pending).
 - [ ] Add a screenshot-to-vision handoff that explicitly attaches a user-approved image to the active model request; the current feature is still a local preview only.
 - [ ] Add Windows UI Automation and bounded mouse/keyboard adapters behind the existing permission and approval contract; no OS-level input control is implemented yet.
+
+
+- 2026-12-19 — Hardened multi-display capture selection with a shared, unit-tested policy. An explicit display ID must still exist in the current OS display snapshot; stale IDs fail closed rather than silently falling back to another monitor. Calls without an explicit selection use the primary display, then the first available display. Added five regression cases and staged the shared policy in the GUI typecheck job. Commits: `9e5ddaf`, `f38f911`, `2841fff`, `9c43315`. Final integration run [50502544763](https://github.com/Tone730/WickedCode/actions/runs/50502544763) was pending at the time of this entry. Physical Windows multi-monitor testing is still outstanding.
