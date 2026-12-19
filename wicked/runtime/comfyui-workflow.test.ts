@@ -211,4 +211,30 @@ describe("ComfyUI workflow readiness preflight", () => {
       readyToSubmit: true,
     });
   });
+
+  test("blocks malformed and dangling workflow links", () => {
+    const broken = {
+      ...workflow,
+      "2": { class_type: "KSampler", inputs: { model: ["missing-node", 0] } },
+      "3": { class_type: "SaveImage", inputs: { images: ["2", "not-an-index"] } },
+    };
+    const report = inspectComfyUiWorkflowReadiness(broken, nodeCatalog, [{ ...selectors[0], choices: ["old.safetensors"] }]);
+    expect(report.invalidLinks).toHaveLength(2);
+    expect(report.invalidLinks.map((issue) => issue.reason)).toEqual(["missing-node", "malformed-link"]);
+    expect(report.readyToSubmit).toBe(false);
+    expect(report.blockers.join(" ")).toContain("workflow link");
+  });
+
+  test("checks output indexes when node metadata exposes output slots", () => {
+    const catalogWithSlots = {
+      ...nodeCatalog,
+      CheckpointLoaderSimple: { output: ["MODEL"] },
+      KSampler: { output: ["LATENT"] },
+    };
+    const report = inspectComfyUiWorkflowReadiness(workflow, catalogWithSlots, [{ ...selectors[0], choices: ["old.safetensors"] }]);
+    expect(report.invalidLinks).toContainEqual({
+      nodeId: "3", inputName: "images", reason: "invalid-output-index", targetNodeId: "2", outputIndex: 0,
+    });
+    expect(report.readyToSubmit).toBe(false);
+  });
 });
