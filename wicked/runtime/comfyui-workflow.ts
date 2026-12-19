@@ -259,6 +259,60 @@ export function listComfyUiWorkflowModelInputs(
   return fields.slice(0, MAX_WORKFLOW_MODEL_INPUTS);
 }
 
+export type ComfyUiWorkflowModelDiagnostic = {
+  nodeId: string;
+  classType: string;
+  inputName: string;
+  requestedModel: string;
+  status: "available" | "missing";
+  choices: string[];
+};
+
+export type ComfyUiWorkflowModelReport = {
+  checkedCount: number;
+  availableCount: number;
+  missingCount: number;
+  diagnostics: ComfyUiWorkflowModelDiagnostic[];
+  warnings: string[];
+};
+
+/**
+ * Compares workflow model selections with the current /object_info-derived
+ * catalog. "Missing" means the current value is not among choices advertised
+ * for that exact node/input; it does not claim the file is absent on disk.
+ */
+export function inspectComfyUiWorkflowModels(
+  workflow: unknown,
+  selectors: readonly import("./comfyui-models").ComfyUiModelSelector[] | undefined,
+): ComfyUiWorkflowModelReport {
+  if (!selectors) {
+    return {
+      checkedCount: 0, availableCount: 0, missingCount: 0, diagnostics: [],
+      warnings: ["Model availability is unknown because no current ComfyUI model catalog was supplied."],
+    };
+  }
+  const fields = listComfyUiWorkflowModelInputs(workflow, selectors);
+  const diagnostics = fields.map((field): ComfyUiWorkflowModelDiagnostic => ({
+    nodeId: field.nodeId,
+    classType: field.classType,
+    inputName: field.inputName,
+    requestedModel: field.value,
+    status: field.currentChoiceAvailable ? "available" : "missing",
+    choices: field.choices,
+  }));
+  const missingCount = diagnostics.filter((item) => item.status === "missing").length;
+  const warnings: string[] = [];
+  if (missingCount) warnings.push("One or more selected models are not advertised for their exact workflow node inputs; verify availability or choose a listed replacement.");
+  if (!diagnostics.length) warnings.push("No model selectors could be matched to the supplied workflow and catalog; model availability is unknown.");
+  return {
+    checkedCount: diagnostics.length,
+    availableCount: diagnostics.length - missingCount,
+    missingCount,
+    diagnostics,
+    warnings,
+  };
+}
+
 /**
  * Updates a model selector on a detached workflow copy only when the selected
  * value is an exact choice advertised for that node/input by the supplied
