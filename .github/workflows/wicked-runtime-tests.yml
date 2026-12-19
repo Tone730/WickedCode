@@ -121,6 +121,7 @@ jobs:
           cp ../../wicked/operator/vision-attachment.ts packages/gui-plugins/src/operator/vision-attachment.ts
           cp ../../wicked/operator/desktop-accessibility.ts packages/gui-plugins/src/operator/desktop-accessibility.ts
           cp ../../wicked/operator/windows-uia-protocol.ts packages/gui-plugins/src/operator/windows-uia-protocol.ts
+          cp ../../wicked/operator/windows-uia-actions.ts packages/gui-plugins/src/operator/windows-uia-actions.ts
           bun run --cwd packages/gui-plugins typecheck
           bun x tsc --noEmit -p ../../wicked/plugin/tsconfig.server.json
 
