@@ -3074,7 +3074,7 @@ export function ModelHubPage(props: {
               <Show when={report().readiness.warnings.length > 0}><p>{report().readiness.warnings.join(" ")}</p></Show>
             </div>
             <Show when={comfyUiPortabilityReport()}>{(portability) => <div class="wicked-media-track">
-              <div class="wicked-media-output-heading"><strong>Workflow portability report</strong><span>{portability().status.replace("-", " ")} · {portability().nodes.length} node classes · {portability().models.length} model selections</span></div>
+              <div class="wicked-media-output-heading"><strong>Workflow portability report</strong><span>{portability().status.replace("-", " ")} · {portability().nodes.length} displayed node classes · {portability().unadvertisedNodeCount} unadvertised · {portability().models.length} model selections</span></div>
               <p>Compares this workflow with the currently loaded target catalog. Unadvertised items are review leads, not proof that extensions or model files are absent.</p>
               <p>Catalog status: {portability().catalogStatus}</p>
               <Show when={portability().nodes.length > 0}>
