@@ -52,7 +52,7 @@ describe("Windows UI Automation action policy", () => {
     })).toThrow("role");
     expect(() => prepareWindowsUiaAction(current, windowIdentity, {
       snapshotId: "snapshot-1", ref: "e2", action: "invoke",
-    })).toThrow("role");
+    })).toThrow("sensitive");
     expect(() => prepareWindowsUiaAction(current, windowIdentity, {
       snapshotId: "snapshot-1", ref: "e3", action: "invoke",
     })).toThrow("sensitive");
