@@ -391,3 +391,14 @@ The operation validator also caps the aggregate argv text at 16 KiB (in addition
 - [ ] Keep Start/Resume/Pause/Cancel controls withheld until the trusted adapter and lifecycle tests are complete.
 
 **Boundary:** this change hardens the pure typed dispatcher and its tests. It does not yet connect saved plans to live execution or expose task execution controls.
+
+
+### Trusted Operator task-host adapter — 2026-12-19
+
+- [x] Add a narrow adapter from typed task operations to the existing main-process Operator handler signatures.
+- [x] Forward the task AbortSignal as the IPC caller signal so the existing file-edit confirmation and command process cancellation logic can observe cancellation.
+- [x] Preserve the existing handler boundaries for workspace path validation, file hash preconditions, recovery backups, command policy, native approval, and action journaling; the adapter does not execute filesystem or process operations itself.
+- [x] Add adapter tests for input mapping, signal propagation, and fallback to the original IPC caller signal.
+- [ ] Wire the adapter into the main-process provider with a lifecycle-owned AbortController and persisted plan checkpoints.
+- [ ] Add integration coverage for native approval cancellation, command child-process termination, and file recovery after interrupted execution.
+- [ ] Keep execution controls hidden until the provider wiring and integration coverage are complete.
