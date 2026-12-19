@@ -71,6 +71,20 @@ describe("continuous run engine", () => {
     )).toBe(true);
   });
 
+  test("caps attempted rounds even when failures are configured to continue", async () => {
+    let calls = 0;
+    const result = await runContinuousProfile(profile({ maxRounds: 2, maxRetriesPerRound: 0, continueAfterFailure: true }), {
+      executeRound: async () => {
+        calls += 1;
+        throw new Error("still failing");
+      },
+    }, { now: () => 1_000, delay: async () => {} });
+    expect(calls).toBe(2);
+    expect(result.checkpoint.rounds).toHaveLength(2);
+    expect(result.checkpoint.completedRounds).toBe(0);
+    expect(result.checkpoint.status).toBe("completed");
+  });
+
   test("stops fail-closed when spend telemetry is missing", async () => {
     const result = await runContinuousProfile(profile({ maxSpendUsd: 2 }), {
       executeRound: async () => ({ result: "ok", tokensUsed: 10 }),
