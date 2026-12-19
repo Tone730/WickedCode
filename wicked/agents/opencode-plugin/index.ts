@@ -767,21 +767,19 @@ export default definePlugin({
         serverUrl: ELEVENLABS_MCP_SERVER_URL,
       }),
       setElevenLabsMcp: async (input: unknown) => configureElevenLabsMcp((input as { enabled: boolean }).enabled),
-      probeComfyUiHardware: async () => {
-        const report = await probeHardware();
-        return {
-          snapshot: report.snapshot,
-          backendCandidates: report.backendCandidates,
-          diagnostics: report.diagnostics,
-        };
-      },
       getComfyUiCatalog: async () => {
+        const hardware = await probeHardware();
+        const hardwareReport = {
+          snapshot: hardware.snapshot,
+          backendCandidates: hardware.backendCandidates,
+          diagnostics: hardware.diagnostics,
+        };
         try {
           const payload = await createComfyUiClient().getNodeCatalog();
           const catalog = parseComfyUiModelCatalog(payload);
-          return { available: true, message: "Read model choices from local ComfyUI metadata. No models were downloaded or changed.", ...catalog };
+          return { available: true, message: "Read model choices from local ComfyUI metadata. No models were downloaded or changed.", ...catalog, hardware: hardwareReport };
         } catch {
-          return { available: false, message: "Could not read the local ComfyUI model catalog. Start ComfyUI at http://127.0.0.1:8188 and refresh.", nodeTypeCount: 0, truncated: false, warnings: [], selectors: [] };
+          return { available: false, message: "Could not read the local ComfyUI model catalog. Hardware diagnostics are still available.", nodeTypeCount: 0, truncated: false, warnings: [], selectors: [], hardware: hardwareReport };
         }
       },
       inspectComfyUiWorkflow: async (input: unknown) => {
