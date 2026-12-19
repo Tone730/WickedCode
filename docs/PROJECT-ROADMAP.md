@@ -434,8 +434,8 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 
 - 2026-12-19 — Added multi-display screen preview to Wicked Operator. The panel enumerates up to 16 currently connected displays, marks the primary display, lets the user choose a target, revalidates that display immediately before capture, and requires a native confirmation naming the selected display and resolution. Captures remain bounded PNG previews (8 MiB) held in the local panel; no screenshot is persisted or automatically routed to a model. Code commits: `820eb24`, `9b64e93`, `c33a492`. Full CI run [50502430215](https://github.com/Tone730/WickedCode/actions/runs/50502430215) was queued at documentation time; do not call this batch CI-verified until it completes. Manual testing with multiple physical Windows monitors remains required.
 - [x] Add a display selector and native-confirmation capture path for any currently connected display (implementation committed; CI and real multi-monitor Windows verification pending).
-- [ ] Add a screenshot-to-vision handoff that explicitly attaches a user-approved image to the active model request; the current feature is still a local preview only.
-- [ ] Add Windows UI Automation and bounded mouse/keyboard adapters behind the existing permission and approval contract; no OS-level input control is implemented yet.
+- [x] Add screenshot-to-vision handoff to a selected OpenCode session, with a second native confirmation, remote-provider warning, PNG validation, and an 8 MiB cap (CI verified in run 50503711738; live provider/session verification remains pending).
+- [ ] Integrate the new read-only PowerShell/.NET UI Automation snapshot helper into the Windows main-process host and expose a consent-gated IPC method; it is currently a standalone helper plus a tested JSON protocol.
 
 
 - 2026-12-19 — Hardened multi-display capture selection with a shared, unit-tested policy. An explicit display ID must still exist in the current OS display snapshot; stale IDs fail closed rather than silently falling back to another monitor. Calls without an explicit selection use the primary display, then the first available display. Added five regression cases and staged the shared policy in the GUI typecheck job. Commits: `9e5ddaf`, `f38f911`, `2841fff`, `9c43315`. Final integration run [50502544763](https://github.com/Tone730/WickedCode/actions/runs/50502544763) was pending at the time of this entry. Physical Windows multi-monitor testing is still outstanding.
@@ -473,3 +473,27 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 - Earlier run 50502940372 still has Windows installer job 155830093022 marked in progress without step results. A new concurrency group was introduced to isolate fresh CI runs from that stale run.
 - Last fully green baseline is run 50502544763 at commit 9c43315b876fc094876d7ab71c8d267492d3301a; it predates the vision handoff and new accessibility snapshot files.
 - Do not describe the latest changes as CI-verified until a new run completes successfully.
+
+
+### Read-only Windows UIA helper — implementation progress
+
+- [x] Add a fixed-purpose PowerShell/.NET helper that reads the foreground HWND, process ID, title, and bounded Windows UI Automation Control View tree.
+- [x] Bound helper traversal to at most 500 nodes and depth 12; return explicit truncation metadata.
+- [x] Include role/name/automation ID/class, enabled/offscreen/focused/password flags, and finite bounding rectangles only.
+- [x] Do not read ValuePattern or TextPattern contents and do not inject mouse/keyboard input in this first adapter slice.
+- [x] Add a versioned JSON response parser with a 2 MiB response cap, strict identity checks, geometry validation, and the shared password-redaction normalizer.
+- [x] Add parser regression tests for malformed JSON, protocol version, oversized payloads, invalid process identity, geometry, depth/node caps, truncation, and password redaction.
+- [x] Add the PowerShell helper to the Windows CI syntax-parse step and stage the TypeScript protocol into the pinned OpenCode GUI typecheck workspace.
+- [ ] Package the helper script beside the installable plugin and resolve its path reliably in the OpenCode/Electron host.
+- [ ] Add a native, user-visible consent prompt and IPC method for on-demand accessibility snapshots; keep snapshots out of persistent logs by default.
+- [ ] Revalidate HWND + PID immediately before every future action; abort if focus changes or the target window disappears.
+- [ ] Add UIA InvokePattern, TogglePattern, SelectionItemPattern, and ValuePattern actions one at a time, each with fresh-snapshot references and per-action approval policy.
+- [ ] Add mouse/keyboard injection only as a separate permission scope; require unlocked interactive desktop, foreground target, coordinate/window bounds, rate limits, and emergency stop.
+- [ ] Add Windows interactive-session integration tests for desktop lock, UAC secure desktop, elevated process boundaries, focus changes, Electron Chromium accessibility, DPI scaling, and multi-monitor coordinates.
+
+### Current verification blockers (updated 2026-12-19)
+
+- New CI run [50507789403](https://github.com/Tone730/WickedCode/actions/runs/50507789403) is testing code head `868aecfaba74c3c3008123b7c2d5cd39bd0283e2`. The Windows PowerShell syntax job passed, including parsing `windows-uia-snapshot.ps1`; unit tests passed; GUI SDK typecheck is still in progress at last check.
+- Do not call this new helper CI-verified until the entire run completes successfully.
+- Last fully green run remains [50503711738](https://github.com/Tone730/WickedCode/actions/runs/50503711738), 692 tests passed and 0 failed. It predates the new Windows UIA helper and protocol.
+- Screenshot-to-vision live provider/session testing and physical Windows UIA testing remain outstanding.
