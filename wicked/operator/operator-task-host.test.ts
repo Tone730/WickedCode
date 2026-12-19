@@ -27,47 +27,53 @@ describe("Operator task host adapter", () => {
     ]);
   });
 
-  test("forwards both caller and task cancellation to the existing IPC handlers", async () => {
+  test("forwards caller cancellation to in-flight IPC handlers", async () => {
     const callerController = new AbortController();
     const taskController = new AbortController();
     const seen: AbortSignal[] = [];
-    const list = async (_input: { path?: string }, caller: { signal: AbortSignal }) => { seen.push(caller.signal); return []; };
-    const read = async (_input: { path: string }, caller: { signal: AbortSignal }) => { seen.push(caller.signal); return {}; };
-    const write = async (_input: { path: string; content: string; expectedSha256: string }, caller: { signal: AbortSignal }) => { seen.push(caller.signal); return {}; };
-    const command = async (_input: { executable: string; args: string[]; cwd: string; purpose: string }, caller: { signal: AbortSignal }) => {
+    const waitForAbort = (caller: { signal: AbortSignal }) => new Promise<{ status: string; reason: string; exitCode: number }>((resolve) => {
       seen.push(caller.signal);
-      return { status: "completed", reason: "ok", exitCode: 0 };
-    };
+      caller.signal.addEventListener("abort", () => resolve({ status: "cancelled", reason: "aborted", exitCode: -1 }), { once: true });
+    });
     const host = createOperatorTaskHost({
-      listWorkspaceFiles: list,
-      readTextFile: read,
-      writeTextFile: write,
-      runCommand: command,
+      listWorkspaceFiles: async (_input, caller) => { await waitForAbort(caller); return []; },
+      readTextFile: async (_input, caller) => { await waitForAbort(caller); return {}; },
+      writeTextFile: async (_input, caller) => { await waitForAbort(caller); return {}; },
+      runCommand: async (_input, caller) => waitForAbort(caller),
     }, { signal: callerController.signal });
 
-    await host.listWorkspaceFiles(undefined, taskController.signal);
-    await host.readTextFile("a.txt", taskController.signal);
-    await host.writeTextFile({ path: "a.txt", content: "x", expectedSha256: "b".repeat(64) }, taskController.signal);
-    await host.runCommand({ executable: "bun", args: [], cwd: ".", purpose: "test" }, taskController.signal);
-    expect(seen).toHaveLength(4);
-    expect(seen.every((signal) => signal !== taskController.signal && signal !== callerController.signal)).toBe(true);
+    const pending = [
+      host.listWorkspaceFiles(undefined, taskController.signal),
+      host.readTextFile("a.txt", taskController.signal),
+      host.writeTextFile({ path: "a.txt", content: "x", expectedSha256: "b".repeat(64) }, taskController.signal),
+      host.runCommand({ executable: "bun", args: [], cwd: ".", purpose: "test" }, taskController.signal),
+    ];
+    await Promise.resolve();
     callerController.abort();
+    await Promise.all(pending);
+    expect(seen).toHaveLength(4);
     expect(seen.every((signal) => signal.aborted)).toBe(true);
   });
 
-  test("task cancellation also reaches the handler when caller remains active", async () => {
+  test("task cancellation reaches an in-flight handler while caller remains active", async () => {
     const callerController = new AbortController();
     const taskController = new AbortController();
     let seen: AbortSignal | undefined;
     const host = createOperatorTaskHost({
-      listWorkspaceFiles: async (_input, caller) => { seen = caller.signal; return []; },
+      listWorkspaceFiles: async (_input, caller) => new Promise((resolve) => {
+        seen = caller.signal;
+        caller.signal.addEventListener("abort", () => resolve([]), { once: true });
+      }),
       readTextFile: async (_input, caller) => { seen = caller.signal; return {}; },
       writeTextFile: async (_input, caller) => { seen = caller.signal; return {}; },
       runCommand: async (_input, caller) => { seen = caller.signal; return { status: "completed", reason: "ok", exitCode: 0 }; },
     }, { signal: callerController.signal });
-    await host.listWorkspaceFiles(undefined, taskController.signal);
+    const pending = host.listWorkspaceFiles(undefined, taskController.signal);
+    await Promise.resolve();
     taskController.abort();
+    await pending;
     expect(seen?.aborted).toBe(true);
+    expect(callerController.signal.aborted).toBe(false);
   });
 
   test("uses the original IPC caller signal when no task signal is supplied", async () => {
