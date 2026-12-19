@@ -242,7 +242,7 @@ The latest confirmed green baseline before this addition is [CI run 50496212226]
 
 - [x] Extend the Operator screen preview to enumerate connected displays and capture a user-selected display after native confirmation; preview remains local and is not sent to AI automatically (commits `820eb24`, `9b64e93`, `c33a492`; CI run [50502430215](https://github.com/Tone730/WickedCode/actions/runs/50502430215) pending at this update).
 - [ ] Verify multi-monitor capture on real Windows hardware and add a screenshot-to-vision handoff; the current implementation is preview-only.
-- [ ] Implement real Windows UI Automation and mouse/keyboard input adapters behind the existing approval policy.
+- [x] Implement and package the read-only Windows UI Automation snapshot adapter behind native consent.\n- [ ] Implement real UIA control actions and mouse/keyboard input adapters behind the existing approval policy.
 
 
 - [x] Add a tested display-selection policy: explicit stale monitor IDs are rejected, and an unselected capture defaults to the primary display (five regression cases; CI run [50502544763](https://github.com/Tone730/WickedCode/actions/runs/50502544763) pending).
@@ -258,7 +258,7 @@ The detailed, continuously maintained checklist is in [docs/PROJECT-ROADMAP.md](
 Recent additions on develop:
 - Screenshot-to-vision handoff with a selected OpenCode session, second native confirmation, remote-provider warning, PNG validation, and an 8 MiB limit. CI passed in run [50503711738](https://github.com/Tone730/WickedCode/actions/runs/50503711738); live session/provider verification is still pending.
 - A bounded accessibility snapshot policy plus a read-only PowerShell/.NET Windows UIA helper, strict JSON parser, plugin packaging, native consent, IPC, and a local-only Operator panel view. It remains untested on a physical Windows desktop.
-- The Windows desktop-control adapter remains unfinished: foreground-window monitoring, UI Automation reading, mouse/keyboard input, emergency stop, and physical Windows tests are still on the roadmap.
+- The read-only Windows UIA snapshot reader is implemented and packaged. Safe UIA action planning is now covered by unit tests; execution, per-action native approval, foreground-window revalidation at execution time, emergency stop, mouse/keyboard input, and physical Windows tests remain on the roadmap.
 
 **Verification status:** latest UIA host-integration CI run [50508240156](https://github.com/Tone730/WickedCode/actions/runs/50508240156) passed: 700 tests, 0 failures; Windows PowerShell syntax parsing, GUI/server typechecks, plugin build, host-loader staging, packaged helper verification, and artifact upload all passed. Real Windows desktop-control and live provider/session tests remain outstanding. See the roadmap for exact handoff details.
 
