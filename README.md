@@ -194,3 +194,6 @@ The latest confirmed green baseline before this addition is [CI run 50496212226]
 
 - [x] Persist a bounded, redacted Operator action journal in local plugin storage and display recent command/file actions in the GUI; command output and file contents are excluded.
 - [ ] Add history export/clear/retention controls and connect future desktop-control events.
+
+- [x] Add one-shot primary-screen capture after native user confirmation, with local PNG preview and 8 MiB cap; screenshots are not automatically persisted or sent to a model.
+- [ ] Add continuous/session screen capture, UI Automation, mouse/keyboard control, and explicit screenshot-to-vision model handoff.
