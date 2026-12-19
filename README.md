@@ -437,3 +437,18 @@ A follow-up SDK type-check identified one remaining variance mismatch: OpenCode 
 ### Task-provider IPC lifecycle adapter — 2026-12-19
 
 The main-process task-plan provider now uses a small, separately tested adapter for start/cancel/status/close. It resolves the selected workspace in the main process for every start, checks cancellation before and after workspace resolution, forwards the caller signal, serializes the runner result for IPC, and delegates shutdown to the provider-owned service. This isolates the IPC lifecycle boundary without exposing workspace selection or task capabilities to the renderer.
+
+
+## GitHub, source hosting, and external tools
+
+Wicked Code now includes a GitHub MCP connection in the Model Hub. It registers GitHub's official hosted MCP server (`https://api.githubcopilot.com/mcp/`) through OpenCode-managed OAuth, without asking users to paste a personal access token into chat or storing a PAT in plugin settings. The server can expose repository, file, branch, commit, issue, pull-request, review, release, and Actions tools according to the account's granted permissions.
+
+Local Git is also supported through the Operator's existing approval-aware command policy: inspect, branch, stage, commit, fetch, pull, and push operations use argv-based commands; remote writes require native approval, and force-push/history-rewrite operations are blocked. The next milestone is a dedicated repository workspace view and review-first branch/edit/test/commit/PR workflow. OAuth configuration alone is not proof of a completed login or successful write access.
+
+See [GitHub integration and source-hosting workflow](docs/developer/github-integration.md).
+
+## DeepSeek API feature roadmap
+
+The tool catalog now lists DeepSeek as an optional API provider, and `wicked/runtime/deepseek-api-profile.ts` defines conservative model-specific capability hints for `deepseek-flash` and `deepseek-v4-pro`. The profile covers supported API protocols, tool calls, JSON output, thinking modes, beta FIM gating, and the documented Flash app-feature set. It is metadata and test coverage—not a connected provider yet.
+
+The planned integration includes web/deep-thinking search, citations, URL reading, file parsing, structured output, OCR, ASR, TTS, conversation import/export, and provider safety checks, all behind model capability gates and user-visible cost/data controls. See [DeepSeek API integration blueprint](docs/ai/deepseek-integration.md).
