@@ -238,3 +238,8 @@ The latest confirmed green baseline before this addition is [CI run 50496212226]
 - [x] Verify cleanup UI/IPC and recovery expiry boundary tests in full CI: [50501979511](https://github.com/Tone730/WickedCode/actions/runs/50501979511), 674 tests passed, 0 failures, 2561 assertions; GUI typecheck, plugin build/staging and Windows installer syntax passed.
 
 - Latest verified recovery-retention code SHA: `aac6693ba69957176323f84e175fd725b0eb3c31` (subsequent README/roadmap commits are documentation-only).
+
+
+- [x] Extend the Operator screen preview to enumerate connected displays and capture a user-selected display after native confirmation; preview remains local and is not sent to AI automatically (commits `820eb24`, `9b64e93`, `c33a492`; CI run [50502430215](https://github.com/Tone730/WickedCode/actions/runs/50502430215) pending at this update).
+- [ ] Verify multi-monitor capture on real Windows hardware and add a screenshot-to-vision handoff; the current implementation is preview-only.
+- [ ] Implement real Windows UI Automation and mouse/keyboard input adapters behind the existing approval policy.
