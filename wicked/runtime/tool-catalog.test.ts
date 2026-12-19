@@ -41,6 +41,9 @@ describe("developer tool catalog", () => {
       expect(cliTools.some((tool) => tool.id === id)).toBe(true);
     }
     expect(findDeveloperTool("comfy-cli")?.command).toBe("comfy");
+    expect(findDeveloperTool("comfy-cli")?.purpose).toContain("structured JSON");
+    expect(findDeveloperTool("comfy-cli")?.installHint).toContain("Python 3.10+");
+    expect(findDeveloperTool("comfy-cli")?.installHint).toContain("comfy setup");
     expect(findDeveloperTool("comfyui-skill-cli")?.command).toBe("comfyui-skill");
   });
 
