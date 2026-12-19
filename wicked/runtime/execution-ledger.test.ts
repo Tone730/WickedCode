@@ -87,4 +87,15 @@ describe("WickedExecutionLedger", () => {
     await expect(ledger.append({ ...event, outcome: "unknown" as never })).rejects.toThrow("outcome is invalid");
     await expect(ledger.list({ limit: 0 })).rejects.toThrow("list limit");
   });
+
+  test("rejects structurally malformed stored events during verification", async () => {
+    const { ledger, storage } = setup();
+    await ledger.append(event);
+    const key = "wicked.execution-ledger.v1.workspace-a";
+    const stored = storage.values.get(key) as { version: number; events: Array<Record<string, unknown>> };
+    stored.events[0]!.workspaceId = "";
+    storage.values.set(key, stored);
+    expect(await ledger.verify()).toBe(false);
+    await expect(ledger.list()).rejects.toThrow("integrity check failed");
+  });
 });
