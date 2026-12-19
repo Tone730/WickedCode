@@ -1170,6 +1170,21 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 
 **Boundary:** this is a prioritized architecture backlog, not an implementation claim. Reuse the existing task runner, checkpoint/recovery, observation store, custom-agent registry, and approval infrastructure; do not add a competing runtime or weaken host policy.
 
+
+### Remote MCP lifecycle coordination — 2026-12-19
+
+- [x] Add a host-injected server registry with explicit consent required before connecting.
+- [x] Reuse HTTPS-first endpoint validation and fail-closed DNS answer classification before connector handoff.
+- [x] Require the connector contract to pin validated addresses and revalidate every redirect.
+- [x] Add tool inventory validation and ask-by-default per-tool allow/deny/ask decisions.
+- [x] Add health checks, revocation, and structured lifecycle audit events.
+- [x] Add regression tests for consent, preflight ordering, tool permissions, health failure, and revocation.
+- [ ] Wire the coordinator into the actual OpenCode/MCP host lifecycle and implement a vetted transport with DNS pinning, redirect revalidation, cancellation, and connection timeouts.
+- [ ] Add durable server/permission storage, visible consent and permission UI, and lifecycle integration tests against a real MCP server.
+- [ ] Add OAuth discovery/authorization hardening: exact redirect URI matching, single-use state, PKCE S256, token audience validation, and secret isolation.
+
+**Boundary:** the coordinator and tests are committed as integration primitives. They do not open sockets, implement OAuth, persist server registrations, or enable remote MCP by themselves. The production host/transport integration remains pending.
+
 ### Remote MCP endpoint security preflight — 2026-12-19
 
 - [x] Add HTTPS-first URL validation for remote MCP endpoints.
