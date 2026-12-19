@@ -33,6 +33,7 @@ import { createDeveloperToolSetupPlan } from "../../runtime/tool-setup-plan";
 import { createClipBatchPlan, createGifPlan, createShortFormPlan } from "../../runtime/media-pipeline";
 import { createMediaProjectPlan, createMediaTimeline, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, parseMediaQualityReport } from "../../runtime/media-project";
 import { createComfyUiClient } from "../../runtime/comfyui";
+import { probeHardware } from "../../runtime/probe";
 import { parseComfyUiHistory, parseComfyUiQueue } from "../../runtime/comfyui-jobs";
 import { createGenerationHistory, generationRecordFromComfyUiJob, type GenerationRecord } from "../../runtime/generation-history";
 import { parseComfyUiModelCatalog } from "../../runtime/comfyui-models";
@@ -766,6 +767,14 @@ export default definePlugin({
         serverUrl: ELEVENLABS_MCP_SERVER_URL,
       }),
       setElevenLabsMcp: async (input: unknown) => configureElevenLabsMcp((input as { enabled: boolean }).enabled),
+      probeComfyUiHardware: async () => {
+        const report = await probeHardware();
+        return {
+          snapshot: report.snapshot,
+          backendCandidates: report.backendCandidates,
+          diagnostics: report.diagnostics,
+        };
+      },
       getComfyUiCatalog: async () => {
         try {
           const payload = await createComfyUiClient().getNodeCatalog();
