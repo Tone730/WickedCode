@@ -57,6 +57,25 @@ describe("ComfyUI API client", () => {
     }
   });
 
+  test("aborts a stalled API request when the configured timeout expires", async () => {
+    let observedSignal: AbortSignal | undefined;
+    const client = createComfyUiClient("http://localhost:8188", {
+      timeoutMs: 100,
+      fetcher: (( _input: RequestInfo | URL, init?: RequestInit) => {
+        observedSignal = init?.signal as AbortSignal | undefined;
+        return new Promise<Response>((_resolve, reject) => {
+          if (!observedSignal) return reject(new Error("missing abort signal"));
+          const abort = () => reject(observedSignal?.reason ?? new Error("aborted"));
+          if (observedSignal.aborted) abort();
+          else observedSignal.addEventListener("abort", abort, { once: true });
+        });
+      }) as typeof fetch,
+    });
+
+    await expect(client.getQueue()).rejects.toBeDefined();
+    expect(observedSignal?.aborted).toBe(true);
+  });
+
   test("requires approval before workflow submission", async () => {
     let captured: { url: string; init?: RequestInit } | undefined;
     const client = createComfyUiClient(undefined, { fetcher: (async (input: RequestInfo | URL, init?: RequestInit) => {
