@@ -893,3 +893,12 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 - [ ] Wire the task service into the provider only after caller lifetime, workspace binding, shutdown, and restart recovery are covered.
 
 **Boundary:** this removes duplicate prompts at the task-host composition layer without granting renderer approval or bypassing native handler checks. The live provider still does not instantiate the task service, and saved-plan execution controls remain disabled.
+
+### Task service shutdown lifecycle — 2026-12-19
+
+- [x] Add an idempotent service close hook that rejects new starts after shutdown begins.
+- [x] Cancel the active task when closing and wait for in-flight startup to unwind before returning.
+- [x] Wait for the active runner and its terminal persistence checkpoint to settle.
+- [x] Test active-task cancellation, persisted terminal status, idempotent close, and rejection of post-close starts.
+- [ ] Connect the close hook to the actual Operator provider lifecycle and verify app/window shutdown behavior.
+- [ ] Add provider-level IPC integration tests before enabling task execution controls.

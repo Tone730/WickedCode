@@ -169,6 +169,43 @@ describe("task plan service", () => {
     expect((await readTaskPlan(root, "service-plan")).steps[0]?.title).toBe("Inspect workspace");
   });
 
+  test("close cancels an active task and waits for its persisted terminal checkpoint", async () => {
+    const root = await directory();
+    await saveTaskPlan(root, samplePlan());
+    let began!: () => void;
+    const started = new Promise<void>((resolve) => { began = resolve; });
+    const service = createTaskPlanService(root, () => ({
+      requestApproval: async () => false,
+      executeStep: async (_step, context) => {
+        began();
+        await new Promise<void>((resolve) => context.signal?.addEventListener("abort", () => resolve(), { once: true }));
+        throw new Error("shutdown cancellation");
+      },
+    }));
+    const run = service.start("service-plan", { signal: new AbortController().signal });
+    await started;
+    const closing = service.close();
+    await closing;
+    expect((await run).outcome).toBe("cancelled");
+    expect((await readTaskPlan(root, "service-plan")).status).toBe("cancelled");
+    expect(service.active).toBe(false);
+  });
+
+  test("close is idempotent and rejects future starts", async () => {
+    const root = await directory();
+    await saveTaskPlan(root, samplePlan());
+    const service = createTaskPlanService(root, () => ({
+      requestApproval: async () => false,
+      executeStep: async () => "unused",
+    }));
+    const firstClose = service.close();
+    expect(service.close()).toBe(firstClose);
+    await firstClose;
+    await expect(service.start("service-plan", { signal: new AbortController().signal }))
+      .rejects.toThrow("shutting down");
+    expect(service.active).toBe(false);
+  });
+
   test("rejects an unknown plan without activating the controller", async () => {
     const root = await directory();
     const service = createTaskPlanService(root, () => ({

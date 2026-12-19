@@ -19,6 +19,8 @@ export interface TaskPlanService {
   readonly active: boolean;
   start(planId: string, caller: TaskPlanServiceCaller): Promise<TaskRunnerResult>;
   cancel(): boolean;
+  /** Stop accepting starts, cancel the active run, and wait for startup/execution to settle. */
+  close(): Promise<void>;
 }
 
 /**
@@ -31,28 +33,65 @@ export function createTaskPlanService(
   createHost: (caller: TaskPlanServiceCaller, plan: Readonly<TaskPlan>) => TaskRunnerHost,
   controller: TaskExecutionController = createTaskExecutionController(),
 ): TaskPlanService {
+  let closing = false;
+  let pendingStarts = 0;
+  let activeRun: Promise<TaskRunnerResult> | undefined;
+  let closePromise: Promise<void> | undefined;
+  const pendingStartWaiters = new Set<() => void>();
+
+  const waitForPendingStarts = () => pendingStarts === 0
+    ? Promise.resolve()
+    : new Promise<void>((resolve) => pendingStartWaiters.add(resolve));
+
   return {
     get active() { return controller.active; },
     async start(planId, caller) {
+      if (closing) throw new Error("Task plan service is shutting down.");
       if (caller.signal.aborted) throw new Error("Task start request was cancelled.");
+      pendingStarts += 1;
+      try {
       // Fast-fail before disk reads or host construction when another task owns
       // this provider. The controller remains the authoritative race-safe gate.
       if (controller.active) throw new Error("A task is already running in this Operator session.");
       const plan = await readTaskPlan(directory, planId);
+      if (closing) throw new Error("Task plan service is shutting down.");
       if (caller.signal.aborted) throw new Error("Task start request was cancelled.");
       // Another caller may have started while this request was loading its plan.
       // Re-check before constructing a host with provider-owned capabilities.
       if (controller.active) throw new Error("A task is already running in this Operator session.");
       const hostPlan = freezePlanSnapshot(structuredClone(plan));
-      return controller.start(plan, createHost(caller, hostPlan), {
+      const run = controller.start(plan, createHost(caller, hostPlan), {
         signal: caller.signal,
         onCheckpoint: async (checkpoint) => {
           await saveTaskPlan(directory, checkpoint);
         },
       });
+      activeRun = run;
+      try {
+        return await run;
+      } finally {
+        if (activeRun === run) activeRun = undefined;
+      }
+      } finally {
+        pendingStarts -= 1;
+        if (pendingStarts === 0) {
+          for (const resolve of pendingStartWaiters) resolve();
+          pendingStartWaiters.clear();
+        }
+      }
     },
     cancel() {
       return controller.cancel();
+    },
+    close() {
+      if (closePromise) return closePromise;
+      closing = true;
+      controller.cancel();
+      closePromise = (async () => {
+        await waitForPendingStarts();
+        if (activeRun) await activeRun.catch(() => undefined);
+      })();
+      return closePromise;
     },
   };
 }

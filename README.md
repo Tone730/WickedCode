@@ -406,3 +406,7 @@ The Operator task adapter now fails before dispatch if either the original IPC c
 ### Task approval boundary — 2026-12-19
 
 Task-bound file edits and commands use one main-process-owned native confirmation rather than stacking a task-level prompt on top of the existing file/command dialog. The task runner delegates those two step kinds to their trusted handlers; the handlers still enforce workspace binding, file hash checks and recovery backups, command policy, and fresh native confirmation. Task-bound commands are always confirmed in the main process, including commands that a non-task autonomy profile might otherwise auto-approve. Other step kinds continue to use the task-level approval callback. This is an integration seam only: saved-plan execution remains disabled until the provider service, IPC lifecycle, cancellation, and restart tests are complete.
+
+### Task service shutdown lifecycle — 2026-12-19
+
+The persistent task-plan service now exposes an idempotent close lifecycle. Closing prevents new starts, aborts the active run, waits for any in-flight plan load/start to finish unwinding, and then waits for the task runner's terminal checkpoint to settle. This is groundwork for provider teardown; the live Operator provider does not yet instantiate the service or call this hook.
