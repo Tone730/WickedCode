@@ -194,7 +194,7 @@ The server plugin exposes this planner as `wicked_media_plan`. It supports GIF p
 
 The Operator panel can enumerate up to 16 connected displays, labels the primary display, and lets the user select a display for a one-shot screenshot. The main process revalidates the selected display ID against the current display list and asks for native confirmation naming the display and resolution before capture. Captures use a bounded 1600×900 thumbnail and an 8 MiB PNG limit. The image is returned only to the local panel; it is not persisted, continuously streamed, or automatically sent to a model.
 
-This is screen capture/preview plus an explicit screenshot-to-vision handoff to a selected OpenCode session (second native confirmation required; remote providers may receive the image). OCR, host integration of the new read-only Windows UIA helper, mouse/keyboard input, focus-loss enforcement, and physical multi-monitor Windows smoke tests remain future work.
+This is screen capture/preview plus an explicit screenshot-to-vision handoff to a selected OpenCode session (second native confirmation required; remote providers may receive the image). OCR, UIA control-action execution, foreground-window revalidation immediately before each action, mouse/keyboard input, emergency-stop UI, and physical multi-monitor Windows smoke tests remain future work.
 
 
 ## Screenshot-to-vision handoff
