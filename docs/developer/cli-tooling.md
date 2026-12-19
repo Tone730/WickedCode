@@ -44,7 +44,7 @@ These are companion runtimes, not replacements for Wicked Code's core agent loop
 
 The expanded catalog also covers:
 
-- Git and GitHub CLI for version control, worktrees, issues, pull requests, and Actions.
+- Git and GitHub CLI for version control, worktrees, issues, pull requests, and Actions. Operator allows reviewed read commands and approval-gates selected writes; generic `gh api`, secrets, token extraction, and unreviewed subcommands are blocked.
 - Docker and just for reproducible development environments and task recipes.
 - ripgrep and fd for fast repository search and file discovery.
 - jq and yq for structured JSON/YAML processing.
