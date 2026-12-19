@@ -337,3 +337,18 @@ Recent additions on develop:
 - [x] Align the action helper's preorder traversal with the snapshot helper's exact depth limit (8) and maximum node count (300). This prevents deeper descendants from shifting the helper's preorder index relative to the approved snapshot.
 - [x] Reject fresh-snapshot timestamps more than five seconds in the future; add a regression test.
 - [ ] Run CI on the latest branch head and complete Windows 10/11 interactive validation.
+
+
+### Saved task plan history and Operator UI — 2026-12-19
+
+- [x] Add Operator IPC to list, load, and delete saved task plans.
+- [x] Automatically persist a fresh pending task plan when preparing a portable template.
+- [x] Add a Saved task plans panel with status, completed-step count, refresh, load-for-review, and native-confirmed deletion.
+- [x] Loading a plan remains read-only; no task step is executed or resumed by loading it.
+- [x] Clear approvals on restart and reset interrupted in-flight steps to pending; completed results remain available for review.
+- [ ] Wire the runner to a trusted host adapter that routes inspect/review/report through bounded read-only operations, edit through the existing file-management policy and native approval, and command through the existing argv-only command policy and native approval.
+- [ ] Add explicit Start, Pause, Resume, Retry, and Cancel controls only after host execution and cancellation lifecycles are integrated and tested.
+- [ ] Add end-to-end tests for host approval decline, process cancellation, file recovery, app shutdown, and restart while a step is in flight.
+- [ ] Run physical Windows validation for filesystem reparse points, ACL behavior, interrupted writes/restores, and process-tree termination.
+
+**Current boundary:** plans are persisted and reviewable in the Operator panel. The task runner is tested as an orchestration engine with durable checkpoints, but it is not yet connected to real host execution. Loading a saved plan does not run it.

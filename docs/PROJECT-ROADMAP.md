@@ -626,3 +626,21 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 
 
 - 2026-12-19 — Connected the portable task-template library to Operator IPC/UI: browse, load, save, confirmed delete, and prepare a fresh pending plan for review. Added fresh task/workspace assignment and reset of statuses/results/approvals; edit/command approval flags are forced. No steps execute. Execution-engine integration and physical Windows filesystem/reparse-point tests remain open.
+
+
+## Saved task plan history and review UI — 2026-12-19
+
+- [x] Add local persistent task-plan storage with ID validation, bounded size/count, atomic writes, and symlink rejection.
+- [x] Preserve completed results across restart and reset interrupted steps to pending.
+- [x] Clear all saved approval flags on load; fresh approvals are required for edits, commands, and other approval-required steps.
+- [x] Add runner checkpoint callbacks at state transitions to support durable progress persistence.
+- [x] Expose list/read/delete task-plan operations over Operator IPC.
+- [x] Persist plans when created from portable templates.
+- [x] Add Saved task plans UI with progress/status summary, refresh, load-for-review, and native-confirmed deletion.
+- [x] Verify task-store and runner checkpoint tests plus GUI/server typechecks and packaging in [CI run 50521204840](https://github.com/Tone730/WickedCode/actions/runs/50521204840) for commit `b05ce8071f297393f448d68a3c2cdcc988a5c72e` (the subsequent UI commit is awaiting its own CI result).
+- [ ] Wire a trusted host adapter to the existing command-policy and file-management handlers; never execute arbitrary shell strings or bypass their native approvals.
+- [ ] Add explicit start/resume/pause/retry/cancel controls after the host adapter is safe and covered by integration tests.
+- [ ] Test persistence failures, app shutdown during command execution, subprocess tree termination, and restart recovery on Windows.
+- [ ] Physically verify filesystem reparse-point/ACL behavior and interrupted file recovery on supported Windows versions.
+
+**Current boundary:** task plans can be saved and reviewed; loading them is read-only. The tested runner still has no real command/file host adapter and the UI does not yet offer execution controls. A plan being listed or loaded must never be interpreted as permission to execute it.
