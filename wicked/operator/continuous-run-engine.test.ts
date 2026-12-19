@@ -86,6 +86,30 @@ describe("continuous run engine", () => {
     expect(result.message).toContain("0 succeeded and 2 failed");
   });
 
+  test("keeps round numbers and prompt rotation monotonic after a continued failure", async () => {
+    const seen: Array<{ round: number; prompt: string }> = [];
+    let calls = 0;
+    const result = await runContinuousProfile(profile({
+      maxRounds: 3,
+      maxRetriesPerRound: 0,
+      continueAfterFailure: true,
+    }), {
+      executeRound: async ({ round, prompt }) => {
+        seen.push({ round, prompt });
+        calls += 1;
+        if (calls === 1) throw new Error("first round failed");
+        return { result: "ok", tokensUsed: 1 };
+      },
+    }, { now: () => 1_000, delay: async () => {} });
+    expect(seen).toEqual([
+      { round: 1, prompt: "inspect" },
+      { round: 2, prompt: "test" },
+      { round: 3, prompt: "inspect" },
+    ]);
+    expect(result.checkpoint.rounds.map((round) => round.round)).toEqual([1, 2, 3]);
+    expect(result.checkpoint.completedRounds).toBe(2);
+  });
+
   test("stops fail-closed when spend telemetry is missing", async () => {
     const result = await runContinuousProfile(profile({ maxSpendUsd: 2 }), {
       executeRound: async () => ({ result: "ok", tokensUsed: 10 }),
