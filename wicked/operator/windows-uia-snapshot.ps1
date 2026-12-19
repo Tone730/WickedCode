@@ -92,6 +92,15 @@ public static class WickedForegroundWindow {
   $window = [System.Windows.Automation.AutomationElement]::FromHandle($handle)
   if ($null -eq $window) { throw "Windows UI Automation could not resolve the foreground window." }
   $root = Convert-UiaNode -Element $window -Depth 0
+
+  # Do not return a tree under the wrong window if focus changed during traversal.
+  $finalHandle = [WickedForegroundWindow]::GetForegroundWindow()
+  [uint32]$finalProcessId = 0
+  [void][WickedForegroundWindow]::GetWindowThreadProcessId($finalHandle, [ref]$finalProcessId)
+  if ($finalHandle -ne $handle -or $finalProcessId -ne $processId) {
+    throw "Foreground window changed during accessibility inspection. Retry against the newly focused window."
+  }
+
   $response = @{
     version = 1
     capturedAt = [DateTime]::UtcNow.ToString("o")
