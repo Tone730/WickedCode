@@ -30,6 +30,13 @@ const SHA256 = /^[a-f0-9]{64}$/i;
 const MAX_RECOVERY_BYTES = 2 * 1024 * 1024;
 const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1_000;
 
+/** Returns true only for a valid timestamp older than the recovery retention window. */
+export function isFileRecoveryExpired(createdAt: string, now = new Date().toISOString()): boolean {
+  const created = Date.parse(createdAt);
+  const current = Date.parse(now);
+  return Number.isFinite(created) && Number.isFinite(current) && created <= current && current - created > MAX_AGE_MS;
+}
+
 /**
  * Pure preflight for compare-before-restore undo. The host must fetch and hash the
  * current file and backup bytes itself, then perform an atomic write after approval.
