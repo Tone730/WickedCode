@@ -2010,6 +2010,11 @@ export function ModelHubPage(props: {
     }
   };
 
+  const refreshMcpServerStatuses = async () => {
+    const result = await getRouter().getMcpServerStatuses({});
+    setMcpServerStatuses(result.servers);
+  };
+
   const toggleRobloxMcp = async () => {
     if (mcpBusy()) return;
     setMcpBusy("roblox");
@@ -2017,6 +2022,7 @@ export function ModelHubPage(props: {
     try {
       const result = await getRouter().setRobloxStudioMcp({ enabled: !robloxMcpEnabled() });
       setRobloxMcpEnabled(result.enabled);
+      await refreshMcpServerStatuses();
       setMcpMessage(result.message ?? "Roblox Studio MCP settings updated.");
     } catch (cause) {
       setMcpMessage(cause instanceof Error ? cause.message : "Could not update Roblox Studio MCP.");
@@ -2032,6 +2038,7 @@ export function ModelHubPage(props: {
     try {
       const result = await getRouter().setGitHubMcp({ enabled: !githubMcpEnabled() });
       setGitHubMcpEnabled(result.enabled);
+      await refreshMcpServerStatuses();
       setMcpMessage(result.message ?? "GitHub MCP settings updated.");
     } catch (cause) {
       setMcpMessage(cause instanceof Error ? cause.message : "Could not update GitHub MCP.");
@@ -2047,6 +2054,7 @@ export function ModelHubPage(props: {
     try {
       const result = await getRouter().setElevenLabsMcp({ enabled: !elevenLabsMcpEnabled() });
       setElevenLabsMcpEnabled(result.enabled);
+      await refreshMcpServerStatuses();
       setMcpMessage(result.message ?? "ElevenLabs MCP settings updated.");
     } catch (cause) {
       setMcpMessage(cause instanceof Error ? cause.message : "Could not update ElevenLabs MCP.");
