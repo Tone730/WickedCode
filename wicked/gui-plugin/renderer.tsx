@@ -76,7 +76,7 @@ type UnrealMcpResult = { enabled: boolean; port: number; message?: string };
 type ElevenLabsMcpResult = { enabled: boolean; serverUrl?: string; message?: string };
 type ComfyUiDashboard = { available: boolean; message: string; running: number; pending: number; jobs: Array<{ promptId: string; state: "running" | "pending" | "completed" | "failed" | "unknown"; kind?: "image" | "video" | "gif" | "audio"; createdAt?: number; updatedAt?: number; error?: string; outputs: Array<{ filename: string; mediaKind: "image" | "video" | "animated" | "audio" | "unknown"; viewPath: string }> }> };
 type ComfyUiCatalog = { available: boolean; message: string; nodeTypeCount: number; truncated: boolean; warnings: string[]; selectors: Array<{ nodeType: string; nodeName: string; inputName: string; kind: "checkpoint" | "lora" | "vae" | "controlnet" | "upscaler" | "embedding" | "clip" | "unet" | "other"; choices: string[] }> };
-type ComfyUiWorkflowReport = { available: boolean; message: string; nodeCount: number; classTypes: string[]; missingNodeTypes: string[]; outputs: Array<{ nodeId: string; classType: string; displayName: string; mediaKind: "image" | "video" | "animated" | "audio" | "unknown" }>; mediaKinds: Array<"image" | "video" | "animated" | "audio">; canSubmit: boolean; warnings: string[]; readiness: { catalogStatus: "available" | "unavailable"; nodeCount: number; outputCount: number; missingNodeTypes: string[]; checkedModelCount: number; staleModelCount: number; invalidLinks: Array<{ nodeId: string; inputName: string; reason: "malformed-link" | "missing-node" | "invalid-output-index"; targetNodeId?: string; outputIndex?: number }>; blockers: string[]; warnings: string[]; readyToSubmit: boolean } };
+type ComfyUiWorkflowReport = { available: boolean; message: string; nodeCount: number; classTypes: string[]; missingNodeTypes: string[]; outputs: Array<{ nodeId: string; classType: string; displayName: string; mediaKind: "image" | "video" | "animated" | "audio" | "unknown" }>; mediaKinds: Array<"image" | "video" | "animated" | "audio">; canSubmit: boolean; warnings: string[]; readiness: { catalogStatus: "available" | "unavailable"; nodeCount: number; outputCount: number; missingNodeTypes: string[]; checkedModelCount: number; staleModelCount: number; invalidLinks: Array<{ nodeId: string; inputName: string; reason: "malformed-link" | "missing-node" | "invalid-output-index"; targetNodeId?: string; outputIndex?: number }>; invalidInputs: Array<{ nodeId: string; classType: string; inputName: string; reason: "missing-required-input" | "invalid-input-type" | "invalid-choice" | "out-of-range" }>; blockers: string[]; warnings: string[]; readyToSubmit: boolean } };
 
 export const ROLES: readonly { id: Role; agentId: string; title: string; description: string }[] = [
   { id: "orchestrator", agentId: "general", title: "Orchestrator", description: "Coordinates work and delegates tasks." },
@@ -2910,6 +2910,10 @@ export function ModelHubPage(props: {
               <Show when={report().readiness.invalidLinks.length > 0}>
                 <p>Workflow link issues:</p>
                 <For each={report().readiness.invalidLinks}>{(issue) => <p>Node {issue.nodeId} · {issue.inputName}: {issue.reason}{issue.targetNodeId ? " · target " + issue.targetNodeId : ""}{issue.outputIndex !== undefined ? " · output " + issue.outputIndex : ""}</p>}</For>
+              </Show>
+              <Show when={report().readiness.invalidInputs.length > 0}>
+                <p>Workflow input issues:</p>
+                <For each={report().readiness.invalidInputs}>{(issue) => <p>Node {issue.nodeId} ({issue.classType}) · {issue.inputName}: {issue.reason}</p>}</For>
               </Show>
               <Show when={report().readiness.warnings.length > 0}><p>{report().readiness.warnings.join(" ")}</p></Show>
             </div>
