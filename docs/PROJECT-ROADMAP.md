@@ -668,3 +668,16 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 
 
 - [x] Tighten task operation payload budgets: aggregate command argv is capped at 16 KiB, review/report input IDs must be unique, and edit precondition hashes use canonical lowercase SHA-256.
+
+
+### Task operation cancellation race hardening — 2026-12-19
+
+- [x] Re-check cancellation after workspace and file inspection host calls so a result arriving after cancellation is not reported as a completed inspection step.
+- [x] Re-check cancellation after command dispatch before accepting a successful exit status; the existing main-process command handler remains responsible for terminating the child process through its AbortSignal.
+- [x] Ensure host results that serialize to JavaScript `undefined` still produce a defined task-result string rather than leaking an undefined return value.
+- [x] Add regression tests for cancellation during inspection, cancellation racing with a successful command response, and undefined host results.
+- [ ] Connect the dispatcher to the existing main-process IPC handlers using the IPC caller context, without duplicating or bypassing native approvals.
+- [ ] Add lifecycle integration tests for cancellation during native approval, command termination, file replacement/recovery, and app restart.
+- [ ] Keep Start/Resume/Pause/Cancel controls withheld until the trusted adapter and lifecycle tests are complete.
+
+**Boundary:** this change hardens the pure typed dispatcher and its tests. It does not yet connect saved plans to live execution or expose task execution controls.
