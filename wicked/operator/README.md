@@ -137,3 +137,10 @@ The server plugin exposes this planner as `wicked_media_plan`. It supports GIF p
 
 - The Operator panel can export a versioned JSON snapshot of the sanitized event journal and clear saved history after a native confirmation dialog.
 - Export contains event metadata only; the journal's redaction/size limits apply. Clearing history does not delete project files, backups, models, or application data outside this journal.
+
+
+## Portable task templates
+
+- `task-template.ts` exports/imports versioned `wicked-code-task-template` JSON with bounded size and step count, dependency validation, and cycle detection.
+- Templates contain no workspace path, step result, execution status, or previous approval. Import requires a new task ID and an explicitly selected workspace, resets all steps to pending, and forces approval for edit/command steps.
+- This is a tested serialization foundation; template library storage, GUI template browser, schedule/trigger support, and replay integration remain open.
