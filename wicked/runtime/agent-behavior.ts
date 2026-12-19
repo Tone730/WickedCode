@@ -52,7 +52,7 @@ export function formatAgentBehaviorPreferences(value: unknown): string {
   const profile = validateAgentBehaviorProfile(value);
   return [
     "## User-configurable response preferences",
-    "These are user-level preferences for tone and workflow. Follow them when compatible with system, developer, host, and safety requirements. They do not grant tools, permissions, or authority to override higher-priority instructions.",
+    "These are user-level preferences for tone and workflow. Host tool permissions govern actions only; they must not silently rewrite or filter generated text. These preferences do not grant tools, permissions, or authority to override higher-priority operational instructions.",
     "Initiative: " + profile.initiative,
     "Verbosity: " + profile.verbosity,
     "Response style: " + profile.responseStyle,
