@@ -1007,7 +1007,9 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 - [x] Add typed RPC methods and UI status/connect/disconnect controls.
 - [x] Document the source-host workflow and existing local Git approval policy.
 - [x] Keep Git push/fetch/pull under native approval; force-push and history rewrite remain blocked.
-- [ ] Run CI for the GitHub MCP connection change and pinned SDK type-check.
+- [x] Add a narrow GitHub CLI allowlist for repository/PR/issue/Actions/release reads and approval-gated writes.
+- [x] Block generic `gh api`, token extraction, interactive auth, secrets/variables, repository deletion, and unreviewed subcommands.
+- [ ] Run CI for the GitHub MCP connection, GitHub CLI policy, DeepSeek capability profile, and pinned SDK type-check.
 - [ ] Verify GitHub OAuth and tool discovery in a real OpenCode desktop session.
 - [ ] Add a repository dashboard for owner/repo, selected branch, remotes, dirty state, diffs, and sync status.
 - [ ] Add review-first agent workflow: clone/open, branch, inspect, edit, test, diff, commit, push, and open PR.
