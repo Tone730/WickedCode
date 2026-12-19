@@ -148,7 +148,12 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     setBusy(true);
     setError("");
     try {
-      setSystemDiagnostics(await operator.getSystemDiagnostics({ signal: ctx.signal }));
+      const report = await operator.getSystemDiagnostics({ signal: ctx.signal });
+      setSystemDiagnostics({
+        ...report,
+        backendCandidates: [...report.backendCandidates],
+        diagnostics: report.diagnostics.map((item) => ({ ...item })),
+      });
       await refreshActionHistory();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not collect system diagnostics.");
