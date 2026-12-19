@@ -429,3 +429,6 @@ Task cancellation now also races native file-edit and command confirmation waits
 
 
 The shared Operator task-handler interface now mirrors the concrete IPC output schemas for file listing, text reads, file writes, and command results. This keeps the task adapter strongly typed all the way through the provider and prevents a loose unknown return type from masking drift between the task host and the public IPC contract.
+
+
+A follow-up SDK type-check identified one remaining variance mismatch: OpenCode supplies command arguments as a readonly array. The shared handler now accepts readonly arguments, preserving the SDK's immutable contract while the main-process runner still copies arguments before process execution.

@@ -962,3 +962,9 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 - [x] Replace broad unknown handler outputs with the exact file-list, text-read, file-write, and command result shapes declared by Operator IPC.
 - [x] Keep command result metadata (risk, approval, reason, and optional execution output) in the shared contract.
 - [ ] Re-run pinned SDK type-check and plugin build against the provider integration commit.
+
+
+### Readonly command argument compatibility — 2026-12-19
+
+- [x] Match the OpenCode IPC contract by accepting readonly command argument arrays in the shared handler type.
+- [ ] Re-run pinned SDK type-check, plugin build, staging, and Windows installer syntax.

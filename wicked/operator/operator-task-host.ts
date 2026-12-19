@@ -20,7 +20,7 @@ export interface OperatorTaskIpcHandlers {
     recoveryId: string;
     sha256: string;
   }>;
-  runCommand(input: { executable: string; args: string[]; cwd: string; purpose: string }, caller: OperatorTaskCaller): Promise<{
+  runCommand(input: { executable: string; args: readonly string[]; cwd: string; purpose: string }, caller: OperatorTaskCaller): Promise<{
     status: string;
     risk: string;
     approval: string;
