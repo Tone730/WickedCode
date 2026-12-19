@@ -6,6 +6,7 @@ This is an initial source-level review, not a complete repository-wide proof. Fi
 
 - `wicked/runtime/agent-behavior.ts`: user response preferences are rendered separately from host tool permissions. The formatter now explicitly says tool permissions govern actions only and must not silently rewrite or filter generated text.
 - `wicked/runtime/custom-agent.ts`: custom system prompts are accepted as user-authored profile content; tool permissions default to `ask` when no rule exists. The permission resolver concerns tool actions, not generated prose.
+- `wicked/agents/opencode-plugin/index.ts` context hook: the custom-profile prompt wording was narrowed. New `custom-agent-prompt.ts` makes clear that host authorization governs tool/external actions only and must not silently rewrite or filter ordinary generated text. Regression tests cover the wording and verbatim preservation of profile text.
 - `wicked/runtime/prompt-library.ts`: prompt templates are stored and searched as user content; no content-topic suppression was found in this module.
 - `wicked/runtime/agent-observation-prompts.ts`: observer/reflector prompts protect memory integrity, treat quoted conversation/tool output as untrusted data, and avoid retaining secrets. These are memory-handling constraints, not a general response filter.
 - `wicked/agents/opencode-routing.ts`: routes model assignments based on provider/model inventory and declared tool/vision/context capabilities; it does not add a content policy prompt.
