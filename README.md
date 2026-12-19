@@ -126,7 +126,8 @@ The checklist is deliberately detailed and separates implemented foundations fro
 - [ ] Add version-aware CLI probing and approved per-tool execution adapters with cancellation, timeouts, and output limits.
 - [ ] Complete real Windows desktop install/launch/uninstall smoke tests.
 - [ ] Validate AMD/NVIDIA local inference on real hardware.
-- [ ] Surface model availability reports in the pre-submit UI, distinguish unsupported custom nodes/catalog fetch failures, and run end-to-end workflows against a real local server.
+- [x] Surface model availability reports in the workflow editor, including per-node stale/advertised status and unknown state without a catalog.
+- [ ] Distinguish unsupported custom nodes from catalog-fetch failures, and run end-to-end workflows against a real local server.
 - [ ] Run full Windows FFmpeg render and media preview parity tests.
 - [ ] Complete security regression, fuzz, crash/recovery, and live integration testing.
 
@@ -134,7 +135,7 @@ The checklist is deliberately detailed and separates implemented foundations fro
 
 1. **Model Hub and session routing:** panel source and assignment persistence exist, but the panel is not mounted in the upstream UI and live session routing remains to be integrated/verified.
 2. **CLI execution:** PATH-only executable detection and reviewable setup plans exist; Comfy CLI has a project-local virtual-environment plan. Version probing, robust PATH/Windows alias diagnostics, and actual approved argv execution adapters remain to be implemented.
-3. **ComfyUI live readiness:** current tests are mocked. A real Windows ComfyUI smoke test, missing-model/node diagnostics, custom-node compatibility checks, and pre-submit readiness report remain.
+3. **ComfyUI live readiness:** model-selection diagnostics are now visible in the workflow editor, but tests remain mocked. A real Windows ComfyUI smoke test, custom-node compatibility checks, catalog-failure differentiation, and complete pre-submit readiness report remain.
 4. **Agent autonomy:** autonomy preferences are currently metadata/UI only; host permission enforcement remains authoritative. Do not describe per-tool autonomy as enforced until implemented.
 5. **Media output:** timeline and FFmpeg plans exist, but real render tests and preview-vs-render synchronization validation remain.
 6. **Hardware:** AMD/NVIDIA paths have unit coverage but need validation on physical target hardware.
