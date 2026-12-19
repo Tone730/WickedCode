@@ -1,0 +1,42 @@
+import { createTaskExecutionController, type TaskExecutionController } from "./task-execution-controller";
+import { readTaskPlan, saveTaskPlan } from "./task-plan-store";
+import type { TaskRunnerHost, TaskRunnerResult } from "./task-runner";
+
+export interface TaskPlanServiceCaller {
+  signal: AbortSignal;
+}
+
+export interface TaskPlanService {
+  readonly active: boolean;
+  start(planId: string, caller: TaskPlanServiceCaller): Promise<TaskRunnerResult>;
+  cancel(): boolean;
+}
+
+/**
+ * Provider-lifetime orchestration for saved task plans. The injected host
+ * factory must bind to the real provider handlers and caller signal. Every
+ * runner checkpoint is persisted before the next transition can proceed.
+ */
+export function createTaskPlanService(
+  directory: string,
+  createHost: (caller: TaskPlanServiceCaller) => TaskRunnerHost,
+  controller: TaskExecutionController = createTaskExecutionController(),
+): TaskPlanService {
+  return {
+    get active() { return controller.active; },
+    async start(planId, caller) {
+      if (caller.signal.aborted) throw new Error("Task start request was cancelled.");
+      const plan = await readTaskPlan(directory, planId);
+      if (caller.signal.aborted) throw new Error("Task start request was cancelled.");
+      return controller.start(plan, createHost(caller), {
+        signal: caller.signal,
+        onCheckpoint: async (checkpoint) => {
+          await saveTaskPlan(directory, checkpoint);
+        },
+      });
+    },
+    cancel() {
+      return controller.cancel();
+    },
+  };
+}

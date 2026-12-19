@@ -1,0 +1,90 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createTaskPlanService } from "./task-plan-service";
+import { saveTaskPlan, readTaskPlan } from "./task-plan-store";
+import type { TaskPlan } from "./task-plan";
+
+const directories: string[] = [];
+async function directory() {
+  const path = await mkdtemp(join(tmpdir(), "wicked-task-service-"));
+  directories.push(path);
+  return path;
+}
+afterEach(async () => {
+  await Promise.all(directories.splice(0).map((path) => rm(path, { recursive: true, force: true })));
+});
+
+function samplePlan(): TaskPlan {
+  return {
+    id: "service-plan",
+    goal: "Inspect workspace",
+    workspace: "/workspace",
+    status: "planned",
+    steps: [{
+      id: "inspect",
+      kind: "inspect",
+      title: "Inspect workspace",
+      status: "pending",
+      requiresApproval: false,
+      dependsOn: [],
+      operation: { type: "inspect", target: "workspace" },
+    }],
+  };
+}
+
+describe("task plan service", () => {
+  test("loads a saved plan, runs it, and persists final checkpoints", async () => {
+    const root = await directory();
+    await saveTaskPlan(root, samplePlan());
+    let seenCaller: AbortSignal | undefined;
+    const service = createTaskPlanService(root, (caller) => {
+      seenCaller = caller.signal;
+      return {
+        requestApproval: async () => false,
+        executeStep: async () => "workspace inspected",
+      };
+    });
+    const caller = new AbortController();
+    const result = await service.start("service-plan", { signal: caller.signal });
+    expect(result.outcome).toBe("completed");
+    expect(seenCaller).toBe(caller.signal);
+    const stored = await readTaskPlan(root, "service-plan");
+    expect(stored.status).toBe("completed");
+    expect(stored.steps[0]?.result).toBe("workspace inspected");
+    expect(service.active).toBe(false);
+  });
+
+  test("persists cancellation and does not execute after caller abort", async () => {
+    const root = await directory();
+    await saveTaskPlan(root, samplePlan());
+    const caller = new AbortController();
+    let started!: () => void;
+    const began = new Promise<void>((resolve) => { started = resolve; });
+    const service = createTaskPlanService(root, () => ({
+      requestApproval: async () => false,
+      executeStep: async (_step, context) => {
+        started();
+        await new Promise<void>((resolve) => context.signal?.addEventListener("abort", () => resolve(), { once: true }));
+        throw new Error("aborted");
+      },
+    }));
+    const run = service.start("service-plan", { signal: caller.signal });
+    await began;
+    caller.abort();
+    const result = await run;
+    expect(result.outcome).toBe("cancelled");
+    expect((await readTaskPlan(root, "service-plan")).status).toBe("cancelled");
+  });
+
+  test("rejects an unknown plan without activating the controller", async () => {
+    const root = await directory();
+    const service = createTaskPlanService(root, () => ({
+      requestApproval: async () => false,
+      executeStep: async () => "unused",
+    }));
+    await expect(service.start("missing", { signal: new AbortController().signal })).rejects.toThrow();
+    expect(service.active).toBe(false);
+  });
+});
