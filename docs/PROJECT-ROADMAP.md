@@ -2,7 +2,7 @@
 
 > Keep this document current as development continues. It is the durable handoff record if work moves to another chat, developer, or machine. Update the checkboxes, bugs, suggestions, and progress log whenever code changes.
 >
-> Last updated after Meta Muse provider and Muse Code integration profiles were added. GitHub MCP OAuth and DeepSeek capability-profile foundations remain in scope. The provider now reuses the existing workspace-bound file/command handlers and native approvals; UI execution controls remain gated on broader lifecycle and Windows validation. Re-check live HEAD and CI before continuing. Work on develop; do not alter main without explicit approval.
+> Last updated after the execution-ledger foundation and remote MCP endpoint security preflight were added. GitHub MCP OAuth and DeepSeek capability-profile foundations remain in scope. The provider now reuses the existing workspace-bound file/command handlers and native approvals; UI execution controls remain gated on broader lifecycle and Windows validation. Re-check live HEAD and CI before continuing. Work on develop; do not alter main without explicit approval.
 
 ## Meta Muse integration
 
@@ -100,7 +100,8 @@ Remaining:
 - [x] Imported templates prepare a fresh pending task plan for the selected workspace, with new ID, reset results/status/approvals, and mandatory approval flags for edit/command steps. Preparation never executes steps.
 - [x] Connect reviewed plans to the task execution engine with per-step approval gates; no automatic replay. Production provider composition is integration-tested; broader lifecycle/Windows coverage remains.
 - [ ] Add task cancellation, pause/resume, retry, deadlines, and restart recovery.
-- [ ] Add durable task/event history and auditable agent actions.
+- [x] Add a tested storage-agnostic append-only execution-ledger primitive with sequence numbers, SHA-256 hash chaining, integrity verification, bounded event fields, and pre-persistence credential redaction. It is not yet wired into live agent/Operator events; host encryption, durable atomic storage, retention, and export remain open.
+- [ ] Connect the execution ledger to the live agent/tool/approval/recovery lifecycle and expose a user-visible filtered audit timeline with safe export and retention controls.
 - [ ] Add context-budget management and source-linked summarization.
 - [ ] Require explicit checkpoints for destructive, network, install, and paid actions.
 - [ ] Test multi-agent conflicts, duplicate edits, stale context, and concurrent workspace writes.
