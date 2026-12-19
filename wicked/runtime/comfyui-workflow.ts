@@ -340,7 +340,7 @@ export type ComfyUiWorkflowModelReport = {
 };
 
 export type ComfyUiWorkflowReadinessReport = {
-  catalogStatus: "available" | "unavailable";
+  catalogStatus: "available" | "unavailable" | "error";
   nodeCount: number;
   outputCount: number;
   missingNodeTypes: string[];
@@ -478,6 +478,7 @@ export function inspectComfyUiWorkflowReadiness(
   workflow: unknown,
   catalog: ComfyUiNodeCatalog | undefined,
   selectors: readonly import("./comfyui-models").ComfyUiModelSelector[] | undefined,
+  catalogError = false,
 ): ComfyUiWorkflowReadinessReport {
   const structure = inspectComfyUiWorkflow(workflow, catalog);
   const models = inspectComfyUiWorkflowModels(workflow, selectors);
@@ -493,15 +494,20 @@ export function inspectComfyUiWorkflowReadiness(
   const invalidInputs = inspectWorkflowInputs(nodes, catalog);
   const blockers: string[] = [];
   const warnings = [...structure.warnings, ...models.warnings];
-  if (!catalog) blockers.push("A current ComfyUI node catalog is required before submission.");
-  if (structure.missingNodeTypes.length) blockers.push("Unavailable node types: " + structure.missingNodeTypes.join(", "));
+  if (!catalog) blockers.push(catalogError
+    ? "The ComfyUI node catalog request failed. Node availability is unknown, not missing. Confirm ComfyUI is running, check its /object_info endpoint, then refresh the catalog."
+    : "A current ComfyUI node catalog is required before submission.");
+  if (structure.missingNodeTypes.length) blockers.push(
+    "Node classes not advertised by the current catalog: " + structure.missingNodeTypes.join(", ") +
+    ". They may belong to a missing, disabled, renamed, or version-incompatible custom-node extension. Check the exact class name, install or enable the matching extension, restart ComfyUI, and inspect again."
+  );
   if (models.missingCount) blockers.push(models.missingCount + " model selection(s) are not advertised by the current catalog.");
   if (invalidLinks.length) blockers.push(invalidLinks.length + " workflow link(s) are malformed or reference missing nodes/outputs.");
   if (invalidInputs.length) blockers.push(invalidInputs.length + " workflow input(s) are missing required values or do not match the supplied node schema.");
   if (selectors && models.checkedCount === 0) warnings.push("No model selectors were matched; this does not prove the workflow has no model dependencies.");
   if (!structure.outputs.length) warnings.push("No recognized output node was found; confirm the workflow produces the intended artifact.");
   return {
-    catalogStatus: catalog ? "available" : "unavailable",
+    catalogStatus: catalog ? "available" : catalogError ? "error" : "unavailable",
     nodeCount: structure.nodeCount,
     outputCount: structure.outputs.length,
     missingNodeTypes: structure.missingNodeTypes,
