@@ -1,5 +1,7 @@
 # Wicked Code
 
+[![Wicked Code runtime tests](https://github.com/Tone730/WickedCode/actions/workflows/wicked-runtime-tests.yml/badge.svg?branch=develop)](https://github.com/Tone730/WickedCode/actions/workflows/wicked-runtime-tests.yml?query=branch%3Adevelop)
+
 Wicked Code is a local-first AI development workspace built on the OpenCode ecosystem. It aims to combine a familiar coding-agent workflow with a polished cyberpunk glass interface, a flexible model hub, and reliable Windows-native local inference.
 
  > Status: OpenCode is pinned as a Git submodule. CI verifies the Wicked overlay, builds the plugin bundles, stages them through OpenCode's supported local-plugin discovery layout, and resolves both plugin entrypoints. A Windows graphical desktop smoke test is still pending.
@@ -112,7 +114,7 @@ The checklist is deliberately detailed and separates implemented foundations fro
 
 ### Current top-level status
 
-- [x] OpenCode submodule foundation, Wicked plugin overlay, and CI build/staging/entrypoint validation.
+- [x] OpenCode submodule foundation, Wicked plugin overlay, and CI build/staging/entrypoint validation, with a live GitHub Actions status badge for `develop`.
 - [x] Hardware probing, model metadata, safe model download foundations, Ollama/LM Studio discovery, and llama.cpp server controls.
 - [x] Add on-demand ComfyUI hardware probing and show conservative RAM/VRAM planning budgets in the workflow editor; unknown per-model requirements are not guessed.
 - [x] Wicked Operator workspace/file/argv policy foundations and approval gates.
@@ -141,6 +143,8 @@ The checklist is deliberately detailed and separates implemented foundations fro
 5. **Media output:** timeline and FFmpeg plans exist, but real render tests and preview-vs-render synchronization validation remain.
 6. **Hardware:** AMD/NVIDIA paths have unit coverage but need validation on physical target hardware.
 7. **Windows release readiness:** CI validates plugin build/staging and installer syntax, not a complete desktop install/use/uninstall cycle.
+
+Latest verified CI: run [50462164529](https://github.com/Tone730/WickedCode/actions/runs/50462164529) passed both runtime tests and Windows installer syntax checks on commit `9422ee6017fc99ce0430db571bd4d22b761fdf42`. The workflow now cancels superseded runs on the same branch and applies explicit job timeouts. Subsequent workflow-hardening changes will receive a fresh run.
 
 No reproducible open bug is currently confirmed in the roadmap. Unverified integrations and unfinished features are tracked separately rather than mislabeled as bugs. When a defect is reproduced, add exact steps, expected/actual behavior, environment, logs, severity, fix commit, and regression test to the roadmap.
 
