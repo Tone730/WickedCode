@@ -474,3 +474,8 @@ The initial provider contracts and parsers are in `wicked/runtime/venice-provide
 The REA project is the MIT-licensed [morluto/rea](https://github.com/morluto/rea) agent toolchain. It provides local MCP/CLI and skill workflows for evidence-led reverse engineering of native binaries, Electron/JavaScript apps, .NET, Android, firmware, web apps, and recorded runtime/network behavior. Wicked Code's catalog now includes REA and complementary Ghidra, Rizin, Cutter, angr, Frida, Binwalk, JADX, Apktool, and ILSpy tools. The pinned REA launch preflight now lives in `wicked/runtime/rea-mcp-profile.ts`: it validates the `rea-agents@7.1.0` argv, absolute workspace path, and upstream Node.js engine range. It does not install or launch the MCP server; connection management, skill backup/diff installation, and the Evidence viewer remain planned. See the [Venice, Abliterator, and REA integration blueprint](docs/ai/venice-abliterator-rea.md).
 
 The separate REAPER/ReaScript entry remains in the catalog for audio production; it was not what the user meant by REA.
+
+
+## Meta Muse integrations
+
+Wicked Code now includes a tested Meta Model API profile and a Muse Code session-protocol capability profile. These are foundations, not yet live-connected integrations. See [Meta Muse integration research](docs/developer/meta-muse-integration.md) for supported model families, API surfaces, MCP behavior, and next steps.
