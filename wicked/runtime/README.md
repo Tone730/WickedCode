@@ -162,3 +162,10 @@ Multi-agent dispatch plans can be converted into deterministic execution waves w
 
 
 The custom-agent registry provides storage-agnostic list/get/save/remove/disable operations for up to 100 validated profiles. It supports primary, subagent, and shared availability modes, filters disabled agents by default, sorts names deterministically, and returns defensive copies so callers cannot mutate registry state indirectly. Durable persistence and the agent-picker UI remain host integration work.
+
+
+## Meta Muse and Muse Code
+
+- `meta-muse-provider.ts`: documented Meta Model API endpoints, supported API surfaces, model-family profiles, modalities, and secret-reference requirements. This is a provider foundation, not yet wired into the live Model Hub or tested against a paid account.
+- `muse-code-integration.ts`: capability profile for the external `muse` CLI, headless mode, `muse serve` session protocol, and `@muse-code/sdk`. It does not install or launch Muse Code.
+- See [Meta Muse integration research](../../docs/developer/meta-muse-integration.md) for API, MCP, multi-agent, skills, hooks, local-model, and separate usemuse.me design connector analysis.
