@@ -65,8 +65,7 @@ export function validateTaskStepOperation(kind: TaskStepKind, value: unknown): s
   } else if (kind === "command") {
     if (!exactKeys(value, ["type", "executable", "args", "purpose"]) ||
         typeof value.executable !== "string" || !SAFE_EXECUTABLE.test(value.executable) ||
-        !Array.isArray(value.args) || value.args.length > MAX_ARGS ||
-        value.args.some((arg) => typeof arg !== "string" || arg.length > MAX_ARG_CHARS || arg.includes("\0")) ||
+        !validArgs(value.args) ||
         !validText(value.purpose, 500)) {
       errors.push("Command operation requires a reviewed executable name, bounded argv, and human-readable purpose.");
     }
