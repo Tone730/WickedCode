@@ -692,3 +692,13 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 - [ ] Wire the adapter into the main-process provider with a lifecycle-owned AbortController and persisted plan checkpoints.
 - [ ] Add integration coverage for native approval cancellation, command child-process termination, and file recovery after interrupted execution.
 - [ ] Keep execution controls hidden until the provider wiring and integration coverage are complete.
+
+
+### Operator task-host cancellation composition — 2026-12-19
+
+- [x] Compose the task-runner AbortSignal with the original IPC caller signal rather than replacing it; either cancellation source now reaches the existing file and command handlers.
+- [x] Add regression coverage for both caller-abort and task-abort propagation through the adapter.
+- [ ] Verify adapter and integration tests in the latest full CI run.
+- [ ] Wire the adapter into the provider using the actual handler object and a lifecycle-owned task controller before enabling execution controls.
+
+**Boundary:** this hardens cancellation composition only. It does not connect task plans to live execution or expose Start/Resume/Pause/Cancel controls.

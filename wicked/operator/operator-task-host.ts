@@ -23,26 +23,41 @@ export interface OperatorTaskIpcHandlers {
  * filesystem/process access and never fabricates approval. The same IPC caller
  * signal is forwarded so native dialogs and child processes can be cancelled.
  */
+async function withCombinedSignal<T>(
+  callerSignal: AbortSignal,
+  taskSignal: AbortSignal | undefined,
+  operation: (signal: AbortSignal) => Promise<T>,
+): Promise<T> {
+  if (!taskSignal) return operation(callerSignal);
+  const combined = new AbortController();
+  const forward = (source: AbortSignal) => {
+    if (!combined.signal.aborted) combined.abort(source.reason);
+  };
+  if (callerSignal.aborted) forward(callerSignal);
+  if (taskSignal.aborted) forward(taskSignal);
+  callerSignal.addEventListener("abort", () => forward(callerSignal), { once: true });
+  taskSignal.addEventListener("abort", () => forward(taskSignal), { once: true });
+  return operation(combined.signal);
+}
+
+/**
+ * Adapts the existing main-process Operator handlers to the typed task
+ * dispatcher. The handlers remain the security boundary: this adapter adds no
+ * filesystem/process access and never fabricates approval. Both the task and
+ * original IPC caller cancellation signals are preserved.
+ */
 export function createOperatorTaskHost(
   handlers: OperatorTaskIpcHandlers,
   caller: OperatorTaskCaller,
 ): TaskOperationHost {
   return {
-    listWorkspaceFiles: (path, signal) => handlers.listWorkspaceFiles(
-      { path },
-      signal ? { signal } : caller,
-    ),
-    readTextFile: (path, signal) => handlers.readTextFile(
-      { path },
-      signal ? { signal } : caller,
-    ),
-    writeTextFile: (input, signal) => handlers.writeTextFile(
-      input,
-      signal ? { signal } : caller,
-    ),
-    runCommand: (input, signal) => handlers.runCommand(
-      { ...input, args: [...input.args] },
-      signal ? { signal } : caller,
-    ),
+    listWorkspaceFiles: (path, signal) => withCombinedSignal(caller.signal, signal, (combined) =>
+      handlers.listWorkspaceFiles({ path }, { signal: combined })),
+    readTextFile: (path, signal) => withCombinedSignal(caller.signal, signal, (combined) =>
+      handlers.readTextFile({ path }, { signal: combined })),
+    writeTextFile: (input, signal) => withCombinedSignal(caller.signal, signal, (combined) =>
+      handlers.writeTextFile(input, { signal: combined })),
+    runCommand: (input, signal) => withCombinedSignal(caller.signal, signal, (combined) =>
+      handlers.runCommand({ ...input, args: [...input.args] }, { signal: combined })),
   };
 }
