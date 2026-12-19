@@ -6,7 +6,7 @@ Wicked Code is designed to work with a repository opened in its selected workspa
 
 ### Local Git workflow
 
-The Operator command policy already permits reviewed Git subcommands for status, diff, log, branch inspection, staging, commits, branch switching, restore, merge, fetch, pull, and push. Git network operations and repository writes require native approval. Force pushes, history rewriting, destructive reference deletion, shell chaining, and credentials passed as command-line arguments are blocked.
+The Operator command policy permits reviewed Git subcommands for status, diff, log, branch inspection, staging, commits, branch switching, restore, merge, fetch, pull, and push. It also permits a narrow GitHub CLI allowlist for repository/PR/issue/Actions/release reads and selected writes. Git network operations and repository writes require native approval. Force pushes, history rewriting, destructive reference deletion, shell chaining, and credentials passed as command-line arguments are blocked.
 
 Recommended agent workflow:
 
