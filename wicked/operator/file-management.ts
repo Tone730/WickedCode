@@ -103,7 +103,7 @@ export function authorizeFileOperation(
         allowed: false,
         requiresApproval: false,
         risk: "sensitive",
-        reason: "Secret-file access requires a separate, explicit secret-read permission.",
+        reason: "Sensitive-file access requires the separate, explicit sensitive-files permission.",
         warnings,
       };
     }
