@@ -162,3 +162,11 @@ The server plugin exposes this planner as `wicked_media_plan`. It supports GIF p
 - The Operator panel can enumerate up to 100 verified entries. It ignores malformed manifests, symlinked entries, oversized metadata and missing/mismatched backup files.
 - The list is informational only. Restore and undo remain disabled until the host implements full hash verification, explicit native approval, target identity checks, and atomic compare-before-restore using the existing pure recovery policy.
 - Backups and manifests currently live inside the workspace and may be included in workspace backups or version control unless users exclude `.wicked/recovery`; a future app-data protected store and retention controls are recommended.
+
+
+## Recovery restore and undo
+
+- The Operator panel exposes a restore action for each listed snapshot. It uses the pure `authorizeFileRestore` policy to require a valid age, path, original/current/backup SHA-256 match and byte-length match; snapshots older than 30 days are rejected.
+- Restore requires a native confirmation dialog. The target must still be an existing regular file in the selected workspace, and the target, parent, current hash and backup hash are rechecked after approval and again before replacement.
+- Before restoring, the current revision is saved as a new recovery backup and manifest. That new snapshot can be used to undo the restore (subject to the same compare-before-restore checks).
+- Restore currently supports existing regular files only; symlinks, missing targets, invalid metadata, corrupt backups, stale target revisions and oversized files are rejected. Windows handle-based reparse-point hardening and end-to-end Windows filesystem tests remain required.
