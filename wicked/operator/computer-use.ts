@@ -37,6 +37,66 @@ export type ComputerUseResult =
   | { status: "stopped" }
   | { status: "unavailable"; reason: string };
 
+const MAX_COORDINATE = 100_000;
+const MAX_TEXT_INPUT = 20_000;
+const MAX_SCROLL_DELTA = 10_000;
+const SAFE_KEY = /^(?:CTRL|CONTROL|ALT|SHIFT|META|CMD|WIN|ENTER|RETURN|ESC|ESCAPE|TAB|SPACE|BACKSPACE|DELETE|HOME|END|PAGEUP|PAGEDOWN|ARROWUP|ARROWDOWN|ARROWLEFT|ARROWRIGHT|UP|DOWN|LEFT|RIGHT|F(?:[1-9]|1[0-9]|2[0-4])|[A-Z0-9])$/i;
+
+/** Reject malformed or unbounded input before it reaches an OS automation adapter. */
+export function validateDesktopAction(action: DesktopAction): string | undefined {
+  switch (action.kind) {
+    case "click":
+      if (!Number.isFinite(action.x) || !Number.isFinite(action.y) || action.x < 0 || action.y < 0 || action.x > MAX_COORDINATE || action.y > MAX_COORDINATE) {
+        return "Click coordinates must be finite values between 0 and 100000.";
+      }
+      break;
+    case "type-text":
+      if (typeof action.text !== "string" || action.text.length > MAX_TEXT_INPUT || action.text.includes("\\0")) {
+        return "Typed text must be valid text of 20000 characters or fewer.";
+      }
+      break;
+    case "press-keys":
+      if (!Array.isArray(action.keys) || action.keys.length < 1 || action.keys.length > 8 || action.keys.some((key) => typeof key !== "string" || !SAFE_KEY.test(key))) {
+        return "Keyboard actions accept one to eight recognized key names only.";
+      }
+      break;
+    case "scroll":
+      if (![action.x, action.y, action.deltaX, action.deltaY].every(Number.isFinite) ||
+          action.x < 0 || action.y < 0 || action.x > MAX_COORDINATE || action.y > MAX_COORDINATE ||
+          Math.abs(action.deltaX) > MAX_SCROLL_DELTA || Math.abs(action.deltaY) > MAX_SCROLL_DELTA) {
+        return "Scroll coordinates and deltas are outside the supported bounds.";
+      }
+      break;
+    case "open-url":
+      try {
+        const url = new URL(action.url);
+        if (!["https:", "http:"].includes(url.protocol)) return "Only HTTP(S) URLs can be opened.";
+      } catch {
+        return "URL is invalid.";
+      }
+      break;
+    case "launch-app":
+      if (typeof action.appId !== "string" || !action.appId.trim() || action.appId.length > 256 || /[\\u0000-\\u001f\\u007f]/.test(action.appId)) {
+        return "Application identifier is invalid or too long.";
+      }
+      break;
+    case "submit":
+    case "delete":
+    case "purchase":
+    case "publish":
+    case "send-message":
+    case "account-change":
+      if (typeof action.target !== "string" || !action.target.trim() || action.target.length > 1_024 || /[\\u0000-\\u001f\\u007f]/.test(action.target)) {
+        return "External-action target is required and must be at most 1024 characters.";
+      }
+      break;
+    case "screenshot":
+    case "accessibility-tree":
+    case "emergency-stop":
+      break;
+  }
+}
+
 const EXTERNAL_ACTIONS = new Set(["open-url", "launch-app", "submit", "delete", "purchase", "publish", "send-message", "account-change"]);
 
 /**
@@ -119,6 +179,8 @@ export function createComputerUseController(host: ComputerUseHost, permissions: 
         return { status: "stopped" };
       }
       if (!active) return { status: "unavailable", reason: "Start a user-authorized computer-use session first." };
+      const invalid = validateDesktopAction(action);
+      if (invalid) return { status: "denied", reason: invalid };
       if (action.kind === "screenshot") {
         if (!screenRead) return { status: "denied", reason: "Screen capture permission is missing." };
         return { status: "completed", result: await host.captureScreen() };
@@ -135,14 +197,6 @@ export function createComputerUseController(host: ComputerUseHost, permissions: 
         if (!externalActions) return { status: "denied", reason: "External-action permission is missing for this sensitive control." };
         if (!await permissions.confirmExternalAction(action)) {
           return { status: "denied", reason: classification.reason ?? "User declined the sensitive desktop action." };
-        }
-      }
-      if (action.kind === "open-url") {
-        try {
-          const url = new URL(action.url);
-          if (!["https:", "http:"].includes(url.protocol)) return { status: "denied", reason: "Only HTTP(S) URLs can be opened." };
-        } catch {
-          return { status: "denied", reason: "URL is invalid." };
         }
       }
       return { status: "completed", result: await host.perform(action) };
