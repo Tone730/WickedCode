@@ -9,6 +9,8 @@ describe("Abliterator provider profile", () => {
       environmentVariable: "ABLITERATOR_API_KEY",
       authentication: "bearer-secret-reference",
       usage: "prepaid-metered",
+      contentHandling: "provider-and-model-controlled",
+      responseTransformation: "passthrough",
     });
   });
 
