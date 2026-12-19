@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  authorizeSnapshotAction,
   buildAccessibilitySnapshot,
   isSameForegroundWindow,
   resolveSnapshotElement,
@@ -53,8 +54,7 @@ describe("bounded accessibility snapshots", () => {
     expect(resolveSnapshotElement(snapshot, "snap-4", "e2")).toBeUndefined();
   });
 
-  test("authorizes only a live snapshot element in the same foreground window", async () => {
-    const { authorizeSnapshotAction } = await import("./desktop-accessibility");
+  test("authorizes only a live snapshot element in the same foreground window", () => {
     const snapshot = buildAccessibilitySnapshot({
       role: "Window", children: [{ role: "Button", name: "Save", isEnabled: true }],
     }, { snapshotId: "snap-action", window: windowIdentity });
