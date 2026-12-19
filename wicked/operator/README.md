@@ -70,8 +70,9 @@ The server plugin exposes this planner as `wicked_media_plan`. It supports GIF p
 
 - `file-management.ts` defines workspace-relative path validation and a permission decision layer for list/read/preview/create/edit/copy/move/rename/delete operations.
 - Read-only inspection requires the `workspace-read` scope. Mutations require `workspace-write` and an explicit host approval prompt that must display the exact source, destination, overwrite behavior, and item count.
-- Secret-like paths (including environment files, credentials, tokens, private keys, and certificate/key extensions) require a separate `secret-read` scope and explicit approval. This is a conservative name-based warning boundary, not a content scanner or guarantee that every secret filename is recognized.
+- Secret-like paths (including environment files, credentials, tokens, private keys, and certificate/key extensions) require a separate `sensitive-files` scope and explicit approval. This is a conservative name-based warning boundary, not a content scanner or guarantee that every secret filename is recognized.
 - Text writes are capped at 2 MiB per operation. Bulk operations are capped at 100 items; bulk deletion additionally requires `bulk-delete`.
+- The policy also rejects unknown runtime operation names, same-source/destination moves, and accepts `.` or an empty path only when explicitly listing the workspace root. Regression tests cover these edge cases.
 - The policy module deliberately does not touch the filesystem. The host must still canonicalize every existing path with `realpath`, validate the canonical target remains inside the selected workspace, defend against symlinks/junctions and TOCTOU races, and perform operations through the main process. The current GUI has workspace listing and safe attachment; full file CRUD UI/IPC is still pending.
 
 ## Computer-use and visual understanding roadmap
