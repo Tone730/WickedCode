@@ -181,6 +181,46 @@ async function resolveWindowsUiaHelper(filename: "windows-uia-snapshot.ps1" | "w
   throw new Error("The packaged Windows UI Automation helper was not found. Rebuild and restage the Wicked Code plugin.");
 }
 
+interface GlobalShortcutHost {
+  register(accelerator: string, callback: () => void): boolean;
+  unregister(accelerator: string): void;
+}
+
+/** Wait for a user hotkey while another app is foregrounded, without activating Operator. */
+function waitForWindowsForegroundHotkey(
+  shortcuts: GlobalShortcutHost,
+  signal: AbortSignal,
+  timeoutMs = 45_000,
+): Promise<void> {
+  const accelerator = "Control+Shift+F12";
+  return new Promise((resolvePromise, reject) => {
+    let settled = false;
+    let registered = false;
+    const finish = (error?: Error) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      signal.removeEventListener("abort", abort);
+      if (registered) shortcuts.unregister(accelerator);
+      if (error) reject(error);
+      else resolvePromise();
+    };
+    const abort = () => finish(new Error("Foreground capture was cancelled by Emergency stop."));
+    const timer = setTimeout(() => finish(new Error("Timed out waiting for Ctrl+Shift+F12. No window was inspected.")), timeoutMs);
+    if (signal.aborted) {
+      finish(new Error("Foreground capture was cancelled."));
+      return;
+    }
+    signal.addEventListener("abort", abort, { once: true });
+    try {
+      registered = shortcuts.register(accelerator, () => finish());
+      if (!registered) finish(new Error("Ctrl+Shift+F12 is already registered by another application. Choose another shortcut and try again."));
+    } catch {
+      finish(new Error("Could not register the temporary foreground-capture hotkey."));
+    }
+  });
+}
+
 async function resolveWindowsPowerShell(): Promise<string> {
   const windowsRoot = process.env.SystemRoot ?? process.env.SYSTEMROOT ?? process.env.WINDIR;
   if (!windowsRoot) throw new Error("Windows system directory could not be resolved.");
@@ -193,7 +233,7 @@ async function resolveWindowsPowerShell(): Promise<string> {
 }
 
 export const operatorMain: Plugin.MainSetup = async (ctx) => {
-  const { dialog, desktopCapturer, screen } = await import("electron");
+  const { dialog, desktopCapturer, screen, globalShortcut } = await import("electron");
   const workspace = ctx.storage.store("operator-workspace", { schema: WorkspaceState, initial: "" });
   const audit = ctx.storage.store("operator-audit", { schema: AuditState, initial: [] });
   const actionHistory = ctx.storage.store("operator-action-history", { schema: Schema.Array(JournalEventState), initial: [] });
