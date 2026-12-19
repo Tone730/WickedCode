@@ -271,7 +271,7 @@ describe("ComfyUI workflow readiness preflight", () => {
 
   test("does not flag ordinary arrays as malformed workflow links", () => {
     const workflowWithArrayValue = {
-      "1": { class_type: "CustomNode", inputs: { values: ["alpha", "beta", "gamma"] } },
+      "1": { class_type: "CustomNode", inputs: { values: ["alpha", "beta", "gamma"], pair: ["alpha", "beta"] } },
     };
     const report = inspectComfyUiWorkflowReadiness(workflowWithArrayValue, { CustomNode: {} }, []);
     expect(report.invalidLinks).toEqual([]);
@@ -313,6 +313,6 @@ describe("ComfyUI workflow readiness preflight", () => {
     );
     expect(report.status).toBe("partial");
     expect(report.unknownModels).toEqual(["unknown.safetensors"]);
-    expect(report.fit).toBe("within-budget");
+    expect(report.fit).toBe("unknown");
   });
 });
