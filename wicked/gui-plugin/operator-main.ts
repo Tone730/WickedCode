@@ -151,7 +151,7 @@ async function runProcess(executable: string, args: string[], cwd: string, signa
 }
 
 export const operatorMain: Plugin.MainSetup = async (ctx) => {
-  const { dialog } = await import("electron");
+  const { dialog, desktopCapturer, screen } = await import("electron");
   const workspace = ctx.storage.store("operator-workspace", { schema: WorkspaceState, initial: "" });
   const audit = ctx.storage.store("operator-audit", { schema: AuditState, initial: [] });
   const actionHistory = ctx.storage.store("operator-action-history", { schema: Schema.Array(JournalEventState), initial: [] });
@@ -181,6 +181,29 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       return root;
     },
     getActionHistory: async () => journal.list({ limit: 200 }),
+    capturePrimaryScreen: async () => {
+      const parentWindow = ctx.windows.focused();
+      const detail = "Captures the current primary display and previews it in the local Operator panel. The screenshot is not automatically uploaded or sent to a model.";
+      const confirmation = parentWindow
+        ? await dialog.showMessageBox(parentWindow, { type: "warning", title: "Capture primary screen?", message: "Wicked Code wants to capture your screen.", detail, buttons: ["Capture screen", "Cancel"], defaultId: 1, cancelId: 1, noLink: true })
+        : await dialog.showMessageBox({ type: "warning", title: "Capture primary screen?", message: "Wicked Code wants to capture your screen.", detail, buttons: ["Capture screen", "Cancel"], defaultId: 1, cancelId: 1, noLink: true });
+      if (confirmation.response !== 0) throw new Error("Screen capture was declined.");
+      const sources = await desktopCapturer.getSources({
+        types: ["screen"],
+        thumbnailSize: { width: 1600, height: 900 },
+        fetchWindowIcons: false,
+      });
+      if (sources.length === 0) throw new Error("No capturable display was reported by the operating system.");
+      const primaryId = String(screen.getPrimaryDisplay().id);
+      const source = sources.find((item) => item.display_id === primaryId) ?? sources[0];
+      if (!source || source.thumbnail.isEmpty()) throw new Error("The primary display did not provide a screenshot.");
+      const dimensions = source.thumbnail.getSize();
+      const png = source.thumbnail.toPNG();
+      if (png.byteLength === 0 || png.byteLength > 8 * 1024 * 1024) throw new Error("Screenshot is empty or exceeds the 8 MiB capture limit.");
+      const capturedAt = new Date().toISOString();
+      recordAction({ id: randomUUID(), timestamp: capturedAt, kind: "desktop", status: "completed", title: "Captured primary screen", summary: dimensions.width + " × " + dimensions.height + " PNG preview.", approval: "approved", risk: "read" });
+      return { dataUrl: "data:image/png;base64," + png.toString("base64"), width: dimensions.width, height: dimensions.height, capturedAt };
+    },
     listWorkspaceFiles: async (input) => {
       if (!workspace.value) throw new Error("Choose a workspace first.");
       const root = await realpath(workspace.value);
