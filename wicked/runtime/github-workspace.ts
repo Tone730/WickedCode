@@ -41,9 +41,10 @@ function parsePorcelainEntry(line: string): GitFileState | undefined {
     return { path, indexStatus: "U", worktreeStatus: "U", kind: "unmerged" };
   }
   if (!line.startsWith("1 ") && !line.startsWith("2 ")) return undefined;
-  const fields = line.split(" ");
   const kind = line.startsWith("2 ") ? "renamed" : "ordinary";
-  const path = kind === "renamed" ? (line.split("\\t")[0].split(" ").slice(10).join(" ")) : fields.slice(8).join(" ");
+  const [record, oldPath] = kind === "renamed" ? line.split("\\t", 2) : [line, undefined];
+  const fields = record.split(" ");
+  const path = kind === "renamed" ? fields.slice(9).join(" ") : fields.slice(8).join(" ");
   const state = fields[1] ?? "  ";
   const entry: GitFileState = {
     path,
@@ -52,8 +53,7 @@ function parsePorcelainEntry(line: string): GitFileState | undefined {
     kind,
   };
   if (kind === "renamed") {
-    const originalPath = line.split("\\t").at(-1);
-    if (originalPath && originalPath !== path) entry.originalPath = originalPath;
+    if (oldPath && oldPath !== path) entry.originalPath = oldPath;
   }
   return entry;
 }
@@ -91,8 +91,8 @@ export function parseGitWorkspaceStatus(output: string): GitWorkspaceStatus {
 
   return {
     branch, upstream, ahead, behind, oid,
-    staged: files.filter(file => file.indexStatus !== " " && file.indexStatus !== "?").length,
-    unstaged: files.filter(file => file.worktreeStatus !== " " && file.worktreeStatus !== "?").length,
+    staged: files.filter(file => file.indexStatus !== " " && file.indexStatus !== "." && file.indexStatus !== "?").length,
+    unstaged: files.filter(file => file.worktreeStatus !== " " && file.worktreeStatus !== "." && file.worktreeStatus !== "?").length,
     untracked: files.filter(file => file.kind === "untracked").length,
     conflicted: files.filter(file => file.kind === "unmerged").length,
     files,
