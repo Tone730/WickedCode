@@ -571,3 +571,13 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 - [ ] Keep ValuePattern writes and mouse/keyboard injection disabled pending separate review.
 
 **Status:** guarded UIA execution is now wired through Operator IPC and the local control picker. CI is pending; real Windows desktop behavior is not yet verified.
+
+
+### Foreground-safe UIA hotkey workflow — 2026-12-19
+
+- [x] Replace click-to-capture foreground inspection with a one-shot global `Ctrl+Shift+F12` hotkey after native read-consent. The user can switch to the target app and capture it without focusing Operator.
+- [x] Require a hotkey refresh of the same target app before each control action.
+- [x] After native action confirmation, require a second hotkey press to restore target focus before invoking the helper. Helper-side HWND/PID and fingerprint checks remain mandatory.
+- [x] Add bounded 45-second hotkey waits and 15-second snapshot/action process timeouts; emergency stop aborts pending hotkey waits and child processes.
+- [x] Fix and test NUL-byte rejection in helper argument construction.
+- [ ] Physically test globalShortcut behavior, foreground identity, and helper execution on Windows 10/11; confirm shortcut conflicts and multi-monitor behavior.
