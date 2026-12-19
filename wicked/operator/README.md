@@ -6,6 +6,7 @@ Wicked Operator is the supervised desktop/terminal control layer for Wicked Code
 
 - `command-policy.ts`: workspace-default executable allowlist with an explicit per-request unrestricted filesystem scope, argv-only execution contract, risk classification, approval requirement, and blocks for shell wrappers, privilege escalation, destructive history/deletion commands, and credentials on command lines. Workspace mode confines cwd and absolute paths to the selected project; unrestricted mode removes only that project-root boundary.
 - `operator.ts`: host adapter with bounded timeout/output, explicit approval callback for writes/builds/network actions, structured execution results, and an optional audit sink. Audit events record timestamp, executable, redacted argv, working directory, purpose, risk, outcome, and decision reason; stdout/stderr and environment variables are deliberately excluded. Credential-like argv values are redacted before the sink receives them. The desktop host must connect this sink to durable, user-visible audit history.
+- `continuous-run-profile.ts`: tested policy foundation for Infinity-style runs. It requires finite round/duration/token budgets, caps retries and prompt count/size, rotates prompts deterministically, keeps mutation approvals mandatory, and fails closed if a configured cloud-spend ceiling has no usage telemetry. It does not yet schedule rounds, call a model, or expose a run-profile UI.
 - Tests verify the policy and host approval boundary.
 
 ## User-selectable command policy
