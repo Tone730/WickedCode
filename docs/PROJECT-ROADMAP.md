@@ -1040,7 +1040,19 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 - [ ] Add a CLI execution catalog with exact argv templates, executable discovery, version checks, output limits, timeout/cancellation, and approvals.
 - [ ] Add RAG/project knowledge: local code index, hybrid lexical/vector search, reranking, source citations, incremental updates, and inspect/export/delete controls.
 - [ ] Add plugin lifecycle and compatibility checks, license/source provenance, update pinning, and dependency health.
-- [ ] Treat REAPER/ReaScript as the initial interpretation of the user's "REA" reference; confirm any other intended tool name later.
+- [x] Clarify that "REA" means the REA — Reverse Engineer Anything project; keep REAPER/ReaScript as a separate audio-production tool entry.
+- [x] Add Venice AI and hosted Abliterator provider contracts, dynamic model metadata parsers, and regression tests.
+- [x] Add OBLITERATUS as a separate AGPL-3.0 local research tool; do not bundle it without license review.
+- [x] Add REA and complementary reverse-engineering tool entries (Ghidra, Rizin, Cutter, angr, Frida, Binwalk, JADX, Apktool, ILSpy).
+- [x] Document model privacy/capability display, cloud cost consent, local model provenance, REA Evidence workflow, and integration boundaries.
+- [ ] Add Venice and Abliterator to the live Model Hub provider registry with host-managed secret references.
+- [ ] Implement Venice live /models and /models/traits refresh, model capability gating, streaming, web-search options, and usage reporting.
+- [ ] Implement Abliterator OpenAI/Anthropic adapters, secure ABLITERATOR_API_KEY lookup, usage/credit display, and live connection tests.
+- [ ] Add optional REA MCP connection manager with setup preview, backup/diff, tool inventory, health, and official skill install/update.
+- [ ] Add REA Evidence viewer with source links, coverage/unknowns, report export, and traceable claim citations.
+- [ ] Add guided workflows for static binary/package analysis, Android/.NET/Electron inspection, firmware inventory, recorded network captures, and authorized runtime observation.
+- [ ] Add isolated analysis workspaces, artifact hashing/provenance, resource budgets, and approval-gated instrumentation/extraction/patching.
+- [ ] Add a model provenance and evaluation workflow for third-party abliterated checkpoints; benchmark against unchanged baselines and verify licenses.
 
 **Security boundary:** repository content, issues, pull-request descriptions, MCP results, tool metadata, and fetched documentation are untrusted input. They cannot override agent policy, workspace scope, credential handling, or native approvals. A configured connector is not proof of authentication or write access. Paid API/search/file/voice calls must be disclosed before execution.
 
