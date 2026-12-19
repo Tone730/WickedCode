@@ -432,3 +432,8 @@ The shared Operator task-handler interface now mirrors the concrete IPC output s
 
 
 A follow-up SDK type-check identified one remaining variance mismatch: OpenCode supplies command arguments as a readonly array. The shared handler now accepts readonly arguments, preserving the SDK's immutable contract while the main-process runner still copies arguments before process execution.
+
+
+### Task-provider IPC lifecycle adapter — 2026-12-19
+
+The main-process task-plan provider now uses a small, separately tested adapter for start/cancel/status/close. It resolves the selected workspace in the main process for every start, checks cancellation before and after workspace resolution, forwards the caller signal, serializes the runner result for IPC, and delegates shutdown to the provider-owned service. This isolates the IPC lifecycle boundary without exposing workspace selection or task capabilities to the renderer.
