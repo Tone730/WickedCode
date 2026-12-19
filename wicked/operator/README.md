@@ -295,3 +295,13 @@ The action helper now uses the same Control View preorder depth and node-count l
 - [x] Clear the displayed snapshot, selection, and search filter when Emergency stop is activated.
 - [x] Add unit tests for case-insensitive search, empty queries, no matches, query bounds, source immutability, and unchanged action permissions.
 - [ ] Verify the new panel UI through full CI and test it with real Windows UIA providers.
+
+
+## Temporary Windows control permission expiry
+
+- [x] Control permission is held in memory only and automatically expires five minutes after native session-level approval.
+- [x] Every action gate checks the live expiry, not just a renderer/UI state value.
+- [x] Expiry increments the permission generation, clears the last accessibility snapshot, aborts any pending hotkey wait or helper process, and records a redacted journal event.
+- [x] Emergency stop performs the same immediate revocation and cancellation path.
+- [x] Add deterministic unit tests for grant, expiry boundary, re-grant, explicit revocation, and invalid duration bounds.
+- [ ] Verify permission expiry while a live Windows hotkey wait and UIA helper are pending on physical Windows 10/11.

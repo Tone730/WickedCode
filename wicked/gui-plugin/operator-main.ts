@@ -424,7 +424,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       if (uiaPermissionExpiryTimer) clearTimeout(uiaPermissionExpiryTimer);
       const grantGeneration = uiaGeneration;
       uiaPermissionExpiryTimer = setTimeout(() => {
-        if (grantGeneration !== uiaGeneration || !uiaPermission.isAuthorized()) return;
+        if (grantGeneration !== uiaGeneration) return;
         revokeWindowsUiaPermission();
         recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "desktop", status: "cancelled", title: "Windows control permission expired", summary: "Temporary control permission expired automatically after five minutes; pending actions were cancelled.", approval: "denied", risk: "sensitive" });
       }, Math.max(0, expiresAt - Date.now()));
