@@ -170,3 +170,13 @@ The server plugin exposes this planner as `wicked_media_plan`. It supports GIF p
 - Restore requires a native confirmation dialog. The target must still be an existing regular file in the selected workspace, and the target, parent, current hash and backup hash are rechecked after approval and again before replacement.
 - Before restoring, the current revision is saved as a new recovery backup and manifest. That new snapshot can be used to undo the restore (subject to the same compare-before-restore checks).
 - Restore currently supports existing regular files only; symlinks, missing targets, invalid metadata, corrupt backups, stale target revisions and oversized files are rejected. Windows handle-based reparse-point hardening and end-to-end Windows filesystem tests remain required.
+
+
+## Recovery browser and reversible restore
+
+- Every successful text edit creates a SHA-256-verified backup and a versioned manifest in `.wicked/recovery`.
+- The Operator recovery browser lists only manifests with a valid backup and whose recorded post-edit hash still matches the current workspace file. This hides crash leftovers and stale snapshots instead of presenting them as restorable.
+- Restore requires a valid snapshot within the 30-day policy window, a matching current-file hash, an intact backup hash and size, and a native confirmation prompt.
+- Before restore, the current file is retained as a new recovery snapshot, making the restore itself reversible through the same browser.
+- Both edit and restore flows now persist backup plus manifest before replacing the target. The file replacement is the final commit point; an interrupted operation may leave an inactive backup/manifest pair, but the browser filters it out unless the target reached the recorded after-hash.
+- Recovery is currently workspace-local, limited to existing regular files and 2 MiB snapshots. A dedicated retention/cleanup UI and Windows handle-based reparse-point hardening remain outstanding.
