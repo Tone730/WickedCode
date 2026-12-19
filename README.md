@@ -212,3 +212,6 @@ The latest confirmed green baseline before this addition is [CI run 50496212226]
 - [x] Verify Operator expansion through full CI run [50497515992](https://github.com/Tone730/WickedCode/actions/runs/50497515992): 667 tests passed, 0 failed; GUI typecheck, plugin build/staging, host-loader checks, and Windows installer syntax passed (code through `389e656`).
 
 - [x] Add user controls to export sanitized Operator history as versioned JSON and clear local history after native confirmation.
+
+- [x] Add portable, versioned task-template export/import with dependency-cycle validation and mandatory approval reset; workspace paths and previous execution results are excluded.
+- [ ] Add template library UI, saved templates, reusable workflow launch, and task-runner replay integration.
