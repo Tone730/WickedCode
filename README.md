@@ -299,3 +299,21 @@ Recent additions on develop:
 - [ ] Run Windows interactive-session tests for real Invoke/Toggle/Select provider behavior, focus changes, UAC/locked desktop, and elevated-process boundaries.
 
 **Current boundary:** the fresh-snapshot executor and controller race protections are implemented as tested TypeScript policy/orchestration modules. The main process still does not expose UIA control actions, and no physical Windows desktop action test has been performed. ValuePattern writes and mouse/keyboard injection remain disabled.
+
+
+### Windows Operator control integration — 2026-12-19
+
+- [x] Add main-process-only temporary Windows UIA input-control permission with native session-level consent.
+- [x] Add a local Operator control picker for eligible controls from the latest accessibility snapshot; model-facing arbitrary selectors are not accepted.
+- [x] Add Invoke, Toggle, and Select actions only for reviewed UIA control roles.
+- [x] Require a new local accessibility snapshot immediately before each action, then compare HWND/PID and exact control fingerprint.
+- [x] Require a native OS confirmation naming the specific operation and control for every action.
+- [x] Resolve the packaged PowerShell helper and Windows PowerShell from trusted host paths; pass fixed arguments as argv with shell execution disabled.
+- [x] Add an always-visible Operator Emergency stop action that revokes temporary permission, invalidates pending approvals, and aborts an active helper process.
+- [x] Keep the snapshot selection in the main process; the UI submits only snapshot-local ref/action, not arbitrary HWNDs, paths, executables, or commands.
+- [ ] Complete CI verification for the main-process/IPC/UI integration and address any typecheck or packaging regressions.
+- [ ] Perform physical Windows desktop tests against real UIA providers, including focus changes, stale/recycled controls, UAC/locked desktop, and elevated-process boundaries.
+- [ ] Add richer live control refresh and action result details after Windows testing.
+- [ ] Keep ValuePattern writes and mouse/keyboard injection disabled until separately reviewed.
+
+**Current boundary:** the Operator UI and main-process IPC now contain the guarded Invoke/Toggle/Select path. This is not yet validated against a physical Windows desktop. No arbitrary keyboard, mouse, text/value writes, shell commands, or external actions are enabled by this UIA path.
