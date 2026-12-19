@@ -76,6 +76,8 @@ export const OperatorIpc = Ipc.define({
       output: Schema.Struct({ path: Schema.String, sizeBytes: Schema.Number }),
     },
     getActionHistory: { output: Schema.Array(JournalEvent) },
+    exportActionHistory: { output: Schema.String },
+    clearActionHistory: { output: Schema.Boolean },
     capturePrimaryScreen: {
       output: Schema.Struct({ dataUrl: Schema.String, width: Schema.Number, height: Schema.Number, capturedAt: Schema.String }),
     },
