@@ -153,3 +153,15 @@ export function isSameForegroundWindow(
     captured.handle === current.handle &&
     captured.processId === current.processId;
 }
+
+
+/** Combine snapshot freshness, foreground identity, and element state checks for an action gate. */
+export function authorizeSnapshotAction(
+  snapshot: AccessibilitySnapshot,
+  currentWindow: DesktopWindowIdentity | undefined,
+  snapshotId: string,
+  ref: string,
+): AccessibilityNode | undefined {
+  if (!isSameForegroundWindow(snapshot.window, currentWindow)) return undefined;
+  return resolveSnapshotElement(snapshot, snapshotId, ref);
+}
