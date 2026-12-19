@@ -24,7 +24,7 @@ export interface OperatorJournalLimits {
   maxArtifactIds?: number;
 }
 
-const SECRET_SEGMENT = /^(?:\.env(?:\..*)?|.*(?:secret|credential|password|token|private.?key).*)$/i;
+const SECRET_SEGMENT = /^(?:\.env(?:\..*)?|\.ssh|.*(?:secret|credential|password|token|private.?key|id_rsa|id_ed25519).*|.*\.(?:pem|key|p12|pfx))$/i;
 const SECRET_VALUE = /\b(?:Bearer\s+|(?:api[_-]?key|token|password|secret|authorization)=)[^\s&]+/gi;
 const DEFAULT_MAX_EVENTS = 1_000;
 const DEFAULT_MAX_TEXT = 500;
