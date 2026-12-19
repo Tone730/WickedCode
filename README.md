@@ -266,3 +266,16 @@ Recent additions on develop:
 - [x] Add tested UIA action-plan policy for Invoke, Toggle, and SelectionItem requests with role allowlists, snapshot-local references, HWND/PID checks, sensitive-label rejection, and mandatory native-confirmation metadata.
 - [ ] Implement the Windows action helper and main-process execution gate; action plans are not OS actions and do not yet activate controls.
 - [ ] Add a persistent emergency-stop control and Windows interactive-session verification before enabling actions.
+
+
+### Windows UIA action-helper handoff — 2026-12-19
+
+- [x] Add a fixed-purpose PowerShell helper for InvokePattern, TogglePattern, and SelectionItemPattern with a narrow action allowlist.
+- [x] Require the captured HWND/PID and bounded preorder index; re-resolve the target in the current Control View tree and compare role, name, AutomationId, and class fingerprint.
+- [x] Re-check foreground HWND/PID immediately before invoking the UIA pattern; reject disabled, offscreen, password-marked, sensitive-label, unsupported-role, and changed-fingerprint targets.
+- [x] Add the helper to plugin packaging and Windows PowerShell syntax validation.
+- [ ] Connect the helper to the main-process action gate with a fresh snapshot, per-action native approval, and emergency-stop cancellation before any UI can invoke it.
+- [ ] Add helper protocol/behavior tests on interactive Windows 10/11 desktops. CI syntax parsing alone does not prove provider pattern support or runtime behavior.
+- [ ] Keep ValuePattern writes and mouse/keyboard injection disabled pending separate permission and safety reviews.
+
+**Current status:** the action helper is implemented and packaged, but intentionally not exposed as an executable Operator action. The existing action-plan policy remains planning-only until the native approval and emergency-stop path is wired and tested.
