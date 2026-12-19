@@ -356,6 +356,11 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
         await writeFile(backupPath, original, { flag: "wx", mode: 0o600 });
         backupWritten = true;
         await writeFile(temporary, input.content, { encoding: "utf8", flag: "wx", mode: 0o600 });
+        const newHash = createHash("sha256").update(input.content, "utf8").digest("hex");
+        const createdAt = new Date().toISOString();
+        const recoveryManifest = { id: recoveryId, path: relative(root, file).split(sep).join("/"), beforeSha256: originalHash, afterSha256: newHash, backupArtifactId: recoveryId, createdAt, byteLength: original.byteLength };
+        // Persist metadata before replacement; incomplete snapshots are filtered from the browser.
+        await writeFile(manifestPath, JSON.stringify(recoveryManifest), { encoding: "utf8", flag: "wx", mode: 0o600 });
         if (caller.signal.aborted) throw new Error("File editing was cancelled.");
         const latestParent = await realpath(parent);
         if (latestParent !== parent || !within(root, latestParent)) throw new Error("Workspace parent changed while the replacement was being prepared.");
@@ -378,8 +383,6 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       }
       const newHash = createHash("sha256").update(input.content, "utf8").digest("hex");
       const createdAt = new Date().toISOString();
-      const recoveryManifest = { id: recoveryId, path: relative(root, file).split(sep).join("/"), beforeSha256: originalHash, afterSha256: newHash, backupArtifactId: recoveryId, createdAt, byteLength: original.byteLength };
-      await writeFile(manifestPath, JSON.stringify(recoveryManifest), { encoding: "utf8", flag: "wx", mode: 0o600 });
       recordAction({ id: randomUUID(), timestamp: createdAt, kind: "file", status: "completed", title: "Updated workspace text file", target: relative(root, file).split(sep).join("/"), workspace: root, summary: contentBytes + " UTF-8 bytes saved; recovery copy .wicked/recovery/" + recoveryId + ".bak; SHA-256 " + newHash.slice(0, 12) + ".", approval: "approved", risk: "write" });
       ctx.log.write("info", "Wicked Operator updated workspace text file", { relativePath, sizeBytes: contentBytes, recoveryId });
       return { path: relative(root, file).split(sep).join("/"), sizeBytes: contentBytes, recoveryId, sha256: newHash };
@@ -411,6 +414,15 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
           if (backupInfo.isSymbolicLink() || !backupInfo.isFile() || backupInfo.size !== parsed.byteLength) continue;
           const backupBytes = await readFile(backup);
           if (createHash("sha256").update(backupBytes).digest("hex") !== parsed.beforeSha256.toLowerCase()) continue;
+          // Ignore crash leftovers unless the target reached the recorded after-version.
+          const relativePath = validateWorkspaceRelativePath(parsed.path);
+          const targetParent = await realpath(dirname(resolve(root, ...relativePath.split("/"))));
+          if (!within(root, targetParent)) continue;
+          const target = join(targetParent, basename(relativePath));
+          const targetInfo = await lstat(target);
+          if (targetInfo.isSymbolicLink() || !targetInfo.isFile() || await realpath(target) !== target) continue;
+          const targetBytes = await readFile(target);
+          if (createHash("sha256").update(targetBytes).digest("hex") !== parsed.afterSha256.toLowerCase()) continue;
           snapshots.push(parsed as typeof snapshots[number]);
         } catch { /* Ignore incomplete or malformed recovery records. */ }
       }
@@ -473,15 +485,15 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       try {
         await writeFile(undoBackupPath, current, { flag: "wx", mode: 0o600 });
         await writeFile(temporary, backup, { flag: "wx", mode: 0o600 });
+        const restoredHash = createHash("sha256").update(backup).digest("hex");
+        const undoManifest = { id: undoId, path: relative(root, file).split(sep).join("/"), beforeSha256: currentHash, afterSha256: restoredHash, backupArtifactId: undoId, createdAt: new Date().toISOString(), byteLength: current.byteLength };
+        await writeFile(undoManifestPath, JSON.stringify(undoManifest), { encoding: "utf8", flag: "wx", mode: 0o600 });
         if (caller.signal.aborted) throw new Error("Restore was cancelled.");
         if (await realpath(parent) !== parent || await realpath(file) !== file ||
             createHash("sha256").update(await readFile(file)).digest("hex") !== currentHash) {
           throw new Error("Restore target changed during preparation; no restore was made.");
         }
         await rename(temporary, file);
-        const restoredHash = createHash("sha256").update(backup).digest("hex");
-        const undoManifest = { id: undoId, path: relative(root, file).split(sep).join("/"), beforeSha256: currentHash, afterSha256: restoredHash, backupArtifactId: undoId, createdAt: new Date().toISOString(), byteLength: current.byteLength };
-        await writeFile(undoManifestPath, JSON.stringify(undoManifest), { encoding: "utf8", flag: "wx", mode: 0o600 });
       } finally {
         await unlink(temporary).catch(() => undefined);
       }
