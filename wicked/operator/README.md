@@ -110,3 +110,10 @@ The server plugin exposes this planner as `wicked_media_plan`. It supports GIF p
 - The Electron main process now hydrates the bounded action journal from plugin storage and persists sanitized events. Command outcomes (blocked, declined, completed, failed) and successful text-file reads/creates are recorded; command stdout/stderr and file contents are not stored.
 - Operator IPC exposes the latest 200 events and the GUI displays a refreshable recent-activity timeline.
 - The journal remains local plugin storage with a 1,000-event cap. User-facing export, retention settings, clear-history control, and artifact linking remain future work. Screen-control and other file-operation events will be added when those adapters are implemented.
+
+
+## User-approved screen capture
+
+- Operator IPC now exposes `capturePrimaryScreen`. The Electron main process requests a native confirmation for each capture, asks Electron's `desktopCapturer` for the primary display thumbnail, caps the PNG at 8 MiB, and returns an in-memory data URL to the Operator panel.
+- The panel displays the capture dimensions and timestamp; the journal records only metadata. Screenshot bytes are not persisted, uploaded, or sent to a model automatically.
+- This is a one-shot screen preview, not continuous screen monitoring, accessibility-tree inspection, mouse/keyboard control, or AI vision routing. Those require a separately permissioned adapter and explicit image handoff to a vision-capable model.
