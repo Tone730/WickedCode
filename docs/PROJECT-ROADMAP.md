@@ -1178,7 +1178,7 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 - [x] Require the connector contract to pin validated addresses and revalidate every redirect.
 - [x] Add tool inventory validation and ask-by-default per-tool allow/deny/ask decisions.
 - [x] Add health checks, revocation, and structured lifecycle audit events.
-- [x] Add regression tests for consent, preflight ordering, tool permissions, health failure, and revocation.
+- [x] Add regression tests for consent, preflight ordering, tool permissions, health failure/reconnect, and revocation races.
 - [ ] Wire the coordinator into the actual OpenCode/MCP host lifecycle and implement a vetted transport with DNS pinning, redirect revalidation, cancellation, and connection timeouts.
 - [ ] Add durable server/permission storage, visible consent and permission UI, and lifecycle integration tests against a real MCP server.
 - [ ] Add OAuth discovery/authorization hardening: exact redirect URI matching, single-use state, PKCE S256, token audience validation, and secret isolation.
@@ -1189,9 +1189,10 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 
 - [x] Expose OpenCode's live MCP server status (connected, pending, disabled, failed, needs-auth) through the Wicked RPC bridge.
 - [x] Display the actual registered MCP server status and bounded failure details in the Model Hub integration panel.
-- [x] Refresh live status after GitHub, ElevenLabs, and Roblox connection changes.
+- [x] Refresh live status after GitHub, ElevenLabs, Roblox, IDA Pro, Ghidra, and Unreal connection changes.
+- [x] Add a manual MCP status refresh action.
 - [x] Fix a cross-integration cleanup bug where disabling Roblox Studio MCP also disposed the IDA Pro MCP registration.
-- [ ] Add live status refresh after every MCP toggle (IDA Pro, Ghidra, Unreal included) and a manual refresh action.
+
 - [ ] Add lifecycle tests for every integration's enable/disable/restore path, including failure rollback and independent disposal.
 - [ ] Keep host transport DNS pinning/redirect revalidation as a separate upstream integration requirement; status visibility does not establish transport hardening.
 
