@@ -101,8 +101,9 @@ Remaining:
 - [x] Imported templates prepare a fresh pending task plan for the selected workspace, with new ID, reset results/status/approvals, and mandatory approval flags for edit/command steps. Preparation never executes steps.
 - [x] Connect reviewed plans to the task execution engine with per-step approval gates; no automatic replay. Production provider composition is integration-tested; broader lifecycle/Windows coverage remains.
 - [ ] Add task cancellation, pause/resume, retry, deadlines, and restart recovery.
-- [x] Add a tested storage-agnostic append-only execution-ledger primitive with sequence numbers, SHA-256 hash chaining, integrity verification, bounded event fields, and pre-persistence credential redaction. It is not yet wired into live agent/Operator events; host encryption, durable atomic storage, retention, and export remain open.
-- [ ] Connect the execution ledger to the live agent/tool/approval/recovery lifecycle and expose a user-visible filtered audit timeline with safe export and retention controls.
+- [x] Add a tested storage-agnostic append-only execution-ledger primitive with sequence numbers, SHA-256 hash chaining, integrity verification, bounded event fields, and pre-persistence credential redaction.
+- [x] Connect OpenCode `execute.before` / `execute.after` hooks to record minimal started/succeeded/failed tool events. This is server-side capture only; it is not yet unified with the separate Operator GUI journal.
+- [ ] Extend capture to file, approval, MCP, recovery, and other host lifecycle events; bridge server events into a verified user-visible audit timeline with safe export and retention controls.
 - [ ] Add context-budget management and source-linked summarization.
 - [ ] Require explicit checkpoints for destructive, network, install, and paid actions.
 - [ ] Test multi-agent conflicts, duplicate edits, stale context, and concurrent workspace writes.
@@ -1159,7 +1160,7 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 - [x] Research local-first agent runtimes and harnesses: Orqenix, ECA, AgentForge, ZAP, and DeepCode.
 - [x] Identify reusable patterns for execution ledgers, unified policy gates, AST-aware code maps, deferred tool discovery, portable workflows, observability, and durable goal-oriented tasks.
 - [x] Record sources, recommended implementation order, and integration boundaries in [agent-feature-parity.md](ai/agent-feature-parity.md).
-- [ ] Add a redacted append-only execution ledger with monotonic sequence numbers, event hashes, run/workspace identity, and replay/export.
+- [x] Add a redacted append-only execution ledger with monotonic sequence numbers, event hashes, run/workspace identity, and integrity verification; OpenCode tool lifecycle capture is implemented, while replay/export and full lifecycle coverage remain open.
 - [ ] Consolidate native, MCP, ACP, hook, and external-agent authorization behind one host-owned policy decision point.
 - [ ] Build incremental syntax-aware repository indexing with lexical fallback, symbol/import navigation, and file/line citations.
 - [ ] Add deferred MCP/tool schema loading with user-visible capability inspection and per-tool permission review.
@@ -1229,6 +1230,7 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 - [x] Make the public integrity check fail closed with `false` for malformed ledger documents while preserving explicit errors for list/append operations.
 - [x] Expand credential redaction for GitHub/GitLab/Slack/npm tokens, AWS access-key IDs, JWT-shaped strings, PEM private-key blocks, and URL query secrets; add regression coverage and document redaction limits.
 - [x] Connect OpenCode `execute.before` / `execute.after` tool lifecycle hooks to record started, succeeded, and failed events with redacted/minimal metadata; verified against the pinned SDK and CI.
+- [x] Redact credential-shaped session and workspace identifiers before persistence; add regression coverage for identifier fields.
 - [ ] Extend ledger coverage to file, approval, MCP, recovery, and other host lifecycle events.
 - [ ] Add durable encrypted storage, retention controls, export, and a user-visible audit timeline.
 
