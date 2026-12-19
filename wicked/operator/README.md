@@ -89,3 +89,9 @@ The server plugin exposes this planner as `wicked_media_plan`. It supports GIF p
 - `action-journal.ts` defines a bounded in-memory timeline for command, desktop, file, workflow, approval, and system events. It sanitizes text, redacts credential-like values and secret-like path segments, bounds event count/text/artifact references, supports filtering, and never accepts raw screenshots, command output, environment variables, or file contents.
 - This is a tested data/policy layer, not yet durable storage or a GUI timeline. The desktop host still needs to connect it to app-data persistence, retention controls, export/delete controls, and the Operator UI. Artifact IDs must resolve only to host-owned, permission-checked artifacts.
 - The file permission policy remains a preflight gate only. A production filesystem adapter must canonicalize workspace and target paths, reject symlink/junction escapes, use atomic writes and compare-before-restore checks, and prefer OS trash over permanent deletion.
+
+
+## Compare-before-restore recovery policy
+
+- `file-recovery.ts` validates a proposed restore using SHA-256 values for the before/after versions, current target, and backup bytes. It refuses restore if the target has changed since the snapshot, backup integrity/size does not match, the path is unsafe, the snapshot is unchanged/invalid/older than 30 days, or the backup exceeds 2 MiB.
+- A valid restore still requires explicit approval. The host must re-check the current hash immediately before an atomic write, validate the backup artifact in protected app data, and defend against symlink/junction and TOCTOU races. This is a tested policy only; no filesystem snapshot store, trash integration, or undo UI is connected yet.
