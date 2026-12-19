@@ -1873,9 +1873,10 @@ export default definePlugin({
               ? "Tool execution completed; output omitted."
               : "Tool execution failed; error details omitted.",
         });
-      } catch (error) {
+      } catch {
+        // Storage/provider errors may contain sensitive implementation details; log no error payload.
         // Auditing is best-effort and must never prevent the host tool from running or settling.
-        console.warn("[wicked.agent-router] Could not persist execution audit event:", error);
+        console.warn("[wicked.agent-router] Could not persist execution audit event.");
       }
     };
     const executionAuditBeforeRegistration = await ctx.tool.hook("execute.before", async (event) => {
