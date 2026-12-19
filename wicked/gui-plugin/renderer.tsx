@@ -81,6 +81,7 @@ type UnrealMcpResult = { enabled: boolean; port: number; message?: string };
 type ElevenLabsMcpResult = { enabled: boolean; serverUrl?: string; message?: string };
 type GitHubMcpResult = { enabled: boolean; serverUrl: string; message?: string };
 type ComfyUiDashboard = { available: boolean; message: string; running: number; pending: number; jobs: Array<{ promptId: string; state: "running" | "pending" | "completed" | "failed" | "unknown"; kind?: "image" | "video" | "gif" | "audio"; createdAt?: number; updatedAt?: number; error?: string; outputs: Array<{ filename: string; mediaKind: "image" | "video" | "animated" | "audio" | "unknown"; viewPath: string }> }> };
+type ComfyUiInstalledExtensions = { available: boolean; complete: boolean; message: string; installed: Array<{ id: string; name: string; version?: string; repository?: string; nodeClasses: string[]; pythonDependencies: string[]; restartRequired?: boolean }> };
 type ComfyUiCatalog = { available: boolean; message: string; nodeTypes: string[]; nodeTypeCount: number; truncated: boolean; warnings: string[]; selectors: Array<{ nodeType: string; nodeName: string; inputName: string; kind: "checkpoint" | "lora" | "vae" | "controlnet" | "upscaler" | "embedding" | "clip" | "unet" | "other"; choices: string[] }>; hardware?: ComfyUiHardwareReport };
 type ComfyUiHardwareReport = { snapshot: { platform: "windows" | "linux" | "macos" | "unknown"; systemMemoryGiB: number; gpu?: { vendor: "nvidia" | "amd" | "intel" | "apple" | "unknown"; name?: string; memoryGiB?: number }; availableBackends: Array<"cuda" | "rocm" | "vulkan" | "metal" | "cpu">; localServers?: Array<"ollama" | "lmstudio" | "llamacpp"> }; backendCandidates: Array<"cuda" | "rocm" | "vulkan" | "metal" | "cpu">; diagnostics: Array<{ probe: string; ok: boolean; detail: string }> };
 type ComfyUiWorkflowReport = { available: boolean; message: string; nodeCount: number; classTypes: string[]; missingNodeTypes: string[]; outputs: Array<{ nodeId: string; classType: string; displayName: string; mediaKind: "image" | "video" | "animated" | "audio" | "unknown" }>; mediaKinds: Array<"image" | "video" | "animated" | "audio">; canSubmit: boolean; warnings: string[]; readiness: { catalogStatus: "available" | "unavailable" | "error"; nodeCount: number; outputCount: number; missingNodeTypes: string[]; checkedModelCount: number; staleModelCount: number; invalidLinks: Array<{ nodeId: string; inputName: string; reason: "malformed-link" | "missing-node" | "invalid-output-index"; targetNodeId?: string; outputIndex?: number }>; invalidInputs: Array<{ nodeId: string; classType: string; inputName: string; reason: "missing-required-input" | "invalid-input-type" | "invalid-choice" | "out-of-range" }>; blockers: string[]; warnings: string[]; readyToSubmit: boolean } };
@@ -184,6 +185,7 @@ export function ModelHubPage(props: {
     getElevenLabsMcp(input: Record<string, never>): Promise<ElevenLabsMcpResult>;
     getComfyUiStatus(input: Record<string, never>): Promise<ComfyUiDashboard>;
     getComfyUiCatalog(input: Record<string, never>): Promise<ComfyUiCatalog>;
+    getComfyUiInstalledExtensions(input: Record<string, never>): Promise<ComfyUiInstalledExtensions>;
     inspectComfyUiWorkflow(input: { source: string }): Promise<ComfyUiWorkflowReport>;
     submitComfyUiWorkflow(input: { source: string; approved: true }): Promise<{ submitted: true; promptId: string }>;
     setElevenLabsMcp(input: { enabled: boolean }): Promise<ElevenLabsMcpResult>;
@@ -353,6 +355,7 @@ export function ModelHubPage(props: {
   const [comfyUiInstalledExtensionCatalogComplete, setComfyUiInstalledExtensionCatalogComplete] = createSignal(false);
   const [comfyUiExtensionDiagnostics, setComfyUiExtensionDiagnostics] = createSignal<ComfyUiExtensionDiagnostic[]>([]);
   const [comfyUiExtensionMessage, setComfyUiExtensionMessage] = createSignal("");
+  const [comfyUiExtensionBusy, setComfyUiExtensionBusy] = createSignal(false);
   const [comfyUiCatalogKind, setComfyUiCatalogKind] = createSignal("all");
   const [comfyUiWorkflowSource, setComfyUiWorkflowSource] = createSignal("");
   const [comfyUiWorkflowPresetName, setComfyUiWorkflowPresetName] = createSignal("");
@@ -1702,6 +1705,27 @@ export function ModelHubPage(props: {
       setComfyUiCatalog({ available: false, message: cause instanceof Error ? cause.message : "Could not read the ComfyUI model catalog.", nodeTypes: [], nodeTypeCount: 0, truncated: false, warnings: [], selectors: [] });
     } finally {
       setComfyUiCatalogBusy(false);
+    }
+  };
+
+  const loadComfyUiManagerInventory = async () => {
+    if (comfyUiExtensionBusy()) return;
+    setComfyUiExtensionBusy(true);
+    setComfyUiExtensionMessage("");
+    try {
+      const result = await getRouter().getComfyUiInstalledExtensions({});
+      if (!result.available) throw new Error(result.message);
+      setComfyUiInstalledExtensionSource(JSON.stringify(result.installed, null, 2));
+      setComfyUiInstalledExtensionCatalogComplete(result.complete);
+      const required = parseComfyUiExtensionManifestCatalog(comfyUiRequiredExtensionSource());
+      const diagnostics = diagnoseComfyUiExtensions(required, result.installed, result.complete);
+      setComfyUiExtensionDiagnostics(diagnostics);
+      setComfyUiExtensionMessage(result.message + " Compared " + required.length + " required manifests against " + result.installed.length + " Manager records.");
+    } catch (cause) {
+      setComfyUiExtensionDiagnostics([]);
+      setComfyUiExtensionMessage(cause instanceof Error ? cause.message : "Could not load the local ComfyUI-Manager inventory.");
+    } finally {
+      setComfyUiExtensionBusy(false);
     }
   };
 
@@ -3072,7 +3096,10 @@ export function ModelHubPage(props: {
           <label>Required extension manifest JSON<textarea rows={4} maxlength="256000" value={comfyUiRequiredExtensionSource()} onInput={(event) => setComfyUiRequiredExtensionSource(event.currentTarget.value)} placeholder='[{"id":"example.nodes","name":"Example Nodes","version":"1.2.0","nodeClasses":["ExampleSampler"],"pythonDependencies":["numpy>=1.26"]}]' /></label>
           <label>Installed extension manifest JSON or ComfyUI-Manager /customnode/installed response<textarea rows={4} maxlength="256000" value={comfyUiInstalledExtensionSource()} onInput={(event) => setComfyUiInstalledExtensionSource(event.currentTarget.value)} placeholder='[{"id":"example.nodes","name":"Example Nodes","version":"1.1.0"}]' /></label>
           <label><input type="checkbox" checked={comfyUiInstalledExtensionCatalogComplete()} onChange={(event) => setComfyUiInstalledExtensionCatalogComplete(event.currentTarget.checked)} /> Installed manifest list is a complete inventory</label>
-          <div class="wicked-media-options"><ctx.ui.Button variant="neutral" onClick={analyzeComfyUiExtensions}>Analyze extension metadata</ctx.ui.Button></div>
+          <div class="wicked-media-options">
+            <ctx.ui.Button variant="neutral" busy={comfyUiExtensionBusy()} disabled={comfyUiExtensionBusy()} onClick={() => void loadComfyUiManagerInventory()}>Fetch installed list from local ComfyUI-Manager</ctx.ui.Button>
+            <ctx.ui.Button variant="neutral" onClick={analyzeComfyUiExtensions}>Analyze extension metadata</ctx.ui.Button>
+          </div>
           <Show when={comfyUiExtensionMessage()}><p>{comfyUiExtensionMessage()}</p></Show>
           <Show when={comfyUiExtensionDiagnostics().length > 0}>
             <div class="wicked-media-options"><For each={comfyUiExtensionDiagnostics()}>{(item) => <div class="wicked-media-track">
