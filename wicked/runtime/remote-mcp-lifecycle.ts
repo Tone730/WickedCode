@@ -133,6 +133,7 @@ export class RemoteMcpLifecycle {
   private async connectEntry(entry: Entry): Promise<RemoteMcpSnapshot> {
     entry.state = "connecting";
     entry.lastError = undefined;
+    let pendingSession: RemoteMcpSession | undefined;
     try {
       const validation = validateRemoteMcpEndpoint(entry.config.endpoint, {
         allowLoopbackHttp: entry.config.allowLoopbackHttp === true,
@@ -143,6 +144,7 @@ export class RemoteMcpLifecycle {
       const resolved = await this.connector.resolve(validation.hostname);
       const addressCheck = validateMcpResolvedAddresses(resolved);
       if (!addressCheck.ok) throw new Error(addressCheck.error ?? "Remote MCP DNS validation failed.");
+      if (entry.state === "revoked") throw new Error("Remote MCP server was revoked while resolving DNS.");
       const pinnedAddresses = [...new Set(resolved.map((item) => item.address))];
       const session = await this.connector.connect({
         url: validation.url,
@@ -150,25 +152,26 @@ export class RemoteMcpLifecycle {
         pinnedAddresses,
         revalidateRedirects: true,
       });
-      if (entry.state === "revoked") {
-        await session.close();
-        throw new Error("Remote MCP server was revoked while connecting.");
-      }
+      pendingSession = session;
+      if (entry.state === "revoked") throw new Error("Remote MCP server was revoked while connecting.");
       const tools = await session.listTools();
       const names = new Set<string>();
       for (const tool of tools) {
         if (!tool || typeof tool.name !== "string" || !/^[a-zA-Z0-9_.-]{1,128}$/.test(tool.name) || names.has(tool.name)) {
-          await session.close();
           throw new Error("Remote MCP server returned an invalid or duplicate tool name.");
         }
         names.add(tool.name);
       }
       entry.session = session;
+      pendingSession = undefined;
       entry.tools = tools.map((tool) => ({ name: tool.name, ...(tool.description ? { description: tool.description.slice(0, 1000) } : {}) }));
       entry.state = "connected";
       this.emit(entry, "connect");
       return this.snapshot(entry);
     } catch (error) {
+      if (pendingSession) {
+        try { await pendingSession.close(); } catch { /* preserve the original connection error */ }
+      }
       entry.state = entry.state === "revoked" ? "revoked" : "disconnected";
       entry.lastError = error instanceof Error ? error.message : "Remote MCP connection failed.";
       this.emit(entry, "connect-failed", entry.lastError);
