@@ -399,7 +399,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       if (confirmation.response !== 0 || permissionGeneration !== uiaGeneration) return false;
       uiaGeneration += 1;
       uiaAuthorized = true;
-      recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "desktop", status: "completed", title: "Enabled temporary Windows control permission", approval: "approved", risk: "input" });
+      recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "desktop", status: "completed", title: "Enabled temporary Windows control permission", approval: "approved", risk: "sensitive" });
       return true;
     },
     emergencyStopWindowsUia: async () => {
@@ -408,7 +408,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       lastAccessibilitySnapshot = undefined;
       activeUiaController?.abort();
       activeUiaController = undefined;
-      recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "desktop", status: "stopped", title: "Windows control emergency stop", summary: "Temporary input-control permission revoked; pending helper execution cancelled.", approval: "revoked", risk: "input" });
+      recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "desktop", status: "cancelled", title: "Windows control emergency stop", summary: "Temporary input-control permission revoked; pending helper execution cancelled.", approval: "denied", risk: "sensitive" });
       return true;
     },
     executeWindowsUiaAction: async (input) => {
@@ -454,7 +454,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
               ? await dialog.showMessageBox(parentWindow, { type: "warning", title: "Approve one Windows control action?", message: "Allow Wicked Code to " + operation + " this control?", detail, buttons: ["Allow this action", "Cancel"], defaultId: 1, cancelId: 1, noLink: true })
               : await dialog.showMessageBox({ type: "warning", title: "Approve one Windows control action?", message: "Allow Wicked Code to " + operation + " this control?", detail, buttons: ["Allow this action", "Cancel"], defaultId: 1, cancelId: 1, noLink: true });
             const approved = confirmation.response === 0;
-            recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "desktop", status: approved ? "approved" : "denied", title: (approved ? "Approved" : "Declined") + " one Windows UIA " + approvedPlan.action + " action", summary: "Role " + approvedPlan.element.role + "; control label omitted from journal.", approval: approved ? "approved" : "denied", risk: "input" });
+            recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "desktop", status: approved ? "completed" : "denied", title: (approved ? "Approved" : "Declined") + " one Windows UIA " + approvedPlan.action + " action", summary: "Role " + approvedPlan.element.role + "; control label omitted from journal.", approval: approved ? "approved" : "denied", risk: "sensitive" });
             return approved;
           },
           invokeHelper: async (helperArgs) => {
@@ -470,7 +470,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
             return { exitCode: execution.exitCode, stderr: execution.stderr.slice(0, 1_000) };
           },
         });
-        recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "desktop", status: result.status, title: result.status === "completed" ? "Completed Windows UIA action" : "Windows UIA action denied", summary: "Action " + plan.action + " on role " + plan.element.role + "; control label and helper output omitted.", durationMs: Date.now() - started, approval: result.status === "completed" ? "approved" : "denied", risk: "input" });
+        recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "desktop", status: result.status, title: result.status === "completed" ? "Completed Windows UIA action" : "Windows UIA action denied", summary: "Action " + plan.action + " on role " + plan.element.role + "; control label and helper output omitted.", durationMs: Date.now() - started, approval: result.status === "completed" ? "approved" : "denied", risk: "sensitive" });
         return result;
       } finally {
         if (activeUiaController === controller) activeUiaController = undefined;
