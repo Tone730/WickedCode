@@ -7,6 +7,7 @@ describe("ComfyUI local connection planning", () => {
       origin: "http://127.0.0.1:8188", systemStats: "http://127.0.0.1:8188/system_stats",
       objectInfo: "http://127.0.0.1:8188/object_info", queue: "http://127.0.0.1:8188/queue",
       prompt: "http://127.0.0.1:8188/prompt", history: "http://127.0.0.1:8188/history",
+      installedCustomNodes: "http://127.0.0.1:8188/customnode/installed",
     });
   });
   test("accepts loopback and rejects remote or malformed origins", () => {
@@ -30,7 +31,8 @@ describe("ComfyUI API client", () => {
     await expect(client.getSystemStats()).resolves.toEqual({ status: "ok" });
     await expect(client.getNodeCatalog()).resolves.toEqual({ status: "ok" });
     await expect(client.getQueue()).resolves.toEqual({ status: "ok" });
-    expect(calls.map((call) => call.url)).toEqual(["http://127.0.0.1:8188/system_stats", "http://127.0.0.1:8188/object_info", "http://127.0.0.1:8188/queue"]);
+    await expect(client.getInstalledCustomNodes()).resolves.toEqual({ status: "ok" });
+    expect(calls.map((call) => call.url)).toEqual(["http://127.0.0.1:8188/system_stats", "http://127.0.0.1:8188/object_info", "http://127.0.0.1:8188/queue", "http://127.0.0.1:8188/customnode/installed"]);
     expect(calls.every((call) => call.init?.redirect === "error")).toBe(true);
   });
   test("applies bounded no-cache request settings and a timeout signal to every API call", async () => {
@@ -47,8 +49,9 @@ describe("ComfyUI API client", () => {
     await client.getNodeCatalog();
     await client.getQueue();
     await client.getHistory("prompt-1");
+    await client.getInstalledCustomNodes();
 
-    expect(requests).toHaveLength(4);
+    expect(requests).toHaveLength(5);
     for (const request of requests) {
       expect(request.init?.redirect).toBe("error");
       expect(request.init?.cache).toBe("no-store");
