@@ -70,6 +70,24 @@ describe("WickedExecutionLedger", () => {
     expect(redactExecutionLedgerText("ghp_abcdefghijklmnopqrstuvwxyz1234")).toBe("[REDACTED_TOKEN]");
   });
 
+  test("redacts common provider tokens, JWTs, private keys, and URL query secrets", () => {
+    const text = [
+      "glpat-abcdefghijklmnopqrstuvwxyz",
+      "xoxb-1234567890-abcdefghijkl",
+      "npm_abcdefghijklmnopqrstuvwxyz123456",
+      "AKIA1234567890ABCDEF",
+      "eyJabcdefghijk.eyJabcdefghijk.signaturepart123",
+      "https://service.example/run?access_token=topsecret&mode=read",
+      "-----BEGIN PRIVATE KEY-----\\nprivate-material\\n-----END PRIVATE KEY-----",
+    ].join(" | ");
+    const redacted = redactExecutionLedgerText(text);
+    for (const secret of ["glpat-", "xoxb-", "npm_", "AKIA", "eyJabcdefghijk", "topsecret", "private-material"]) {
+      expect(redacted).not.toContain(secret);
+    }
+    expect(redacted).toContain("[REDACTED_JWT]");
+    expect(redacted).toContain("mode=read");
+  });
+
   test("refuses tampered or corrupt history", async () => {
     const { ledger, storage } = setup();
     await ledger.append(event);
