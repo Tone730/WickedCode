@@ -36,7 +36,7 @@ describe("developer tool catalog", () => {
     const cliTools = listCliDeveloperTools();
     expect(cliTools.length).toBeGreaterThan(20);
     expect(cliTools.every((tool) => tool.kind === "cli")).toBe(true);
-    for (const id of ["comfy-cli", "comfyui-skill-cli", "codex-cli", "gemini-cli", "qwen-code", "goose-cli", "openhands-cli", "git", "github-cli", "gitlab-cli", "gitea-cli", "mcp-inspector", "spectral", "grpcurl", "buf", "postman-cli", "bruno-cli", "docker", "just", "ripgrep", "fd", "jq", "yq", "httpie", "hurl", "openapi-diff", "cargo-deny", "uvx", "ffprobe", "huggingface-cli"]) {
+    for (const id of ["comfy-cli", "comfyui-skill-cli", "codex-cli", "gemini-cli", "qwen-code", "goose-cli", "openhands-cli", "rea-cli", "git", "github-cli", "gitlab-cli", "gitea-cli", "mcp-inspector", "spectral", "grpcurl", "buf", "postman-cli", "bruno-cli", "docker", "just", "ripgrep", "fd", "jq", "yq", "httpie", "hurl", "openapi-diff", "cargo-deny", "uvx", "ffprobe", "huggingface-cli"]) {
       expect(findDeveloperTool(id)).toBeDefined();
       expect(cliTools.some((tool) => tool.id === id)).toBe(true);
     }
