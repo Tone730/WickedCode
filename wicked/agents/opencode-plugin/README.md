@@ -37,7 +37,7 @@ The broader scope is opt-in per call, not a persistent global bypass. It does no
 ## Hook behavior
 
 - The live `context` hook discovers `AGENTS.md` and `WICKED.md` from the canonical project root to the active working directory and appends them as a tagged system instruction part. It re-reads files for each context build, avoids duplicate insertion, and logs a warning rather than breaking a request if discovery fails.
-- Custom-agent permission preferences are stored as profile metadata but are not currently enforced by the plugin hook. Native OpenCode permissions and approvals remain authoritative; the profile UI must not imply that its allow/ask/deny settings are active until a dedicated host authorization adapter is implemented and tested.
+- Custom-agent preferences are applied through OpenCode’s native `permission.hook("evaluate")`: profile deny/ask rules can add restrictions, while profile allow rules never relax native ask/deny decisions. Actions without a profile rule retain the native decision.
 - The live `tool.execute.before` hook applies `AgentLoopGuard` per session. It warns on repeated calls, rejects persistent identical calls before execution, and stops a turn after the bounded 40-call budget. Session state is released on the upstream idle hook and capped at 500 tracked sessions.
 - Project instruction text is explicitly marked as user-controlled, lower-priority workspace guidance. It cannot replace higher-priority system/developer instructions or grant tools. Host authorization governs actions only and must not silently filter ordinary generated text.
 - Routes only `kind === "primary"` requests.
