@@ -17,6 +17,7 @@ import { createComfyUiWorkflowPortabilityReport, exportComfyUiWorkflowPortabilit
 import { exportComfyUiWorkflowPackage, importComfyUiWorkflowPackage } from "../runtime/comfyui-workflow-package";
 import { exportComfyUiWorkflowBundle, importComfyUiWorkflowBundle, mergeComfyUiWorkflowPresets } from "../runtime/comfyui-workflow-library";
 import { upsertComfyUiModelResourceProfile, removeComfyUiModelResourceProfile, exportComfyUiModelResourceBundle, importComfyUiModelResourceBundle, mergeComfyUiModelResourceProfiles } from "../runtime/comfyui-model-resources";
+import { parseComfyUiExtensionManifestCatalog, diagnoseComfyUiExtensions, type ComfyUiExtensionDiagnostic } from "../runtime/comfyui-extensions";
 import { countBinaryAuditCasesByDisposition, queryBinaryAuditCases, type BinaryAuditCaseFindingFilter, type BinaryAuditCaseReviewFilter, type BinaryAuditCaseSort } from "../runtime/binary-audit-case-query";
 
 function parseTranscriptSource(source: string) {
@@ -340,6 +341,11 @@ export function ModelHubPage(props: {
   const [comfyUiResourceBundleExport, setComfyUiResourceBundleExport] = createSignal("");
   const comfyUiResourceProfiles = () => comfyUiModelResourceProfilesStore.value?.profiles ?? [];
   const [comfyUiCatalogBusy, setComfyUiCatalogBusy] = createSignal(false);
+  const [comfyUiRequiredExtensionSource, setComfyUiRequiredExtensionSource] = createSignal("[]");
+  const [comfyUiInstalledExtensionSource, setComfyUiInstalledExtensionSource] = createSignal("[]");
+  const [comfyUiInstalledExtensionCatalogComplete, setComfyUiInstalledExtensionCatalogComplete] = createSignal(false);
+  const [comfyUiExtensionDiagnostics, setComfyUiExtensionDiagnostics] = createSignal<ComfyUiExtensionDiagnostic[]>([]);
+  const [comfyUiExtensionMessage, setComfyUiExtensionMessage] = createSignal("");
   const [comfyUiCatalogKind, setComfyUiCatalogKind] = createSignal("all");
   const [comfyUiWorkflowSource, setComfyUiWorkflowSource] = createSignal("");
   const [comfyUiWorkflowPresetName, setComfyUiWorkflowPresetName] = createSignal("");
@@ -1692,6 +1698,19 @@ export function ModelHubPage(props: {
     }
   };
 
+  const analyzeComfyUiExtensions = () => {
+    try {
+      const required = parseComfyUiExtensionManifestCatalog(comfyUiRequiredExtensionSource());
+      const installed = parseComfyUiExtensionManifestCatalog(comfyUiInstalledExtensionSource());
+      const diagnostics = diagnoseComfyUiExtensions(required, installed, comfyUiInstalledExtensionCatalogComplete());
+      setComfyUiExtensionDiagnostics(diagnostics);
+      setComfyUiExtensionMessage("Analyzed " + required.length + " required extension manifests against " + installed.length + " installed manifests. Unknown results are preserved when discovery is incomplete.");
+    } catch (cause) {
+      setComfyUiExtensionDiagnostics([]);
+      setComfyUiExtensionMessage(cause instanceof Error ? cause.message : "Could not analyze extension metadata.");
+    }
+  };
+
   const matchingComfyUiSelectorCount = createMemo(() => {
     const selectors = comfyUiCatalog()?.selectors ?? [];
     return selectors.filter((selector) => comfyUiCatalogKind() === "all" || selector.kind === comfyUiCatalogKind()).length;
@@ -2971,6 +2990,25 @@ export function ModelHubPage(props: {
               <Show when={selector.choices.length > 50}><p>Showing the first 50 of {selector.choices.length} available choices.</p></Show>
             </div>}</For></div>
             <Show when={comfyUiCatalog()?.warnings.length}><p>{comfyUiCatalog()?.warnings.join(" ")}</p></Show>
+          </Show>
+        </div>
+        <div class="wicked-media-track">
+          <div class="wicked-media-output-heading"><strong>Custom-node extension diagnostics</strong><span>Explicit metadata only</span></div>
+          <p>Compare required extension manifests with an installed-extension manifest export. This does not install, update, enable, or restart anything. Missing entries are only confirmed when the installed catalog is marked complete.</p>
+          <label>Required extension manifest JSON<textarea rows={4} maxlength="256000" value={comfyUiRequiredExtensionSource()} onInput={(event) => setComfyUiRequiredExtensionSource(event.currentTarget.value)} placeholder='[{"id":"example.nodes","name":"Example Nodes","version":"1.2.0","nodeClasses":["ExampleSampler"],"pythonDependencies":["numpy>=1.26"]}]' /></label>
+          <label>Installed extension manifest JSON<textarea rows={4} maxlength="256000" value={comfyUiInstalledExtensionSource()} onInput={(event) => setComfyUiInstalledExtensionSource(event.currentTarget.value)} placeholder='[{"id":"example.nodes","name":"Example Nodes","version":"1.1.0"}]' /></label>
+          <label><input type="checkbox" checked={comfyUiInstalledExtensionCatalogComplete()} onChange={(event) => setComfyUiInstalledExtensionCatalogComplete(event.currentTarget.checked)} /> Installed manifest list is a complete inventory</label>
+          <div class="wicked-media-options"><ctx.ui.Button variant="neutral" onClick={analyzeComfyUiExtensions}>Analyze extension metadata</ctx.ui.Button></div>
+          <Show when={comfyUiExtensionMessage()}><p>{comfyUiExtensionMessage()}</p></Show>
+          <Show when={comfyUiExtensionDiagnostics().length > 0}>
+            <div class="wicked-media-options"><For each={comfyUiExtensionDiagnostics()}>{(item) => <div class="wicked-media-track">
+              <div class="wicked-media-output-heading"><strong>{item.name}</strong><span>{item.state.toUpperCase()}</span></div>
+              <p>{item.id}{item.requiredVersion ? " · required " + item.requiredVersion : ""}{item.installedVersion ? " · installed " + item.installedVersion : ""}</p>
+              <Show when={item.nodeClasses.length > 0}><p>Declared node classes: {item.nodeClasses.join(", ")}</p></Show>
+              <Show when={item.pythonDependencies.length > 0}><p>Declared Python dependencies: {item.pythonDependencies.join(", ")}</p></Show>
+              <p>Restart requirement: {item.restartRequired === null ? "unknown" : item.restartRequired ? "declared" : "not declared"}</p>
+              <Show when={item.notes.length > 0}><p>{item.notes.join(" ")}</p></Show>
+            </div>}</For></div>
           </Show>
         </div>
         <div class="wicked-media-track">
