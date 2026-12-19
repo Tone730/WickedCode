@@ -44,6 +44,7 @@ import { parseComfyUiModelCatalog } from "../../runtime/comfyui-models";
 import { parseComfyUiManagerInstalledCatalog } from "../../runtime/comfyui-extensions";
 import { discoverProjectInstructions } from "../../runtime/project-instructions";
 import { AgentLoopGuard } from "../agent-loop-guard";
+import { WickedExecutionLedger } from "../../runtime/execution-ledger";
 import { createCustomAgentRegistry } from "../../runtime/custom-agent-registry";
 import { resolveCustomAgentModel, resolveCustomAgentPermissionEffect } from "../../runtime/custom-agent";
 import { inspectComfyUiWorkflow, inspectComfyUiWorkflowReadiness, parseComfyUiWorkflow } from "../../runtime/comfyui-workflow";
@@ -1840,6 +1841,50 @@ export default definePlugin({
         });
       }
     });
+    // Record actual tool lifecycle outcomes using OpenCode's pinned execute.after hook.
+    // Only identifiers and fixed summaries are persisted: never prompts, arguments, outputs, or errors.
+    const executionLedger = new WickedExecutionLedger({
+      storage: {
+        get: (key) => ctx.storage.get(key),
+        set: (key, value) => ctx.storage.set(key, value),
+      },
+      namespace: "opencode-global",
+    });
+    const workspaceFingerprint = async () => {
+      const directory = ctx.location.project.directory;
+      const digest = await globalThis.crypto.subtle.digest("SHA-256", new TextEncoder().encode(directory));
+      const fingerprint = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+      return "workspace-" + fingerprint;
+    };
+    const appendExecutionAudit = async (
+      event: { sessionID: string; agent: string; tool: string },
+      outcome: "started" | "succeeded" | "failed",
+    ) => {
+      try {
+        await executionLedger.append({
+          sessionId: event.sessionID,
+          workspaceId: await workspaceFingerprint(),
+          actor: event.agent,
+          action: event.tool,
+          outcome,
+          summary: outcome === "started"
+            ? "Tool execution started; input omitted."
+            : outcome === "succeeded"
+              ? "Tool execution completed; output omitted."
+              : "Tool execution failed; error details omitted.",
+        });
+      } catch (error) {
+        // Auditing is best-effort and must never prevent the host tool from running or settling.
+        console.warn("[wicked.agent-router] Could not persist execution audit event:", error);
+      }
+    };
+    const executionAuditBeforeRegistration = await ctx.tool.hook("execute.before", async (event) => {
+      await appendExecutionAudit(event, "started");
+    });
+    const executionAuditAfterRegistration = await ctx.tool.hook("execute.after", async (event) => {
+      await appendExecutionAudit(event, event.status === "completed" ? "succeeded" : "failed");
+    });
+
     const loopIdleRegistration = await ctx.session.hook("experimental.idle", (event) => {
       loopGuards.delete(event.sessionID);
     });
@@ -1889,6 +1934,8 @@ export default definePlugin({
       await customAgentPermissionRegistration.dispose();
       await toolLoopRegistration.dispose();
       await loopIdleRegistration.dispose();
+      await executionAuditBeforeRegistration.dispose();
+      await executionAuditAfterRegistration.dispose();
       loopGuards.clear();
       await registration.dispose();
       await githubMcpRegistration?.dispose();
