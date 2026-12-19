@@ -406,3 +406,5 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 - 2026-12-19 — Full CI run [50497515992](https://github.com/Tone730/WickedCode/actions/runs/50497515992) passed: 667 tests, 0 failures, GUI typecheck, plugin bundle build/staging/host-loader checks, and Windows installer syntax. This run includes the screen preview, system diagnostics, bounded desktop action validation, text-file read/create, recovery policy, and action journal changes through commit `389e656`. Subsequent docs-only updates do not change that tested code.
 
 - 2026-12-19 — Added Operator action history JSON export and native-confirmation clear controls through IPC and GUI (commits `ea5aa66`, `58a8de8`, `4e679dc`, `7eb4e4d`). Export remains redacted and bounded; clear affects only the local Operator journal.
+
+- 2026-12-19 — Added versioned portable task-template export/import with 256 KiB/100-step bounds, dependency graph validation/cycle detection, no embedded workspace paths or results, and approval reset on import (commits `56ba1d6`, `4575f3a`). Template library UI and task-runner replay wiring remain open.
