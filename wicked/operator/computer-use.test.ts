@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createComputerUseController, type ComputerUseHost, type DesktopPermissionBroker } from "./computer-use";
+import { createComputerUseController, validateDesktopAction, type ComputerUseHost, type DesktopPermissionBroker } from "./computer-use";
 
 function fixture(grant: boolean, confirm = true) {
   const calls: string[] = [];
@@ -88,5 +88,31 @@ describe("permissioned computer-use controller", () => {
     expect(state.controller.state.active).toBe(false);
     expect((await state.controller.execute({ kind: "click", x: 0, y: 0 })).status).toBe("unavailable");
     expect(state.calls).toContain("stop");
+  });
+});
+
+
+describe("desktop action input validation", () => {
+  test("accepts bounded pointer, typing, keyboard, scroll, and HTTP URL actions", () => {
+    expect(validateDesktopAction({ kind: "click", x: 10, y: 20 })).toBeUndefined();
+    expect(validateDesktopAction({ kind: "type-text", text: "Hello Wicked" })).toBeUndefined();
+    expect(validateDesktopAction({ kind: "press-keys", keys: ["CTRL", "S"] })).toBeUndefined();
+    expect(validateDesktopAction({ kind: "scroll", x: 20, y: 30, deltaX: 0, deltaY: 600 })).toBeUndefined();
+    expect(validateDesktopAction({ kind: "open-url", url: "https://example.com" })).toBeUndefined();
+  });
+
+  test("rejects invalid coordinates, oversized text, and malformed key names", () => {
+    expect(validateDesktopAction({ kind: "click", x: Number.NaN, y: 10 })).toContain("coordinates");
+    expect(validateDesktopAction({ kind: "scroll", x: 1, y: 1, deltaX: 0, deltaY: 20_000 })).toContain("bounds");
+    expect(validateDesktopAction({ kind: "type-text", text: "x".repeat(20_001) })).toContain("20000");
+    expect(validateDesktopAction({ kind: "press-keys", keys: ["CTRL", "NOT A KEY"] })).toContain("recognized");
+    expect(validateDesktopAction({ kind: "press-keys", keys: ["CTRL", "ALT", "DELETE"] })).toContain("Secure-attention");
+    expect(validateDesktopAction({ kind: "press-keys", keys: ["WIN", "L"] })).toContain("workstation-lock");
+  });
+
+  test("rejects non-HTTP URLs and malformed external action targets", () => {
+    expect(validateDesktopAction({ kind: "open-url", url: "file:///etc/passwd" })).toContain("HTTP(S)");
+    expect(validateDesktopAction({ kind: "send-message", target: " " })).toContain("target");
+    expect(validateDesktopAction({ kind: "launch-app", appId: "app\u0000name" })).toContain("identifier");
   });
 });
