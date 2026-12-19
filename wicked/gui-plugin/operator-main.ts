@@ -235,7 +235,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
     readTaskTemplate: async (input) => JSON.stringify(await readTaskTemplate(configuredTaskTemplateDirectory(), input.id), null, 2),
     saveTaskTemplate: async (input) => {
       const saved = await saveTaskTemplate(configuredTaskTemplateDirectory(), input.id, input.serialized);
-      recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "task-template", status: "completed", title: "Saved reusable task template", summary: saved.name + " · " + saved.stepCount + " steps", risk: "local" });
+      recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "workflow", status: "completed", title: "Saved reusable task template", summary: saved.name + " · " + saved.stepCount + " steps", risk: "write" });
       return saved;
     },
     deleteTaskTemplate: async (input) => {
@@ -245,13 +245,13 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
         : await dialog.showMessageBox({ type: "warning", title: "Delete task template?", message: "Delete this reusable task template from the local library?", detail: "This does not affect existing tasks or workspace files.", buttons: ["Delete template", "Cancel"], defaultId: 1, cancelId: 1, noLink: true });
       if (confirmation.response !== 0) return false;
       const deleted = await deleteTaskTemplate(configuredTaskTemplateDirectory(), input.id);
-      if (deleted) recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "task-template", status: "completed", title: "Deleted reusable task template", summary: "Template " + input.id, risk: "local", approval: "approved" });
+      if (deleted) recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "workflow", status: "completed", title: "Deleted reusable task template", summary: "Template " + input.id, risk: "destructive", approval: "approved" });
       return deleted;
     },
     prepareTaskTemplate: async (input) => {
       if (!workspace.value) throw new Error("Choose a workspace before preparing a task plan.");
       const plan = importTaskTemplate(input.serialized, { id: randomUUID(), workspace: await realpath(workspace.value) });
-      recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "task-template", status: "completed", title: "Prepared task plan from template", summary: plan.goal + " · " + plan.steps.length + " steps · no steps executed", risk: "review" });
+      recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "workflow", status: "completed", title: "Prepared task plan from template", summary: plan.goal + " · " + plan.steps.length + " steps · no steps executed", risk: "read" });
       return JSON.stringify(plan, null, 2);
     },
     chooseWorkspace: async () => {
