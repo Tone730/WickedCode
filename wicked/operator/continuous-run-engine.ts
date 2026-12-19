@@ -126,7 +126,7 @@ export async function runContinuousProfile(
   if (options.signal?.aborted) abortFromCaller();
   else options.signal?.addEventListener("abort", abortFromCaller, { once: true });
 
-  const checkpoint = options.checkpoint
+  const checkpoint: ContinuousRunCheckpoint = options.checkpoint
     ? cloneCheckpoint(options.checkpoint)
     : {
         version: 1 as const,
@@ -157,6 +157,7 @@ export async function runContinuousProfile(
         checkpoint.workspaceRoot !== profile.workspaceRoot ||
         !Number.isSafeInteger(checkpoint.completedRounds) || checkpoint.completedRounds < 0 ||
         checkpoint.completedRounds > profile.maxRounds ||
+        checkpoint.rounds.length > profile.maxRounds ||
         !Number.isSafeInteger(checkpoint.tokensUsed) || checkpoint.tokensUsed < 0 ||
         !Number.isSafeInteger(checkpoint.session) || checkpoint.session < 1 ||
         !Array.isArray(checkpoint.rounds)) {
@@ -168,12 +169,12 @@ export async function runContinuousProfile(
     checkpoint.status = "running";
     await persist();
 
-    while (checkpoint.completedRounds < profile.maxRounds) {
+    while (checkpoint.rounds.length < profile.maxRounds) {
       if (controller.signal.aborted) return await finish("stopped", "Run cancelled; the latest checkpoint was saved.", "cancelled");
 
       const elapsedMs = Math.max(0, now() - checkpoint.startedAt);
       const stopReason = getContinuousRunStopReason(profile, {
-        completedRounds: checkpoint.completedRounds,
+        completedRounds: checkpoint.rounds.length,
         elapsedMs,
         tokensUsed: checkpoint.tokensUsed,
         spendUsd: checkpoint.spendUsd,
@@ -183,13 +184,13 @@ export async function runContinuousProfile(
         return await finish(status, stopReason === "round-limit" ? "Configured round limit reached." : "A configured run budget stopped the next round.", stopReason);
       }
 
-      if (profile.sessionSwitchAfterRounds && checkpoint.completedRounds > 0 &&
-          checkpoint.completedRounds % profile.sessionSwitchAfterRounds === 0) {
+      if (profile.sessionSwitchAfterRounds && checkpoint.rounds.length > 0 &&
+          checkpoint.rounds.length % profile.sessionSwitchAfterRounds === 0) {
         const nextSession = checkpoint.session + 1;
         if (!host.startSession) {
           return await finish("failed", "Session rollover was configured but the host cannot start a new session.", "round-failed");
         }
-        await host.startSession({ nextSession, completedRounds: checkpoint.completedRounds, signal: controller.signal });
+        await host.startSession({ nextSession, completedRounds: checkpoint.rounds.length, signal: controller.signal });
         checkpoint.session = nextSession;
         await persist();
       }
@@ -248,7 +249,14 @@ export async function runContinuousProfile(
           checkpoint.spendUsd = (checkpoint.spendUsd ?? 0) + result.spendUsd;
           record.spendUsd = (record.spendUsd ?? 0) + result.spendUsd;
         }
+        if (typeof result.result !== "string") {
+          record.error = "The model session returned a non-text result.";
+          checkpoint.lastError = record.error;
+          await persist();
+          return await finish("failed", record.error, "round-failed");
+        }
         record.result = result.result.slice(0, 16_000);
+        record.error = undefined;
         record.status = "completed";
         succeeded = true;
         await persist();
@@ -267,7 +275,7 @@ export async function runContinuousProfile(
       }
 
       const afterRoundReason = getContinuousRunStopReason(profile, {
-        completedRounds: checkpoint.completedRounds,
+        completedRounds: checkpoint.rounds.length,
         elapsedMs: Math.max(0, now() - checkpoint.startedAt),
         tokensUsed: checkpoint.tokensUsed,
         spendUsd: checkpoint.spendUsd,
