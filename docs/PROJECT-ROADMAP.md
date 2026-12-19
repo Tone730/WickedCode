@@ -326,6 +326,7 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 
 ## Progress log
 
+- 2026-12-19 — Researched `Wing9897/opencode-infinity` and documented an integration plan. Added OpenCode Infinity plus expanded DNS, ISP, OSINT, and reverse-engineering tool catalog entries and regression assertions. Added `continuous-run-profile.ts` as a policy-only foundation for bounded rounds, duration/tokens/spend, retries, prompt rotation, and mandatory mutation approval; live orchestration/UI remains pending.
 - 2026-12-19 — Added a pinned REA MCP launch-profile/preflight module (`rea-mcp-profile.ts`) and boundary tests. It validates the upstream Node.js engine range and absolute workspace paths, but intentionally does not install or launch REA; MCP manager, skill installer, and Evidence UI remain open. The prior CI run [50538528692](https://github.com/Tone730/WickedCode/actions/runs/50538528692) exposed a NUL-test fixture encoded as literal backslash-zero; corrected it in commit `09b5156`. Follow-up run [50538602098](https://github.com/Tone730/WickedCode/actions/runs/50538602098) passed: runtime tests, pinned OpenCode SDK type-check, plugin build/staging, artifact upload, and Windows installer syntax.
 - 2026-12-19 — CLI catalog expanded and Comfy CLI setup metadata clarified; CLI-only GUI filter added; targeted CI runs 50460394302, 50460403369, 50460408833 completed successfully. This is catalog/discovery/UI work, not yet a real CLI installer or execution adapter.
 - 2026-12-19 — Living roadmap and handoff checklist created. Existing foundations are separated from live integration and manual verification still required.
@@ -1051,6 +1052,7 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 - [x] Add REA and complementary reverse-engineering tool entries (Ghidra, Rizin, Cutter, angr, Frida, Binwalk, JADX, Apktool, ILSpy).
 - [x] Expand reverse-engineering discovery with radare2, x64dbg, Detect It Easy, Qiling, DynamoRIO, QBDI, Kaitai Struct, Sysinternals, FLOSS, capa, RetDec, rev.ng, and GoReSym.
 - [x] Add OpenCode Infinity as a long-running automation reference and document native bounded-runner integration rather than inheriting external full-auto defaults.
+- [x] Add `continuous-run-profile.ts` policy foundation with finite round/duration/token budgets, capped retries, prompt rotation, mandatory mutation approvals, optional spend ceiling, and fail-closed missing-usage behavior; tests added, CI verification pending.
 - [x] Expand DNS inventory with PureDNS, shuffledns, MassDNS, DNSRecon, dnsgen, dnstwist, and Fierce.
 - [x] Expand OSINT/attack-surface inventory with SpiderFoot, recon-ng, Photon, gau, waybackurls, ProjectDiscovery httpx, Naabu, Nmap, and Nuclei.
 - [x] Expand ISP/network diagnostics with ASNmap, PathPing, ethtool, and PsPing; document packet-capture consent and redaction.
@@ -1062,6 +1064,7 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 - [ ] Add optional REA MCP connection manager with setup preview, backup/diff, tool inventory, health, and official skill install/update.
 - [ ] Add REA Evidence viewer with source links, coverage/unknowns, report export, and traceable claim citations.
 - [ ] Add guided workflows for static binary/package analysis, Android/.NET/Electron inspection, firmware inventory, recorded network captures, and authorized runtime observation.
+- [ ] Connect the continuous-run profile policy to the model-session adapter and Operator task service; re-check limits before each round and persist every round checkpoint.
 - [ ] Build the native Infinity-style run-profile editor and bounded loop UI: prompt rotation, finite default rounds, duration/spend limits, capped retries, token-aware session rollover, checkpoints, pause/resume/stop, and per-round audit logs.
 - [ ] Add an optional pinned OpenCode Infinity companion launcher only after upstream license verification, Python/runtime checks, user approval, and isolated workspace validation; never inherit full-auto or unlimited-run defaults.
 - [ ] Build scoped DNS/OSINT/ISP workflows with passive-first profiles, explicit domain/IP allowlists, rate/depth/time budgets, consent, and structured source-linked results.
