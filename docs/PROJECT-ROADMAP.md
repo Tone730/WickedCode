@@ -101,14 +101,17 @@ Remaining:
 - [x] Developer tool catalog supports CLI/application/library/MCP kinds.
 - [x] CLI-only catalog filter in GUI.
 - [x] Comfy CLI metadata and Windows setup guidance.
+- [x] Reviewable Comfy CLI setup plan creates a project-local `.venv`, checks Python version first, and installs through that environment on Windows/macOS/Linux; automated plan tests added. The plan is not an executor and commands still require user approval.
 - [x] Catalog tests cover ComfyUI, coding agents, API, and build tools.
 
 Remaining:
-- [ ] Implement actual CLI discovery: executable/version detection, PATH diagnostics, Windows aliases.
+- [x] Detect executable presence on PATH without executing discovered tools; Windows PATHEXT handling is covered by unit tests. This does not verify versions or prove runtime compatibility.
+- [ ] Add version probing with per-tool fixed argv adapters, timeouts, output caps, and redaction; improve Windows app-alias/PATH diagnostics.
 - [ ] Show installed, missing, outdated, incompatible, and unknown states accurately.
 - [ ] Add platform-aware installation plans: PowerShell, winget, Scoop, pipx/uv, Cargo, npm, official installers.
 - [ ] Require review before installation; show source, version, license, privileges, and changes.
-- [ ] Install Comfy CLI only in an explicitly selected project virtual environment; never mutate global Python silently.
+- [x] Generate a Comfy CLI setup plan scoped to the explicitly selected project virtual environment; never target global Python.
+- [ ] Add execution adapter for the reviewed Comfy CLI plan with explicit per-step approval, cancellation, timeout, bounded output, and environment validation.
 - [ ] Validate Comfy CLI command syntax against a pinned release before invoking it.
 - [ ] Add safe argv adapters for Git, GitHub CLI, Docker, ripgrep, jq/yq, HTTPie/Hurl, uv, Cargo, FFprobe, and Hugging Face CLI.
 - [ ] Add tool-specific capabilities and permissions; do not create a generic unrestricted command switch.
@@ -277,3 +280,4 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 
 - 2026-12-19 — CLI catalog expanded and Comfy CLI setup metadata clarified; CLI-only GUI filter added; targeted CI runs 50460394302, 50460403369, 50460408833 completed successfully. This is catalog/discovery/UI work, not yet a real CLI installer or execution adapter.
 - 2026-12-19 — Living roadmap and handoff checklist created. Existing foundations are separated from live integration and manual verification still required.
+- 2026-12-19 — Added a platform-aware Comfy CLI setup plan that checks Python first, creates a project-local `.venv`, and installs Comfy CLI only through that environment. Added Windows and POSIX plan tests. CI for this change is pending; do not mark runtime validation complete until the run finishes.
