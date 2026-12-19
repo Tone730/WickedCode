@@ -246,3 +246,6 @@ The latest confirmed green baseline before this addition is [CI run 50496212226]
 
 
 - [x] Add a tested display-selection policy: explicit stale monitor IDs are rejected, and an unselected capture defaults to the primary display (five regression cases; CI run [50502544763](https://github.com/Tone730/WickedCode/actions/runs/50502544763) pending).
+
+
+- [x] Verify multi-display Operator capture and stale-display rejection in full CI: [50502544763](https://github.com/Tone730/WickedCode/actions/runs/50502544763) — 679 tests across 98 files, 0 failures; GUI typecheck, plugin bundle build, staged host-loader validation, artifact upload, and Windows installer syntax passed (tested code SHA `9c43315b876fc094876d7ab71c8d267492d3301a`).
