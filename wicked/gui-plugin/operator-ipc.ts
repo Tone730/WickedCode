@@ -77,6 +77,7 @@ export const OperatorIpc = Ipc.define({
     },
     listFileRecovery: { output: Schema.Array(Schema.Struct({ id: Schema.String, path: Schema.String, beforeSha256: Schema.String, afterSha256: Schema.String, backupArtifactId: Schema.String, createdAt: Schema.String, byteLength: Schema.Number })) },
     restoreFileRecovery: { input: Schema.Struct({ id: Schema.String }), output: Schema.Struct({ path: Schema.String, undoId: Schema.String, sha256: Schema.String }) },
+    pruneExpiredFileRecovery: { output: Schema.Number },
     createTextFile: {
       input: Schema.Struct({ path: Schema.String, content: Schema.String }),
       output: Schema.Struct({ path: Schema.String, sizeBytes: Schema.Number }),
