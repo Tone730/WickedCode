@@ -349,6 +349,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       const recoveryId = randomUUID();
       const backupPath = join(recoveryDirectory, recoveryId + ".bak");
       const temporary = join(parent, "." + basename(requested) + "." + randomUUID() + ".wicked-tmp");
+      const manifestPath = join(recoveryDirectory, recoveryId + ".json");
       let backupWritten = false;
       try {
         await writeFile(backupPath, original, { flag: "wx", mode: 0o600 });
@@ -375,7 +376,10 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
         await unlink(temporary).catch(() => undefined);
       }
       const newHash = createHash("sha256").update(input.content, "utf8").digest("hex");
-      recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "file", status: "completed", title: "Updated workspace text file", target: relative(root, file).split(sep).join("/"), workspace: root, summary: contentBytes + " UTF-8 bytes saved; recovery copy .wicked/recovery/" + recoveryId + ".bak; SHA-256 " + newHash.slice(0, 12) + ".", approval: "approved", risk: "write" });
+      const createdAt = new Date().toISOString();
+      const recoveryManifest = { id: recoveryId, path: relative(root, file).split(sep).join("/"), beforeSha256: originalHash, afterSha256: newHash, backupArtifactId: recoveryId, createdAt, byteLength: original.byteLength };
+      await writeFile(manifestPath, JSON.stringify(recoveryManifest), { encoding: "utf8", flag: "wx", mode: 0o600 });
+      recordAction({ id: randomUUID(), timestamp: createdAt, kind: "file", status: "completed", title: "Updated workspace text file", target: relative(root, file).split(sep).join("/"), workspace: root, summary: contentBytes + " UTF-8 bytes saved; recovery copy .wicked/recovery/" + recoveryId + ".bak; SHA-256 " + newHash.slice(0, 12) + ".", approval: "approved", risk: "write" });
       ctx.log.write("info", "Wicked Operator updated workspace text file", { relativePath, sizeBytes: contentBytes, recoveryId });
       return { path: relative(root, file).split(sep).join("/"), sizeBytes: contentBytes, recoveryId, sha256: newHash };
     },
