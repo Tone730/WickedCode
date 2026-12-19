@@ -497,3 +497,15 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 - The helper is packaged and launched by the host after native consent; source/build/typecheck/PowerShell syntax are CI-verified. It has not yet been exercised against a real Windows desktop, so UIA runtime compatibility remains unverified.
 - The new green run supersedes prior baselines for the UIA host integration and packaging.
 - Screenshot-to-vision live provider/session testing and physical Windows UIA testing remain outstanding.
+
+
+### UI Automation action-policy foundation — 2026-12-19
+
+- [x] Add a pure, tested action-plan policy for snapshot-local UIA InvokePattern, TogglePattern, and SelectionItemPattern requests.
+- [x] Restrict each operation to a narrow, explicit control-role allowlist; reject disabled/offscreen controls, stale refs, changed foreground HWND/PID, malformed selectors, and potentially sensitive labels.
+- [x] Include the snapshot timestamp, foreground identity, bounded preorder index, and element fingerprint in the action plan so a future Windows helper can re-resolve and verify the target instead of trusting a stale runtime element.
+- [x] Require a native confirmation flag in every generated plan; this module does not execute actions or grant permission.
+- [ ] Implement and test the Windows helper that re-resolves the exact foreground HWND/PID and element fingerprint immediately before calling the requested UIA pattern.
+- [ ] Wire a per-action native confirmation and an explicit Operator emergency-stop control before enabling any UIA mutation.
+- [ ] Add interactive Windows 10/11 tests for provider pattern availability, focus changes, duplicate/recycled elements, locked desktop, UAC, elevation boundaries, DPI and multiple displays.
+- [ ] Keep ValuePattern writes disabled until a separate sensitive-field policy and explicit value-entry consent flow are reviewed.
