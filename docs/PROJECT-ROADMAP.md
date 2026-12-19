@@ -100,7 +100,9 @@ Remaining:
 - [x] Define computer-use permission/controller contract for screenshots, accessibility inspection, input control, external actions, independent revocation, sensitive-action confirmation, and emergency stop. No real OS adapter is claimed yet.
 - [ ] Implement Windows desktop capture and UI Automation/input adapter with foreground-window targeting, multi-monitor/DPI handling, action history, and reliable emergency stop.
 - [ ] Add visual model routing for full-resolution user-selected images and screen captures, OCR, PDF/document page rendering, and multi-image context with size/retention controls.
-- [ ] Implement actual workspace file CRUD IPC/UI (read, preview, create, edit, copy, move, rename, delete) using canonical-path checks, symlink/junction defenses, atomic writes, overwrite previews, and approval prompts.
+- [x] Connect workspace text-file read-only preview through Operator IPC/UI with workspace containment, symlink-target rejection, UTF-8 validation, secret-path policy, and 2 MiB cap.
+- [x] Add approval-gated exclusive new UTF-8 file creation through main-process IPC; existing targets are never overwritten.
+- [ ] Implement remaining workspace file CRUD (edit, copy, move, rename, delete, directory creation) with canonical-path checks, symlink/junction defenses, atomic writes, overwrite previews, and approval prompts.
 - [x] Add a bounded, redacted in-memory Operator action-journal foundation with command/desktop/file/workflow/approval/system event types, filtering, text and event limits, and opaque artifact references. Unit tests added; durable persistence and GUI timeline remain open.
 - [x] Add a compare-before-restore recovery policy with SHA-256 verification, conflict detection, 2 MiB and 30-day bounds, safe relative paths, and mandatory approval; policy tests only, not a connected restore service.
 - [ ] Add recoverable file operations (trash/undo, snapshots or patch-based rollback) and a durable user-visible file/action audit log.
@@ -380,3 +382,5 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 - [ ] Add Windows Computer Use adapter and end-to-end manual test matrix; no OS-level control is claimed until tested on Windows.
 
 - 2026-12-19 — Added `file-recovery.ts` and regression tests for hash-verified compare-before-restore decisions (commits `981f727`, `1870c5f`). This does not yet write files or provide undo UI; host integration must re-check the target immediately before atomic restore and protect backup artifacts.
+
+- 2026-12-19 — Connected the first actual workspace text operations through Operator IPC and GUI: bounded UTF-8 read-only preview and approval-gated exclusive new-file creation. Commits `c377c3c`, `b2afc98`, `12ab2ab`. Existing files are deliberately not editable or overwritten yet. CI run [50496584969](https://github.com/Tone730/WickedCode/actions/runs/50496584969) was queued for the GUI/main-process changes; verify its complete runtime tests and GUI/server typechecks before marking this integration CI-verified. Path-based Node APIs still need additional Windows junction/symlink and TOCTOU testing before broader mutation support.
