@@ -30,6 +30,12 @@ function validPath(value: unknown): value is string {
     value.split(/[\\/]/).every((part) => part !== "." && part !== "..");
 }
 
+function validArgs(value: unknown): value is string[] {
+  return Array.isArray(value) && value.length <= MAX_ARGS &&
+    value.every((arg) => typeof arg === "string" && arg.length <= MAX_ARG_CHARS && !arg.includes("\\0")) &&
+    value.reduce((total, arg) => total + arg.length, 0) <= MAX_TOTAL_ARG_CHARS;
+}
+
 /** Strictly validate declarative step data. This module never performs I/O or launches a process. */
 export function validateTaskStepOperation(kind: TaskStepKind, value: unknown): string[] {
   const errors: string[] = [];
