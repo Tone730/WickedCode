@@ -49,6 +49,31 @@ describe("WickedExecutionLedger", () => {
     expect(await ledger.verify()).toBe(true);
   });
 
+  test("waits for an in-flight append before verifying storage", async () => {
+    let releaseWrite!: () => void;
+    const writeGate = new Promise<void>((resolve) => { releaseWrite = resolve; });
+    const values = new Map<string, unknown>();
+    const storage: ExecutionLedgerStorage = {
+      async get(key) { return values.get(key); },
+      async set(key, value) {
+        await writeGate;
+        values.set(key, structuredClone(value));
+      },
+    };
+    const ledger = new WickedExecutionLedger({ storage, namespace: "verify-during-write" });
+    const append = ledger.append(event);
+    let verificationSettled = false;
+    const verification = ledger.verify().then((result) => {
+      verificationSettled = true;
+      return result;
+    });
+    await Promise.resolve();
+    expect(verificationSettled).toBe(false);
+    releaseWrite();
+    await append;
+    expect(await verification).toBe(true);
+  });
+
   test("filters by session and workspace and returns defensive copies", async () => {
     const { ledger } = setup();
     await ledger.append(event);
