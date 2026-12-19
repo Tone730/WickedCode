@@ -283,10 +283,48 @@ export type ComfyUiWorkflowReadinessReport = {
   missingNodeTypes: string[];
   checkedModelCount: number;
   staleModelCount: number;
+  invalidLinks: ComfyUiWorkflowLinkIssue[];
   blockers: string[];
   warnings: string[];
   readyToSubmit: boolean;
 };
+
+export type ComfyUiWorkflowLinkIssue = {
+  nodeId: string;
+  inputName: string;
+  reason: "malformed-link" | "missing-node" | "invalid-output-index";
+  targetNodeId?: string;
+  outputIndex?: number;
+};
+
+function inspectWorkflowLinks(
+  nodes: Map<string, { classType: string; inputs: Record<string, unknown> }>,
+  catalog?: ComfyUiNodeCatalog,
+): ComfyUiWorkflowLinkIssue[] {
+  const issues: ComfyUiWorkflowLinkIssue[] = [];
+  for (const [nodeId, node] of nodes) {
+    for (const [inputName, value] of Object.entries(node.inputs)) {
+      if (!Array.isArray(value)) continue;
+      if (value.length !== 2 || typeof value[0] !== "string" ||
+        !Number.isInteger(value[1]) || (value[1] as number) < 0) {
+        issues.push({ nodeId, inputName, reason: "malformed-link" });
+        continue;
+      }
+      const targetNodeId = value[0];
+      const outputIndex = value[1] as number;
+      const target = nodes.get(targetNodeId);
+      if (!target) {
+        issues.push({ nodeId, inputName, reason: "missing-node", targetNodeId, outputIndex });
+        continue;
+      }
+      const metadata = catalog && catalog[target.classType];
+      if (isRecord(metadata) && Array.isArray(metadata.output) && outputIndex >= metadata.output.length) {
+        issues.push({ nodeId, inputName, reason: "invalid-output-index", targetNodeId, outputIndex });
+      }
+    }
+  }
+  return issues.slice(0, 500);
+}
 
 /**
  * Combines structural, node-catalog, and model-selector checks into a
@@ -301,11 +339,21 @@ export function inspectComfyUiWorkflowReadiness(
 ): ComfyUiWorkflowReadinessReport {
   const structure = inspectComfyUiWorkflow(workflow, catalog);
   const models = inspectComfyUiWorkflowModels(workflow, selectors);
+  const nodes = new Map<string, { classType: string; inputs: Record<string, unknown> }>();
+  if (isRecord(workflow)) {
+    for (const [nodeId, rawNode] of Object.entries(workflow)) {
+      if (isRecord(rawNode) && typeof rawNode.class_type === "string") {
+        nodes.set(nodeId, { classType: rawNode.class_type, inputs: isRecord(rawNode.inputs) ? rawNode.inputs : {} });
+      }
+    }
+  }
+  const invalidLinks = inspectWorkflowLinks(nodes, catalog);
   const blockers: string[] = [];
   const warnings = [...structure.warnings, ...models.warnings];
   if (!catalog) blockers.push("A current ComfyUI node catalog is required before submission.");
   if (structure.missingNodeTypes.length) blockers.push("Unavailable node types: " + structure.missingNodeTypes.join(", "));
   if (models.missingCount) blockers.push(models.missingCount + " model selection(s) are not advertised by the current catalog.");
+  if (invalidLinks.length) blockers.push(invalidLinks.length + " workflow link(s) are malformed or reference missing nodes/outputs.");
   if (selectors && models.checkedCount === 0) warnings.push("No model selectors were matched; this does not prove the workflow has no model dependencies.");
   if (!structure.outputs.length) warnings.push("No recognized output node was found; confirm the workflow produces the intended artifact.");
   return {
@@ -315,6 +363,7 @@ export function inspectComfyUiWorkflowReadiness(
     missingNodeTypes: structure.missingNodeTypes,
     checkedModelCount: models.checkedCount,
     staleModelCount: models.missingCount,
+    invalidLinks,
     blockers,
     warnings: [...new Set(warnings)],
     readyToSubmit: blockers.length === 0,
