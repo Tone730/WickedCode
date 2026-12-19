@@ -779,7 +779,7 @@ export default definePlugin({
           const catalog = parseComfyUiModelCatalog(payload);
           return { available: true, message: "Read model choices from local ComfyUI metadata. No models were downloaded or changed.", ...catalog, hardware: hardwareReport };
         } catch {
-          return { available: false, message: "Could not read the local ComfyUI model catalog. Hardware diagnostics are still available.", nodeTypeCount: 0, truncated: false, warnings: [], selectors: [], hardware: hardwareReport };
+          return { available: false, message: "Could not read the local ComfyUI model catalog. Hardware diagnostics are still available.", nodeTypes: [], nodeTypeCount: 0, truncated: false, warnings: [], selectors: [], hardware: hardwareReport };
         }
       },
       inspectComfyUiWorkflow: async (input: unknown) => {
