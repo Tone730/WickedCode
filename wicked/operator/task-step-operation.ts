@@ -52,7 +52,7 @@ export function validateTaskStepOperation(kind: TaskStepKind, value: unknown): s
   } else if (kind === "review" || kind === "report") {
     if (!exactKeys(value, ["type", "prompt", "inputStepIds"]) || !validText(value.prompt, 4_000) ||
         !Array.isArray(value.inputStepIds) || value.inputStepIds.length > 100 ||
-        value.inputStepIds.some((id) => typeof id !== "string" || !/^[a-zA-Z0-9._-]{1,64}$/.test(id)) ||
+        Array.from(value.inputStepIds).some((id) => typeof id !== "string" || !/^[a-zA-Z0-9._-]{1,64}$/.test(id)) ||
         new Set(value.inputStepIds).size !== value.inputStepIds.length) {
       errors.push("Review/report operation requires a bounded prompt and valid input step IDs.");
     }
