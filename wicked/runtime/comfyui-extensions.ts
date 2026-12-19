@@ -107,6 +107,38 @@ export function parseComfyUiExtensionManifestCatalog(source: string): ComfyUiExt
 }
 
 /**
+ * Normalizes the documented ComfyUI-Manager /customnode/installed response.
+ * The endpoint returns an object keyed by installed package; its metadata schema
+ * includes title/name/version but does not guarantee dependency or node-class data.
+ * Only fields actually present are carried forward.
+ */
+export function parseComfyUiManagerInstalledCatalog(value: unknown): ComfyUiExtensionManifest[] {
+  if (!isRecord(value)) throw new Error("ComfyUI-Manager installed catalog must be an object keyed by package ID.");
+  const entries = Object.entries(value);
+  if (entries.length > MAX_MANIFESTS) throw new Error("ComfyUI-Manager installed catalog exceeds the 2000-package limit.");
+  const manifests: ComfyUiExtensionManifest[] = [];
+  for (const [key, raw] of entries) {
+    if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(key)) {
+      throw new Error("ComfyUI-Manager installed catalog contains an invalid package key.");
+    }
+    if (!isRecord(raw)) throw new Error("ComfyUI-Manager package metadata must be an object.");
+    const id = typeof raw.id === "string" && raw.id.trim() ? raw.id : key;
+    const nameValue = typeof raw.title === "string" && raw.title.trim()
+      ? raw.title
+      : typeof raw.name === "string" && raw.name.trim() ? raw.name : key;
+    manifests.push(parseComfyUiExtensionManifest({
+      id,
+      name: nameValue,
+      ...(typeof raw.version === "string" && raw.version.trim() ? { version: raw.version } : {}),
+      ...(Array.isArray(raw.nodeClasses) ? { nodeClasses: raw.nodeClasses } : {}),
+      ...(Array.isArray(raw.pythonDependencies) ? { pythonDependencies: raw.pythonDependencies } : {}),
+      ...(typeof raw.restartRequired === "boolean" ? { restartRequired: raw.restartRequired } : {}),
+    }));
+  }
+  return manifests;
+}
+
+/**
  * Compares explicit required manifests against explicitly discovered installed
  * manifests. Missing entries remain unknown unless installedCatalogComplete is true.
  */
