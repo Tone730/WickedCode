@@ -127,6 +127,8 @@ jobs:
           cp ../../wicked/operator/windows-uia-control-filter.ts packages/gui-plugins/src/operator/windows-uia-control-filter.ts
           cp ../../wicked/operator/windows-uia-permission.ts packages/gui-plugins/src/operator/windows-uia-permission.ts
           cp ../../wicked/operator/windows-foreground-hotkey.ts packages/gui-plugins/src/operator/windows-foreground-hotkey.ts
+          cp ../../wicked/operator/task-template.ts packages/gui-plugins/src/operator/task-template.ts
+          cp ../../wicked/operator/task-template-library.ts packages/gui-plugins/src/operator/task-template-library.ts
           cp ../../wicked/operator/computer-use.ts packages/gui-plugins/src/operator/computer-use.ts
           bun run --cwd packages/gui-plugins typecheck
           bun x tsc --noEmit -p ../../wicked/plugin/tsconfig.server.json

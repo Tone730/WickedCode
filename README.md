@@ -110,7 +110,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the current development expectations.
 
 **The detailed, continuously maintained checklist is [docs/PROJECT-ROADMAP.md](docs/PROJECT-ROADMAP.md).** It is the project's source of truth for remaining implementation, bugs, testing gaps, suggested improvements, and handoff instructions. Read it before starting work in another chat or on another machine.
 
-The checklist is deliberately detailed and separates implemented foundations from features that still need live integration or manual verification. A checked box means code exists; it does not imply a real Windows device or external service has been tested unless the checklist says so.
+Portable task templates now have validated local storage primitives; the save/import/delete UI and task-runner integration remain outstanding. The checklist is deliberately detailed and separates implemented foundations from features that still need live integration or manual verification. A checked box means code exists; it does not imply a real Windows device or external service has been tested unless the checklist says so.
 
 ### Current top-level status
 

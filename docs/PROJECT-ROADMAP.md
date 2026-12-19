@@ -86,6 +86,8 @@ Remaining:
 - [ ] Integrate Observer/Reflector memory into the live agent loop.
 - [ ] Add user-visible memory review, edit, retention, and project reset controls.
 - [ ] Enforce per-tool autonomy preferences at policy boundary; UI metadata alone is not enforcement.
+- [x] Add bounded local task-template library primitives: validated list/read/save/delete, explicit replacement, atomic writes, symlink rejection, traversal-safe IDs, 256 KiB documents, and 200-entry cap. Operator IPC/UI integration and replay remain open.
+- [ ] Connect task-template library to Operator IPC and add save/import/delete controls; imports must create a fresh task in the currently selected workspace and never replay prior approvals.
 - [ ] Add task cancellation, pause/resume, retry, deadlines, and restart recovery.
 - [ ] Add durable task/event history and auditable agent actions.
 - [ ] Add context-budget management and source-linked summarization.
@@ -619,3 +621,6 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 - [ ] Add a visible countdown/remaining-time indicator to the Operator panel if it can be kept synchronized without polling or stale UI state.
 
 **Security boundary:** this is a bounded permission for the existing Invoke/Toggle/Select accessibility actions only. It does not enable ValuePattern writes, arbitrary text entry, mouse/keyboard injection, or unrestricted desktop control. CI does not establish live Windows behavior.
+
+
+- 2026-12-19 — Added local portable task-template library primitives with validation, atomic save, explicit replacement, safe IDs, symlink rejection, 256 KiB per-template and 200-entry library limits. Added regression tests and CI staging. This is the storage layer only: IPC/UI controls and safe task creation/import remain unchecked until implemented and verified.

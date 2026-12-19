@@ -315,3 +315,15 @@ The action helper now uses the same Control View preorder depth and node-count l
 - [x] Plugin teardown now revokes temporary Windows UIA permission before disposing IPC.
 - [x] Teardown clears the five-minute expiry timer, increments the authorization generation, drops the cached accessibility snapshot, and aborts any pending foreground-hotkey wait or active helper process.
 - [ ] Verify on physical Windows that closing/reloading the app while a hotkey wait or helper is active leaves no orphaned PowerShell process and no registered global shortcut.
+
+
+## Portable task-template library
+
+- [x] Versioned JSON templates validate step IDs, kinds, dependencies, cycles, and size limits; workspace paths, execution results, and prior approvals are excluded.
+- [x] Local library primitives list, validate, read, save, replace only on explicit request, and delete templates under a caller-selected application data directory.
+- [x] Saves use a same-directory exclusive temporary file and atomic rename; library roots and entries reject symbolic links, IDs reject traversal, documents cap at 256 KiB, and libraries cap at 200 entries.
+- [ ] Connect the library to Operator IPC and add save/import/delete controls in the GUI.
+- [ ] Add explicit task-plan creation and review before any imported steps can be executed; imported edit/command steps must continue to require fresh approvals.
+- [ ] Test filesystem behavior on Windows, including junctions/reparse points and concurrent replacement/deletion.
+
+The library stores templates only. It does not execute steps, grant permissions, preserve workspace paths, or carry approvals across imports.

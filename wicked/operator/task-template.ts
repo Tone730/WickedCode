@@ -130,3 +130,15 @@ export function importTaskTemplate(serialized: string, options: { id: string; wo
   if (errors.length) throw new Error(errors.join(" "));
   return plan;
 }
+
+
+/** Parse and validate an imported template without creating or approving a task. */
+export function parseTaskTemplate(serialized: string): TaskTemplate {
+  if (typeof serialized !== "string" || new TextEncoder().encode(serialized).byteLength > MAX_TEMPLATE_BYTES) {
+    throw new Error("Task template is missing or exceeds the 256 KiB limit.");
+  }
+  let parsed: unknown;
+  try { parsed = JSON.parse(serialized); }
+  catch { throw new Error("Task template JSON is malformed."); }
+  return validateTemplate(parsed);
+}
