@@ -15,6 +15,8 @@ describe("Meta Muse provider profile", () => {
       environmentVariable: "MODEL_API_KEY",
       authentication: "bearer-secret-reference",
       surfaces: ["responses", "chat-completions", "anthropic-messages"],
+      contentHandling: "provider-and-model-controlled",
+      responseTransformation: "passthrough",
     });
   });
 
