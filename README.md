@@ -199,3 +199,5 @@ The latest confirmed green baseline before this addition is [CI run 50496212226]
 - [ ] Add continuous/session screen capture, UI Automation, mouse/keyboard control, and explicit screenshot-to-vision model handoff.
 
 - [x] Validate computer-use action payloads with bounded coordinates, scroll deltas, text length, recognized key names, HTTP(S)-only URLs, and blocks for secure-attention/workstation-lock key chords (unit tested controller contract; OS input adapter remains pending).
+
+- [x] Resolve workspace text-file operations against canonical parent directories before preview/create; this reduces intermediate-symlink path substitution risk. Remaining filesystem TOCTOU and Windows reparse-point tests are still required.
