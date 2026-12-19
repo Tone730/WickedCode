@@ -250,6 +250,16 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
         primary: String(display.id) === primaryId,
       }));
     },
+    confirmScreenShare: async (input) => {
+      const parentWindow = ctx.windows.focused();
+      const detail = "This sends the captured screenshot to the selected OpenCode session and the model/provider configured for that session. The image may leave this device if the session uses a remote provider. Session: " + input.sessionTitle + ". Display: " + input.displayLabel + " (" + input.width + " × " + input.height + ").";
+      const confirmation = parentWindow
+        ? await dialog.showMessageBox(parentWindow, { type: "warning", title: "Share screenshot with AI?", message: "Send this screenshot to the selected AI session?", detail, buttons: ["Send screenshot", "Cancel"], defaultId: 1, cancelId: 1, noLink: true })
+        : await dialog.showMessageBox({ type: "warning", title: "Share screenshot with AI?", message: "Send this screenshot to the selected AI session?", detail, buttons: ["Send screenshot", "Cancel"], defaultId: 1, cancelId: 1, noLink: true });
+      const approved = confirmation.response === 0;
+      recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "desktop", status: approved ? "completed" : "denied", title: approved ? "Approved screenshot sharing with AI" : "Declined screenshot sharing with AI", summary: input.displayLabel + " · session " + input.sessionTitle.slice(0, 120) + ". Screenshot bytes are not stored in the journal.", approval: approved ? "approved" : "denied", risk: "external" });
+      return approved;
+    },
     capturePrimaryScreen: async (input) => {
       const displays = screen.getAllDisplays().slice(0, 16);
       const requestedId = resolveScreenDisplayId(
