@@ -2,6 +2,7 @@ import type { TaskRunnerHost } from "./task-runner";
 import type { TaskStep, TaskPlan } from "./task-plan";
 import { createTaskOperationExecutor } from "./task-operation-executor";
 import { createOperatorTaskHost, type OperatorTaskCaller, type OperatorTaskIpcHandlers } from "./operator-task-host";
+import { requestTaskStepApproval } from "./task-step-approval";
 
 /**
  * Composes the typed operation dispatcher with the existing Operator IPC
@@ -20,7 +21,7 @@ export function createOperatorTaskRunnerHost(
   const operationHost = createOperatorTaskHost(handlers, caller);
   const executeOperation = createTaskOperationExecutor(operationHost);
   return {
-    requestApproval: (step, plan, context) => requestApproval(step, plan, context),
+    requestApproval: (step, plan, context) => requestTaskStepApproval(context.signal, () => requestApproval(step, plan, context)),
     executeStep: (step, context) => executeOperation(step, context),
   };
 }
