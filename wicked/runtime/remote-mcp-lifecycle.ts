@@ -155,6 +155,7 @@ export class RemoteMcpLifecycle {
       pendingSession = session;
       if (entry.state === "revoked") throw new Error("Remote MCP server was revoked while connecting.");
       const tools = await session.listTools();
+      if (entry.state === "revoked") throw new Error("Remote MCP server was revoked during tool discovery.");
       const names = new Set<string>();
       for (const tool of tools) {
         if (!tool || typeof tool.name !== "string" || !/^[a-zA-Z0-9_.-]{1,128}$/.test(tool.name) || names.has(tool.name)) {
