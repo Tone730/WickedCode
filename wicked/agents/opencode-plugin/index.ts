@@ -1601,6 +1601,7 @@ export default definePlugin({
     // Apply custom-agent preferences inside OpenCode's native permission evaluation.
     // A profile may add ask/deny restrictions, but "allow" never bypasses host policy.
     const customAgentPermissionRegistration = await ctx.permission.hook("evaluate", (event) => {
+      if (!event.agent) return;
       const profile = customAgentRegistry.get(event.agent);
       if (!profile) return;
       const effect = resolveCustomAgentPermissionEffect(
