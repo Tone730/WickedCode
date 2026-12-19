@@ -26,6 +26,12 @@ function boundedString(value: unknown, label: string, max: number, required = fa
   return value.slice(0, max);
 }
 
+function optionalBoolean(value: unknown, label: string, fallback: boolean): boolean {
+  if (value === undefined || value === null) return fallback;
+  if (typeof value !== "boolean") throw new Error(`${label} must be boolean.`);
+  return value;
+}
+
 function finiteNumber(value: unknown, label: string): number {
   if (typeof value !== "number" || !Number.isFinite(value)) throw new Error(`${label} must be finite.`);
   return value;
@@ -54,10 +60,10 @@ function parseNode(value: unknown, depth: number, count: { value: number }): Raw
     name: boundedString(node.name, "name", 300),
     automationId: boundedString(node.automationId, "automationId", 128),
     className: boundedString(node.className, "className", 128),
-    isPassword: node.isPassword === true,
-    isEnabled: node.isEnabled !== false,
-    isOffscreen: node.isOffscreen === true,
-    isFocused: node.isFocused === true,
+    isPassword: optionalBoolean(node.isPassword, "isPassword", false),
+    isEnabled: optionalBoolean(node.isEnabled, "isEnabled", true),
+    isOffscreen: optionalBoolean(node.isOffscreen, "isOffscreen", false),
+    isFocused: optionalBoolean(node.isFocused, "isFocused", false),
     bounds: parseRect(node.bounds),
     children: childrenValue.map((child) => parseNode(child, depth + 1, count)),
   };
