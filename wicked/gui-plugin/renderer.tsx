@@ -78,6 +78,7 @@ type ToolSetupPlan = { toolId: string; toolName: string; platform: "win32" | "da
 type McpResult = { enabled: boolean; message?: string };
 type UnrealMcpResult = { enabled: boolean; port: number; message?: string };
 type ElevenLabsMcpResult = { enabled: boolean; serverUrl?: string; message?: string };
+type GitHubMcpResult = { enabled: boolean; serverUrl: string; message?: string };
 type ComfyUiDashboard = { available: boolean; message: string; running: number; pending: number; jobs: Array<{ promptId: string; state: "running" | "pending" | "completed" | "failed" | "unknown"; kind?: "image" | "video" | "gif" | "audio"; createdAt?: number; updatedAt?: number; error?: string; outputs: Array<{ filename: string; mediaKind: "image" | "video" | "animated" | "audio" | "unknown"; viewPath: string }> }> };
 type ComfyUiCatalog = { available: boolean; message: string; nodeTypes: string[]; nodeTypeCount: number; truncated: boolean; warnings: string[]; selectors: Array<{ nodeType: string; nodeName: string; inputName: string; kind: "checkpoint" | "lora" | "vae" | "controlnet" | "upscaler" | "embedding" | "clip" | "unet" | "other"; choices: string[] }>; hardware?: ComfyUiHardwareReport };
 type ComfyUiHardwareReport = { snapshot: { platform: "windows" | "linux" | "macos" | "unknown"; systemMemoryGiB: number; gpu?: { vendor: "nvidia" | "amd" | "intel" | "apple" | "unknown"; name?: string; memoryGiB?: number }; availableBackends: Array<"cuda" | "rocm" | "vulkan" | "metal" | "cpu">; localServers?: Array<"ollama" | "lmstudio" | "llamacpp"> }; backendCandidates: Array<"cuda" | "rocm" | "vulkan" | "metal" | "cpu">; diagnostics: Array<{ probe: string; ok: boolean; detail: string }> };
@@ -145,6 +146,8 @@ export function ModelHubPage(props: {
     listHuggingFaceArtifacts(input: { repository: string }): Promise<{ candidates: HuggingFaceArtifact[] }>;
     downloadHuggingFaceArtifact(input: { repository: string; filename: string; revision: string; sha256: string; sizeBytes: number }, options?: { signal?: AbortSignal }): Promise<{ jobId: string; modelId: string; filename: string; bytesReceived: number; sha256: string; path: string }>;
     getGameModelCandidates(input: Record<string, never>): Promise<{ candidates: GameModelCandidate[] }>;
+    getGitHubMcp(input: Record<string, never>): Promise<GitHubMcpResult>;
+    setGitHubMcp(input: { enabled: boolean }): Promise<GitHubMcpResult>;
     getRobloxStudioMcp(input: Record<string, never>): Promise<McpResult>;
     setRobloxStudioMcp(input: { enabled: boolean }): Promise<McpResult>;
     getUnrealMcp(input: Record<string, never>): Promise<UnrealMcpResult>;
@@ -324,6 +327,7 @@ export function ModelHubPage(props: {
 
 
   const [elevenLabsMcpEnabled, setElevenLabsMcpEnabled] = createSignal(false);
+  const [githubMcpEnabled, setGitHubMcpEnabled] = createSignal(false);
   const [comfyUiDashboard, setComfyUiDashboard] = createSignal<ComfyUiDashboard>();
   const [comfyUiBusy, setComfyUiBusy] = createSignal(false);
   const [comfyUiHistoryQuery, setComfyUiHistoryQuery] = createSignal("");
@@ -1972,7 +1976,8 @@ export function ModelHubPage(props: {
 
   const syncEditorMcp = async () => {
     try {
-      const [roblox, unreal, elevenLabs, ida, ghidra, vtStatus, mbStatus, klipyStatus] = await Promise.all([
+      const [github, roblox, unreal, elevenLabs, ida, ghidra, vtStatus, mbStatus, klipyStatus] = await Promise.all([
+        getRouter().getGitHubMcp({}),
         getRouter().getRobloxStudioMcp({}),
         getRouter().getUnrealMcp({}),
         getRouter().getElevenLabsMcp({}),
@@ -1982,6 +1987,7 @@ export function ModelHubPage(props: {
         getRouter().getMalwareBazaarApiKeyStatus({}),
         getRouter().getKlipyAppKeyStatus({}),
       ]);
+      setGitHubMcpEnabled(github.enabled);
       setRobloxMcpEnabled(roblox.enabled);
       setUnrealMcpEnabled(unreal.enabled);
       setUnrealMcpPort(String(unreal.port));
@@ -2009,6 +2015,21 @@ export function ModelHubPage(props: {
       setMcpMessage(result.message ?? "Roblox Studio MCP settings updated.");
     } catch (cause) {
       setMcpMessage(cause instanceof Error ? cause.message : "Could not update Roblox Studio MCP.");
+    } finally {
+      setMcpBusy("");
+    }
+  };
+
+  const toggleGitHubMcp = async () => {
+    if (mcpBusy()) return;
+    setMcpBusy("github");
+    setMcpMessage("");
+    try {
+      const result = await getRouter().setGitHubMcp({ enabled: !githubMcpEnabled() });
+      setGitHubMcpEnabled(result.enabled);
+      setMcpMessage(result.message ?? "GitHub MCP settings updated.");
+    } catch (cause) {
+      setMcpMessage(cause instanceof Error ? cause.message : "Could not update GitHub MCP.");
     } finally {
       setMcpBusy("");
     }
@@ -2872,6 +2893,18 @@ export function ModelHubPage(props: {
           <Show when={llamaServerState().log}><pre class="wicked-hub-runtime-log">{llamaServerState().log}</pre></Show>
           <p class="wicked-hub-runtime-status">The provider is registered in OpenCode automatically after startup. Tool calling is intentionally disabled until a model-specific tool-call probe passes; use another tool-capable provider for autonomous agent actions in the meantime.</p>
         </div>
+      </ctx.ui.SettingsSection>
+      <ctx.ui.SettingsSection title="Repository and developer integrations" footer="GitHub MCP uses GitHub's official hosted remote server and OpenCode-managed OAuth. Grant only the repository and organization access you intend. Git pushes, commits, PR creation, merges, releases, and other external writes should be reviewed and approved.">
+        <div class="wicked-hub-mcp-row">
+          <div>
+            <strong>GitHub MCP</strong>
+            <p>{githubMcpEnabled() ? "Connected configuration · GitHub OAuth may be required" : "Not connected"}</p>
+            <p>Repository search and files · branches · commits · pull requests and reviews · issues · releases · Actions workflows</p>
+          </div>
+          <ctx.ui.Button variant="neutral" busy={mcpBusy() === "github"} disabled={!!mcpBusy()} onClick={() => void toggleGitHubMcp()}>{githubMcpEnabled() ? "Disconnect" : "Connect GitHub"}</ctx.ui.Button>
+        </div>
+        <Show when={mcpMessage()}><p class="wicked-hub-runtime-status">{mcpMessage()}</p></Show>
+        <p class="wicked-hub-runtime-status">Official endpoint: https://api.githubcopilot.com/mcp/ · GitHub authorization is handled by the host; Wicked Code does not store a personal access token.</p>
       </ctx.ui.SettingsSection>
       <ctx.ui.SettingsSection title="AI creative media integrations" footer="ElevenLabs is a hosted service. Enabling it registers the official remote MCP endpoint; complete OAuth in the connection flow. Usage and generation may consume your ElevenLabs plan credits.">
         <div class="wicked-hub-mcp-row">
