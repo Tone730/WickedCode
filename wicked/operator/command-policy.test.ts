@@ -130,6 +130,42 @@ describe("operator command policy", () => {
     expect(evaluateCommand({ ...base, executable: "git", args: ["remote", "add", "origin", "https://example.com/repo.git"] })).toMatchObject({ allowed: true, risk: "write", approval: "per-command" });
   });
 
+  test("allows reviewed GitHub CLI reads and approval-gates repository writes", () => {
+    expect(evaluateCommand({ ...base, executable: "gh", args: ["auth", "status"] }))
+      .toMatchObject({ allowed: true, risk: "read", approval: "none" });
+    expect(evaluateCommand({ ...base, executable: "gh", args: ["repo", "view"] }))
+      .toMatchObject({ allowed: true, risk: "read", approval: "none" });
+    expect(evaluateCommand({ ...base, executable: "gh", args: ["pr", "list"] }))
+      .toMatchObject({ allowed: true, risk: "read", approval: "none" });
+    for (const args of [
+      ["repo", "clone", "owner/project"],
+      ["pr", "create"],
+      ["pr", "merge", "42"],
+      ["issue", "create"],
+      ["workflow", "run", "ci.yml"],
+      ["release", "create", "v1.0.0"],
+    ]) {
+      expect(evaluateCommand({ ...base, executable: "gh", args }))
+        .toMatchObject({ allowed: true, risk: "network", approval: "per-command" });
+    }
+  });
+
+  test("blocks broad or credential-sensitive GitHub CLI commands", () => {
+    for (const args of [
+      ["auth", "token"],
+      ["auth", "login"],
+      ["api", "/repos/owner/project"],
+      ["secret", "set", "TOKEN"],
+      ["variable", "set", "KEY"],
+      ["repo", "delete", "owner/project"],
+      ["release", "delete", "v1.0.0"],
+      ["unknown", "command"],
+    ]) {
+      expect(evaluateCommand({ ...base, executable: "gh", args }))
+        .toMatchObject({ allowed: false, approval: "blocked" });
+    }
+  });
+
   test("requires approval for remote publishing and deployment", () => {
     expect(evaluateCommand({ ...base, executable: "git", args: ["push", "origin", "main"] })).toMatchObject({ allowed: true, risk: "network", approval: "per-command" });
     expect(evaluateCommand({ ...base, executable: "git", args: ["fetch", "origin"] })).toMatchObject({ allowed: true, risk: "network", approval: "per-command" });
