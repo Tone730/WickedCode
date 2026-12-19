@@ -1,4 +1,4 @@
-import { Model, Provider } from "@opencode/plugin";
+import { Integration, Model, Provider } from "@opencode/plugin";
 import { VENICE_PROVIDER_PROFILE, parseVeniceModels } from "../../runtime/venice-provider";
 import { ABLITERATOR_PROVIDER_PROFILE } from "../../runtime/abliterator-provider";
 import { META_MUSE_PROVIDER_PROFILE, isMetaMuseConversationalModel } from "../../runtime/meta-muse-provider";
@@ -225,7 +225,7 @@ export default definePlugin({
             name: spec.name,
             activation: "enabled",
             package: "@opencode/ai/providers/openai-compatible",
-            integrationID: spec.integrationID,
+            integrationID: Integration.ID.make(spec.integrationID),
             settings: { baseURL: spec.baseURL, provider: spec.id },
           },
           models,
