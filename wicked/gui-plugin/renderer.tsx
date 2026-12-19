@@ -75,7 +75,7 @@ type McpResult = { enabled: boolean; message?: string };
 type UnrealMcpResult = { enabled: boolean; port: number; message?: string };
 type ElevenLabsMcpResult = { enabled: boolean; serverUrl?: string; message?: string };
 type ComfyUiDashboard = { available: boolean; message: string; running: number; pending: number; jobs: Array<{ promptId: string; state: "running" | "pending" | "completed" | "failed" | "unknown"; kind?: "image" | "video" | "gif" | "audio"; createdAt?: number; updatedAt?: number; error?: string; outputs: Array<{ filename: string; mediaKind: "image" | "video" | "animated" | "audio" | "unknown"; viewPath: string }> }> };
-type ComfyUiCatalog = { available: boolean; message: string; nodeTypeCount: number; truncated: boolean; warnings: string[]; selectors: Array<{ nodeType: string; nodeName: string; inputName: string; kind: "checkpoint" | "lora" | "vae" | "controlnet" | "upscaler" | "embedding" | "clip" | "unet" | "other"; choices: string[] }> };
+type ComfyUiCatalog = { available: boolean; message: string; nodeTypeCount: number; truncated: boolean; warnings: string[]; selectors: Array<{ nodeType: string; nodeName: string; inputName: string; kind: "checkpoint" | "lora" | "vae" | "controlnet" | "upscaler" | "embedding" | "clip" | "unet" | "other"; choices: string[] }>; hardware?: ComfyUiHardwareReport };
 type ComfyUiHardwareReport = { snapshot: { platform: "windows" | "linux" | "macos" | "unknown"; systemMemoryGiB: number; gpu?: { vendor: "nvidia" | "amd" | "intel" | "apple" | "unknown"; name?: string; memoryGiB?: number }; availableBackends: Array<"cuda" | "rocm" | "vulkan" | "metal" | "cpu">; localServers?: Array<"ollama" | "lmstudio" | "llamacpp"> }; backendCandidates: Array<"cuda" | "rocm" | "vulkan" | "metal" | "cpu">; diagnostics: Array<{ probe: string; ok: boolean; detail: string }> };
 type ComfyUiWorkflowReport = { available: boolean; message: string; nodeCount: number; classTypes: string[]; missingNodeTypes: string[]; outputs: Array<{ nodeId: string; classType: string; displayName: string; mediaKind: "image" | "video" | "animated" | "audio" | "unknown" }>; mediaKinds: Array<"image" | "video" | "animated" | "audio">; canSubmit: boolean; warnings: string[]; readiness: { catalogStatus: "available" | "unavailable"; nodeCount: number; outputCount: number; missingNodeTypes: string[]; checkedModelCount: number; staleModelCount: number; invalidLinks: Array<{ nodeId: string; inputName: string; reason: "malformed-link" | "missing-node" | "invalid-output-index"; targetNodeId?: string; outputIndex?: number }>; invalidInputs: Array<{ nodeId: string; classType: string; inputName: string; reason: "missing-required-input" | "invalid-input-type" | "invalid-choice" | "out-of-range" }>; blockers: string[]; warnings: string[]; readyToSubmit: boolean } };
 
@@ -1626,7 +1626,9 @@ export function ModelHubPage(props: {
     if (comfyUiCatalogBusy()) return;
     setComfyUiCatalogBusy(true);
     try {
-      setComfyUiCatalog(await getRouter().getComfyUiCatalog({}));
+      const result = await getRouter().getComfyUiCatalog({});
+      setComfyUiCatalog(result);
+      if (result.hardware) setComfyUiHardware(result.hardware);
     } catch (cause) {
       setComfyUiCatalog({ available: false, message: cause instanceof Error ? cause.message : "Could not read the ComfyUI model catalog.", nodeTypeCount: 0, truncated: false, warnings: [], selectors: [] });
     } finally {
@@ -1644,13 +1646,18 @@ export function ModelHubPage(props: {
   });
 
   const probeComfyUiHardware = async () => {
-    if (comfyUiHardwareBusy()) return;
+    if (comfyUiHardwareBusy() || comfyUiCatalogBusy()) return;
     setComfyUiHardwareBusy(true);
     setComfyUiHardwareMessage("");
     try {
-      const report = await getRouter().probeComfyUiHardware({});
-      setComfyUiHardware(report);
-      setComfyUiHardwareMessage("Hardware snapshot refreshed. Runtime candidates are not treated as usable inference backends until initialization is verified.");
+      const report = await getRouter().getComfyUiCatalog({});
+      if (report.hardware) {
+        setComfyUiHardware(report.hardware);
+        setComfyUiHardwareMessage("Hardware snapshot refreshed. Runtime candidates are not treated as usable inference backends until initialization is verified.");
+      } else {
+        setComfyUiHardwareMessage("The connected plugin did not return hardware diagnostics. Update the Wicked Code plugin and retry.");
+      }
+      setComfyUiCatalog(report);
     } catch (cause) {
       setComfyUiHardwareMessage(cause instanceof Error ? cause.message : "Could not inspect local hardware.");
     } finally {
