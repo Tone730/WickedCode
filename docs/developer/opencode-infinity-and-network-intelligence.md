@@ -87,3 +87,12 @@ Not implemented yet:
 - REA tool installation/connection management, Evidence viewer, and sandboxed analysis runner.
 
 The catalog is discovery metadata only; an entry does not mean the tool is installed, connected, or executable.
+
+
+## Research references
+
+- [OpenCode Infinity upstream repository](https://github.com/Wing9897/opencode-infinity) and [English README](https://github.com/Wing9897/opencode-infinity/blob/main/README.en.md).
+- [Archived Open-Code-Infinity repository](https://github.com/notbedrotting/Open-Code-Infinity), which points to [Charm Crush](https://github.com/charmbracelet/crush).
+- [ProjectDiscovery dnsx](https://github.com/projectdiscovery/dnsx) for DNS record/query and wildcard-resolution capabilities.
+- [OWASP Web Security Testing Guide — Attack Surface Identification](https://github.com/OWASP/www-project-web-security-testing-guide/blob/master/latest/4-Web_Application_Security_Testing/01-Information_Gathering/04-Attack_Surface_Identification.md) for reconnaissance categories and common tools.
+- [Awesome Reverse Engineering](https://github.com/morluto/awesome-reverse-engineering) for additional static-analysis, decompilation, emulation, and dynamic-instrumentation candidates.
