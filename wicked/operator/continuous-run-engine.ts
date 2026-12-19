@@ -300,7 +300,9 @@ export async function runContinuousProfile(
     const message = failedRounds > 0
       ? `Configured rounds exhausted: ${checkpoint.completedRounds} succeeded and ${failedRounds} failed.`
       : "All configured rounds completed successfully.";
-    return await finish("completed", message, "round-limit");
+    return failedRounds > 0
+      ? await finish("failed", message, "round-failed")
+      : await finish("completed", message, "round-limit");
   } catch (error) {
     const message = error instanceof Error ? error.message : "Continuous run failed.";
     checkpoint.lastError = message.slice(0, 2_000);
