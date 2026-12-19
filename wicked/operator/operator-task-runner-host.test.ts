@@ -1,0 +1,80 @@
+import { describe, expect, test } from "bun:test";
+import { createOperatorTaskRunnerHost } from "./operator-task-runner-host";
+import type { TaskPlan, TaskStep } from "./task-plan";
+
+const plan: TaskPlan = {
+  id: "host-composition",
+  goal: "Inspect workspace",
+  workspace: "/workspace",
+  status: "planned",
+  steps: [{
+    id: "inspect",
+    kind: "inspect",
+    title: "Inspect workspace",
+    status: "pending",
+    requiresApproval: true,
+    dependsOn: [],
+    operation: { type: "inspect", target: "workspace" },
+  }],
+};
+
+describe("Operator task runner host composition", () => {
+  test("delegates approval and typed inspection to the existing IPC handlers", async () => {
+    const caller = new AbortController();
+    let approvalStep: TaskStep | undefined;
+    let listedPath: string | undefined = "not-called";
+    const host = createOperatorTaskRunnerHost({
+      listWorkspaceFiles: async ({ path }) => { listedPath = path; return ["src/index.ts"]; },
+      readTextFile: async () => ({ path: "x", content: "", sizeBytes: 0, sha256: "0".repeat(64) }),
+      writeTextFile: async () => ({ path: "x", sizeBytes: 0, recoveryId: "r", sha256: "0".repeat(64) }),
+      runCommand: async () => ({ status: "completed", reason: "ok", exitCode: 0 }),
+    }, { signal: caller.signal }, async (step) => { approvalStep = step; return true; });
+
+    expect(await host.requestApproval(plan.steps[0]!, plan, {})).toBe(true);
+    expect(approvalStep?.id).toBe("inspect");
+    expect(await host.executeStep(plan.steps[0]!, { workspace: plan.workspace, planId: plan.id })).toContain("src/index.ts");
+    expect(listedPath).toBeUndefined();
+  });
+
+  test("passes approval cancellation through without inventing a grant", async () => {
+    const caller = new AbortController();
+    const task = new AbortController();
+    let receivedSignal: AbortSignal | undefined;
+    const host = createOperatorTaskRunnerHost({
+      listWorkspaceFiles: async () => [],
+      readTextFile: async () => ({}),
+      writeTextFile: async () => ({}),
+      runCommand: async () => ({ status: "denied", reason: "denied" }),
+    }, { signal: caller.signal }, async (_step, _plan, context) => {
+      receivedSignal = context.signal;
+      return false;
+    });
+    expect(await host.requestApproval(plan.steps[0]!, plan, { signal: task.signal })).toBe(false);
+    expect(receivedSignal).toBe(task.signal);
+  });
+
+  test("delegates edit and command through the existing handlers", async () => {
+    const caller = new AbortController();
+    const calls: string[] = [];
+    const host = createOperatorTaskRunnerHost({
+      listWorkspaceFiles: async () => [],
+      readTextFile: async () => ({}),
+      writeTextFile: async (input) => { calls.push("write:" + input.expectedSha256); return { path: input.path }; },
+      runCommand: async (input) => { calls.push("command:" + input.args.join(" ")); return { status: "completed", reason: "ok", exitCode: 0 }; },
+    }, { signal: caller.signal }, async () => true);
+
+    const edit: TaskStep = {
+      ...plan.steps[0]!, id: "edit", kind: "edit", operation: {
+        type: "edit", path: "src/a.ts", content: "updated", expectedSha256: "a".repeat(64),
+      },
+    };
+    const command: TaskStep = {
+      ...plan.steps[0]!, id: "command", kind: "command", operation: {
+        type: "command", executable: "bun", args: ["test"], purpose: "Run tests",
+      },
+    };
+    await host.executeStep(edit, { workspace: plan.workspace, planId: plan.id });
+    await host.executeStep(command, { workspace: plan.workspace, planId: plan.id });
+    expect(calls).toEqual(["write:" + "a".repeat(64), "command:test"]);
+  });
+});
