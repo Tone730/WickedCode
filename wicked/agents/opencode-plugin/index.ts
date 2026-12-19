@@ -41,6 +41,7 @@ import { probeHardware } from "../../runtime/probe";
 import { parseComfyUiHistory, parseComfyUiQueue } from "../../runtime/comfyui-jobs";
 import { createGenerationHistory, generationRecordFromComfyUiJob, type GenerationRecord } from "../../runtime/generation-history";
 import { parseComfyUiModelCatalog } from "../../runtime/comfyui-models";
+import { parseComfyUiManagerInstalledCatalog } from "../../runtime/comfyui-extensions";
 import { discoverProjectInstructions } from "../../runtime/project-instructions";
 import { AgentLoopGuard } from "../agent-loop-guard";
 import { createCustomAgentRegistry } from "../../runtime/custom-agent-registry";
@@ -986,6 +987,27 @@ export default definePlugin({
         serverUrl: ELEVENLABS_MCP_SERVER_URL,
       }),
       setElevenLabsMcp: async (input: unknown) => configureElevenLabsMcp((input as { enabled: boolean }).enabled),
+      getComfyUiInstalledExtensions: async () => {
+        try {
+          const payload = await createComfyUiClient().getInstalledCustomNodes();
+          const installed = parseComfyUiManagerInstalledCatalog(payload);
+          return {
+            available: true,
+            complete: false,
+            message: "Loaded the local ComfyUI-Manager installed-package inventory. Manager metadata does not prove that every custom node installed outside Manager is represented, so missing entries remain unknown.",
+            installed,
+          };
+        } catch (error) {
+          return {
+            available: false,
+            complete: false,
+            message: error instanceof Error
+              ? "ComfyUI-Manager installed inventory is unavailable: " + error.message
+              : "ComfyUI-Manager installed inventory is unavailable. Confirm Manager is installed and /customnode/installed is supported.",
+            installed: [],
+          };
+        }
+      },
       getComfyUiCatalog: async () => {
         const hardware = await probeHardware();
         const hardwareReport = {
