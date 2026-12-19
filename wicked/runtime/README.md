@@ -166,7 +166,9 @@ The custom-agent registry provides storage-agnostic list/get/save/remove/disable
 
 ## Meta Muse and Muse Code
 
-- `meta-muse-provider.ts`: documented Meta Model API endpoints, supported API surfaces, model-family profiles, modalities, and secret-reference requirements. This is a provider foundation, not yet wired into the live Model Hub or tested against a paid account.
+- `venice-provider.ts`: Venice API profile, defensive live `/models` and `/models/traits` parsers, per-model privacy/capability/pricing metadata, and uncensored-model flag detection. The plugin currently uses live `/models` discovery at startup; traits, price display, web-search controls, and live paid-account verification remain pending.
+- `abliterator-provider.ts`: OpenAI/Anthropic endpoint metadata, documented hosted model snapshot, prepaid-metered usage notes, and response passthrough contract. The live plugin currently registers the OpenAI-compatible adapter only; Anthropic Messages and credit reporting remain pending.
+- `meta-muse-provider.ts`: Meta Model API endpoints, supported API surfaces, model-family profiles, modalities, and secret-reference requirements. The plugin now registers conversational Wonder/Spark/Ember entries through OpenAI-compatible chat/Responses routes; paid-account entitlement, pricing, image, and transcription verification remain pending.
 - `muse-code-integration.ts`: capability profile for the external `muse` CLI, headless mode, `muse serve` session protocol, and `@muse-code/sdk`. It does not install or launch Muse Code.
 - See [Meta Muse integration research](../../docs/developer/meta-muse-integration.md) for API, MCP, multi-agent, skills, hooks, local-model, and separate usemuse.me design connector analysis.
 

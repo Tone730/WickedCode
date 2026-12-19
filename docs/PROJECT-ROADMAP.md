@@ -2,13 +2,14 @@
 
 > Keep this document current as development continues. It is the durable handoff record if work moves to another chat, developer, or machine. Update the checkboxes, bugs, suggestions, and progress log whenever code changes.
 >
-> Last updated after the execution-ledger foundation and remote MCP endpoint security preflight were added. GitHub MCP OAuth and DeepSeek capability-profile foundations remain in scope. The provider now reuses the existing workspace-bound file/command handlers and native approvals; UI execution controls remain gated on broader lifecycle and Windows validation. Re-check live HEAD and CI before continuing. Work on develop; do not alter main without explicit approval.
+> Last updated after native custom-agent permission evaluation and initial Venice, Abliterator, and Meta Muse provider registration. GitHub MCP OAuth and DeepSeek capability-profile foundations remain in scope. The provider now reuses the existing workspace-bound file/command handlers and native approvals; UI execution controls remain gated on broader lifecycle and Windows validation. Re-check live HEAD and CI before continuing. Work on develop; do not alter main without explicit approval.
 
 ## Meta Muse integration
 
 - [x] Add Meta Model API provider capability profile and unit tests for documented Muse Wonder, Spark, Ember, Image, and Voice Transcribe models.
 - [x] Add Muse Code CLI/session-protocol capability profile and research notes for its MCP client, skills, hooks, subagents, and workflows.
-- [ ] Wire Meta Model API into the live OpenCode Model Hub and host secret manager; refresh model availability, entitlements, and pricing dynamically.
+- [x] Register Meta Muse conversational Wonder/Spark/Ember models in the live OpenCode provider registry with native host-managed API-key credentials (paid-account entitlement and pricing verification pending).
+- [ ] Refresh Muse model availability, account entitlements, and pricing dynamically; add image-generation and transcription routes.
 - [ ] Implement the Muse Code SDK session adapter with workspace confinement, approval forwarding, and cancellation.
 - [ ] Evaluate Muse Spark Open and Muse Glimmer artifacts for local AMD/NVIDIA inference and license compatibility.
 - [ ] Add optional usemuse.me MCP design-canvas connector after host/account configuration.
@@ -1069,9 +1070,11 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 - [x] Add regression tests for the new catalog IDs and passive-versus-active safety classifications.
 - [x] Route the added DNS/OSINT/ISP commands through network approval and reverse-engineering CLI commands through per-command tool approval; add command-policy regression coverage.
 - [x] Document model privacy/capability display, cloud cost consent, local model provenance, REA Evidence workflow, and integration boundaries.
-- [ ] Add Venice and Abliterator to the live Model Hub provider registry with host-managed secret references.
-- [ ] Implement Venice live /models and /models/traits refresh, model capability gating, streaming, web-search options, and usage reporting.
-- [ ] Implement Abliterator OpenAI/Anthropic adapters, secure ABLITERATOR_API_KEY lookup, usage/credit display, and live connection tests.
+- [x] Register Venice and Abliterator in the live OpenCode provider registry with native host-managed API-key credentials.
+- [x] Implement Venice startup-time live `/models` discovery and per-model function-calling/vision capability mapping; preserve the prior catalog if refresh fails.
+- [ ] Add Venice `/models/traits` refresh, live pricing display, web-search request controls, usage reporting, and automatic refresh after credential changes.
+- [x] Register Abliterator documented model IDs through the OpenAI-compatible adapter and native credential lookup.
+- [ ] Add Abliterator Anthropic Messages adapter, live model/credit discovery, usage display, and paid-account connection tests.
 - [ ] Add optional REA MCP connection manager with setup preview, backup/diff, tool inventory, health, and official skill install/update.
 - [ ] Add REA Evidence viewer with source links, coverage/unknowns, report export, and traceable claim citations.
 - [ ] Add guided workflows for static binary/package analysis, Android/.NET/Electron inspection, firmware inventory, recorded network captures, and authorized runtime observation.
