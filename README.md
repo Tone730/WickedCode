@@ -220,3 +220,5 @@ The latest confirmed green baseline before this addition is [CI run 50496212226]
 
 - [x] Add approval-gated existing-file text editing with SHA-256 conflict detection, automatic `.wicked/recovery` backup, and temporary-file replacement (2 MiB UTF-8 limit).
 - [ ] Finish recovery browser/restore/undo UI and add Windows reparse-point, ACL, and hostile concurrent filesystem integration tests.
+
+- [ ] Re-run full CI after correcting the recovery-journal event status identified by typecheck in run [50498294270](https://github.com/Tone730/WickedCode/actions/runs/50498294270). The 673 unit tests passed; GUI typecheck found and prompted the `849431e` correction.
