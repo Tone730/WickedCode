@@ -133,7 +133,8 @@ The checklist is deliberately detailed and separates implemented foundations fro
 - [ ] Complete real Windows desktop install/launch/uninstall smoke tests.
 - [ ] Validate AMD/NVIDIA local inference on real hardware.
 - [x] Surface model availability reports in the workflow editor, including per-node stale/advertised status and unknown state without a catalog.
-- [ ] Distinguish unsupported custom nodes from catalog-fetch failures, and run end-to-end workflows against a real local server.
+- [x] Distinguish a failed `/object_info` request from node classes absent in a successfully loaded catalog; provide targeted custom-node recovery guidance. CI verification is pending.
+- [ ] Add custom-node dependency/version detection and run end-to-end workflows against a real local server.
 - [ ] Run full Windows FFmpeg render and media preview parity tests.
 - [ ] Complete security regression, fuzz, crash/recovery, and live integration testing.
 
@@ -147,7 +148,7 @@ The checklist is deliberately detailed and separates implemented foundations fro
 6. **Hardware:** AMD/NVIDIA paths have unit coverage but need validation on physical target hardware.
 7. **Windows release readiness:** CI validates plugin build/staging and installer syntax, not a complete desktop install/use/uninstall cycle.
 
-Latest verified CI: run [50463100895](https://github.com/Tone730/WickedCode/actions/runs/50463100895) passed runtime tests, GUI SDK typecheck, plugin bundle build, OpenCode config staging/host-loader validation, and Windows installer syntax on commit `77661f4ff67956bbb90231586e07f8e90bab5747`. The workflow cancels superseded runs on the same branch and applies explicit job timeouts. CI also caught and verified fixes for a missing runtime-module staging entry, AMD output parsing, and oversized bundle validation.
+Latest fully verified CI before the current diagnostics change: run [50464331589](https://github.com/Tone730/WickedCode/actions/runs/50464331589) passed runtime tests and Windows installer syntax on commit `ede26272bab7ebf5498e933773f0e8d6d6cc3441`. The custom-node/catalog diagnostics change is on `develop` at `562509a75d3e2175def93212ca75720406f526e9`; its CI run [50464770271](https://github.com/Tone730/WickedCode/actions/runs/50464770271) is pending. An initial run exposed an outdated test assertion after the diagnostic wording improved; the assertion was corrected and the latest run was started. The workflow cancels superseded runs on the same branch and applies explicit job timeouts.
 
 No reproducible open bug is currently confirmed in the roadmap. Unverified integrations and unfinished features are tracked separately rather than mislabeled as bugs. When a defect is reproduced, add exact steps, expected/actual behavior, environment, logs, severity, fix commit, and regression test to the roadmap.
 
