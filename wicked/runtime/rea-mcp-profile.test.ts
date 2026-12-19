@@ -17,6 +17,8 @@ describe("REA MCP launch profile", () => {
     expect(parseNodeRuntimeVersion("v22.23.4")).toEqual({ major: 22, minor: 23, patch: 4 });
     expect(parseNodeRuntimeVersion("24.22.1")).toEqual({ major: 24, minor: 22, patch: 1 });
     expect(parseNodeRuntimeVersion("22.23")).toBeUndefined();
+    expect(parseNodeRuntimeVersion("22.23.4-beta.1")).toBeUndefined();
+    expect(supportsReaNodeRuntime("26.12.1-rc.1")).toBe(false);
     expect(parseNodeRuntimeVersion("not-node")).toBeUndefined();
   });
 
