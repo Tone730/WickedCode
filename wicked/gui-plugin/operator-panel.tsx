@@ -4,12 +4,13 @@ import { OperatorIpc } from "./operator-ipc";
 import { AgentRouterRpc } from "./rpc-contract";
 import { buildScreenVisionAttachment } from "../operator/vision-attachment";
 import type { AccessibilityNode, AccessibilitySnapshot } from "../operator/desktop-accessibility";
+import { filterWindowsUiaControlOptions, type UiaControlOption } from "../operator/windows-uia-control-filter";
 import type { definition } from "./definition";
 
 type Context = Parameters<Plugin.Setup<typeof definition>>[0];
 
 type UiaAction = "invoke" | "toggle" | "select";
-type UiaControlOption = { ref: string; role: string; name: string; action: UiaAction; label: string };
+type UiaAction = UiaControlOption["action"];
 
 function getUiaControlOptions(snapshotJson: string): UiaControlOption[] {
   if (!snapshotJson) return [];
@@ -66,6 +67,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [accessibilitySnapshot, setAccessibilitySnapshot] = createSignal("");
   const [uiaControlEnabled, setUiaControlEnabled] = createSignal(false);
   const [uiaSelectedControlRef, setUiaSelectedControlRef] = createSignal("");
+  const [uiaControlFilter, setUiaControlFilter] = createSignal("");
   const [uiaControlStatus, setUiaControlStatus] = createSignal("");
   const [selectedScreenDisplay, setSelectedScreenDisplay] = createSignal("");
   const [screenCapture, setScreenCapture] = createSignal<{ dataUrl: string; width: number; height: number; capturedAt: string; displayId: string; displayLabel: string }>();
@@ -214,6 +216,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     try {
       const snapshotText = await operator.getAccessibilitySnapshot({ signal: ctx.signal });
       setAccessibilitySnapshot(snapshotText);
+      setUiaControlFilter("");
       setUiaSelectedControlRef(getUiaControlOptions(snapshotText)[0]?.ref ?? "");
       await refreshActionHistory();
     } catch (cause) {
@@ -223,6 +226,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   };
 
   const uiaControlOptions = () => getUiaControlOptions(accessibilitySnapshot());
+  const uiaVisibleControlOptions = () => filterWindowsUiaControlOptions(uiaControlOptions(), uiaControlFilter());
   const refreshUiaControlState = async () => {
     try { setUiaControlEnabled(await operator.getWindowsUiaControlState({ signal: ctx.signal })); }
     catch (cause) { setError(cause instanceof Error ? cause.message : "Could not read Windows control permission state."); }
@@ -247,6 +251,9 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     try {
       await operator.emergencyStopWindowsUia({ signal: ctx.signal });
       setUiaControlEnabled(false);
+      setAccessibilitySnapshot("");
+      setUiaSelectedControlRef("");
+      setUiaControlFilter("");
       setUiaControlStatus("Emergency stop activated. Control permission revoked and pending helper execution cancelled.");
       await refreshActionHistory();
     } catch (cause) {
@@ -588,13 +595,24 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
         </div>
         <Show when={uiaControlEnabled()}><small>Control permission is active for this app session. Each action still needs native approval.</small></Show>
         <Show when={uiaControlOptions().length > 0} fallback={<p class="wicked-operator-note">No supported controls found. Inspect the foreground window again after bringing the target application to the front.</p>}>
-          <label><span>Accessible control</span>
-            <select value={uiaSelectedControlRef()} onChange={(event) => setUiaSelectedControlRef(event.currentTarget.value)} disabled={busy()}>
-              <option value="">Choose a control</option>
-              <For each={uiaControlOptions()}>{(item) => <option value={item.ref}>{item.label}</option>}</For>
-            </select>
+          <label><span>Find a control</span>
+            <input value={uiaControlFilter()} onInput={(event) => {
+              const query = event.currentTarget.value;
+              setUiaControlFilter(query);
+              const matches = filterWindowsUiaControlOptions(uiaControlOptions(), query);
+              if (!matches.some((item) => item.ref === uiaSelectedControlRef())) setUiaSelectedControlRef(matches[0]?.ref ?? "");
+            }} placeholder="Search label, role, or action" disabled={busy()} />
           </label>
-          <Button variant="neutral" busy={busy()} disabled={busy() || !uiaControlEnabled() || !uiaSelectedControlRef()} onClick={() => void executeSelectedUiaControl()}>Perform selected action (native approval required)</Button>
+          <Show when={uiaVisibleControlOptions().length > 0} fallback={<p class="wicked-operator-note">No controls match this search. Try a shorter label or role name.</p>}>
+            <small>Showing {uiaVisibleControlOptions().length} of {uiaControlOptions().length} eligible controls.</small>
+            <label><span>Accessible control</span>
+              <select value={uiaSelectedControlRef()} onChange={(event) => setUiaSelectedControlRef(event.currentTarget.value)} disabled={busy()}>
+                <option value="">Choose a control</option>
+                <For each={uiaVisibleControlOptions()}>{(item) => <option value={item.ref}>{item.label}</option>}</For>
+              </select>
+            </label>
+            <Button variant="neutral" busy={busy()} disabled={busy() || !uiaControlEnabled() || !uiaSelectedControlRef()} onClick={() => void executeSelectedUiaControl()}>Perform selected action (native approval required)</Button>
+          </Show>
         </Show>
         <Show when={uiaControlStatus()}><p class="wicked-operator-note">{uiaControlStatus()}</p></Show>
         <p class="wicked-operator-note">Emergency stop immediately revokes this session's permission and cancels an active helper process. This first integration does not type text, write values, or inject mouse/keyboard input.</p>

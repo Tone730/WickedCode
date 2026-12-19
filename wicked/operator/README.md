@@ -39,7 +39,7 @@ The desktop host must implement `OperatorHost.run` using a process API that acce
 - [x] Bind the desktop panel to the Electron main-process file picker, workspace selector, and native command process API.
 - [x] Expose the model-callable `wicked_operator` tool through OpenCode's permission-aware bash tool and shared command-risk policy.
 - [ ] Add a task orchestrator with resumable steps, cancellation, checkpoints, and a review agent.
-- [ ] Implement a Windows/macOS accessibility / Computer Use adapter with user-visible control and emergency stop.
+- [x] Implement a Windows UIA adapter with temporary user-visible control permission, local control picker, native per-action approval, foreground revalidation, and Emergency stop. macOS adapter remains open.
 - [x] Define redacted Operator audit events and callback contract.
 - [ ] Connect audit events to durable GUI history, output artifacts, and rollback-aware patch application.
 - [ ] Add Windows integration tests and installer packaging.
@@ -78,9 +78,9 @@ The server plugin exposes this planner as `wicked_media_plan`. It supports GIF p
 ## Computer-use and visual understanding roadmap
 
 - `computer-use.ts` provides independently grantable/revocable screen-read, accessibility-read, input-control, and external-action scopes, plus sensitive-action confirmation and emergency stop.
-- Current state is a tested controller contract, **not a working OS automation backend**. A Windows adapter still needs Electron screen capture plus a supported accessibility/UI Automation and input implementation, foreground-window targeting, coordinate scaling, multi-monitor support, and reliable stop/cancel behavior. macOS support is separate work.
+- Windows now has one-shot Electron screen capture, screenshot-to-session vision handoff, read-only UIA inspection, and guarded Invoke/Toggle/Select actions with foreground-safe hotkey capture. This is not full unrestricted computer use: text/value entry, mouse/keyboard injection, continuous capture, and macOS support remain unimplemented.
 - Image understanding must pass screenshots and user-selected images to a vision-capable model with bounded image dimensions/bytes and clear source labels. PDF/document parsing and OCR need their own bounded parsers; a thumbnail or metadata preview must never be described as full visual understanding.
-- The UI must expose a live preview, active window, permission indicators, action timeline, pause/stop controls, and an always-visible emergency stop. No hidden background capture or silent control sessions.
+- The UI exposes local screen/accessibility previews, temporary permission state, a searchable eligible-control picker, action history, and Emergency stop. No hidden background capture or silent control sessions.
 - Keep browser automation (Playwright/CDP) as a separate adapter from full desktop control; browser access must not be presented as OS-wide screen control.
 
 
@@ -94,14 +94,14 @@ The server plugin exposes this planner as `wicked_media_plan`. It supports GIF p
 ## Compare-before-restore recovery policy
 
 - `file-recovery.ts` validates a proposed restore using SHA-256 values for the before/after versions, current target, and backup bytes. It refuses restore if the target has changed since the snapshot, backup integrity/size does not match, the path is unsafe, the snapshot is unchanged/invalid/older than 30 days, or the backup exceeds 2 MiB.
-- A valid restore still requires explicit approval. The host must re-check the current hash immediately before an atomic write, validate the backup artifact in protected app data, and defend against symlink/junction and TOCTOU races. This is a tested policy only; no filesystem snapshot store, trash integration, or undo UI is connected yet.
+- A valid restore requires explicit approval. The host re-checks the current hash and backup integrity before replacement and retains the displaced revision as an undo snapshot. Backups remain workspace-local; Windows handle-based reparse-point/ACL hardening and TOCTOU-resistant filesystem operations remain outstanding.
 
 
 ## Workspace text-file operations (GUI host integration)
 
-- Operator IPC now exposes `readTextFile` and `createTextFile`. The main-process read path requires a selected workspace, rejects secret-like paths through the permission policy, checks canonical parent/target containment, rejects symlink targets and non-regular files, caps content at 2 MiB, rejects binary/NUL and invalid UTF-8 content, and returns text only.
+- Operator IPC exposes `readTextFile`, `createTextFile`, and `writeTextFile`. The main-process read path requires a selected workspace, rejects secret-like paths through the permission policy, checks canonical parent/target containment, rejects symlink targets and non-regular files, caps content at 2 MiB, rejects binary/NUL and invalid UTF-8 content, and returns text only.
 - New-file creation requires workspace-write policy approval plus a native confirmation dialog. It creates UTF-8 files exclusively via a same-directory temporary file and hard-link publication; existing targets are never overwritten. It validates parent containment, bounds content to 2 MiB, and cleans up the temporary file.
-- The GUI currently exposes read-only text preview and approved new-file creation. Existing-file editing, delete/move/copy, directory creation, trash/undo UI, and durable recovery remain unimplemented.
+- The GUI exposes read-only text preview, approved new-file creation, and compare-before-write editing with a SHA-256 recovery backup. The recovery browser supports verified restore/undo and separately approved expiry cleanup. Delete/move/copy and directory creation remain unimplemented.
 - File operations now resolve the parent directory first and operate against the canonical parent path, which avoids following a changed intermediate symlink after the parent check. Host caveat: canonical checks reduce path escape risk but cannot fully eliminate filesystem TOCTOU races in a path-based Node API. Before broad CRUD/restore support, use handle-relative operations where available and repeat canonical/reparse-point checks immediately before mutation; test Windows junctions, symlinks, and concurrent path replacement.
 
 
@@ -109,14 +109,14 @@ The server plugin exposes this planner as `wicked_media_plan`. It supports GIF p
 
 - The Electron main process now hydrates the bounded action journal from plugin storage and persists sanitized events. Command outcomes (blocked, declined, completed, failed) and successful text-file reads/creates are recorded; command stdout/stderr and file contents are not stored.
 - Operator IPC exposes the latest 200 events and the GUI displays a refreshable recent-activity timeline.
-- The journal remains local plugin storage with a 1,000-event cap. User-facing export, retention settings, clear-history control, and artifact linking remain future work. Screen-control and other file-operation events will be added when those adapters are implemented.
+- The journal remains local plugin storage with a 1,000-event cap. User-facing export and clear-history controls are implemented; finer retention settings and richer artifact linking remain future work. Screen/control and file-operation summaries are recorded without screenshots or file contents.
 
 
 ## User-approved screen capture
 
 - Operator IPC now exposes `capturePrimaryScreen`. The Electron main process requests a native confirmation for each capture, asks Electron's `desktopCapturer` for the primary display thumbnail, caps the PNG at 8 MiB, and returns an in-memory data URL to the Operator panel.
 - The panel displays the capture dimensions and timestamp; the journal records only metadata. Screenshot bytes are not persisted, uploaded, or sent to a model automatically.
-- This is a one-shot screen preview, not continuous screen monitoring, accessibility-tree inspection, mouse/keyboard control, or AI vision routing. Those require a separately permissioned adapter and explicit image handoff to a vision-capable model.
+- This is a one-shot screen preview, not continuous screen monitoring or mouse/keyboard control. Accessibility-tree inspection and guarded UIA actions are implemented separately; screenshot-to-vision handoff requires an explicit selected session and a second native confirmation.
 
 
 ## Computer-use input validation
@@ -194,7 +194,7 @@ The server plugin exposes this planner as `wicked_media_plan`. It supports GIF p
 
 The Operator panel can enumerate up to 16 connected displays, labels the primary display, and lets the user select a display for a one-shot screenshot. The main process revalidates the selected display ID against the current display list and asks for native confirmation naming the display and resolution before capture. Captures use a bounded 1600×900 thumbnail and an 8 MiB PNG limit. The image is returned only to the local panel; it is not persisted, continuously streamed, or automatically sent to a model.
 
-This is screen capture/preview plus an explicit screenshot-to-vision handoff to a selected OpenCode session (second native confirmation required; remote providers may receive the image). OCR, UIA control-action execution, foreground-window revalidation immediately before each action, mouse/keyboard input, emergency-stop UI, and physical multi-monitor Windows smoke tests remain future work.
+This is screen capture/preview plus an explicit screenshot-to-vision handoff to a selected OpenCode session (second native confirmation required; remote providers may receive the image). OCR, mouse/keyboard input, and physical multi-monitor Windows smoke tests remain future work. Guarded UIA execution, foreground-window revalidation, and Emergency stop are implemented.
 
 
 ## Screenshot-to-vision handoff
@@ -211,7 +211,7 @@ This is screen capture/preview plus an explicit screenshot-to-vision handoff to 
 - Text and labels are capped; invalid geometry is omitted; password-marked controls do not export value or text.
 - Element references are ephemeral and snapshot-local. Disabled/offscreen elements cannot be resolved for action, and a caller must match the snapshot ID.
 - The captured foreground window is identified by both handle and process ID. A future adapter must re-check this identity immediately before acting.
-- This is a pure normalization and policy layer, not a Windows UI Automation reader and not a mouse/keyboard implementation.
+- The normalizer is used by the Windows PowerShell/.NET UIA reader. It is not a mouse/keyboard input implementation.
 - Tests cover password redaction, node limits, malformed geometry, disabled/offscreen controls, stale snapshot references, and window identity changes. CI run 50503571722 passed with 691 total tests and 0 failures.
 
 
@@ -267,7 +267,7 @@ This is screen capture/preview plus an explicit screenshot-to-vision handoff to 
 
 ## Operator UIA action integration
 
-- The Operator panel can now enable a temporary Windows UIA control permission after a native session-level confirmation, list eligible controls from the latest locally inspected snapshot, and request only Invoke/Toggle/Select operations supported by the selected control role.
+- The Operator panel can enable temporary Windows UIA control permission after a native session-level confirmation, search and select eligible controls from the latest locally inspected snapshot, and request only Invoke/Toggle/Select operations supported by the selected control role.
 - The renderer submits only the snapshot ID, snapshot-local element reference, and allowlisted action. The main process owns the snapshot, derives the action plan, captures a fresh tree, verifies HWND/PID and the exact control fingerprint, and rejects disabled/offscreen/sensitive targets.
 - Every action displays a native confirmation naming the operation and control. The main process resolves the packaged action helper and standard Windows PowerShell path itself, builds fixed argv, and uses the existing shell-disabled process runner.
 - Emergency stop is always available in the control section. It revokes the session permission, invalidates pending approval, clears the selected snapshot, and aborts the active helper process. A late permission dialog cannot restore authorization after stop.

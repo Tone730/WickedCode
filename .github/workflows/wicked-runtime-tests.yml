@@ -124,6 +124,7 @@ jobs:
           cp ../../wicked/operator/windows-uia-actions.ts packages/gui-plugins/src/operator/windows-uia-actions.ts
           cp ../../wicked/operator/windows-uia-action-args.ts packages/gui-plugins/src/operator/windows-uia-action-args.ts
           cp ../../wicked/operator/windows-uia-executor.ts packages/gui-plugins/src/operator/windows-uia-executor.ts
+          cp ../../wicked/operator/windows-uia-control-filter.ts packages/gui-plugins/src/operator/windows-uia-control-filter.ts
           cp ../../wicked/operator/windows-foreground-hotkey.ts packages/gui-plugins/src/operator/windows-foreground-hotkey.ts
           cp ../../wicked/operator/computer-use.ts packages/gui-plugins/src/operator/computer-use.ts
           bun run --cwd packages/gui-plugins typecheck
