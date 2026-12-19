@@ -377,24 +377,34 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
     },
     getAccessibilitySnapshot: async () => {
       if (process.platform !== "win32") throw new Error("Windows UI Automation is available only on Windows.");
-      const script = await resolveWindowsUiaHelper();
-      const powershell = await resolveWindowsPowerShell();
-      const parentWindow = ctx.windows.focused();
-      const detail = "This performs a one-time, read-only inspection of the foreground window's accessible control labels and geometry. It does not read text/value fields, password contents, or send data to a model. Some window titles and accessible labels may contain private information; the result is shown only in this local panel and is not saved in the action history.";
-      const confirmation = parentWindow
-        ? await dialog.showMessageBox(parentWindow, { type: "warning", title: "Inspect foreground window?", message: "Allow Wicked Code to read the foreground window's accessibility tree?", detail, buttons: ["Inspect locally", "Cancel"], defaultId: 1, cancelId: 1, noLink: true })
-        : await dialog.showMessageBox({ type: "warning", title: "Inspect foreground window?", message: "Allow Wicked Code to read the foreground window's accessibility tree?", detail, buttons: ["Inspect locally", "Cancel"], defaultId: 1, cancelId: 1, noLink: true });
-      if (confirmation.response !== 0) {
-        recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "desktop", status: "denied", title: "Foreground accessibility inspection declined", approval: "denied", risk: "read" });
-        throw new Error("Foreground accessibility inspection was cancelled.");
-      }
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 15_000);
+      activeUiaController?.abort();
+      activeUiaController = controller;
+      lastAccessibilitySnapshot = undefined;
       const started = Date.now();
       try {
-        const result = await runProcess(powershell, [
-          "-NoLogo", "-NoProfile", "-NonInteractive", "-File", script, "-MaxNodes", "300", "-MaxDepth", "8",
-        ], process.cwd(), controller.signal);
+        const script = await resolveWindowsUiaHelper();
+        const powershell = await resolveWindowsPowerShell();
+        const parentWindow = ctx.windows.focused();
+        const detail = "This performs a one-time, read-only inspection of the foreground application's accessible control labels and geometry. After approving, switch to the target application and press Ctrl+Shift+F12 within 45 seconds. The global hotkey captures the app that is foreground at that moment without bringing Wicked Code to the front. It does not read text/value fields or password contents, and the result stays local.";
+        const confirmation = parentWindow
+          ? await dialog.showMessageBox(parentWindow, { type: "warning", title: "Inspect a foreground application?", message: "Allow a one-time local accessibility inspection?", detail, buttons: ["Allow one inspection", "Cancel"], defaultId: 1, cancelId: 1, noLink: true })
+          : await dialog.showMessageBox({ type: "warning", title: "Inspect a foreground application?", message: "Allow a one-time local accessibility inspection?", detail, buttons: ["Allow one inspection", "Cancel"], defaultId: 1, cancelId: 1, noLink: true });
+        if (confirmation.response !== 0) {
+          recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "desktop", status: "denied", title: "Foreground accessibility inspection declined", approval: "denied", risk: "read" });
+          throw new Error("Foreground accessibility inspection was cancelled.");
+        }
+        if (controller.signal.aborted) throw new Error("Foreground accessibility inspection was cancelled.");
+        await waitForWindowsForegroundHotkey(globalShortcut, controller.signal);
+        const captureTimeout = setTimeout(() => controller.abort(), 15_000);
+        let result: Awaited<ReturnType<typeof runProcess>>;
+        try {
+          result = await runProcess(powershell, [
+            "-NoLogo", "-NoProfile", "-NonInteractive", "-File", script, "-MaxNodes", "300", "-MaxDepth", "8",
+          ], process.cwd(), controller.signal);
+        } finally {
+          clearTimeout(captureTimeout);
+        }
         if (result.exitCode !== 0) throw new Error("Windows UI Automation helper failed: " + result.stderr.slice(0, 1_000));
         const snapshot = parseWindowsUiaSnapshot(result.stdout, randomUUID());
         lastAccessibilitySnapshot = snapshot;
@@ -424,7 +434,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
         });
         throw cause;
       } finally {
-        clearTimeout(timeout);
+        if (activeUiaController === controller) activeUiaController = undefined;
       }
     },
     getWindowsUiaControlState: async () => uiaAuthorized,
