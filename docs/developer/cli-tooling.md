@@ -49,7 +49,10 @@ The expanded catalog also covers:
 - ripgrep and fd for fast repository search and file discovery.
 - jq and yq for structured JSON/YAML processing.
 - HTTPie and Hurl for API exploration and declarative HTTP tests.
-- OpenAPI diff for API contract review.
+- OpenAPI diff and Spectral for API contract linting and compatibility review.
+- grpcurl and Buf for gRPC/Protocol Buffers inspection, generation, and breaking-change checks.
+- Postman CLI and Bruno CLI for version-controlled REST/API collections and CI assertions.
+- Qdrant, Chroma, and LanceDB as optional local-first vector stores for future RAG/project indexing.
 - cargo-deny for Rust dependency policy checks.
 - uvx for isolated Python CLI tools and FFprobe for media inspection.
 - Hugging Face CLI for model and dataset discovery/download workflows.
