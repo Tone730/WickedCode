@@ -450,6 +450,7 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 - [x] Omit value/text from controls marked as password fields; do not expose native runtime IDs as durable identifiers.
 - [x] Scope element references to a single snapshot and reject stale snapshot IDs, disabled controls, and offscreen controls.
 - [x] Add foreground-window identity comparison using both window handle and process ID; adapter must revalidate before acting.
+- [x] Revoke controller permissions before invoking the emergency-stop host hook, so a rejected/hung stop hook cannot leave the policy controller authorized; regression tests cover rejection.
 - [x] Add screenshot-to-vision attachment builder and selected-session prompt handoff with a second native confirmation and an 8 MiB PNG limit. CI and end-to-end verification for this latest code are pending.
 - [ ] Connect the snapshot normalizer to a real Windows UI Automation reader; no OS adapter is implemented by the normalizer itself.
 - [ ] Revalidate the foreground window immediately before every input action and abort on focus changes.
@@ -468,7 +469,7 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 
 ### Current verification blockers
 
-- Latest CI run 50503385095 (head abec0d51ebadd58fd7b63db6a8704b90ff0ebf86) is pending with no jobs reported.
-- Earlier run 50502940372 still has Windows installer job 155830093022 marked in progress without step results. The subsequent run 50503385095 also has no jobs, so the stalled runner/run may be preventing useful verification.
+- Latest relevant CI run 50503432579 (tested head 83ce9839fcc95c60a8700ac9954ff3ba3d8a19e7): unit tests passed and Windows installer syntax passed; GUI typecheck is still running. The run does not include the later workflow-only staging/concurrency edits.
+- Earlier run 50502940372 still has Windows installer job 155830093022 marked in progress without step results. A new concurrency group was introduced to isolate fresh CI runs from that stale run.
 - Last fully green baseline is run 50502544763 at commit 9c43315b876fc094876d7ab71c8d267492d3301a; it predates the vision handoff and new accessibility snapshot files.
 - Do not describe the latest changes as CI-verified until a new run completes successfully.
