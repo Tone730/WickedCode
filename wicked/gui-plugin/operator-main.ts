@@ -10,6 +10,7 @@ import { OperatorIpc } from "./operator-ipc";
 import { classifyIncomingFile } from "../runtime/file-intake";
 import { evaluateCommand, type CommandRequest } from "../operator/command-policy";
 import { authorizeFileOperation, validateWorkspaceRelativePath } from "../operator/file-management";
+import { createOperatorJournal, type OperatorJournalEvent } from "../operator/action-journal";
 import { buildLlamaServerArgs, llamaServerHealthUrl, validateLlamaServerOptions } from "../runtime/llama-server";
 import { listInstallRecords } from "../runtime/install-store";
 import { modelArtifactFilename } from "../runtime/download";
@@ -34,6 +35,22 @@ function appendLlamaLog(chunk: Buffer): void {
 }
 
 const WorkspaceState = Schema.String;
+const JournalEventState = Schema.Struct({
+  id: Schema.String,
+  timestamp: Schema.String,
+  kind: Schema.String,
+  status: Schema.String,
+  title: Schema.String,
+  summary: Schema.optional(Schema.String),
+  workspace: Schema.optional(Schema.String),
+  tool: Schema.optional(Schema.String),
+  target: Schema.optional(Schema.String),
+  durationMs: Schema.optional(Schema.Number),
+  risk: Schema.optional(Schema.String),
+  approval: Schema.optional(Schema.String),
+  artifactIds: Schema.optional(Schema.Array(Schema.String)),
+});
+
 const AuditState = Schema.Array(Schema.Struct({
   at: Schema.String,
   executable: Schema.String,
@@ -137,6 +154,15 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
   const { dialog } = await import("electron");
   const workspace = ctx.storage.store("operator-workspace", { schema: WorkspaceState, initial: "" });
   const audit = ctx.storage.store("operator-audit", { schema: AuditState, initial: [] });
+  const actionHistory = ctx.storage.store("operator-action-history", { schema: Schema.Array(JournalEventState), initial: [] });
+  const journal = createOperatorJournal({ maxEvents: 1_000 });
+  for (const event of actionHistory.value) {
+    try { journal.append(event as OperatorJournalEvent); } catch { /* Ignore malformed legacy journal entries. */ }
+  }
+  const recordAction = (event: OperatorJournalEvent) => {
+    journal.append(event);
+    actionHistory.set(journal.list({ limit: 1_000 }).reverse());
+  };
   const state = () => ({ workspaceRoot: workspace.value, active: Boolean(workspace.value) });
 
   const provider = ctx.provide(OperatorIpc, {
@@ -154,6 +180,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       ctx.log.write("info", "Wicked Operator workspace selected", { workspace: root });
       return root;
     },
+    getActionHistory: async () => journal.list({ limit: 200 }),
     listWorkspaceFiles: async (input) => {
       if (!workspace.value) throw new Error("Choose a workspace first.");
       const root = await realpath(workspace.value);
@@ -185,7 +212,9 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       let content: string;
       try { content = new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
       catch { throw new Error("File is not valid UTF-8 text and cannot be opened in the text editor."); }
-      return { path: relative(root, file).split(sep).join("/"), content, sizeBytes: bytes.byteLength };
+      const displayPath = relative(root, file).split(sep).join("/");
+      recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "file", status: "completed", title: "Read text file", target: displayPath, workspace: root, summary: "Read-only UTF-8 preview (" + bytes.byteLength + " bytes)." });
+      return { path: displayPath, content, sizeBytes: bytes.byteLength };
     },
     createTextFile: async (input, caller) => {
       if (!workspace.value) throw new Error("Choose a workspace first.");
@@ -225,6 +254,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       } finally {
         await unlink(temporary).catch(() => undefined);
       }
+      recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "file", status: "completed", title: "Created new text file", target: relativePath, workspace: root, summary: "Created " + contentBytes + " UTF-8 bytes after approval.", approval: "approved", risk: "write" });
       ctx.log.write("info", "Wicked Operator created workspace file", { relativePath, sizeBytes: contentBytes });
       return { path: relativePath, sizeBytes: contentBytes };
     },
@@ -430,6 +460,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       };
       const decision = evaluateCommand(request);
       if (!decision.allowed || decision.approval === "blocked") {
+        recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "command", status: "denied", title: "Command blocked", summary: decision.reason, workspace: root, tool: input.executable, risk: decision.risk, approval: "denied" });
         ctx.log.write("warn", "Wicked Operator command denied", { executable: input.executable, reason: decision.reason });
         return { status: "denied", risk: decision.risk, approval: decision.approval, reason: decision.reason };
       }
@@ -446,18 +477,23 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
         const confirmation = parent
           ? await dialog.showMessageBox(parent, { type: "warning", title: "Approve Wicked Operator command?", message: "Wicked Code wants to run a command that can change files or affect external services.", detail: details, buttons: ["Run command", "Cancel"], defaultId: 1, cancelId: 1, noLink: true })
           : await dialog.showMessageBox({ type: "warning", title: "Approve Wicked Operator command?", message: "Wicked Code wants to run a command.", detail: details, buttons: ["Run command", "Cancel"], defaultId: 1, cancelId: 1, noLink: true });
-        if (confirmation.response !== 0) return { status: "approval-required", risk: decision.risk, approval: decision.approval, reason: "User declined or did not approve the command." };
+        if (confirmation.response !== 0) {
+          recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "command", status: "approval-required", title: "Command approval declined", summary: decision.reason, workspace: root, tool: input.executable, risk: decision.risk, approval: "denied" });
+          return { status: "approval-required", risk: decision.risk, approval: decision.approval, reason: "User declined or did not approve the command." };
+        }
       }
       if (caller.signal.aborted) return { status: "failed", risk: decision.risk, approval: decision.approval, reason: "Request cancelled." };
       try {
         const resolvedExecutable = await resolveTool(input.executable, root);
         const output = await runProcess(resolvedExecutable, [...input.args], cwd, caller.signal);
         audit.set([...audit.value.slice(-199), { at: new Date().toISOString(), executable: input.executable, purpose: input.purpose, risk: decision.risk, status: "completed", exitCode: output.exitCode }]);
+        recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "command", status: output.exitCode === 0 ? "completed" : "failed", title: "Command finished", summary: "Exit code: " + output.exitCode + ". " + input.purpose, workspace: root, tool: input.executable, durationMs: output.durationMs, risk: decision.risk, approval: decision.approval === "none" ? "not-required" : "approved" });
         ctx.log.write("info", "Wicked Operator command completed", { executable: input.executable, risk: decision.risk, exitCode: output.exitCode });
         return { status: "completed", risk: decision.risk, approval: decision.approval, reason: decision.reason, ...output };
       } catch (error) {
         const message = error instanceof Error ? error.message : "Command failed.";
         audit.set([...audit.value.slice(-199), { at: new Date().toISOString(), executable: input.executable, purpose: input.purpose, risk: decision.risk, status: "failed" }]);
+        recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "command", status: "failed", title: "Command failed", summary: message, workspace: root, tool: input.executable, risk: decision.risk, approval: decision.approval === "none" ? "not-required" : "approved" });
         ctx.log.write("error", "Wicked Operator command failed", { executable: input.executable, error: message });
         return { status: "failed", risk: decision.risk, approval: decision.approval, reason: message };
       }
