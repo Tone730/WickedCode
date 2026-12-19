@@ -263,3 +263,13 @@ This is screen capture/preview plus an explicit screenshot-to-vision handoff to 
 - The executor is included in the GUI SDK typecheck workspace.
 - **Not yet wired:** the Windows main process and Operator IPC do not call this executor yet. A persistent emergency-stop control, host-resolved PowerShell/helper path, `spawn` with `shell: false`, process cancellation, and physical Windows interactive tests are still required.
 - Keep ValuePattern writes and mouse/keyboard injection disabled.
+
+
+## Operator UIA action integration
+
+- The Operator panel can now enable a temporary Windows UIA control permission after a native session-level confirmation, list eligible controls from the latest locally inspected snapshot, and request only Invoke/Toggle/Select operations supported by the selected control role.
+- The renderer submits only the snapshot ID, snapshot-local element reference, and allowlisted action. The main process owns the snapshot, derives the action plan, captures a fresh tree, verifies HWND/PID and the exact control fingerprint, and rejects disabled/offscreen/sensitive targets.
+- Every action displays a native confirmation naming the operation and control. The main process resolves the packaged action helper and standard Windows PowerShell path itself, builds fixed argv, and uses the existing shell-disabled process runner.
+- Emergency stop is always available in the control section. It revokes the session permission, invalidates pending approval, clears the selected snapshot, and aborts the active helper process. A late permission dialog cannot restore authorization after stop.
+- This path supports only InvokePattern, TogglePattern, and SelectionItemPattern on the reviewed role allowlist. It does not type, write values, inject mouse/keyboard input, or accept arbitrary commands.
+- CI verification for this integration is pending. Physical Windows interactive tests are still required before claiming real desktop compatibility.
