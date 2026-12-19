@@ -352,3 +352,15 @@ Recent additions on develop:
 - [ ] Run physical Windows validation for filesystem reparse points, ACL behavior, interrupted writes/restores, and process-tree termination.
 
 **Current boundary:** plans are persisted and reviewable in the Operator panel. The task runner is tested as an orchestration engine with durable checkpoints, but it is not yet connected to real host execution. Loading a saved plan does not run it.
+
+
+### Typed task operation contracts
+
+- [x] Add strict discriminated payload validation for inspect, review, report, edit, and command steps.
+- [x] Require workspace-relative paths, bounded content/argv, exact operation fields, and expected SHA-256 for edit payloads.
+- [x] Validate review/report input step references.
+- [x] Keep validation separate from execution; this does not enable plan execution or grant approvals.
+- [ ] Connect operation payloads to the trusted host adapter and existing file/command policy.
+- [ ] Add host integration and Windows cancellation/recovery tests before exposing execution controls.
+
+**Important:** saved plans remain review-only until the trusted host adapter is implemented. Imported templates do not carry operation payloads or approvals.
