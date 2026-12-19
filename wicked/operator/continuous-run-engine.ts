@@ -160,6 +160,9 @@ export async function runContinuousProfile(
         checkpoint.rounds.length > profile.maxRounds ||
         !Number.isSafeInteger(checkpoint.tokensUsed) || checkpoint.tokensUsed < 0 ||
         !Number.isSafeInteger(checkpoint.session) || checkpoint.session < 1 ||
+        !Number.isFinite(checkpoint.startedAt) || checkpoint.startedAt < 0 ||
+        !Number.isFinite(checkpoint.updatedAt) || checkpoint.updatedAt < 0 ||
+        (checkpoint.spendUsd !== undefined && (!Number.isFinite(checkpoint.spendUsd) || checkpoint.spendUsd < 0)) ||
         !Array.isArray(checkpoint.rounds)) {
       throw new Error("Saved continuous-run checkpoint is invalid or does not match this profile.");
     }
@@ -285,7 +288,11 @@ export async function runContinuousProfile(
       }
     }
 
-    return await finish("completed", "All configured rounds completed.", "round-limit");
+    const failedRounds = checkpoint.rounds.filter((round) => round.status === "failed").length;
+    const message = failedRounds > 0
+      ? `Configured rounds exhausted: ${checkpoint.completedRounds} succeeded and ${failedRounds} failed.`
+      : "All configured rounds completed successfully.";
+    return await finish("completed", message, "round-limit");
   } catch (error) {
     const message = error instanceof Error ? error.message : "Continuous run failed.";
     checkpoint.lastError = message.slice(0, 2_000);
