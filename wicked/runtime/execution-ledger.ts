@@ -204,6 +204,8 @@ export class WickedExecutionLedger {
 
   async verify(): Promise<boolean> {
     try {
+      // Match list() semantics: never inspect a stale snapshot while an append is queued.
+      await this.queue;
       const document = parseDocument(await this.options.storage.get(this.key));
       return await verifyExecutionLedger(document.events);
     } catch {
