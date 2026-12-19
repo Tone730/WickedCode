@@ -22,6 +22,7 @@ import type { AccessibilitySnapshot } from "../operator/desktop-accessibility";
 import { prepareWindowsUiaAction, type WindowsUiaActionRequest } from "../operator/windows-uia-actions";
 import { executeWindowsUiaAction } from "../operator/windows-uia-executor";
 import { waitForWindowsForegroundHotkey } from "../operator/windows-foreground-hotkey";
+import { createTemporaryWindowsUiaPermission } from "../operator/windows-uia-permission";
 
 let llamaServerProcess: ChildProcess | undefined;
 let llamaServerState = { running: false, port: 8080, modelId: "", executable: "", log: "" };
@@ -207,10 +208,20 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
     actionHistory.set(journal.list({ limit: 1_000 }).reverse());
   };
   const state = () => ({ workspaceRoot: workspace.value, active: Boolean(workspace.value) });
-  let uiaAuthorized = false;
+  const uiaPermission = createTemporaryWindowsUiaPermission(5 * 60_000);
   let uiaGeneration = 0;
+  let uiaPermissionExpiryTimer: ReturnType<typeof setTimeout> | undefined;
   let lastAccessibilitySnapshot: AccessibilitySnapshot | undefined;
   let activeUiaController: AbortController | undefined;
+  const revokeWindowsUiaPermission = () => {
+    uiaGeneration += 1;
+    uiaPermission.revoke();
+    if (uiaPermissionExpiryTimer) clearTimeout(uiaPermissionExpiryTimer);
+    uiaPermissionExpiryTimer = undefined;
+    lastAccessibilitySnapshot = undefined;
+    activeUiaController?.abort();
+    activeUiaController = undefined;
+  };
 
   const provider = ctx.provide(OperatorIpc, {
     state,
@@ -398,7 +409,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
         if (activeUiaController === controller) activeUiaController = undefined;
       }
     },
-    getWindowsUiaControlState: async () => uiaAuthorized,
+    getWindowsUiaControlState: async () => uiaPermission.isAuthorized(),
     enableWindowsUiaControl: async () => {
       if (process.platform !== "win32") throw new Error("Windows UI Automation control is available only on Windows.");
       const permissionGeneration = uiaGeneration;
@@ -409,22 +420,25 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
         : await dialog.showMessageBox({ type: "warning", title: "Enable Windows control permission?", message: "Allow Wicked Code to activate selected accessible controls?", detail, buttons: ["Enable control permission", "Cancel"], defaultId: 1, cancelId: 1, noLink: true });
       if (confirmation.response !== 0 || permissionGeneration !== uiaGeneration) return false;
       uiaGeneration += 1;
-      uiaAuthorized = true;
-      recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "desktop", status: "completed", title: "Enabled temporary Windows control permission", approval: "approved", risk: "sensitive" });
+      const expiresAt = uiaPermission.grant();
+      if (uiaPermissionExpiryTimer) clearTimeout(uiaPermissionExpiryTimer);
+      const grantGeneration = uiaGeneration;
+      uiaPermissionExpiryTimer = setTimeout(() => {
+        if (grantGeneration !== uiaGeneration || !uiaPermission.isAuthorized()) return;
+        revokeWindowsUiaPermission();
+        recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "desktop", status: "cancelled", title: "Windows control permission expired", summary: "Temporary control permission expired automatically after five minutes; pending actions were cancelled.", approval: "denied", risk: "sensitive" });
+      }, Math.max(0, expiresAt - Date.now()));
+      recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "desktop", status: "completed", title: "Enabled temporary Windows control permission", summary: "Permission automatically expires after five minutes.", approval: "approved", risk: "sensitive" });
       return true;
     },
     emergencyStopWindowsUia: async () => {
-      uiaGeneration += 1;
-      uiaAuthorized = false;
-      lastAccessibilitySnapshot = undefined;
-      activeUiaController?.abort();
-      activeUiaController = undefined;
+      revokeWindowsUiaPermission();
       recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "desktop", status: "cancelled", title: "Windows control emergency stop", summary: "Temporary input-control permission revoked; pending helper execution cancelled.", approval: "denied", risk: "sensitive" });
       return true;
     },
     executeWindowsUiaAction: async (input) => {
       if (process.platform !== "win32") throw new Error("Windows UI Automation control is available only on Windows.");
-      if (!uiaAuthorized) return { status: "denied", reason: "Enable temporary Windows control permission first." };
+      if (!uiaPermission.isAuthorized()) return { status: "denied", reason: "Temporary Windows control permission is inactive or has expired. Enable it again." };
       const snapshot = lastAccessibilitySnapshot;
       if (!snapshot || snapshot.snapshotId !== input.snapshotId ||
           !Number.isFinite(Date.parse(snapshot.capturedAt)) ||
@@ -452,13 +466,13 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       const started = Date.now();
       try {
         const result = await executeWindowsUiaAction(plan, {
-          isAuthorized: () => uiaAuthorized && generation === uiaGeneration && !controller.signal.aborted,
+          isAuthorized: () => uiaPermission.isAuthorized() && generation === uiaGeneration && !controller.signal.aborted,
           captureFreshSnapshot: async () => {
             const snapshotScript = await resolveWindowsUiaHelper();
             const powershell = await resolveWindowsPowerShell();
-            if (!uiaAuthorized || generation !== uiaGeneration || controller.signal.aborted) throw new Error("Control permission was revoked.");
+            if (!uiaPermission.isAuthorized() || generation !== uiaGeneration || controller.signal.aborted) throw new Error("Control permission was revoked.");
             await waitForWindowsForegroundHotkey(globalShortcut, controller.signal);
-            if (!uiaAuthorized || generation !== uiaGeneration || controller.signal.aborted) throw new Error("Control permission was revoked.");
+            if (!uiaPermission.isAuthorized() || generation !== uiaGeneration || controller.signal.aborted) throw new Error("Control permission was revoked.");
             const captureTimeout = setTimeout(() => controller.abort(), 15_000);
             let capture: Awaited<ReturnType<typeof runProcess>>;
             try {
@@ -486,10 +500,10 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
             return true;
           },
           invokeHelper: async (helperArgs) => {
-            if (!uiaAuthorized || generation !== uiaGeneration || controller.signal.aborted) throw new Error("Control permission was revoked before helper launch.");
+            if (!uiaPermission.isAuthorized() || generation !== uiaGeneration || controller.signal.aborted) throw new Error("Control permission was revoked before helper launch.");
             const actionScript = await resolveWindowsUiaHelper("windows-uia-action.ps1");
             const powershell = await resolveWindowsPowerShell();
-            if (!uiaAuthorized || generation !== uiaGeneration || controller.signal.aborted) throw new Error("Control permission was revoked before helper launch.");
+            if (!uiaPermission.isAuthorized() || generation !== uiaGeneration || controller.signal.aborted) throw new Error("Control permission was revoked before helper launch.");
             const fileIndex = helperArgs.indexOf("-File");
             if (fileIndex < 0) throw new Error("Fixed helper arguments are malformed.");
             const args = [...helperArgs];
