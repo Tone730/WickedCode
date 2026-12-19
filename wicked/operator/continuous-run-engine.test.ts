@@ -34,6 +34,7 @@ describe("continuous run engine", () => {
     expect(result.checkpoint.completedRounds).toBe(3);
     expect(prompts).toEqual(["inspect", "test", "inspect"]);
     expect(checkpoints.some((item) => item.rounds.length === 1)).toBe(true);
+    expect(checkpoints.some((item) => item.rounds[0]?.attempts === 1 && item.rounds[0]?.status === "failed")).toBe(false);
     expect(checkpoints.at(-1)?.stopReason).toBe("round-limit");
   });
 
@@ -49,6 +50,25 @@ describe("continuous run engine", () => {
     expect(calls).toBe(4);
     expect(result.checkpoint.completedRounds).toBe(3);
     expect(result.checkpoint.rounds[0]?.attempts).toBe(2);
+  });
+
+  test("checkpoints each failed attempt before retrying", async () => {
+    const checkpoints: ContinuousRunCheckpoint[] = [];
+    let calls = 0;
+    await runContinuousProfile(profile({ maxRounds: 1 }), {
+      executeRound: async () => {
+        calls += 1;
+        if (calls === 1) throw new Error("first attempt failed");
+        return { result: "recovered", tokensUsed: 2 };
+      },
+    }, {
+      now: () => 1_000,
+      delay: async () => {},
+      onCheckpoint: (value) => checkpoints.push(value),
+    });
+    expect(checkpoints.some((item) =>
+      item.rounds[0]?.attempts === 1 && item.rounds[0]?.error === "first attempt failed"
+    )).toBe(true);
   });
 
   test("stops fail-closed when spend telemetry is missing", async () => {
