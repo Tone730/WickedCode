@@ -505,7 +505,22 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 - [x] Restrict each operation to a narrow, explicit control-role allowlist; reject disabled/offscreen controls, stale refs, changed foreground HWND/PID, malformed selectors, and potentially sensitive labels.
 - [x] Include the snapshot timestamp, foreground identity, bounded preorder index, and element fingerprint in the action plan so a future Windows helper can re-resolve and verify the target instead of trusting a stale runtime element.
 - [x] Require a native confirmation flag in every generated plan; this module does not execute actions or grant permission.
-- [ ] Implement and test the Windows helper that re-resolves the exact foreground HWND/PID and element fingerprint immediately before calling the requested UIA pattern.
-- [ ] Wire a per-action native confirmation and an explicit Operator emergency-stop control before enabling any UIA mutation.
+- [x] Implement the fixed-purpose PowerShell action helper: re-resolve the foreground HWND/PID and bounded preorder element, compare role/name/AutomationId/class fingerprint, reject password/sensitive/disabled/offscreen controls, and re-check focus immediately before Invoke/Toggle/Select. Source and packaging added; Windows runtime testing remains open.
+- [ ] Wire the helper through the main-process gate with a fresh snapshot, per-action native confirmation, cancellation/emergency-stop checks, and strict argument construction. The helper is packaged but is not yet callable from the UI.
 - [ ] Add interactive Windows 10/11 tests for provider pattern availability, focus changes, duplicate/recycled elements, locked desktop, UAC, elevation boundaries, DPI and multiple displays.
 - [ ] Keep ValuePattern writes disabled until a separate sensitive-field policy and explicit value-entry consent flow are reviewed.
+
+
+### Guarded Windows UIA action helper — 2026-12-19
+
+- [x] Add `windows-uia-action.ps1` with a fixed ValidateSet of `invoke`, `toggle`, and `select`; no shell snippets, script text, arbitrary paths, or free-form commands are accepted.
+- [x] Resolve the current foreground HWND/PID and require an exact match with the action plan.
+- [x] Re-traverse the bounded Control View tree and require the planned preorder index plus exact role/name/AutomationId/class fingerprint.
+- [x] Reject disabled, offscreen, password-marked, sensitive-label, and role/pattern mismatches; re-check HWND/PID immediately before calling the UIA pattern.
+- [x] Package the helper and include it in Windows PowerShell syntax validation.
+- [ ] Add the main-process IPC/action path: take a fresh snapshot, construct the fixed helper arguments, show a native confirmation describing the exact control/action, and cancel if emergency stop is active.
+- [ ] Add an emergency-stop control that revokes action authorization before attempting cancellation.
+- [ ] Add real Windows interactive tests for Invoke/Toggle/Select provider support, focus races, recycled elements, locked/UAC desktop, and elevation boundaries.
+- [ ] Keep ValuePattern writes and mouse/keyboard injection disabled until separately reviewed and tested.
+
+**Important boundary:** this helper is not yet called by Operator UI or IPC. Its packaging and syntax are validated separately from execution. Do not mark desktop actions enabled until the native confirmation and emergency-stop gate is complete and live Windows testing succeeds.
