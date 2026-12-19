@@ -3032,12 +3032,14 @@ export function ModelHubPage(props: {
           <Show when={comfyUiWorkflowReport()}>{(report) => <div class="wicked-media-options">
             <div class="wicked-media-output-heading"><strong>{report().nodeCount} workflow nodes</strong><span>{report().outputs.length} output nodes</span></div>
             <p>Node types: {report().classTypes.join(", ")}</p>
-            <Show when={report().missingNodeTypes.length > 0}><p>Missing node types: {report().missingNodeTypes.join(", ")}</p></Show>
+            <Show when={report().missingNodeTypes.length > 0}><p>Node classes not advertised by the current catalog (not proof that an extension is absent): {report().missingNodeTypes.join(", ")}</p></Show>
             <Show when={report().outputs.length > 0}><div class="wicked-media-options"><For each={report().outputs}>{(output) => <div class="wicked-media-track"><strong>{output.displayName}</strong><span>{output.mediaKind.toUpperCase()} · node {output.nodeId}</span></div>}</For></div></Show>
             <Show when={report().warnings.length > 0}><p>{report().warnings.join(" ")}</p></Show>
             <div class="wicked-media-track">
               <div class="wicked-media-output-heading"><strong>Pre-generation readiness</strong><span>{report().readiness.readyToSubmit ? "Ready for approval" : "Blocked"}</span></div>
-              <p>Node catalog: {report().readiness.catalogStatus} · {report().readiness.missingNodeTypes.length} unavailable node types · {report().readiness.checkedModelCount} model selections checked · {report().readiness.staleModelCount} stale selections · {report().readiness.outputCount} outputs.</p>
+              <p>Node catalog: {report().readiness.catalogStatus} · {report().readiness.missingNodeTypes.length} unadvertised node classes · {report().readiness.checkedModelCount} model selections checked · {report().readiness.staleModelCount} stale selections · {report().readiness.outputCount} outputs.</p>
+              <Show when={report().readiness.catalogStatus === "error"}><p>The catalog request failed. Node and model availability are unknown; check the local ComfyUI server and /object_info endpoint, then inspect again.</p></Show>
+              <Show when={report().readiness.catalogStatus === "unavailable"}><p>No live catalog was supplied. Node and model availability have not been checked.</p></Show>
               <Show when={report().readiness.blockers.length > 0}><p>Resolve before submission: {report().readiness.blockers.join(" ")}</p></Show>
               <Show when={report().readiness.invalidLinks.length > 0}>
                 <p>Workflow link issues:</p>
