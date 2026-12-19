@@ -1,4 +1,7 @@
 import { Model, Provider } from "@opencode/plugin";
+import { VENICE_PROVIDER_PROFILE, parseVeniceModels } from "../../runtime/venice-provider";
+import { ABLITERATOR_PROVIDER_PROFILE } from "../../runtime/abliterator-provider";
+import { META_MUSE_PROVIDER_PROFILE, isMetaMuseConversationalModel } from "../../runtime/meta-muse-provider";
 import type { Plugin as OpenCodePlugin } from "@opencode/plugin";
 import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
@@ -130,6 +133,139 @@ export default definePlugin({
       load: () => ctx.storage.get(STORAGE_KEY),
       save: async (value) => ctx.storage.set(STORAGE_KEY, JSON.parse(JSON.stringify(value))),
     });
+    // Register cloud providers through OpenCode's native integration and provider registries.
+    // API keys are stored by OpenCode's credential manager, never in Wicked project storage.
+    const cloudProviderSpecs = [
+      {
+        id: "wicked-venice",
+        integrationID: "wicked-venice",
+        name: "Venice AI",
+        baseURL: VENICE_PROVIDER_PROFILE.baseUrl,
+        keyLabel: "Venice AI API key",
+      },
+      {
+        id: "wicked-abliterator",
+        integrationID: "wicked-abliterator",
+        name: "Abliterator",
+        baseURL: ABLITERATOR_PROVIDER_PROFILE.openAiBaseUrl,
+        keyLabel: "Abliterator API key",
+      },
+      {
+        id: "wicked-meta-muse",
+        integrationID: "wicked-meta-muse",
+        name: "Meta Muse",
+        baseURL: META_MUSE_PROVIDER_PROFILE.openAiBaseUrl,
+        keyLabel: "Meta Model API key",
+      },
+    ] as const;
+    await ctx.integration.transform((editor) => {
+      for (const spec of cloudProviderSpecs) {
+        editor.update(spec.integrationID, (integration) => { integration.name = spec.name; });
+        editor.method.update({
+          integrationID: spec.integrationID,
+          method: { type: "key", label: spec.keyLabel },
+        });
+      }
+    });
+    await ctx.integration.reload();
+
+    const makeCloudModel = (
+      providerId: ReturnType<typeof Provider.ID.make>,
+      modelId: string,
+      name: string,
+      contextLength: number,
+      outputLength: number,
+      input: string[] = ["text"],
+      tools = false,
+    ) => ({
+      ...Model.Info.default(providerId, Model.ID.make(modelId)),
+      name,
+      type: "chat" as const,
+      capabilities: { tools, input, output: ["text"] },
+      limit: {
+        context: Math.max(512, Math.min(Math.floor(contextLength), 2_000_000)),
+        output: Math.max(128, Math.min(Math.floor(outputLength), 1_000_000)),
+      },
+    });
+
+    const abliteratorModels = ABLITERATOR_PROVIDER_PROFILE.models.map((model) =>
+      makeCloudModel(
+        Provider.ID.make("wicked-abliterator"),
+        model.id,
+        model.label,
+        model.contextLength,
+        32768,
+      ),
+    );
+    const museModels = META_MUSE_PROVIDER_PROFILE.models
+      .filter(isMetaMuseConversationalModel)
+      .map((model) => makeCloudModel(
+        Provider.ID.make("wicked-meta-muse"),
+        model.id,
+        model.id + (model.availability === "preview" ? " (Preview)" : ""),
+        model.contextTokens ?? 200000,
+        model.maxOutputTokens ?? 32768,
+        [...model.inputModalities],
+      ));
+
+    const installCloudProvider = async (
+      spec: typeof cloudProviderSpecs[number],
+      models: ReturnType<typeof makeCloudModel>[],
+    ) => {
+      const providerId = Provider.ID.make(spec.id);
+      await ctx.provider.transform((editor) => {
+        const existing = editor.get(providerId);
+        if (existing && existing.provider.name !== spec.name) {
+          throw new Error("Provider ID " + spec.id + " is already owned by another provider.");
+        }
+        if (existing) editor.remove(providerId);
+        editor.add({
+          info: {
+            ...Provider.Info.empty(providerId),
+            name: spec.name,
+            activation: "enabled",
+            package: "@opencode/ai/providers/openai-compatible",
+            integrationID: spec.integrationID,
+            settings: { baseURL: spec.baseURL, provider: spec.id },
+          },
+          models,
+        });
+      });
+    };
+
+    await installCloudProvider(cloudProviderSpecs[1], abliteratorModels);
+    await installCloudProvider(cloudProviderSpecs[2], museModels);
+    // Venice's catalog is account-dependent. Never invent model IDs: discover the live list
+    // only after OpenCode has an active, host-managed credential for this integration.
+    await installCloudProvider(cloudProviderSpecs[0], []);
+    try {
+      const connection = await ctx.integration.connection.active("wicked-venice");
+      const credential = connection ? await ctx.integration.connection.resolve(connection) : undefined;
+      if (credential?.type === "key") {
+        const response = await fetch(VENICE_PROVIDER_PROFILE.baseUrl + "/models", {
+          headers: { authorization: "Bearer " + credential.key },
+          signal: AbortSignal.timeout(12000),
+        });
+        if (!response.ok) throw new Error("Venice model discovery returned HTTP " + response.status + ".");
+        const liveModels = parseVeniceModels(await response.json());
+        const veniceModels = liveModels.map((model) =>
+          makeCloudModel(
+            Provider.ID.make("wicked-venice"),
+            model.id,
+            model.name + (model.capabilities.uncensored ? " (Uncensored)" : ""),
+            model.contextLength ?? 200000,
+            32768,
+            model.capabilities.vision ? ["text", "image"] : ["text"],
+            model.capabilities.functionCalling,
+          ),
+        );
+        await installCloudProvider(cloudProviderSpecs[0], veniceModels);
+      }
+    } catch (error) {
+      console.warn("[wicked.agent-router] Venice model discovery is unavailable; provider remains registered without a live catalog:", error);
+    }
+    await ctx.provider.reload();
+
     let customAgentRegistry: ReturnType<typeof createCustomAgentRegistry>;
     try {
       const savedCustomAgents = await ctx.storage.get(CUSTOM_AGENT_STORAGE_KEY);
