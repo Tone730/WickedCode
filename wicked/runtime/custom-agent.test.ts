@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   resolveCustomAgentPermission,
+  resolveCustomAgentPermissionEffect,
   validateCustomAgentProfile,
   resolveCustomAgentModel,
   type WickedCustomAgentProfile,
@@ -74,6 +75,28 @@ describe("custom specialist agent profiles", () => {
 
   test("does not treat profile permissions as grants for unknown tools", () => {
     expect(resolveCustomAgentPermission(base, "filesystem-root-delete")).toBe("ask");
+  });
+
+  test("applies profile deny and ask as additional host permission restrictions", () => {
+    expect(resolveCustomAgentPermissionEffect(base, "bash", ["npm test"], "allow")).toBe("deny");
+    expect(resolveCustomAgentPermissionEffect(base, "edit", ["src/app.ts"], "allow")).toBe("ask");
+    expect(resolveCustomAgentPermissionEffect(base, "read", ["src/app.ts"], "allow")).toBe("allow");
+  });
+
+  test("never lets profile allow relax native ask or deny decisions", () => {
+    expect(resolveCustomAgentPermissionEffect(base, "read", ["src/app.ts"], "ask")).toBe("ask");
+    expect(resolveCustomAgentPermissionEffect(base, "read", ["src/app.ts"], "deny")).toBe("deny");
+  });
+
+  test("leaves native decisions unchanged for unconfigured actions", () => {
+    expect(resolveCustomAgentPermissionEffect(base, "webfetch", ["https://example.com"], "allow")).toBe("allow");
+    expect(resolveCustomAgentPermissionEffect(base, "webfetch", ["https://example.com"], "ask")).toBe("ask");
+  });
+
+  test("uses the strictest preference across multiple resources and denies disabled profiles", () => {
+    const profile = { ...base, permissions: { read: { "*": "allow" as const, "private/*": "deny" as const } } };
+    expect(resolveCustomAgentPermissionEffect(profile, "read", ["public/a.txt", "private/key.txt"], "allow")).toBe("deny");
+    expect(resolveCustomAgentPermissionEffect({ ...base, disabled: true }, "read", ["a.txt"], "allow")).toBe("deny");
   });
 
   test("routes only to an available model on the active provider and matching mode", () => {
