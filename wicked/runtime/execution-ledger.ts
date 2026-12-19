@@ -97,8 +97,15 @@ export async function verifyExecutionLedger(events: readonly ExecutionLedgerEven
   let previousHash = ZERO_HASH;
   for (let index = 0; index < events.length; index += 1) {
     const event = events[index];
-    if (!event || event.sequence !== index + 1 || event.previousHash !== previousHash ||
-        !Number.isFinite(event.timestamp) || !outcomes.has(event.outcome)) return false;
+    if (!event || typeof event !== "object" || event.sequence !== index + 1 ||
+        !Number.isFinite(event.timestamp) || event.timestamp < 0 ||
+        typeof event.sessionId !== "string" || !event.sessionId.trim() || event.sessionId.length > 256 ||
+        typeof event.workspaceId !== "string" || !event.workspaceId.trim() || event.workspaceId.length > 256 ||
+        typeof event.actor !== "string" || !event.actor.trim() || event.actor.length > 120 ||
+        typeof event.action !== "string" || !event.action.trim() || event.action.length > 180 ||
+        typeof event.summary !== "string" || !event.summary.trim() || event.summary.length > MAX_TEXT ||
+        !outcomes.has(event.outcome) || typeof event.previousHash !== "string" ||
+        !/^[a-f0-9]{64}$/.test(event.previousHash) || event.previousHash !== previousHash) return false;
     const { hash, ...unsigned } = event;
     if (typeof hash !== "string" || !/^[a-f0-9]{64}$/.test(hash)) return false;
     if (await calculateHash(unsigned) !== hash) return false;
