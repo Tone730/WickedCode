@@ -1,6 +1,15 @@
 import { createTaskExecutionController, type TaskExecutionController } from "./task-execution-controller";
 import { readTaskPlan, saveTaskPlan } from "./task-plan-store";
+import type { TaskPlan } from "./task-plan";
 import type { TaskRunnerHost, TaskRunnerResult } from "./task-runner";
+
+function freezePlanSnapshot<T>(value: T): T {
+  if (value && typeof value === "object" && !Object.isFrozen(value)) {
+    for (const child of Object.values(value as Record<string, unknown>)) freezePlanSnapshot(child);
+    Object.freeze(value);
+  }
+  return value;
+}
 
 export interface TaskPlanServiceCaller {
   signal: AbortSignal;
@@ -19,7 +28,7 @@ export interface TaskPlanService {
  */
 export function createTaskPlanService(
   directory: string,
-  createHost: (caller: TaskPlanServiceCaller, plan: Readonly<import("./task-plan").TaskPlan>) => TaskRunnerHost,
+  createHost: (caller: TaskPlanServiceCaller, plan: Readonly<TaskPlan>) => TaskRunnerHost,
   controller: TaskExecutionController = createTaskExecutionController(),
 ): TaskPlanService {
   return {
@@ -28,7 +37,8 @@ export function createTaskPlanService(
       if (caller.signal.aborted) throw new Error("Task start request was cancelled.");
       const plan = await readTaskPlan(directory, planId);
       if (caller.signal.aborted) throw new Error("Task start request was cancelled.");
-      return controller.start(plan, createHost(caller, structuredClone(plan)), {
+      const hostPlan = freezePlanSnapshot(structuredClone(plan));
+      return controller.start(plan, createHost(caller, hostPlan), {
         signal: caller.signal,
         onCheckpoint: async (checkpoint) => {
           await saveTaskPlan(directory, checkpoint);
