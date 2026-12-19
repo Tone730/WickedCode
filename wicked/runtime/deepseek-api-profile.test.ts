@@ -22,7 +22,7 @@ describe("DeepSeek API capability profiles", () => {
     expect(flash?.appFeatures.standaloneOcr).toBe(true);
     expect(flash?.appFeatures.standaloneAsr).toBe(true);
     expect(flash?.appFeatures.standaloneTts).toBe(true);
-    expect(pro?.appFeatures.webSearch).toBe(false);
+    expect(pro?.appFeatures.webSearch).toBe(true);
     expect(pro?.appFeatures.fileInput).toBe(false);
   });
 
