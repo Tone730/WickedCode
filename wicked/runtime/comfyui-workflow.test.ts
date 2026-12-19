@@ -215,7 +215,7 @@ describe("ComfyUI workflow readiness preflight", () => {
     expect(report.checkedModelCount).toBe(1);
     expect(report.staleModelCount).toBe(1);
     expect(report.readyToSubmit).toBe(false);
-    expect(report.blockers.join(" ")).toContain("Unavailable node types");
+    expect(report.blockers.join(" ")).toContain("Node classes not advertised by the current catalog");
     expect(report.blockers.join(" ")).toContain("model selection");
   });
 
