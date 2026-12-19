@@ -206,7 +206,7 @@ export async function runContinuousProfile(
         await persist();
       }
 
-      const roundNumber = checkpoint.completedRounds + 1;
+      const roundNumber = checkpoint.rounds.length + 1;
       const prompt = promptForContinuousRunRound(profile, roundNumber - 1);
       const record: ContinuousRoundRecord = {
         round: roundNumber,
