@@ -39,4 +39,19 @@ describe("developer tool setup plans", () => {
   test("rejects unknown tool IDs", () => {
     expect(() => createDeveloperToolSetupPlan("unknown-tool", "linux")).toThrow("Unknown developer tool");
   });
+
+  test("sets up Comfy CLI only inside a project virtual environment", () => {
+    const plan = createDeveloperToolSetupPlan("comfy-cli", "win32");
+    expect(plan).toMatchObject({ status: "supported", platform: "win32", approvalRequired: true });
+    expect(plan.commands[0]).toMatchObject({ executable: "python", args: ["--version"], phase: "inspect" });
+    expect(plan.commands[1]).toMatchObject({ executable: "python", args: ["-m", "venv", ".venv"], phase: "install" });
+    expect(plan.commands[2].executable).toBe(".venv\\Scripts\\python.exe");
+    expect(plan.commands[3].args).toEqual(["-m", "pip", "install", "comfy-cli"]);
+    expect(plan.summary).toContain("No global Python packages are changed");
+  });
+
+  test("uses a POSIX virtual-environment interpreter for Comfy CLI", () => {
+    const plan = createDeveloperToolSetupPlan("comfy-cli", "linux");
+    expect(plan.commands[2].executable).toBe(".venv/bin/python");
+  });
 });
