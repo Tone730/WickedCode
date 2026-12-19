@@ -665,3 +665,6 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 - [x] Harden the runner to refuse any step without a validated typed operation payload; template-only plans now fail closed before approval or host execution.
 - [x] Require review/report input steps to be explicit dependencies, so the runner cannot request a summary before its source steps complete.
 - [ ] Verify the new runner guard and dependency checks in the latest full CI run.
+
+
+- [x] Tighten task operation payload budgets: aggregate command argv is capped at 16 KiB, review/report input IDs must be unique, and edit precondition hashes use canonical lowercase SHA-256.
