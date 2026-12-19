@@ -17,7 +17,7 @@ import { createComfyUiWorkflowPortabilityReport, exportComfyUiWorkflowPortabilit
 import { exportComfyUiWorkflowPackage, importComfyUiWorkflowPackage } from "../runtime/comfyui-workflow-package";
 import { exportComfyUiWorkflowBundle, importComfyUiWorkflowBundle, mergeComfyUiWorkflowPresets } from "../runtime/comfyui-workflow-library";
 import { upsertComfyUiModelResourceProfile, removeComfyUiModelResourceProfile, exportComfyUiModelResourceBundle, importComfyUiModelResourceBundle, mergeComfyUiModelResourceProfiles } from "../runtime/comfyui-model-resources";
-import { parseComfyUiExtensionManifestCatalog, diagnoseComfyUiExtensions, type ComfyUiExtensionDiagnostic } from "../runtime/comfyui-extensions";
+import { parseComfyUiExtensionManifestCatalog, parseComfyUiManagerInstalledCatalog, diagnoseComfyUiExtensions, type ComfyUiExtensionDiagnostic } from "../runtime/comfyui-extensions";
 import { countBinaryAuditCasesByDisposition, queryBinaryAuditCases, type BinaryAuditCaseFindingFilter, type BinaryAuditCaseReviewFilter, type BinaryAuditCaseSort } from "../runtime/binary-audit-case-query";
 
 function parseTranscriptSource(source: string) {
@@ -1701,7 +1701,10 @@ export function ModelHubPage(props: {
   const analyzeComfyUiExtensions = () => {
     try {
       const required = parseComfyUiExtensionManifestCatalog(comfyUiRequiredExtensionSource());
-      const installed = parseComfyUiExtensionManifestCatalog(comfyUiInstalledExtensionSource());
+      const installedValue: unknown = JSON.parse(comfyUiInstalledExtensionSource());
+      const installed = Array.isArray(installedValue)
+        ? parseComfyUiExtensionManifestCatalog(comfyUiInstalledExtensionSource())
+        : parseComfyUiManagerInstalledCatalog(installedValue);
       const diagnostics = diagnoseComfyUiExtensions(required, installed, comfyUiInstalledExtensionCatalogComplete());
       setComfyUiExtensionDiagnostics(diagnostics);
       setComfyUiExtensionMessage("Analyzed " + required.length + " required extension manifests against " + installed.length + " installed manifests. Unknown results are preserved when discovery is incomplete.");
@@ -2996,7 +2999,7 @@ export function ModelHubPage(props: {
           <div class="wicked-media-output-heading"><strong>Custom-node extension diagnostics</strong><span>Explicit metadata only</span></div>
           <p>Compare required extension manifests with an installed-extension manifest export. This does not install, update, enable, or restart anything. Missing entries are only confirmed when the installed catalog is marked complete.</p>
           <label>Required extension manifest JSON<textarea rows={4} maxlength="256000" value={comfyUiRequiredExtensionSource()} onInput={(event) => setComfyUiRequiredExtensionSource(event.currentTarget.value)} placeholder='[{"id":"example.nodes","name":"Example Nodes","version":"1.2.0","nodeClasses":["ExampleSampler"],"pythonDependencies":["numpy>=1.26"]}]' /></label>
-          <label>Installed extension manifest JSON<textarea rows={4} maxlength="256000" value={comfyUiInstalledExtensionSource()} onInput={(event) => setComfyUiInstalledExtensionSource(event.currentTarget.value)} placeholder='[{"id":"example.nodes","name":"Example Nodes","version":"1.1.0"}]' /></label>
+          <label>Installed extension manifest JSON or ComfyUI-Manager /customnode/installed response<textarea rows={4} maxlength="256000" value={comfyUiInstalledExtensionSource()} onInput={(event) => setComfyUiInstalledExtensionSource(event.currentTarget.value)} placeholder='[{"id":"example.nodes","name":"Example Nodes","version":"1.1.0"}]' /></label>
           <label><input type="checkbox" checked={comfyUiInstalledExtensionCatalogComplete()} onChange={(event) => setComfyUiInstalledExtensionCatalogComplete(event.currentTarget.checked)} /> Installed manifest list is a complete inventory</label>
           <div class="wicked-media-options"><ctx.ui.Button variant="neutral" onClick={analyzeComfyUiExtensions}>Analyze extension metadata</ctx.ui.Button></div>
           <Show when={comfyUiExtensionMessage()}><p>{comfyUiExtensionMessage()}</p></Show>
