@@ -97,5 +97,5 @@ export function parseComfyUiModelCatalog(payload: unknown): {
       }
     }
   }
-  return { selectors, nodeTypeCount: nodeTypes.length, truncated, warnings: [...new Set(warnings)] };
+  return { selectors, nodeTypes: nodeTypes.map(([nodeType]) => nodeType), nodeTypeCount: nodeTypes.length, truncated, warnings: [...new Set(warnings)] };
 }
