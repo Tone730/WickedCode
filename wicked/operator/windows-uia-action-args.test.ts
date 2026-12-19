@@ -37,7 +37,7 @@ describe("Windows UIA action argument builder", () => {
   test("rejects embedded NUL bytes before process argument construction", () => {
     expect(() => buildWindowsUiaActionArgs({
       ...plan,
-      element: { ...plan.element, name: "Save\\0button" },
+      element: { ...plan.element, name: "Save\0button" },
     })).toThrow("fingerprint");
   });
 
