@@ -32,13 +32,13 @@ const READ_COMMANDS = new Set([
 ]);
 const NETWORK_COMMANDS = new Set([
   "dig", "drill", "host", "nslookup", "whois", "doggo", "kdig", "dnsx", "curl", "wget", "ping", "ping.exe", "tcpdump", "tshark", "theharvester", "sherlock", "yt-dlp",
-  "traceroute", "tracert", "mtr", "iperf3", "speedtest", "subfinder", "amass",
+  "traceroute", "tracert", "mtr", "iperf3", "speedtest", "subfinder", "amass", "grpcurl",
 ]);
 const BUILD_COMMANDS = new Set([
   "bun", "node", "python", "python3", "pytest", "cargo", "rustc", "rustup",
   "go", "dotnet", "npm", "pnpm", "yarn", "cmake", "make", "ninja", "msbuild",
   "uv", "ruff", "mypy", "pyright", "black", "isort", "tox", "nox", "poetry", "pdm", "pip",
-  "playwright", "vitest", "vite", "tsc", "eslint", "prettier", "biome", "oxlint",
+  "playwright", "mcp-inspector", "spectral", "buf", "postman", "bru", "vitest", "vite", "tsc", "eslint", "prettier", "biome", "oxlint",
   "stylelint", "lighthouse", "storybook", "astro", "next", "wrangler", "cypress", "deno", "biome", "electron", "handbrakecli", "exiftool", "yr", "capa", "diec", "binwalk", "ascii-image-converter", "boxes", "auto-editor", "whisper", "gifsicle", "gifski", "realesrgan-ncnn-vulkan", "rembg",
   "ffmpeg", "ffprobe", "magick", "convert", "inkscape", "blender",
   "gimp", "krita", "kdenlive", "winget", "choco", "scoop", "apt", "apt-get", "dnf", "yum", "pacman", "brew",
