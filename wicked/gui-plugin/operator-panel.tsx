@@ -30,6 +30,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [actionHistory, setActionHistory] = createSignal<Array<{ id: string; timestamp: string; kind: string; status: string; title: string; summary?: string; workspace?: string; tool?: string; target?: string; durationMs?: number; risk?: string; approval?: string }>>([]);
   const [historyExport, setHistoryExport] = createSignal("");
   const [screenDisplays, setScreenDisplays] = createSignal<Array<{ id: string; label: string; width: number; height: number; primary: boolean }>>([]);
+  const [accessibilitySnapshot, setAccessibilitySnapshot] = createSignal("");
   const [selectedScreenDisplay, setSelectedScreenDisplay] = createSignal("");
   const [screenCapture, setScreenCapture] = createSignal<{ dataUrl: string; width: number; height: number; capturedAt: string; displayId: string; displayLabel: string }>();
   const [visionSessions, setVisionSessions] = createSignal<Array<{ id: string; title: string; updatedAt: number }>>([]);
@@ -166,6 +167,19 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
       await refreshActionHistory();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not collect system diagnostics.");
+    } finally { setBusy(false); }
+  };
+
+  const inspectForegroundWindow = async () => {
+    setBusy(true);
+    setError("");
+    setAccessibilitySnapshot("");
+    try {
+      setAccessibilitySnapshot(await operator.getAccessibilitySnapshot({ signal: ctx.signal }));
+      await refreshActionHistory();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not inspect the foreground window.");
+      await refreshActionHistory();
     } finally { setBusy(false); }
   };
 
@@ -460,6 +474,11 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
           </div>
           <For each={systemDiagnostics()!.diagnostics}>{(item) => <div><span>{item.ok ? "✓ " : "— "}{item.probe}</span><small>{item.detail || "No detail reported"}</small></div>}</For>
         </Show>
+      </div>
+      <div class="wicked-operator-attachments">
+        <div><strong>Windows accessibility inspection</strong><p>Read-only snapshot of the foreground window's accessible labels and control geometry. Requires a native confirmation; output stays local and is not sent to AI. Password values and control text/value contents are not read.</p></div>
+        <Button variant="neutral" busy={busy()} disabled={busy()} onClick={() => void inspectForegroundWindow()}>Inspect foreground window (local only)</Button>
+        <Show when={accessibilitySnapshot()}><pre class="wicked-operator-output">{accessibilitySnapshot()}</pre></Show>
       </div>
       <div class="wicked-operator-attachments">
         <div><strong>Screen preview</strong><p>Select any connected display. Every capture requires a native confirmation and stays in this local panel; it is not automatically sent to a model.</p></div>
