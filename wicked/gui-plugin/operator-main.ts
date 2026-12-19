@@ -1104,6 +1104,10 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
   });
 
   return () => {
+    // Revoke desktop-control permission before tearing down IPC or child processes.
+    // This also clears the expiry timer, invalidates in-flight generations, and
+    // aborts any foreground-hotkey wait or UIA helper still running.
+    revokeWindowsUiaPermission();
     llamaServerProcess?.kill();
     llamaServerProcess = undefined;
     provider.dispose();

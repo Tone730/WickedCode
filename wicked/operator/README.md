@@ -308,3 +308,10 @@ The action helper now uses the same Control View preorder depth and node-count l
 
 
 **Latest CI verification:** [run 50519097950](https://github.com/Tone730/WickedCode/actions/runs/50519097950) passed on the five-minute permission-expiry integration: 732 tests across 107 files, GUI/server typechecks, plugin build/staging, artifact upload, and Windows installer/UIA helper syntax checks. Live Windows expiry and shutdown behavior remain unverified.
+
+
+## Operator shutdown cleanup
+
+- [x] Plugin teardown now revokes temporary Windows UIA permission before disposing IPC.
+- [x] Teardown clears the five-minute expiry timer, increments the authorization generation, drops the cached accessibility snapshot, and aborts any pending foreground-hotkey wait or active helper process.
+- [ ] Verify on physical Windows that closing/reloading the app while a hotkey wait or helper is active leaves no orphaned PowerShell process and no registered global shortcut.
