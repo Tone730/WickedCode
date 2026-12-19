@@ -23,8 +23,13 @@ export function createWorkspaceBoundTaskRunnerHost(
     if (signal?.aborted) throw new Error("Task operation was cancelled.");
   };
 
+  if (!expectedWorkspace.trim()) throw new Error("A canonical task workspace is required.");
+
   return {
     async requestApproval(step: TaskStep, plan: Readonly<TaskPlan>, context) {
+      if (plan.workspace !== expectedWorkspace) {
+        throw new Error("The task plan is not bound to the expected workspace.");
+      }
       await assertWorkspace(context.signal);
       const approved = await host.requestApproval(step, plan, context);
       if (!approved) return false;
@@ -36,6 +41,9 @@ export function createWorkspaceBoundTaskRunnerHost(
       return true;
     },
     async executeStep(step, context) {
+      if (context.workspace !== expectedWorkspace) {
+        throw new Error("The task execution context is not bound to the expected workspace.");
+      }
       await assertWorkspace(context.signal);
       const result = await host.executeStep(step, context);
       await assertWorkspace(context.signal);
