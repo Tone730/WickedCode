@@ -7,6 +7,38 @@ import type { definition } from "./definition";
 
 type Context = Parameters<Plugin.Setup<typeof definition>>[0];
 
+type UiaAction = "invoke" | "toggle" | "select";
+type UiaControlOption = { ref: string; role: string; name: string; action: UiaAction; label: string };
+
+function getUiaControlOptions(snapshotJson: string): UiaControlOption[] {
+  if (!snapshotJson) return [];
+  try {
+    const snapshot = JSON.parse(snapshotJson) as { root?: any };
+    const actions: Record<string, UiaAction> = {
+      Button: "invoke", Hyperlink: "invoke", MenuItem: "invoke", SplitButton: "invoke",
+      CheckBox: "toggle", ToggleButton: "toggle",
+      ListItem: "select", TabItem: "select", TreeItem: "select", RadioButton: "select",
+    };
+    const sensitive = /password|passcode|one[ -]?time code|security code|recovery code|credit.?card|\\bcvv\\b|social security|\\bssn\\b|api.?key|secret|token/i;
+    const found: UiaControlOption[] = [];
+    const visit = (node: any) => {
+      if (!node || typeof node !== "object" || found.length >= 500) return;
+      const action = actions[node.role];
+      if (action && typeof node.ref === "string" && node.enabled === true && node.offscreen !== true &&
+          typeof node.name === "string" && !sensitive.test(node.name)) {
+        const name = node.name.trim() || "(unnamed)";
+        found.push({ ref: node.ref, role: node.role, name, action, label: name + " · " + node.role + " · " + action });
+      }
+      if (Array.isArray(node.children)) for (const child of node.children) visit(child);
+    };
+    visit(snapshot.root);
+    return found;
+  } catch {
+    return [];
+  }
+}
+
+
 export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const ctx = props.ctx;
   const operator = ctx.main(OperatorIpc);
@@ -31,6 +63,9 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [historyExport, setHistoryExport] = createSignal("");
   const [screenDisplays, setScreenDisplays] = createSignal<Array<{ id: string; label: string; width: number; height: number; primary: boolean }>>([]);
   const [accessibilitySnapshot, setAccessibilitySnapshot] = createSignal("");
+  const [uiaControlEnabled, setUiaControlEnabled] = createSignal(false);
+  const [uiaSelectedControlRef, setUiaSelectedControlRef] = createSignal("");
+  const [uiaControlStatus, setUiaControlStatus] = createSignal("");
   const [selectedScreenDisplay, setSelectedScreenDisplay] = createSignal("");
   const [screenCapture, setScreenCapture] = createSignal<{ dataUrl: string; width: number; height: number; capturedAt: string; displayId: string; displayLabel: string }>();
   const [visionSessions, setVisionSessions] = createSignal<Array<{ id: string; title: string; updatedAt: number }>>([]);
@@ -55,7 +90,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [llamaContext, setLlamaContext] = createSignal("8192");
   const [llamaGpuLayers, setLlamaGpuLayers] = createSignal("0");
 
-  onMount(() => { void refreshRobloxMcp(); void refreshUnrealMcp(); void refreshLlamaRuntime(); void refreshActionHistory(); void refreshScreenDisplays(); void refreshVisionSessions(); });
+  onMount(() => { void refreshRobloxMcp(); void refreshUnrealMcp(); void refreshLlamaRuntime(); void refreshActionHistory(); void refreshScreenDisplays(); void refreshVisionSessions(); void refreshUiaControlState(); });
 
   const refreshRobloxMcp = async () => {
     try { setRobloxMcpEnabled((await router().getRobloxStudioMcp({})).enabled); }
@@ -179,6 +214,67 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
       await refreshActionHistory();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not inspect the foreground window.");
+      await refreshActionHistory();
+    } finally { setBusy(false); }
+  };
+
+  const uiaControlOptions = () => getUiaControlOptions(accessibilitySnapshot());
+  const refreshUiaControlState = async () => {
+    try { setUiaControlEnabled(await operator.getWindowsUiaControlState({ signal: ctx.signal })); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "Could not read Windows control permission state."); }
+  };
+
+  const enableUiaControl = async () => {
+    setBusy(true);
+    setError("");
+    setUiaControlStatus("");
+    try {
+      const enabled = await operator.enableWindowsUiaControl({ signal: ctx.signal });
+      setUiaControlEnabled(enabled);
+      setUiaControlStatus(enabled ? "Temporary control permission enabled. Each action still requires its own native confirmation." : "Control permission was not enabled.");
+      await refreshActionHistory();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not enable Windows control permission.");
+    } finally { setBusy(false); }
+  };
+
+  const emergencyStopUia = async () => {
+    setError("");
+    try {
+      await operator.emergencyStopWindowsUia({ signal: ctx.signal });
+      setUiaControlEnabled(false);
+      setUiaControlStatus("Emergency stop activated. Control permission revoked and pending helper execution cancelled.");
+      await refreshActionHistory();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Emergency stop request failed.");
+    }
+  };
+
+  const executeSelectedUiaControl = async () => {
+    const selected = uiaControlOptions().find((item) => item.ref === uiaSelectedControlRef());
+    if (!selected) { setError("Inspect the foreground window and select an eligible control first."); return; }
+    let snapshot: { snapshotId?: string };
+    try { snapshot = JSON.parse(accessibilitySnapshot()); }
+    catch { setError("The accessibility snapshot is invalid. Inspect the foreground window again."); return; }
+    if (!snapshot.snapshotId) { setError("The accessibility snapshot has no valid identity. Inspect the foreground window again."); return; }
+    setBusy(true);
+    setError("");
+    setUiaControlStatus("");
+    try {
+      const result = await operator.executeWindowsUiaAction({
+        snapshotId: snapshot.snapshotId,
+        ref: selected.ref,
+        action: selected.action,
+      }, { signal: ctx.signal });
+      if (result.status === "completed") {
+        setUiaControlStatus("Windows control action completed.");
+      } else {
+        setUiaControlStatus(result.reason ?? "Windows control action was denied.");
+      }
+      await refreshActionHistory();
+      await refreshUiaControlState();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Windows control action failed.");
       await refreshActionHistory();
     } finally { setBusy(false); }
   };
@@ -479,6 +575,25 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
         <div><strong>Windows accessibility inspection</strong><p>Read-only snapshot of the foreground window's accessible labels and control geometry. Requires a native confirmation; output stays local and is not sent to AI. Password values and control text/value contents are not read.</p></div>
         <Button variant="neutral" busy={busy()} disabled={busy()} onClick={() => void inspectForegroundWindow()}>Inspect foreground window (local only)</Button>
         <Show when={accessibilitySnapshot()}><pre class="wicked-operator-output">{accessibilitySnapshot()}</pre></Show>
+      </div>
+      <div class="wicked-operator-attachments">
+        <div><strong>Windows control actions</strong><p>Activate, toggle, or select supported controls from the latest local accessibility snapshot. Enabling permission is temporary; every action requires a separate native confirmation. Only buttons, links, menus, checkboxes, toggles, list items, tabs, tree items, and radio buttons are eligible.</p></div>
+        <div class="wicked-operator-llama-actions">
+          <Button variant="neutral" busy={busy()} disabled={busy() || uiaControlEnabled()} onClick={() => void enableUiaControl()}>Enable temporary control permission</Button>
+          <Button variant="ghost" busy={false} onClick={() => void emergencyStopUia()}>Emergency stop</Button>
+        </div>
+        <Show when={uiaControlEnabled()}><small>Control permission is active for this app session. Each action still needs native approval.</small></Show>
+        <Show when={uiaControlOptions().length > 0} fallback={<p class="wicked-operator-note">No supported controls found. Inspect the foreground window again after bringing the target application to the front.</p>}>
+          <label><span>Accessible control</span>
+            <select value={uiaSelectedControlRef()} onChange={(event) => setUiaSelectedControlRef(event.currentTarget.value)} disabled={busy()}>
+              <option value="">Choose a control</option>
+              <For each={uiaControlOptions()}>{(item) => <option value={item.ref}>{item.label}</option>}</For>
+            </select>
+          </label>
+          <Button variant="neutral" busy={busy()} disabled={busy() || !uiaControlEnabled() || !uiaSelectedControlRef()} onClick={() => void executeSelectedUiaControl()}>Perform selected action (native approval required)</Button>
+        </Show>
+        <Show when={uiaControlStatus()}><p class="wicked-operator-note">{uiaControlStatus()}</p></Show>
+        <p class="wicked-operator-note">Emergency stop immediately revokes this session's permission and cancels an active helper process. This first integration does not type text, write values, or inject mouse/keyboard input.</p>
       </div>
       <div class="wicked-operator-attachments">
         <div><strong>Screen preview</strong><p>Select any connected display. Every capture requires a native confirmation and stays in this local panel; it is not automatically sent to a model.</p></div>
