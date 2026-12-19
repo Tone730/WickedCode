@@ -55,6 +55,21 @@ describe("fresh-snapshot Windows UIA executor", () => {
     expect(changedControl.calls).toEqual([]);
   });
 
+  test("rejects reused snapshot IDs and sensitive controls", async () => {
+    const reused = gate({ captureFreshSnapshot: async () => buildAccessibilitySnapshot({
+      role: "Window",
+      children: [{ role: "Button", name: "Save", automationId: "save", className: "Button" }],
+    }, {
+      snapshotId: plan.snapshotId,
+      capturedAt: "2026-12-19T12:00:02.000Z",
+      window: { handle: "0x1234", processId: 42, title: "Test" },
+    }) });
+    expect((await executeWindowsUiaAction(plan, reused.value)).status).toBe("denied");
+
+    const sensitive = gate({ captureFreshSnapshot: async () => snapshot({ name: "Reveal API key" }) });
+    expect((await executeWindowsUiaAction(plan, sensitive.value)).status).toBe("denied");
+  });
+
   test("rejects disabled controls and stale snapshot timestamps", async () => {
     const disabled = gate({ captureFreshSnapshot: async () => snapshot({ enabled: false }) });
     expect((await executeWindowsUiaAction(plan, disabled.value)).status).toBe("denied");
