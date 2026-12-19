@@ -26,6 +26,22 @@ const Attachment = Schema.Struct({
   warnings: Schema.Array(Schema.String),
 });
 
+const JournalEvent = Schema.Struct({
+  id: Schema.String,
+  timestamp: Schema.String,
+  kind: Schema.String,
+  status: Schema.String,
+  title: Schema.String,
+  summary: Schema.optional(Schema.String),
+  workspace: Schema.optional(Schema.String),
+  tool: Schema.optional(Schema.String),
+  target: Schema.optional(Schema.String),
+  durationMs: Schema.optional(Schema.Number),
+  risk: Schema.optional(Schema.String),
+  approval: Schema.optional(Schema.String),
+  artifactIds: Schema.optional(Schema.Array(Schema.String)),
+});
+
 const InstalledModel = Schema.Struct({
   id: Schema.String,
   displayName: Schema.String,
@@ -59,6 +75,7 @@ export const OperatorIpc = Ipc.define({
       input: Schema.Struct({ path: Schema.String, content: Schema.String }),
       output: Schema.Struct({ path: Schema.String, sizeBytes: Schema.Number }),
     },
+    getActionHistory: { output: Schema.Array(JournalEvent) },
     attachFiles: { output: Schema.Array(Attachment) },
     readMediaPreview: {
       input: Schema.Struct({ path: Schema.String }),
