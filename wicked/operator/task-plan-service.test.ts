@@ -78,6 +78,50 @@ describe("task plan service", () => {
     expect((await readTaskPlan(root, "service-plan")).status).toBe("cancelled");
   });
 
+  test("rejects a concurrent start and keeps the first task active", async () => {
+    const root = await directory();
+    await saveTaskPlan(root, samplePlan());
+    let release!: () => void;
+    let began!: () => void;
+    const started = new Promise<void>((resolve) => { began = resolve; });
+    const service = createTaskPlanService(root, () => ({
+      requestApproval: async () => false,
+      executeStep: async () => {
+        began();
+        return await new Promise<string>((resolve) => { release = () => resolve("finished"); });
+      },
+    }));
+    const first = service.start("service-plan", { signal: new AbortController().signal });
+    await started;
+    expect(service.active).toBe(true);
+    await expect(service.start("service-plan", { signal: new AbortController().signal })).rejects.toThrow("already running");
+    expect(service.active).toBe(true);
+    release();
+    expect((await first).outcome).toBe("completed");
+    expect(service.active).toBe(false);
+  });
+
+  test("explicit cancel aborts the active task and persists cancellation", async () => {
+    const root = await directory();
+    await saveTaskPlan(root, samplePlan());
+    let began!: () => void;
+    const started = new Promise<void>((resolve) => { began = resolve; });
+    const service = createTaskPlanService(root, () => ({
+      requestApproval: async () => false,
+      executeStep: async (_step, context) => {
+        began();
+        await new Promise<void>((resolve) => context.signal?.addEventListener("abort", () => resolve(), { once: true }));
+        throw new Error("cancelled");
+      },
+    }));
+    const first = service.start("service-plan", { signal: new AbortController().signal });
+    await started;
+    expect(service.cancel()).toBe(true);
+    expect((await first).outcome).toBe("cancelled");
+    expect((await readTaskPlan(root, "service-plan")).status).toBe("cancelled");
+    expect(service.cancel()).toBe(false);
+  });
+
   test("rejects an unknown plan without activating the controller", async () => {
     const root = await directory();
     const service = createTaskPlanService(root, () => ({
