@@ -1066,6 +1066,7 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 - [ ] Add REA Evidence viewer with source links, coverage/unknowns, report export, and traceable claim citations.
 - [ ] Add guided workflows for static binary/package analysis, Android/.NET/Electron inspection, firmware inventory, recorded network captures, and authorized runtime observation.
 - [x] Add a native bounded continuous-run engine with prompt rotation, capped retries, per-attempt checkpoints, finite attempted-round limits, token/spend checks, cancellation, and optional session rollover; host/model integration remains separate and pending.
+- [x] Add an atomic bounded checkpoint store for continuous runs with structural validation and regression tests; provider wiring remains pending.
 - [ ] Connect the continuous-run engine to the model-session adapter and Operator task service; re-check limits before each round and persist every round checkpoint.
 - [ ] Build the native Infinity-style run-profile editor and bounded loop UI: prompt rotation, finite default rounds, duration/spend limits, capped retries, token-aware session rollover, checkpoints, pause/resume/stop, and per-round audit logs.
 - [ ] Add an optional pinned OpenCode Infinity companion launcher only after upstream license verification, Python/runtime checks, user approval, and isolated workspace validation; never inherit full-auto or unlimited-run defaults.
@@ -1093,3 +1094,5 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 - [ ] Implement low-latency autocomplete and local-first hybrid RAG retrieval.
 
 **Boundary:** research and checklist are complete; the listed feature implementations remain pending and must preserve the current workspace, native approval, and credential boundaries.
+
+- 2026-12-19 — Added `continuous-run-engine.ts` and tests for capped retries, per-attempt persistence, monotonic attempted-round numbering, failed-round reporting, token/spend limits, cancellation, and session rollover. Added `continuous-run-store.ts` with atomic private-file persistence, bounded size/count, and checkpoint consistency checks. The live model-session adapter and provider-owned service remain pending; CI is being re-run for these commits.
