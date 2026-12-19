@@ -29,6 +29,31 @@ async function ensureDirectory(directory: string): Promise<string> {
   return root;
 }
 
+function parseStoredTaskPlan(value: unknown): TaskPlan {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Stored task plan must be a JSON object.");
+  const raw = value as Record<string, unknown>;
+  if (typeof raw.id !== "string" || typeof raw.goal !== "string" || typeof raw.workspace !== "string" ||
+      !["planned", "running", "paused", "completed", "failed", "cancelled"].includes(String(raw.status)) ||
+      !Array.isArray(raw.steps) || raw.steps.length < 1 || raw.steps.length > 100) {
+    throw new Error("Stored task plan metadata or step count is invalid.");
+  }
+  const validKinds = new Set(["inspect", "edit", "command", "review", "report"]);
+  const validStatuses = new Set(["pending", "running", "waiting-approval", "completed", "failed", "cancelled"]);
+  for (const entry of raw.steps) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new Error("Stored task plan contains an invalid step.");
+    const step = entry as Record<string, unknown>;
+    if (typeof step.id !== "string" || typeof step.title !== "string" ||
+        !validKinds.has(String(step.kind)) || !validStatuses.has(String(step.status)) ||
+        typeof step.requiresApproval !== "boolean" || !Array.isArray(step.dependsOn) ||
+        step.dependsOn.length > 100 || step.dependsOn.some((dependency) => typeof dependency !== "string") ||
+        (step.result !== undefined && typeof step.result !== "string") ||
+        (step.approved !== undefined && typeof step.approved !== "boolean")) {
+      throw new Error("Stored task plan contains an invalid step shape.");
+    }
+  }
+  return value as TaskPlan;
+}
+
 function recoverForResume(plan: TaskPlan): TaskPlan {
   const recovered = structuredClone(plan);
   let interrupted = false;
@@ -51,9 +76,10 @@ async function readEntry(root: string, id: string): Promise<{ plan: TaskPlan; en
   const file = join(root, validId(id) + ".json");
   const info = await lstat(file);
   if (!info.isFile() || info.isSymbolicLink() || info.size > MAX_PLAN_BYTES) throw new Error("Stored task plan is not a bounded regular file.");
-  const parsed: unknown = JSON.parse(await readFile(file, "utf8"));
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Stored task plan is malformed.");
-  const plan = recoverForResume(parsed as TaskPlan);
+  let parsed: unknown;
+  try { parsed = JSON.parse(await readFile(file, "utf8")); }
+  catch { throw new Error("Stored task plan contains malformed JSON."); }
+  const plan = recoverForResume(parseStoredTaskPlan(parsed));
   const errors = validateTaskPlan(plan);
   if (errors.length) throw new Error("Stored task plan failed validation: " + errors.join(" "));
   return {

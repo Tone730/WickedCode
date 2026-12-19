@@ -42,6 +42,15 @@ describe("persistent task plan store", () => {
     await symlink(join(root, "outside.json"), join(dir, "plan-1.json"));
     await expect(readTaskPlan(dir, "plan-1")).rejects.toThrow("regular file");
   });
+  test("rejects malformed JSON and invalid stored step shapes", async () => {
+    const dir = await setup(); await mkdir(dir, { recursive: true });
+    await writeFile(join(dir, "broken.json"), "{not json");
+    await expect(readTaskPlan(dir, "broken")).rejects.toThrow("malformed JSON");
+    const malformed = sample() as unknown as Record<string, unknown>;
+    malformed.steps = [{ id: "bad", kind: "command", title: "Bad", status: "pending", requiresApproval: true, dependsOn: "not-an-array" }];
+    await writeFile(join(dir, "malformed.json"), JSON.stringify(malformed));
+    await expect(readTaskPlan(dir, "malformed")).rejects.toThrow("invalid step shape");
+  });
   test("deletes only existing plans", async () => {
     const dir = await setup();
     await saveTaskPlan(dir, sample());
