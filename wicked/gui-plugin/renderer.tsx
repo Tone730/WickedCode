@@ -1803,7 +1803,7 @@ export function ModelHubPage(props: {
       const current = JSON.parse(comfyUiWorkflowSource()) as Record<string, unknown>;
       const value = kind === "text" ? rawValue : Number(rawValue);
       const updated = updateComfyUiWorkflowInput(current, nodeId, inputName, value);
-      setComfyUiWorkflowSource(JSON.stringify(updated, null, 2));
+      setComfyUiWorkflowSource(JSON.stringify(updated, null, 2)); setComfyUiWorkflowPackageExport(""); setComfyUiPortabilityExport("");
       setComfyUiWorkflowReport(undefined);
       setComfyUiWorkflowPromptId("");
       setComfyUiWorkflowMessage("Workflow edited. Inspect it again before submission.");
@@ -2620,7 +2620,7 @@ export function ModelHubPage(props: {
   const loadComfyUiWorkflowPreset = (id: string) => {
     const preset = comfyUiWorkflowPresets().find((item) => item.id === id);
     if (!preset) return;
-    setComfyUiWorkflowSource(preset.source); setComfyUiWorkflowReport(undefined); setComfyUiWorkflowPromptId("");
+    setComfyUiWorkflowSource(preset.source); setComfyUiWorkflowPackageExport(""); setComfyUiPortabilityExport(""); setComfyUiWorkflowReport(undefined); setComfyUiWorkflowPromptId("");
     setComfyUiWorkflowMessage("Loaded preset: " + preset.name + ". Inspect the workflow again before submission.");
   };
   const deleteComfyUiWorkflowPreset = (id: string) => {
@@ -2976,7 +2976,7 @@ export function ModelHubPage(props: {
         <div class="wicked-media-track">
           <div class="wicked-media-output-heading"><strong>Workflow import and inspection</strong><span>API JSON · 5 MB max</span></div>
           <p>Paste a ComfyUI API-format workflow JSON export to inspect its nodes and outputs. UI-editor graph exports are not accepted by this importer.</p>
-          <label class="wicked-media-wide-field">Workflow JSON<textarea rows="8" maxlength="5000000" placeholder='{"1":{"class_type":"...","inputs":{}}}' value={comfyUiWorkflowSource()} onInput={(event) => { setComfyUiWorkflowSource(event.currentTarget.value); setComfyUiWorkflowReport(undefined); setComfyUiWorkflowPromptId(""); setComfyUiWorkflowMessage("Workflow changed. Inspect it again before submission."); }} /></label>
+          <label class="wicked-media-wide-field">Workflow JSON<textarea rows="8" maxlength="5000000" placeholder='{"1":{"class_type":"...","inputs":{}}}' value={comfyUiWorkflowSource()} onInput={(event) => { setComfyUiWorkflowSource(event.currentTarget.value); setComfyUiWorkflowPackageExport(""); setComfyUiPortabilityExport(""); setComfyUiWorkflowReport(undefined); setComfyUiWorkflowPromptId(""); setComfyUiWorkflowMessage("Workflow changed. Inspect it again before submission."); }} /></label>
           <div class="wicked-media-track">
             <div class="wicked-media-output-heading"><strong>Saved workflow presets</strong><span>{comfyUiWorkflowPresets().length} / 50</span></div>
             <p>Store reusable API-format workflow JSON in this installation global settings. Presets contain workflow configuration only; they do not include model files or generated outputs.</p>
@@ -3037,7 +3037,7 @@ export function ModelHubPage(props: {
           <div class="wicked-media-options">
             <ctx.ui.Button variant="submit" busy={comfyUiWorkflowBusy()} disabled={comfyUiWorkflowBusy() || !comfyUiWorkflowSource().trim()} onClick={() => void inspectComfyUiWorkflow()}>Inspect workflow</ctx.ui.Button>
             <ctx.ui.Button variant="neutral" busy={comfyUiHardwareBusy()} disabled={comfyUiHardwareBusy()} onClick={() => void probeComfyUiHardware()}>Probe hardware</ctx.ui.Button>
-            <ctx.ui.Button variant="neutral" disabled={comfyUiWorkflowBusy() || (!comfyUiWorkflowSource() && !comfyUiWorkflowReport())} onClick={() => { setComfyUiWorkflowSource(""); setComfyUiWorkflowReport(undefined); setComfyUiWorkflowPromptId(""); setComfyUiWorkflowMessage(""); }}>Clear</ctx.ui.Button>
+            <ctx.ui.Button variant="neutral" disabled={comfyUiWorkflowBusy() || (!comfyUiWorkflowSource() && !comfyUiWorkflowReport())} onClick={() => { setComfyUiWorkflowSource(""); setComfyUiWorkflowPackageExport(""); setComfyUiPortabilityExport(""); setComfyUiWorkflowReport(undefined); setComfyUiWorkflowPromptId(""); setComfyUiWorkflowMessage(""); }}>Clear</ctx.ui.Button>
           </div>
           <Show when={comfyUiWorkflowMessage()}><p>{comfyUiWorkflowMessage()}</p></Show>
           <Show when={comfyUiHardwareMessage()}><p>{comfyUiHardwareMessage()}</p></Show>
