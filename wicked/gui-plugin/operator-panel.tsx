@@ -3,6 +3,7 @@ import type { Plugin } from "@opencode/plugin/gui";
 import { OperatorIpc } from "./operator-ipc";
 import { AgentRouterRpc } from "./rpc-contract";
 import { buildScreenVisionAttachment } from "../operator/vision-attachment";
+import type { AccessibilityNode, AccessibilitySnapshot } from "../operator/desktop-accessibility";
 import type { definition } from "./definition";
 
 type Context = Parameters<Plugin.Setup<typeof definition>>[0];
@@ -13,7 +14,7 @@ type UiaControlOption = { ref: string; role: string; name: string; action: UiaAc
 function getUiaControlOptions(snapshotJson: string): UiaControlOption[] {
   if (!snapshotJson) return [];
   try {
-    const snapshot = JSON.parse(snapshotJson) as { root?: any };
+    const snapshot = JSON.parse(snapshotJson) as AccessibilitySnapshot;
     const actions: Record<string, UiaAction> = {
       Button: "invoke", Hyperlink: "invoke", MenuItem: "invoke", SplitButton: "invoke",
       CheckBox: "toggle", ToggleButton: "toggle",
@@ -21,7 +22,7 @@ function getUiaControlOptions(snapshotJson: string): UiaControlOption[] {
     };
     const sensitive = /password|passcode|one[ -]?time code|security code|recovery code|credit.?card|\\bcvv\\b|social security|\\bssn\\b|api.?key|secret|token/i;
     const found: UiaControlOption[] = [];
-    const visit = (node: any) => {
+    const visit = (node: AccessibilityNode) => {
       if (!node || typeof node !== "object" || found.length >= 500) return;
       const action = actions[node.role];
       if (action && typeof node.ref === "string" && node.enabled === true && node.offscreen !== true &&
@@ -210,7 +211,9 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     setError("");
     setAccessibilitySnapshot("");
     try {
-      setAccessibilitySnapshot(await operator.getAccessibilitySnapshot({ signal: ctx.signal }));
+      const snapshotText = await operator.getAccessibilitySnapshot({ signal: ctx.signal });
+      setAccessibilitySnapshot(snapshotText);
+      setUiaSelectedControlRef(getUiaControlOptions(snapshotText)[0]?.ref ?? "");
       await refreshActionHistory();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not inspect the foreground window.");
