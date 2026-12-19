@@ -968,3 +968,13 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 
 - [x] Match the OpenCode IPC contract by accepting readonly command argument arrays in the shared handler type.
 - [ ] Re-run pinned SDK type-check, plugin build, staging, and Windows installer syntax.
+
+
+### Task-provider IPC lifecycle adapter — 2026-12-19
+
+- [x] Extract main-process start/cancel/running/close orchestration into a focused adapter.
+- [x] Resolve the canonical selected workspace in the main process for every start; never accept a renderer-supplied root.
+- [x] Reject starts cancelled before or during workspace resolution.
+- [x] Preserve the caller AbortSignal and JSON IPC result contract.
+- [x] Add focused tests for workspace absence, caller cancellation, signal forwarding, status, cancel, and awaited close.
+- [ ] Add full Electron provider integration tests for native dialog lifecycle and real workspace switching before exposing task execution controls in the panel.
