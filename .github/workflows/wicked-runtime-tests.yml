@@ -109,6 +109,8 @@ jobs:
           cp ../../wicked/runtime/comfyui-extensions.ts packages/gui-plugins/src/runtime/comfyui-extensions.ts
           cp ../../wicked/runtime/llama-server.ts packages/gui-plugins/src/runtime/llama-server.ts
           cp ../../wicked/runtime/install-state.ts packages/gui-plugins/src/runtime/install-state.ts
+          cp ../../wicked/runtime/probe.ts packages/gui-plugins/src/runtime/probe.ts
+          cp ../../wicked/runtime/profile.ts packages/gui-plugins/src/runtime/profile.ts
           cp ../../wicked/runtime/install-store.ts packages/gui-plugins/src/runtime/install-store.ts
           cp ../../wicked/runtime/download.ts packages/gui-plugins/src/runtime/download.ts
           cp ../../wicked/operator/command-policy.ts packages/gui-plugins/src/operator/command-policy.ts
