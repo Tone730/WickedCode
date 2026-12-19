@@ -260,4 +260,4 @@ Recent additions on develop:
 - A bounded accessibility snapshot policy with password-value redaction, ephemeral element references, disabled/offscreen filtering, and foreground-window identity checks. This is not yet connected to a real Windows UI Automation adapter.
 - The Windows desktop-control adapter remains unfinished: foreground-window monitoring, UI Automation reading, mouse/keyboard input, emergency stop, and physical Windows tests are still on the roadmap.
 
-**Verification status:** do not infer success from a queued Actions run. The latest vision CI run is pending with no jobs reported; the last fully green baseline predates these latest changes. See the roadmap for exact run IDs and handoff details.
+**Verification status:** latest CI run [50503571722](https://github.com/Tone730/WickedCode/actions/runs/50503571722) passed: 691 tests, 0 failures; GUI/server typechecks, plugin build and host-loader staging, artifact upload, and Windows installer syntax all passed. Real Windows desktop-control and live provider/session tests remain outstanding. See the roadmap for exact handoff details.
