@@ -50,9 +50,9 @@ describe("Windows UI Automation action policy", () => {
     expect(() => prepareWindowsUiaAction(current, windowIdentity, {
       snapshotId: "snapshot-1", ref: "e1", action: "invoke",
     })).toThrow("role");
-    expect(() => prepareWindowsUiaAction(current, windowIdentity, {
+    expect(prepareWindowsUiaAction(current, windowIdentity, {
       snapshotId: "snapshot-1", ref: "e2", action: "invoke",
-    })).toThrow("sensitive");
+    }).requiresNativeConfirmation).toBe(true);
     expect(() => prepareWindowsUiaAction(current, windowIdentity, {
       snapshotId: "snapshot-1", ref: "e3", action: "invoke",
     })).toThrow("sensitive");
