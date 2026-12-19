@@ -243,6 +243,20 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     } finally { setBusy(false); }
   };
 
+  const restoreFileSnapshot = async (id: string) => {
+    setBusy(true);
+    setError("");
+    try {
+      const result = await operator.restoreFileRecovery({ id }, { signal: ctx.signal });
+      setOutput("Restored " + result.path + ". The replaced revision was retained as undo snapshot " + result.undoId + ".");
+      await refreshFiles();
+      await refreshRecoverySnapshots();
+      await refreshActionHistory();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not restore recovery snapshot.");
+    } finally { setBusy(false); }
+  };
+
   const createTextFile = async () => {
     if (!newFilePath().trim()) { setError("Enter a relative path for the new file."); return; }
     setBusy(true);
@@ -394,8 +408,8 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
           <strong>Recovery snapshots</strong>
           <Button variant="neutral" busy={busy()} disabled={!workspace() || busy()} onClick={() => void refreshRecoverySnapshots()}>Refresh recovery list</Button>
           <Show when={recoverySnapshots().length === 0}><small>No verified recovery snapshots found in this workspace.</small></Show>
-          <For each={recoverySnapshots()}>{(snapshot) => <div><span>{snapshot.path}</span><small>{new Date(snapshot.createdAt).toLocaleString()} · {snapshot.byteLength} bytes · ID {snapshot.id}</small><small>Original SHA-256: {snapshot.beforeSha256.slice(0, 16)}… · Saved SHA-256: {snapshot.afterSha256.slice(0, 16)}…</small></div>}</For>
-          <p class="wicked-operator-note">Snapshots are listed only when their metadata and backup file are present and size-consistent. Restore/undo is not enabled yet.</p>
+          <For each={recoverySnapshots()}>{(snapshot) => <div><span>{snapshot.path}</span><small>{new Date(snapshot.createdAt).toLocaleString()} · {snapshot.byteLength} bytes · ID {snapshot.id}</small><small>Original SHA-256: {snapshot.beforeSha256.slice(0, 16)}… · Saved SHA-256: {snapshot.afterSha256.slice(0, 16)}…</small><Button variant="neutral" busy={busy()} disabled={busy()} onClick={() => void restoreFileSnapshot(snapshot.id)}>Restore this snapshot (approval required)</Button></div>}</For>
+          <p class="wicked-operator-note">Restore checks the current file revision and backup hash, asks for native approval, and retains the replaced revision as a new undo snapshot. Restore is limited to existing regular text files in the selected workspace.</p>
         </div>
         <p class="wicked-operator-note">Existing-file edits require native approval, a matching SHA-256 conflict check, and a recovery backup. New files are created without overwriting existing files. Sensitive paths are blocked by default.</p>
       </div>
