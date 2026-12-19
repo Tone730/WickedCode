@@ -114,6 +114,9 @@ export function createComputerUseController(host: ComputerUseHost, permissions: 
   let accessibilityRead = false;
   let inputControl = false;
   let externalActions = false;
+  // Invalidates permission prompts and confirmations already in flight when the user stops
+  // or revokes a scope. Every async boundary must re-check this generation before acting.
+  let authorizationGeneration = 0;
 
   return {
     get state() {
@@ -121,6 +124,7 @@ export function createComputerUseController(host: ComputerUseHost, permissions: 
     },
 
     async start(requestedScopes: DesktopScope[] = ["screen-read"]): Promise<ComputerUseResult> {
+      const generation = ++authorizationGeneration;
       active = false;
       screenRead = false;
       accessibilityRead = false;
@@ -136,6 +140,9 @@ export function createComputerUseController(host: ComputerUseHost, permissions: 
       };
       for (const scope of uniqueScopes) {
         const granted = await permissions.request(scope, prompts[scope]);
+        if (generation !== authorizationGeneration) {
+          return { status: "denied", reason: "The computer-use session was stopped or replaced while permissions were being requested." };
+        }
         if (scope === "screen-read") screenRead = granted;
         if (scope === "accessibility-read") accessibilityRead = granted;
         if (scope === "input-control") inputControl = granted;
@@ -147,15 +154,18 @@ export function createComputerUseController(host: ComputerUseHost, permissions: 
     },
 
     async grant(scope: DesktopScope): Promise<ComputerUseResult> {
+      const generation = authorizationGeneration;
       const prompts: Record<DesktopScope, string> = {
         "screen-read": "Allow Wicked Code to capture the desktop when you request it.",
         "accessibility-read": "Allow Wicked Code to inspect accessible window and control labels.",
         "input-control": "Allow Wicked Code to click, type, and control applications.",
         "external-actions": "Allow Wicked Code to open applications, URLs, and perform external actions after confirmation.",
       };
-      if (!await permissions.request(scope, prompts[scope])) {
-        return { status: "denied", reason: "The requested desktop permission was not granted." };
+      const granted = await permissions.request(scope, prompts[scope]);
+      if (generation !== authorizationGeneration) {
+        return { status: "denied", reason: "The computer-use session was stopped while permission was being requested." };
       }
+      if (!granted) return { status: "denied", reason: "The requested desktop permission was not granted." };
       if (scope === "screen-read") screenRead = true;
       if (scope === "accessibility-read") accessibilityRead = true;
       if (scope === "input-control") inputControl = true;
@@ -165,6 +175,7 @@ export function createComputerUseController(host: ComputerUseHost, permissions: 
     },
 
     async revoke(scope: DesktopScope): Promise<void> {
+      authorizationGeneration += 1;
       if (scope === "screen-read") screenRead = false;
       if (scope === "accessibility-read") accessibilityRead = false;
       if (scope === "input-control") inputControl = false;
@@ -175,6 +186,7 @@ export function createComputerUseController(host: ComputerUseHost, permissions: 
 
     async execute(action: DesktopAction): Promise<ComputerUseResult> {
       if (action.kind === "emergency-stop") {
+        authorizationGeneration += 1;
         // Revoke controller permissions before awaiting the host stop hook. If the adapter
         // hangs or rejects, subsequent actions still fail closed at this policy boundary.
         active = false;
@@ -199,18 +211,32 @@ export function createComputerUseController(host: ComputerUseHost, permissions: 
       if (["click", "type-text", "press-keys", "scroll"].includes(action.kind) && !inputControl) {
         return { status: "denied", reason: "Input-control permission is missing." };
       }
+      const generation = authorizationGeneration;
       const classification = await host.classify(action);
+      if (generation !== authorizationGeneration || !active) {
+        return { status: "stopped" };
+      }
       if (EXTERNAL_ACTIONS.has(action.kind) || classification.requiresConfirmation) {
         if (!externalActions) return { status: "denied", reason: "External-action permission is missing for this sensitive control." };
-        if (!await permissions.confirmExternalAction(action)) {
+        const approved = await permissions.confirmExternalAction(action);
+        if (generation !== authorizationGeneration || !active) return { status: "stopped" };
+        if (!approved) {
           return { status: "denied", reason: classification.reason ?? "User declined the sensitive desktop action." };
         }
+      }
+      if (generation !== authorizationGeneration || !active) return { status: "stopped" };
+      if ([ "click", "type-text", "press-keys", "scroll" ].includes(action.kind) && !inputControl) {
+        return { status: "denied", reason: "Input-control permission was revoked before the action could run." };
+      }
+      if ((EXTERNAL_ACTIONS.has(action.kind) || classification.requiresConfirmation) && !externalActions) {
+        return { status: "denied", reason: "External-action permission was revoked before the action could run." };
       }
       return { status: "completed", result: await host.perform(action) };
     },
 
     async stop(): Promise<void> {
       // Revoke first so a failing OS adapter cannot leave the controller authorized.
+      authorizationGeneration += 1;
       active = false;
       screenRead = false;
       accessibilityRead = false;
