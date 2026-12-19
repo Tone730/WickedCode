@@ -73,6 +73,13 @@ export async function runTaskPlan(
     }
 
     const step = plan.steps.find((candidate) => candidate.id === runnable[0]!.id)!;
+    if (!step.operation) {
+      step.status = "failed";
+      step.result = "No typed operation payload is attached; this plan is review-only and cannot execute.";
+      plan.status = "failed";
+      await checkpoint();
+      return { plan, outcome: "failed", message: "Task step has no typed operation payload: " + step.title };
+    }
     const approvalRequired = step.requiresApproval || step.kind === "edit" || step.kind === "command";
     if (approvalRequired && step.approved !== true) {
       step.status = "waiting-approval";
