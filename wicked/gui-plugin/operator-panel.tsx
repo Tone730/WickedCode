@@ -210,6 +210,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     setBusy(true);
     setError("");
     setAccessibilitySnapshot("");
+    setUiaControlStatus("After the native approval, switch to the target application and press Ctrl+Shift+F12 to capture it without changing focus.");
     try {
       const snapshotText = await operator.getAccessibilitySnapshot({ signal: ctx.signal });
       setAccessibilitySnapshot(snapshotText);
@@ -262,7 +263,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     if (!snapshot.snapshotId) { setError("The accessibility snapshot has no valid identity. Inspect the foreground window again."); return; }
     setBusy(true);
     setError("");
-    setUiaControlStatus("");
+    setUiaControlStatus("Switch to the target application and press Ctrl+Shift+F12 to refresh its controls. After the native approval, press the hotkey again to return focus before the action.");
     try {
       const result = await operator.executeWindowsUiaAction({
         snapshotId: snapshot.snapshotId,
@@ -575,12 +576,12 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
         </Show>
       </div>
       <div class="wicked-operator-attachments">
-        <div><strong>Windows accessibility inspection</strong><p>Read-only snapshot of the foreground window's accessible labels and control geometry. Requires a native confirmation; output stays local and is not sent to AI. Password values and control text/value contents are not read.</p></div>
+        <div><strong>Windows accessibility inspection</strong><p>Read-only snapshot of the target application's accessible labels and control geometry. Approve the native prompt, switch to the target app, then press Ctrl+Shift+F12 within 45 seconds. This global hotkey captures without bringing Wicked Code to the front. Output stays local; password values and control text/value contents are not read.</p></div>
         <Button variant="neutral" busy={busy()} disabled={busy()} onClick={() => void inspectForegroundWindow()}>Inspect foreground window (local only)</Button>
         <Show when={accessibilitySnapshot()}><pre class="wicked-operator-output">{accessibilitySnapshot()}</pre></Show>
       </div>
       <div class="wicked-operator-attachments">
-        <div><strong>Windows control actions</strong><p>Activate, toggle, or select supported controls from the latest local accessibility snapshot. Enabling permission is temporary; every action requires a separate native confirmation. Only buttons, links, menus, checkboxes, toggles, list items, tabs, tree items, and radio buttons are eligible.</p></div>
+        <div><strong>Windows control actions</strong><p>Activate, toggle, or select supported controls from the latest local accessibility snapshot. Enabling permission is temporary; every action requires a separate native confirmation. Each action uses a hotkey to refresh the target tree, then asks for approval, then requires the hotkey again to restore target focus before invoking the control.</p></div>
         <div class="wicked-operator-llama-actions">
           <Button variant="neutral" busy={busy()} disabled={busy() || uiaControlEnabled()} onClick={() => void enableUiaControl()}>Enable temporary control permission</Button>
           <Button variant="ghost" busy={false} onClick={() => void emergencyStopUia()}>Emergency stop</Button>
