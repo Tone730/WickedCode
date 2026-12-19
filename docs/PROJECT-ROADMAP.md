@@ -978,3 +978,21 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 - [x] Preserve the caller AbortSignal and JSON IPC result contract.
 - [x] Add focused tests for workspace absence, caller cancellation, signal forwarding, status, cancel, and awaited close.
 - [ ] Add full Electron provider integration tests for native dialog lifecycle and real workspace switching before exposing task execution controls in the panel.
+
+
+### Production Operator task-provider composition — 2026-12-19
+
+- [x] Extract one production composition factory used by Electron and provider integration tests.
+- [x] Route inspect operations through the existing main-process workspace file-list/read handlers.
+- [x] Route edits and commands through the existing file/command handlers; their native confirmations remain authoritative.
+- [x] Resolve the canonical selected workspace in the provider for every start and bind the run to it.
+- [x] Re-check the selected workspace around approval and execution; a workspace switch pauses the plan before dispatch.
+- [x] Keep renderer Start/Cancel controls hidden while lifecycle coverage is expanded.
+- [x] Test successful provider-to-handler execution, mismatched saved-plan workspace rejection, workspace changes during approval, and shutdown during an unresolved native approval.
+- [x] Await provider close and terminal checkpoint persistence during plugin cleanup.
+- [ ] Verify pinned SDK type-check, plugin bundle/staging, and Windows installer syntax for the final provider-composition commit.
+- [ ] Add physical Windows tests for real Electron dialog behavior, process-tree cancellation, file recovery, and restart/recovery.
+- [ ] Connect review/report operations to a real model session; these operation kinds intentionally fail closed today.
+- [ ] Add Start and Cancel UI only after the remaining lifecycle and Windows tests are complete.
+
+**Boundary:** integration tests exercise the production composition with injected handlers and approval callbacks, not a running Electron desktop. CI unit tests and SDK/build checks are not a substitute for physical Windows validation. Loading a saved plan remains read-only; no renderer execution controls are exposed.
