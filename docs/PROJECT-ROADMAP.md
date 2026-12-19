@@ -733,3 +733,16 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 - [ ] Keep execution controls disabled until supported operation kinds have a complete trusted provider path. Review/report operations still require model-session integration.
 
 **Verified boundary:** CI success confirms automated tests, typechecks, packaging, and configured PowerShell syntax checks only. It does not establish physical Windows desktop behavior or live provider execution. The saved-plan UI remains review-only.
+
+
+### Typed Operator runner-host composition — 2026-12-19
+
+- [x] Add `createOperatorTaskRunnerHost` to compose the typed operation executor with the existing Operator IPC-handler adapter.
+- [x] Keep fresh approval injected as a host-owned callback; the composition layer does not grant approval, run shell strings, or bypass file/command handler policy.
+- [x] Add focused tests for inspection mapping, approval delegation/cancellation-signal forwarding, compare-before-write input forwarding, and argv command delegation.
+- [x] Add the new composition module to the pinned OpenCode GUI SDK typecheck staging list.
+- [ ] Verify the new tests and typecheck in GitHub Actions for the latest commit; no run was visible immediately after the push.
+- [ ] Connect the composition factory to the live Operator provider with a caller-scoped controller, durable checkpoints, and an approval flow that can be dismissed/cancelled safely.
+- [ ] Keep saved-plan execution controls disabled until provider-level cancellation, restart, and recovery integration tests pass.
+
+**Boundary:** this factory is an integration seam only. It is not called by the provider yet, and it does not make saved task plans executable from the UI.
