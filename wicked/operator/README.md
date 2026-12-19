@@ -180,3 +180,11 @@ The server plugin exposes this planner as `wicked_media_plan`. It supports GIF p
 - Before restore, the current file is retained as a new recovery snapshot, making the restore itself reversible through the same browser.
 - Both edit and restore flows now persist backup plus manifest before replacing the target. The file replacement is the final commit point; an interrupted operation may leave an inactive backup/manifest pair, but the browser filters it out unless the target reached the recorded after-hash.
 - Recovery is currently workspace-local, limited to existing regular files and 2 MiB snapshots. A dedicated retention/cleanup UI and Windows handle-based reparse-point hardening remain outstanding.
+
+
+## Recovery retention cleanup
+
+- Recovery snapshots older than 30 days are excluded from the restorable browser.
+- The Operator panel offers a separate "Remove expired snapshots" action. It displays the number of entries and asks for native confirmation before permanently deleting anything.
+- Cleanup only targets valid UUID-named manifest/backup pairs with a valid expired timestamp and regular-file artifacts. Malformed records and symlinks are preserved for manual inspection; workspace source files are never changed.
+- Cleanup is never automatic. The user must explicitly approve each cleanup run.
