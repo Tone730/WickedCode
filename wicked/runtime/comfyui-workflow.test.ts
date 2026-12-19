@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { parseComfyUiModelCatalog } from "./comfyui-models";
-import { cloneComfyUiWorkflow, inspectComfyUiWorkflow, listComfyUiWorkflowEditableInputs, listComfyUiWorkflowModelInputs, inspectComfyUiWorkflowModels, parseComfyUiWorkflow, updateComfyUiWorkflowInput, updateComfyUiWorkflowModelInput } from "./comfyui-workflow";
+import { cloneComfyUiWorkflow, inspectComfyUiWorkflow, listComfyUiWorkflowEditableInputs, listComfyUiWorkflowModelInputs, inspectComfyUiWorkflowModels, inspectComfyUiWorkflowReadiness, parseComfyUiWorkflow, updateComfyUiWorkflowInput, updateComfyUiWorkflowModelInput } from "./comfyui-workflow";
 
 describe("ComfyUI API workflow import", () => {
   const workflow = {
@@ -157,5 +157,58 @@ describe("ComfyUI workflow model selectors", () => {
     const report = inspectComfyUiWorkflowModels(workflow, undefined);
     expect(report).toMatchObject({ checkedCount: 0, availableCount: 0, missingCount: 0 });
     expect(report.warnings[0]).toContain("unknown");
+  });
+});
+
+
+describe("ComfyUI workflow readiness preflight", () => {
+  const workflow = {
+    "1": { class_type: "CheckpointLoaderSimple", inputs: { ckpt_name: "old.safetensors" } },
+    "2": { class_type: "KSampler", inputs: { model: ["1", 0] } },
+    "3": { class_type: "SaveImage", inputs: { images: ["2", 0] } },
+  };
+  const nodeCatalog = {
+    CheckpointLoaderSimple: {},
+    KSampler: {},
+    SaveImage: { output_node: true },
+  };
+  const selectors = [{
+    nodeType: "CheckpointLoaderSimple",
+    nodeName: "Checkpoint Loader",
+    inputName: "ckpt_name",
+    kind: "checkpoint" as const,
+    choices: ["new.safetensors"],
+  }];
+
+  test("blocks submission when no live node catalog is available", () => {
+    const report = inspectComfyUiWorkflowReadiness(workflow, undefined, undefined);
+    expect(report.catalogStatus).toBe("unavailable");
+    expect(report.readyToSubmit).toBe(false);
+    expect(report.blockers[0]).toContain("current ComfyUI node catalog");
+  });
+
+  test("blocks unavailable node types and stale model selections", () => {
+    const report = inspectComfyUiWorkflowReadiness(workflow, { ...nodeCatalog, KSampler: undefined }, selectors);
+    expect(report.catalogStatus).toBe("available");
+    expect(report.missingNodeTypes).toEqual(["KSampler"]);
+    expect(report.checkedModelCount).toBe(1);
+    expect(report.staleModelCount).toBe(1);
+    expect(report.readyToSubmit).toBe(false);
+    expect(report.blockers.join(" ")).toContain("Unavailable node types");
+    expect(report.blockers.join(" ")).toContain("model selection");
+  });
+
+  test("allows a fully catalog-matched workflow and reports output count", () => {
+    const currentSelectors = [{ ...selectors[0], choices: ["old.safetensors"] }];
+    const report = inspectComfyUiWorkflowReadiness(workflow, nodeCatalog, currentSelectors);
+    expect(report).toMatchObject({
+      catalogStatus: "available",
+      nodeCount: 3,
+      outputCount: 1,
+      checkedModelCount: 1,
+      staleModelCount: 0,
+      blockers: [],
+      readyToSubmit: true,
+    });
   });
 });
