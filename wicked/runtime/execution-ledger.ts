@@ -51,11 +51,17 @@ function boundedText(value: unknown, field: string, max = MAX_TEXT): string {
 /** Redact common secret-shaped values before they enter durable audit storage. */
 export function redactExecutionLedgerText(value: string): string {
   return value
-    .replace(/\b(?:sk|rk|pk)-[A-Za-z0-9_-]{12,}\b/g, "[REDACTED_TOKEN]")
-    .replace(/\bgh[pousr]_[A-Za-z0-9]{20,}\b/g, "[REDACTED_TOKEN]")
-    .replace(/\bBearer\s+[^\s,;]+/gi, "Bearer [REDACTED]")
-    .replace(/\b(api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret)\s*[:=]\s*[^\s,;]+/gi, "$1=[REDACTED]")
-    .replace(/https?:\/\/[^\s/@:]+:[^\s/@]+@/gi, "https://[REDACTED]@");
+    .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\\s\\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, "[REDACTED_PRIVATE_KEY]")
+    .replace(/\\b(?:sk|rk|pk)-[A-Za-z0-9_-]{12,}\\b/g, "[REDACTED_TOKEN]")
+    .replace(/\\bgh[pousr]_[A-Za-z0-9]{20,}\\b/g, "[REDACTED_TOKEN]")
+    .replace(/\\bglpat-[A-Za-z0-9_-]{20,}\\b/g, "[REDACTED_TOKEN]")
+    .replace(/\\bxox[baprs]-[A-Za-z0-9-]{10,}\\b/g, "[REDACTED_TOKEN]")
+    .replace(/\\b(?:npm_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16})\\b/g, "[REDACTED_TOKEN]")
+    .replace(/\\beyJ[A-Za-z0-9_-]{8,}\\.eyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\b/g, "[REDACTED_JWT]")
+    .replace(/\\bBearer\\s+[^\\s,;]+/gi, "Bearer [REDACTED]")
+    .replace(/\\b(api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|secret)\\s*[:=]\\s*[^\\s,;&]+/gi, "$1=[REDACTED]")
+    .replace(/([?&](?:api[_-]?key|access[_-]?token|refresh[_-]?token|token|key|password|secret)=)[^&#\\s]*/gi, "$1[REDACTED]")
+    .replace(/https?:\\/\\/[^\\s/@:]+:[^\\s/@]+@/gi, "https://[REDACTED]@");
 }
 
 function parseDocument(value: unknown): LedgerDocument {
