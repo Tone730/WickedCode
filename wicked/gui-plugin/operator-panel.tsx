@@ -25,6 +25,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [newFileContent, setNewFileContent] = createSignal("");
   const [attachments, setAttachments] = createSignal<Array<{ name: string; relativePath: string; kind: string; extraction: string; sizeBytes: number; warnings: string[] }>>([]);
   const [actionHistory, setActionHistory] = createSignal<Array<{ id: string; timestamp: string; kind: string; status: string; title: string; summary?: string; workspace?: string; tool?: string; target?: string; durationMs?: number; risk?: string; approval?: string }>>([]);
+  const [screenCapture, setScreenCapture] = createSignal<{ dataUrl: string; width: number; height: number; capturedAt: string }>();
   const [executable, setExecutable] = createSignal("bun");
   const [argsJson, setArgsJson] = createSignal('["test"]');
   const [purpose, setPurpose] = createSignal("Run the project test suite");
@@ -140,6 +141,17 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not choose workspace.");
     }
+  };
+
+  const captureScreen = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      setScreenCapture(await operator.capturePrimaryScreen({ signal: ctx.signal }));
+      await refreshActionHistory();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not capture the primary screen.");
+    } finally { setBusy(false); }
   };
 
   const refreshActionHistory = async () => {
@@ -280,6 +292,14 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
       <Show when={files().length > 0}>
         <div class="wicked-operator-files"><For each={files()}>{(file) => <span>{file}</span>}</For></div>
       </Show>
+      <div class="wicked-operator-attachments">
+        <div><strong>Screen preview</strong><p>Captures only after confirmation. This preview stays in the local panel and is not automatically sent to a model.</p></div>
+        <Button variant="neutral" busy={busy()} disabled={busy()} onClick={() => void captureScreen()}>Capture primary screen</Button>
+        <Show when={screenCapture()}>
+          <img src={screenCapture()!.dataUrl} alt="User-approved primary screen capture" style={{ "max-width": "100%", height: "auto", "object-fit": "contain" }} />
+          <small>{screenCapture()!.width} × {screenCapture()!.height} · {screenCapture()!.capturedAt}</small>
+        </Show>
+      </div>
       <div class="wicked-operator-files">
         <strong>Workspace text files</strong>
         <label><span>Open relative path (UTF-8, up to 2 MiB)</span><input value={textFilePath()} onInput={(event) => setTextFilePath(event.currentTarget.value)} placeholder="src/index.ts" /></label>
