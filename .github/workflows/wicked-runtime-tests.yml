@@ -37,7 +37,7 @@ jobs:
       - name: Parse Windows installer and uninstaller
         shell: pwsh
         run: |
-          $files = @("scripts/install-windows.ps1", "scripts/uninstall-windows.ps1", "wicked/operator/windows-uia-snapshot.ps1")
+          $files = @("scripts/install-windows.ps1", "scripts/uninstall-windows.ps1", "wicked/operator/windows-uia-snapshot.ps1", "wicked/operator/windows-uia-action.ps1")
           foreach ($file in $files) {
             $tokens = $null
             $errors = $null
@@ -133,6 +133,7 @@ jobs:
           test -s ../../wicked/plugin/dist/server.js
           test -s ../../wicked/plugin/dist/gui-experimental.js
           test -s ../../wicked/plugin/dist/windows-uia-snapshot.ps1
+          test -s ../../wicked/plugin/dist/windows-uia-action.ps1
       - name: Stage Wicked Code plugin into OpenCode config discovery
         shell: bash
         run: |
@@ -142,6 +143,7 @@ jobs:
           test -s .opencode/plugins/wicked-code/dist/server.js
           test -s .opencode/plugins/wicked-code/dist/gui-experimental.js
           test -s .opencode/plugins/wicked-code/dist/windows-uia-snapshot.ps1
+          test -s .opencode/plugins/wicked-code/dist/windows-uia-action.ps1
           test -s .opencode/agents/wicked-code/reviewer.md
           test -s .opencode/plugins/wicked-code/node_modules/effect/package.json
           bun -e 'const pkg = await Bun.file("./.opencode/plugins/wicked-code/node_modules/effect/package.json").json(); if (pkg.version !== "4.1.0") throw new Error("Expected Effect 4.1.0, got " + pkg.version)'
