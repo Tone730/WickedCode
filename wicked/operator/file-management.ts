@@ -1,4 +1,4 @@
-export type FilePermissionScope = "workspace-read" | "workspace-write" | "secret-read" | "bulk-delete";
+export type FilePermissionScope = "workspace-read" | "workspace-write" | "sensitive-files" | "bulk-delete";
 
 export type FileOperationKind =
   | "list"
@@ -66,6 +66,9 @@ export function authorizeFileOperation(
   scopes: readonly FilePermissionScope[],
 ): FileOperationDecision {
   const warnings: string[] = [];
+  if (!["list", "read", "preview", "create-file", "write-file", "create-directory", "copy", "move", "rename", "delete"].includes(request.kind)) {
+    return { allowed: false, requiresApproval: false, risk: "read-only", reason: "Unknown file operation.", warnings };
+  }
   let path: string;
   let destination: string | undefined;
   try {
@@ -111,6 +114,9 @@ export function authorizeFileOperation(
   }
   if (["copy", "move", "rename"].includes(request.kind) && !destination) {
     return { allowed: false, requiresApproval: false, risk: "write", reason: "A destination path is required.", warnings };
+  }
+  if (destination && destination.toLocaleLowerCase("en-US") === path.toLocaleLowerCase("en-US")) {
+    return { allowed: false, requiresApproval: false, risk: "write", reason: "Source and destination must be different paths.", warnings };
   }
   if (request.contentBytes !== undefined && (!Number.isSafeInteger(request.contentBytes) || request.contentBytes < 0 || request.contentBytes > MAX_TEXT_BYTES)) {
     return { allowed: false, requiresApproval: false, risk: "write", reason: "Text edits are limited to 2 MiB per operation.", warnings };
