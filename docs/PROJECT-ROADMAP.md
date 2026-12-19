@@ -96,6 +96,13 @@ Remaining:
 
 - [x] Typed Operator RPC boundary and workspace selection foundation.
 - [x] Workspace-confined file access and safe attachment handling.
+- [x] Add a tested workspace file-operation permission policy: relative-path validation, independent read/write/secret/bulk-delete scopes, approval requirements, 2 MiB text-write cap, and 100-item bulk cap. Policy only; filesystem CRUD host/GUI integration remains open.
+- [x] Define computer-use permission/controller contract for screenshots, accessibility inspection, input control, external actions, independent revocation, sensitive-action confirmation, and emergency stop. No real OS adapter is claimed yet.
+- [ ] Implement Windows desktop capture and UI Automation/input adapter with foreground-window targeting, multi-monitor/DPI handling, action history, and reliable emergency stop.
+- [ ] Add visual model routing for full-resolution user-selected images and screen captures, OCR, PDF/document page rendering, and multi-image context with size/retention controls.
+- [ ] Implement actual workspace file CRUD IPC/UI (read, preview, create, edit, copy, move, rename, delete) using canonical-path checks, symlink/junction defenses, atomic writes, overwrite previews, and approval prompts.
+- [ ] Add recoverable file operations (trash/undo, snapshots or patch-based rollback) and a durable user-visible file/action audit log.
+- [ ] Add browser automation adapter (Playwright/CDP) separately from OS-wide desktop control; include domain/session permissions and explicit confirmation for submissions/purchases/messages.
 - [x] Allowlisted argv-only command policy; no shell wrappers.
 - [x] Approval gates for writes, builds, and network operations.
 - [x] Developer tool catalog supports CLI/application/library/MCP kinds.
@@ -242,6 +249,9 @@ Still required:
 - [ ] Model Hub panel source exists but is not mounted in upstream app navigation.
 - [ ] Agent assignment persistence exists, but live session routing is not yet verified/integrated.
 - [ ] Parallel task scheduler plans work but does not launch parallel agents.
+- [ ] Computer-use controller is a permissioned contract only; no production Windows/macOS screen-capture, accessibility, mouse, or keyboard adapter is connected.
+- [ ] Workspace file listing and attachments exist, but full file create/read/edit/copy/move/rename/delete operations and undo are not yet exposed through Operator UI/IPC.
+- [ ] Image/audio/video/document intake classifies media and provides bounded previews; classification is not equivalent to full vision/OCR/document understanding.
 - [ ] Autonomy preferences are metadata/UI only; host permissions remain authoritative.
 - [ ] llama.cpp executable must currently be installed separately.
 - [ ] AMD/NVIDIA acceleration has unit coverage, but real target-hardware acceleration is unverified.
