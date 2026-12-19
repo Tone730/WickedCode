@@ -191,3 +191,6 @@ The latest confirmed green baseline before this addition is [CI run 50496212226]
 
 - [x] Connect Operator GUI to read-only UTF-8 text-file preview (2 MiB cap) and approval-gated exclusive new-file creation; existing files cannot be overwritten by this feature.
 - [ ] Add existing-file editing with verified backups, file diffs, copy/move/rename/delete, trash/undo, and durable recovery.
+
+- [x] Persist a bounded, redacted Operator action journal in local plugin storage and display recent command/file actions in the GUI; command output and file contents are excluded.
+- [ ] Add history export/clear/retention controls and connect future desktop-control events.
