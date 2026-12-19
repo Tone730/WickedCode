@@ -317,3 +317,13 @@ Recent additions on develop:
 - [ ] Keep ValuePattern writes and mouse/keyboard injection disabled until separately reviewed.
 
 **Current boundary:** the Operator UI and main-process IPC now contain the guarded Invoke/Toggle/Select path. This is not yet validated against a physical Windows desktop. No arbitrary keyboard, mouse, text/value writes, shell commands, or external actions are enabled by this UIA path.
+
+
+### Foreground-safe Windows UIA capture — 2026-12-19
+
+- [x] Add a temporary global `Ctrl+Shift+F12` capture hotkey so the user can switch to the target application after the native read-consent dialog and capture its foreground accessibility tree without the Operator panel stealing focus.
+- [x] Use the same hotkey to refresh the target tree immediately before a planned control action.
+- [x] After native per-action approval, require the user to switch back to the target application and press the hotkey again before the helper is launched; the helper still independently verifies foreground HWND/PID and element fingerprint.
+- [x] Time-bound hotkey waits (45 seconds), snapshot helper execution (15 seconds), and action helper execution (15 seconds); emergency stop cancels pending waits and active child processes.
+- [x] Correct UIA argument validation to reject actual NUL bytes, with a regression test.
+- [ ] Validate the global shortcut registration and real focus-preservation behavior on supported Windows desktop configurations.
