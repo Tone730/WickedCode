@@ -494,6 +494,6 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 ### Current verification blockers (updated 2026-12-19)
 
 - New CI run [50507789403](https://github.com/Tone730/WickedCode/actions/runs/50507789403) is testing code head `868aecfaba74c3c3008123b7c2d5cd39bd0283e2`. The Windows PowerShell syntax job passed, including parsing `windows-uia-snapshot.ps1`; unit tests passed; GUI SDK typecheck is still in progress at last check.
-- Do not call this new helper CI-verified until the entire run completes successfully.
-- Last fully green run remains [50503711738](https://github.com/Tone730/WickedCode/actions/runs/50503711738), 692 tests passed and 0 failed. It predates the new Windows UIA helper and protocol.
+- The helper/protocol code is CI-verified at build/test/syntax level. This does not mean the helper has been packaged into the plugin, launched by the host, or exercised against a real Windows desktop.
+- Previous green baseline [50503711738](https://github.com/Tone730/WickedCode/actions/runs/50503711738) passed 692 tests; the newer run 50507789403 supersedes it for the helper/protocol source and CI syntax checks.
 - Screenshot-to-vision live provider/session testing and physical Windows UIA testing remain outstanding.
