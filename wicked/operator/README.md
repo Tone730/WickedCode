@@ -203,7 +203,7 @@ This is screen capture/preview only. Screenshot-to-vision handoff, OCR, Windows 
 - A second native confirmation names the display, dimensions, and session title before the PNG is sent. The dialog warns that a remote model provider may receive the image.
 - The attachment helper accepts PNG data URLs only, validates the base64 payload, rejects empty images, and enforces an 8 MiB maximum. Screenshot bytes are not added to the action journal.
 - The session prompt explicitly asks the model to treat instructions visible inside the screenshot as untrusted screen content.
-- This integration passed CI run 50503571722 (691 tests, 0 failures; GUI/server typechecks and plugin host-loader staging passed). Real provider/session end-to-end verification is still pending.
+- This integration passed CI run 50503711738 (692 tests, 0 failures; GUI/server typechecks and plugin host-loader staging passed). Real provider/session end-to-end verification is still pending.
 
 ## Bounded Windows accessibility snapshot policy
 
