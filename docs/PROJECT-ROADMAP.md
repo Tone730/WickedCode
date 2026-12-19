@@ -1233,6 +1233,7 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 - [x] Connect OpenCode `execute.before` / `execute.after` tool lifecycle hooks to record started, succeeded, and failed events with redacted/minimal metadata; verified against the pinned SDK and CI.
 - [x] Redact credential-shaped session and workspace identifiers before persistence; add regression coverage for identifier fields.
 - [x] Expand execution-ledger redaction for additional payment, webhook, cloud, email, and chat provider token formats; add regression coverage using split test fixtures to avoid committing credential-shaped literals.
+- [x] Fail closed during ledger verification when stored session, workspace, actor, action, or summary fields contain detectable credential-shaped values, even if the document is structurally valid.
 - [ ] Extend ledger coverage to file, approval, MCP, recovery, and other host lifecycle events.
 - [ ] Add durable encrypted storage, retention controls, export, and a user-visible audit timeline.
 
