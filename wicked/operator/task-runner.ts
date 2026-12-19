@@ -85,7 +85,17 @@ export async function runTaskPlan(
     if (approvalRequired && step.approved !== true) {
       step.status = "waiting-approval";
       await checkpoint();
-      const approved = await host.requestApproval(structuredClone(step), structuredClone(plan), { signal: options.signal });
+      let approved: boolean;
+      try {
+        approved = await host.requestApproval(structuredClone(step), structuredClone(plan), { signal: options.signal });
+      } catch (error) {
+        if (options.signal?.aborted) continue;
+        step.status = "failed";
+        step.result = boundedResult(error instanceof Error ? error.message : "Task approval could not be completed.");
+        plan.status = "failed";
+        await checkpoint();
+        return { plan, outcome: "failed", message: "Task approval failed: " + step.title };
+      }
       if (options.signal?.aborted) continue;
       if (!approved) {
         plan.status = "paused";
