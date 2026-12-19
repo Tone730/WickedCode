@@ -60,6 +60,21 @@ function parseNvidiaSmi(value: string): { name?: string; memoryGiB?: number; dri
   return { name, memoryGiB, driverVersion }
 }
 
+function parseAmdGpuInfo(value: string): { name?: string; memoryGiB?: number } {
+  const name = value.match(/(?:GPU\s*Name|Product Name|Card Series|Name)\s*[:=]\s*([^\r\n]+)/i)?.[1]?.trim();
+  const memory = value.match(/(?:Total\s+VRAM|VRAM(?:\s+Total)?(?:\s+Memory)?|Memory\s+Size|Total\s+Memory)\s*[:=]\s*([\d,.]+)\s*(GiB|GB|MiB|MB|bytes?|B)\b/i);
+  if (!memory) return { name };
+  const amount = Number(memory[1].replace(/,/g, ""));
+  if (!Number.isFinite(amount) || amount <= 0) return { name };
+  const unit = memory[2].toLowerCase();
+  const memoryGiB = unit === "gib" || unit === "gb"
+    ? amount
+    : unit === "mib" || unit === "mb"
+      ? amount / 1024
+      : amount / 1024 ** 3;
+  return { name, memoryGiB: Number(memoryGiB.toFixed(2)) };
+}
+
 function parseWindowsAdapters(value: string): Array<{ name: string; vendor: GpuVendor }> {
   try {
     const parsed: unknown = JSON.parse(value)
@@ -150,17 +165,22 @@ export async function probeHardware(
 
   const amdSmi = runner("amd-smi", ["static", "--gpu"])
   const rocmSmi = runner("rocm-smi", ["--showproductname"])
-  const amdOutput = [amdSmi.stdout, rocmSmi.stdout].filter(Boolean).join("\n")
+  const rocmMemory = runner("rocm-smi", ["--showmeminfo", "vram"])
+  const amdOutput = [amdSmi.stdout, rocmSmi.stdout, rocmMemory.stdout].filter(Boolean).join("\n")
+  const amdInfo = parseAmdGpuInfo(amdOutput)
   diagnostics.push({
     probe: "AMD management tools",
-    ok: amdSmi.status === 0 || rocmSmi.status === 0,
-    detail: [amdSmi.error, rocmSmi.error, amdOutput.trim()].filter(Boolean).join(" ").slice(0, 300),
+    ok: amdSmi.status === 0 || rocmSmi.status === 0 || rocmMemory.status === 0,
+    detail: [amdSmi.error, rocmSmi.error, rocmMemory.error, amdOutput.trim()].filter(Boolean).join(" ").slice(0, 300),
   })
-  if (gpuVendor === "unknown" && (amdSmi.status === 0 || rocmSmi.status === 0)) {
+  if (gpuVendor === "unknown" && (amdSmi.status === 0 || rocmSmi.status === 0 || rocmMemory.status === 0)) {
     gpuVendor = "amd"
-    gpuName = amdOutput.match(/(?:GPU\s*Name|Product Name|Name)\s*[:=]\s*([^\r\n]+)/i)?.[1]?.trim()
   }
-  if (amdSmi.status === 0 || rocmSmi.status === 0) backendCandidates.add("rocm")
+  if (gpuVendor === "amd") {
+    gpuName ??= amdInfo.name
+    memoryGiB ??= amdInfo.memoryGiB
+  }
+  if (amdSmi.status === 0 || rocmSmi.status === 0 || rocmMemory.status === 0) backendCandidates.add("rocm")
 
   const vulkan = runner("vulkaninfo", ["--summary"])
   diagnostics.push({
