@@ -777,3 +777,5 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 - [ ] Add integration tests for concurrent callers, app shutdown during a step, and restart recovery of interrupted commands and edits.
 
 **Boundary:** the service is a tested orchestration component, not yet wired into the live Operator provider. It does not expose task execution through IPC and does not change the review-only UI.
+
+Additional service regression coverage now verifies that overlapping starts are rejected without disturbing the active run, and that explicit cancellation aborts the active step and persists the cancelled plan state.
