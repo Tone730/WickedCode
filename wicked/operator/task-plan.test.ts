@@ -25,3 +25,27 @@ describe("resumable operator plans", () => {
     expect(nextRunnableSteps(progressed).map((step) => step.id)).toEqual(["build"]);
   });
 });
+
+
+describe("task plan operation references", () => {
+  test("rejects review inputs that reference missing or self steps", () => {
+    const base = {
+      id: "plan-1", goal: "Review a change", workspace: "/workspace", status: "planned" as const,
+      steps: [
+        { id: "review-1", kind: "review" as const, title: "Review", status: "pending" as const, requiresApproval: false, dependsOn: [], operation: { type: "review" as const, prompt: "Review output", inputStepIds: ["missing"] } },
+      ],
+    };
+    expect(validateTaskPlan(base).some((error) => error.includes("input references"))).toBe(true);
+    expect(validateTaskPlan({ ...base, steps: [{ ...base.steps[0], operation: { type: "review", prompt: "Review output", inputStepIds: ["review-1"] } }] }).some((error) => error.includes("input references"))).toBe(true);
+  });
+
+  test("does not throw while reporting malformed review operation shapes", () => {
+    const base = {
+      id: "plan-2", goal: "Review a change", workspace: "/workspace", status: "planned" as const,
+      steps: [
+        { id: "review-1", kind: "review" as const, title: "Review", status: "pending" as const, requiresApproval: false, dependsOn: [], operation: { type: "review", prompt: "Review output" } as never },
+      ],
+    };
+    expect(() => validateTaskPlan(base)).not.toThrow();
+  });
+});
