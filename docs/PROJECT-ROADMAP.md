@@ -1107,3 +1107,11 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 - [ ] Connect the persistence adapter to the live Operator model-session/task host and expose pause/resume/stop controls only after provider lifecycle tests pass.
 
 **Boundary:** this is a reusable persistence adapter over the atomic local checkpoint store. It does not yet launch model sessions, automatically recover interrupted runs, or expose execution controls in the UI.
+
+
+### Interrupted-run recovery safety — 2026-12-19
+
+- [x] Detect checkpoints left in running state after a process interruption.
+- [x] Refuse automatic resume of an interrupted run because the prior model/tool side effect may have completed before its result was persisted.
+- [x] Add a regression test proving interrupted checkpoints require an explicit recovery review.
+- [ ] Build a recovery-review UI showing the last confirmed round, in-flight attempt, workspace, and audit trail; require the user to choose whether to retry, skip, or abandon before resuming.
