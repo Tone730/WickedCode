@@ -62,7 +62,7 @@ export const DEEPSEEK_CAPABILITY_PROFILES: readonly DeepSeekCapabilityProfile[] 
     fimCompletion: "beta-non-thinking-only",
     contextCaching: "provider-managed",
     appFeatures: {
-      webSearch: false,
+      webSearch: true,
       deepThinkingSearch: false,
       urlReading: false,
       fileInput: false,
