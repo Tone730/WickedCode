@@ -229,7 +229,7 @@ describe("ComfyUI workflow readiness preflight", () => {
     const catalogWithSlots = {
       ...nodeCatalog,
       CheckpointLoaderSimple: { output: ["MODEL"] },
-      KSampler: { output: ["LATENT"] },
+      KSampler: { output: [] },
     };
     const report = inspectComfyUiWorkflowReadiness(workflow, catalogWithSlots, [{ ...selectors[0], choices: ["old.safetensors"] }]);
     expect(report.invalidLinks).toContainEqual({
