@@ -372,3 +372,6 @@ Task steps may now carry an optional discriminated `operation` object. The pure 
 Portable task templates intentionally omit operation payloads. Importing a template therefore creates a fresh plan that still needs explicit operation binding and review. This is deliberate: templates cannot smuggle old paths, file contents, executable arguments, results, or approvals into a new workspace.
 
 **Execution remains disabled.** The next integration must route edit payloads through the existing file-management and recovery methods and command payloads through executable resolution plus `evaluateCommand` and the native approval dialog. Commands must remain argv-only with `shell: false`; raw shell strings and shell wrappers remain blocked. Read-only operations need bounded output and workspace containment. Do not add Start/Resume controls until these adapters and cancellation/restart tests are complete.
+
+
+The generic runner now also refuses to begin a step unless it has a valid typed operation payload. Review/report input IDs must be declared as dependencies, so their source steps are complete before those operations can be delegated. Template-only plans remain review-only and fail closed before even requesting approval.
