@@ -203,7 +203,7 @@ This is screen capture/preview only. Screenshot-to-vision handoff, OCR, Windows 
 - A second native confirmation names the display, dimensions, and session title before the PNG is sent. The dialog warns that a remote model provider may receive the image.
 - The attachment helper accepts PNG data URLs only, validates the base64 payload, rejects empty images, and enforces an 8 MiB maximum. Screenshot bytes are not added to the action journal.
 - The session prompt explicitly asks the model to treat instructions visible inside the screenshot as untrusted screen content.
-- This integration is implemented in code but latest CI and real provider/session end-to-end verification are pending.
+- This integration passed CI run 50503571722 (691 tests, 0 failures; GUI/server typechecks and plugin host-loader staging passed). Real provider/session end-to-end verification is still pending.
 
 ## Bounded Windows accessibility snapshot policy
 
@@ -212,4 +212,4 @@ This is screen capture/preview only. Screenshot-to-vision handoff, OCR, Windows 
 - Element references are ephemeral and snapshot-local. Disabled/offscreen elements cannot be resolved for action, and a caller must match the snapshot ID.
 - The captured foreground window is identified by both handle and process ID. A future adapter must re-check this identity immediately before acting.
 - This is a pure normalization and policy layer, not a Windows UI Automation reader and not a mouse/keyboard implementation.
-- Tests cover password redaction, node limits, malformed geometry, disabled/offscreen controls, stale snapshot references, and window identity changes. Latest CI is pending.
+- Tests cover password redaction, node limits, malformed geometry, disabled/offscreen controls, stale snapshot references, and window identity changes. CI run 50503571722 passed with 691 total tests and 0 failures.
