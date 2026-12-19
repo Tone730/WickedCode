@@ -284,6 +284,7 @@ export type ComfyUiWorkflowReadinessReport = {
   checkedModelCount: number;
   staleModelCount: number;
   invalidLinks: ComfyUiWorkflowLinkIssue[];
+  invalidInputs: ComfyUiWorkflowInputIssue[];
   blockers: string[];
   warnings: string[];
   readyToSubmit: boolean;
@@ -297,6 +298,61 @@ export type ComfyUiWorkflowLinkIssue = {
   outputIndex?: number;
 };
 
+export type ComfyUiWorkflowInputIssue = {
+  nodeId: string;
+  classType: string;
+  inputName: string;
+  reason: "missing-required-input" | "invalid-input-type" | "invalid-choice" | "out-of-range";
+};
+
+function inspectWorkflowInputs(
+  nodes: Map<string, { classType: string; inputs: Record<string, unknown> }>,
+  catalog?: ComfyUiNodeCatalog,
+): ComfyUiWorkflowInputIssue[] {
+  if (!catalog) return [];
+  const issues: ComfyUiWorkflowInputIssue[] = [];
+  for (const [nodeId, node] of nodes) {
+    const metadata = catalog[node.classType];
+    if (!isRecord(metadata) || !isRecord(metadata.input)) continue;
+    for (const sectionName of ["required", "optional"]) {
+      const section = metadata.input[sectionName];
+      if (!isRecord(section)) continue;
+      for (const [inputName, definition] of Object.entries(section)) {
+        const present = Object.prototype.hasOwnProperty.call(node.inputs, inputName);
+        if (!present) {
+          if (sectionName === "required") issues.push({ nodeId, classType: node.classType, inputName, reason: "missing-required-input" });
+          continue;
+        }
+        if (!Array.isArray(definition) || typeof definition[0] !== "string") continue;
+        const kind = definition[0].toUpperCase();
+        const options = isRecord(definition[1]) ? definition[1] : {};
+        const value = node.inputs[inputName];
+        // ComfyUI connection tuples are checked separately against the node graph.
+        if (Array.isArray(value) && value.length === 2 && typeof value[0] === "string") continue;
+        if (kind === "INT" || kind === "FLOAT") {
+          if (typeof value !== "number" || !Number.isFinite(value) || (kind === "INT" && !Number.isInteger(value))) {
+            issues.push({ nodeId, classType: node.classType, inputName, reason: "invalid-input-type" });
+            continue;
+          }
+          if ((typeof options.min === "number" && value < options.min) ||
+              (typeof options.max === "number" && value > options.max)) {
+            issues.push({ nodeId, classType: node.classType, inputName, reason: "out-of-range" });
+          }
+        } else if (kind === "STRING" && typeof value !== "string") {
+          issues.push({ nodeId, classType: node.classType, inputName, reason: "invalid-input-type" });
+        } else if ((kind === "BOOLEAN" || kind === "BOOL") && typeof value !== "boolean") {
+          issues.push({ nodeId, classType: node.classType, inputName, reason: "invalid-input-type" });
+        } else if (kind === "COMBO" && Array.isArray(options.choices) &&
+          !options.choices.some((choice) => choice === value)) {
+          issues.push({ nodeId, classType: node.classType, inputName, reason: "invalid-choice" });
+        }
+        if (issues.length >= 500) return issues;
+      }
+    }
+  }
+  return issues;
+}
+
 function inspectWorkflowLinks(
   nodes: Map<string, { classType: string; inputs: Record<string, unknown> }>,
   catalog?: ComfyUiNodeCatalog,
@@ -307,7 +363,9 @@ function inspectWorkflowLinks(
       if (!Array.isArray(value)) continue;
       if (value.length !== 2 || typeof value[0] !== "string" ||
         !Number.isInteger(value[1]) || (value[1] as number) < 0) {
-        issues.push({ nodeId, inputName, reason: "malformed-link" });
+        if (typeof value[0] === "string" && (nodes.has(value[0]) || NODE_ID.test(value[0]))) {
+          issues.push({ nodeId, inputName, reason: "malformed-link" });
+        }
         continue;
       }
       const targetNodeId = value[0];
@@ -348,12 +406,14 @@ export function inspectComfyUiWorkflowReadiness(
     }
   }
   const invalidLinks = inspectWorkflowLinks(nodes, catalog);
+  const invalidInputs = inspectWorkflowInputs(nodes, catalog);
   const blockers: string[] = [];
   const warnings = [...structure.warnings, ...models.warnings];
   if (!catalog) blockers.push("A current ComfyUI node catalog is required before submission.");
   if (structure.missingNodeTypes.length) blockers.push("Unavailable node types: " + structure.missingNodeTypes.join(", "));
   if (models.missingCount) blockers.push(models.missingCount + " model selection(s) are not advertised by the current catalog.");
   if (invalidLinks.length) blockers.push(invalidLinks.length + " workflow link(s) are malformed or reference missing nodes/outputs.");
+  if (invalidInputs.length) blockers.push(invalidInputs.length + " workflow input(s) are missing required values or do not match the supplied node schema.");
   if (selectors && models.checkedCount === 0) warnings.push("No model selectors were matched; this does not prove the workflow has no model dependencies.");
   if (!structure.outputs.length) warnings.push("No recognized output node was found; confirm the workflow produces the intended artifact.");
   return {
@@ -364,6 +424,7 @@ export function inspectComfyUiWorkflowReadiness(
     checkedModelCount: models.checkedCount,
     staleModelCount: models.missingCount,
     invalidLinks,
+    invalidInputs,
     blockers,
     warnings: [...new Set(warnings)],
     readyToSubmit: blockers.length === 0,
