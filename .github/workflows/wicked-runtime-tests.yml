@@ -131,6 +131,7 @@ jobs:
           cp ../../wicked/operator/task-plan.ts packages/gui-plugins/src/operator/task-plan.ts
           cp ../../wicked/operator/task-step-operation.ts packages/gui-plugins/src/operator/task-step-operation.ts
           cp ../../wicked/operator/task-runner.ts packages/gui-plugins/src/operator/task-runner.ts
+          cp ../../wicked/operator/task-step-approval.ts packages/gui-plugins/src/operator/task-step-approval.ts
           cp ../../wicked/operator/task-execution-controller.ts packages/gui-plugins/src/operator/task-execution-controller.ts
           cp ../../wicked/operator/task-plan-store.ts packages/gui-plugins/src/operator/task-plan-store.ts
           cp ../../wicked/operator/task-operation-executor.ts packages/gui-plugins/src/operator/task-operation-executor.ts
