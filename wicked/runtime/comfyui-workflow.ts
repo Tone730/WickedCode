@@ -470,9 +470,10 @@ function inspectWorkflowLinks(
 
 /**
  * Combines structural, node-catalog, and model-selector checks into a
- * conservative preflight. Missing catalog data is unknown, never a pass.
- * Node types absent from object_info are called unavailable, not assumed
- * to be third-party custom nodes or deleted files.
+ * conservative preflight. Missing catalog data is unknown, never a pass;
+ * catalogError distinguishes a failed request from a successful catalog
+ * that simply does not advertise a workflow class. Neither condition proves
+ * that a model file is absent from disk.
  */
 export function inspectComfyUiWorkflowReadiness(
   workflow: unknown,
