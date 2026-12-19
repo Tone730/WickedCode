@@ -785,11 +785,20 @@ export default definePlugin({
       inspectComfyUiWorkflow: async (input: unknown) => {
         const source = (input as { source: string }).source;
         const workflow = parseComfyUiWorkflow(source);
-        const catalogPayload = await createComfyUiClient().getNodeCatalog();
-        const report = inspectComfyUiWorkflow(workflow, catalogPayload as Record<string, unknown>);
-        const modelCatalog = parseComfyUiModelCatalog(catalogPayload);
-        const readiness = inspectComfyUiWorkflowReadiness(workflow, catalogPayload as Record<string, unknown>, modelCatalog.selectors);
-        return { ...report, readiness, available: true, message: "Workflow parsed and checked against the live local ComfyUI node and model catalogs." };
+        try {
+          const catalogPayload = await createComfyUiClient().getNodeCatalog();
+          const report = inspectComfyUiWorkflow(workflow, catalogPayload as Record<string, unknown>);
+          const modelCatalog = parseComfyUiModelCatalog(catalogPayload);
+          const readiness = inspectComfyUiWorkflowReadiness(workflow, catalogPayload as Record<string, unknown>, modelCatalog.selectors);
+          return { ...report, readiness, available: true, message: "Workflow parsed and checked against the live local ComfyUI node and model catalogs." };
+        } catch {
+          const report = inspectComfyUiWorkflow(workflow);
+          const readiness = inspectComfyUiWorkflowReadiness(workflow, undefined, undefined, true);
+          return {
+            ...report, canSubmit: false, readiness, available: false,
+            message: "Workflow structure was inspected, but the ComfyUI node catalog could not be read. This does not mean custom nodes are missing. Check the local server and /object_info endpoint, then retry inspection.",
+          };
+        }
       },
       submitComfyUiWorkflow: async (input: unknown) => {
         const value = input as { source: string; approved: boolean };
