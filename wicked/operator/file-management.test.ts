@@ -5,6 +5,7 @@ describe("workspace file-management policy", () => {
   test("normalizes safe workspace-relative paths", () => {
     expect(validateWorkspaceRelativePath("src\\components\\App.tsx")).toBe("src/components/App.tsx");
     expect(validateWorkspaceRelativePath(".", true)).toBe(".");
+    expect(validateWorkspaceRelativePath("", true)).toBe(".");
   });
 
   test.each(["../outside.txt", "src/../../outside", "/etc/passwd", "C:\\Windows\\win.ini", "\\\\server\\share", "file.txt:stream", "src//file.ts", "src/./file.ts"])(
@@ -26,9 +27,14 @@ describe("workspace file-management policy", () => {
     expect(isSensitiveWorkspacePath("config/.env.production")).toBe(true);
     expect(isSensitiveWorkspacePath("keys/id_ed25519")).toBe(true);
     expect(authorizeFileOperation({ kind: "read", path: ".env" }, ["workspace-read"]).allowed).toBe(false);
-    expect(authorizeFileOperation({ kind: "read", path: ".env" }, ["workspace-read", "secret-read"])).toMatchObject({
+    expect(authorizeFileOperation({ kind: "read", path: ".env" }, ["workspace-read", "sensitive-files"])).toMatchObject({
       allowed: true, requiresApproval: true, risk: "sensitive",
     });
+  });
+
+  test("rejects unknown operation names and same-path moves", () => {
+    expect(authorizeFileOperation({ kind: "execute" as never, path: "a.txt" }, ["workspace-read"]).allowed).toBe(false);
+    expect(authorizeFileOperation({ kind: "move", path: "a.txt", destination: "A.TXT" }, ["workspace-write"]).allowed).toBe(false);
   });
 
   test("requires a destination for move/copy and rejects destinations on read operations", () => {
