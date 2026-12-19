@@ -79,6 +79,22 @@ export const OperatorIpc = Ipc.define({
     capturePrimaryScreen: {
       output: Schema.Struct({ dataUrl: Schema.String, width: Schema.Number, height: Schema.Number, capturedAt: Schema.String }),
     },
+    getSystemDiagnostics: {
+      output: Schema.Struct({
+        os: Schema.String,
+        cpuModel: Schema.String,
+        logicalCores: Schema.Number,
+        totalMemoryGiB: Schema.Number,
+        freeMemoryGiB: Schema.Number,
+        workspaceDiskTotalGiB: Schema.optional(Schema.Number),
+        workspaceDiskFreeGiB: Schema.optional(Schema.Number),
+        gpuName: Schema.String,
+        gpuVendor: Schema.String,
+        gpuMemoryGiB: Schema.optional(Schema.Number),
+        backendCandidates: Schema.Array(Schema.String),
+        diagnostics: Schema.Array(Schema.Struct({ probe: Schema.String, ok: Schema.Boolean, detail: Schema.String })),
+      }),
+    },
     attachFiles: { output: Schema.Array(Attachment) },
     readMediaPreview: {
       input: Schema.Struct({ path: Schema.String }),
