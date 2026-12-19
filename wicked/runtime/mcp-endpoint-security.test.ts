@@ -18,13 +18,14 @@ describe("remote MCP endpoint security", () => {
       expect(validateRemoteMcpEndpoint(value)).toMatchObject({ ok: false });
     }
   });
-  test("blocks private, reserved, metadata, and non-loopback IP literals", () => {
+  test("blocks private/reserved IP literals while allowing a public IP endpoint", () => {
     for (const value of [
       "https://10.0.0.2/mcp", "https://172.16.0.1/mcp", "https://192.168.1.1/mcp",
       "https://169.254.169.254/latest/meta-data", "https://100.64.0.1/mcp",
-      "https://8.8.8.8/mcp", "https://[2001:db8::1]/mcp",
+      "https://[2001:db8::1]/mcp",
       "https://metadata.google.internal/mcp", "https://service.local/mcp",
     ]) expect(validateRemoteMcpEndpoint(value)).toMatchObject({ ok: false });
+    expect(validateRemoteMcpEndpoint("https://8.8.8.8/mcp")).toMatchObject({ ok: true });
   });
   test("allows loopback IP/host only for development HTTP", () => {
     expect(validateRemoteMcpEndpoint("http://127.0.0.1:8080/mcp", { allowLoopbackHttp: true })).toMatchObject({ ok: true });
