@@ -327,3 +327,10 @@ Recent additions on develop:
 - [x] Time-bound hotkey waits (45 seconds), snapshot helper execution (15 seconds), and action helper execution (15 seconds); emergency stop cancels pending waits and active child processes.
 - [x] Correct UIA argument validation to reject actual NUL bytes, with a regression test.
 - [ ] Validate the global shortcut registration and real focus-preservation behavior on supported Windows desktop configurations.
+
+
+### UIA tree-index parity hardening — 2026-12-19
+
+- [x] Align the action helper's preorder traversal with the snapshot helper's exact depth limit (8) and maximum node count (300). This prevents deeper descendants from shifting the helper's preorder index relative to the approved snapshot.
+- [x] Reject fresh-snapshot timestamps more than five seconds in the future; add a regression test.
+- [ ] Run CI on the latest branch head and complete Windows 10/11 interactive validation.

@@ -77,6 +77,12 @@ describe("fresh-snapshot Windows UIA executor", () => {
     expect((await executeWindowsUiaAction(plan, stale.value)).status).toBe("denied");
   });
 
+  test("rejects snapshots timestamped implausibly in the future", async () => {
+    const future = gate({ captureFreshSnapshot: async () => snapshot({ capturedAt: new Date(Date.now() + 60_000).toISOString() }) });
+    expect((await executeWindowsUiaAction(plan, future.value)).status).toBe("denied");
+    expect(future.calls).toEqual([]);
+  });
+
   test("does not invoke the helper if permission is revoked while native confirmation is open", async () => {
     const state = gate({ confirmNative: async () => { state.revoke(); return true; } });
     expect((await executeWindowsUiaAction(plan, state.value)).status).toBe("denied");

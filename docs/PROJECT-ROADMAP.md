@@ -581,3 +581,11 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 - [x] Add bounded 45-second hotkey waits and 15-second snapshot/action process timeouts; emergency stop aborts pending hotkey waits and child processes.
 - [x] Fix and test NUL-byte rejection in helper argument construction.
 - [ ] Physically test globalShortcut behavior, foreground identity, and helper execution on Windows 10/11; confirm shortcut conflicts and multi-monitor behavior.
+
+
+### UIA traversal parity and timestamp hardening — 2026-12-19
+
+- [x] Match action-helper Control View traversal to snapshot collection bounds: depth 8, maximum 300 nodes (indices 0–299).
+- [x] Reject future-dated snapshot metadata beyond a five-second clock-skew allowance.
+- [x] Add a regression test for implausibly future-dated snapshots.
+- [ ] Verify full CI and physically test duplicate controls, deep trees, focus changes, and recycled elements on Windows.

@@ -46,8 +46,10 @@ export async function executeWindowsUiaAction(
 
   const oldTime = Date.parse(plan.capturedAt);
   const freshTime = Date.parse(fresh.capturedAt);
+  const now = Date.now();
   if (!fresh.snapshotId || fresh.snapshotId === plan.snapshotId ||
-      !Number.isFinite(oldTime) || !Number.isFinite(freshTime) || freshTime < oldTime) {
+      !Number.isFinite(oldTime) || !Number.isFinite(freshTime) ||
+      oldTime > now + 5_000 || freshTime > now + 5_000 || freshTime < oldTime) {
     return { status: "denied", reason: "The foreground accessibility snapshot is stale or has invalid timing metadata." };
   }
   if (fresh.window.handle.toLowerCase() !== plan.window.handle.toLowerCase() ||

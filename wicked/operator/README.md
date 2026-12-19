@@ -281,3 +281,8 @@ This is screen capture/preview plus an explicit screenshot-to-vision handoff to 
 - A UIA action refreshes the target tree through the same hotkey, asks for native per-action approval, then waits for the user to switch back to the target app and press the hotkey a second time before helper launch. The helper independently rechecks foreground HWND/PID and the exact control fingerprint.
 - Hotkey waits are limited to 45 seconds; snapshot and action helper processes are limited to 15 seconds. Emergency stop cancels pending hotkey waits and active child processes.
 - Shortcut registration/focus preservation still needs physical Windows testing. If another app already owns Ctrl+Shift+F12, the operation fails closed and asks the user to resolve the shortcut conflict.
+
+
+## UIA traversal parity
+
+The action helper now uses the same Control View preorder depth and node-count limits as the snapshot collector (depth 8, at most 300 nodes). This matters because an index calculated from a bounded snapshot must resolve to the same preorder position in the helper; otherwise deeper descendants could shift later siblings. The executor also rejects fresh snapshots timestamped more than five seconds in the future to tolerate small clock skew without accepting implausible metadata.
