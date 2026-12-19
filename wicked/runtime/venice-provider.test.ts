@@ -13,6 +13,8 @@ describe("Venice AI provider profile", () => {
       supportsStreaming: true,
       supportsToolCalls: true,
       privacyMustBeShownPerModel: true,
+      contentHandling: "provider-and-model-controlled",
+      responseTransformation: "passthrough",
     });
   });
 
