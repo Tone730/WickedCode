@@ -17,6 +17,7 @@ import { listInstallRecords } from "../runtime/install-store";
 import { modelArtifactFilename } from "../runtime/download";
 import { probeHardware } from "../runtime/probe";
 import { resolveScreenDisplayId } from "../operator/screen-capture";
+import { parseWindowsUiaSnapshot } from "../operator/windows-uia-protocol";
 
 let llamaServerProcess: ChildProcess | undefined;
 let llamaServerState = { running: false, port: 8080, modelId: "", executable: "", log: "" };
@@ -151,6 +152,41 @@ async function runProcess(executable: string, args: string[], cwd: string, signa
       resolvePromise({ exitCode: code ?? -1, stdout, stderr, durationMs: Date.now() - started });
     });
   });
+}
+
+async function resolveWindowsUiaHelper(): Promise<string> {
+  const roots = [...new Set([
+    configuredOpenCodeConfigDirectory(),
+    resolve(process.cwd(), ".opencode"),
+  ])];
+  for (const root of roots) {
+    try {
+      const realRoot = await realpath(root);
+      const pluginDirectory = join(root, "plugins", "wicked-code", "dist");
+      const realDirectory = await realpath(pluginDirectory);
+      if (!within(realRoot, realDirectory)) continue;
+      const candidate = join(realDirectory, "windows-uia-snapshot.ps1");
+      const entry = await lstat(candidate);
+      if (entry.isSymbolicLink() || !entry.isFile()) continue;
+      const script = await realpath(candidate);
+      if (!within(realDirectory, script)) continue;
+      return script;
+    } catch {
+      // Try the next known OpenCode plugin discovery directory.
+    }
+  }
+  throw new Error("The packaged Windows UI Automation helper was not found. Rebuild and restage the Wicked Code plugin.");
+}
+
+async function resolveWindowsPowerShell(): Promise<string> {
+  const windowsRoot = process.env.SystemRoot ?? process.env.SYSTEMROOT ?? process.env.WINDIR;
+  if (!windowsRoot) throw new Error("Windows system directory could not be resolved.");
+  const candidate = join(windowsRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+  const executable = await realpath(candidate).catch(() => undefined);
+  if (!executable || !(await stat(executable).catch(() => undefined))?.isFile()) {
+    throw new Error("Windows PowerShell 5.1 was not found at its standard system location.");
+  }
+  return executable;
 }
 
 export const operatorMain: Plugin.MainSetup = async (ctx) => {
@@ -291,6 +327,57 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       const capturedAt = new Date().toISOString();
       recordAction({ id: randomUUID(), timestamp: capturedAt, kind: "desktop", status: "completed", title: "Captured " + label, summary: dimensions.width + " × " + dimensions.height + " PNG preview.", approval: "approved", risk: "read" });
       return { dataUrl: "data:image/png;base64," + png.toString("base64"), width: dimensions.width, height: dimensions.height, capturedAt, displayId: requestedId, displayLabel: label };
+    },
+    getAccessibilitySnapshot: async () => {
+      if (process.platform !== "win32") throw new Error("Windows UI Automation is available only on Windows.");
+      const script = await resolveWindowsUiaHelper();
+      const powershell = await resolveWindowsPowerShell();
+      const parentWindow = ctx.windows.focused();
+      const detail = "This performs a one-time, read-only inspection of the foreground window's accessible control labels and geometry. It does not read text/value fields, password contents, or send data to a model. Some window titles and accessible labels may contain private information; the result is shown only in this local panel and is not saved in the action history.";
+      const confirmation = parentWindow
+        ? await dialog.showMessageBox(parentWindow, { type: "warning", title: "Inspect foreground window?", message: "Allow Wicked Code to read the foreground window's accessibility tree?", detail, buttons: ["Inspect locally", "Cancel"], defaultId: 1, cancelId: 1, noLink: true })
+        : await dialog.showMessageBox({ type: "warning", title: "Inspect foreground window?", message: "Allow Wicked Code to read the foreground window's accessibility tree?", detail, buttons: ["Inspect locally", "Cancel"], defaultId: 1, cancelId: 1, noLink: true });
+      if (confirmation.response !== 0) {
+        recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "desktop", status: "denied", title: "Foreground accessibility inspection declined", approval: "declined", risk: "read" });
+        throw new Error("Foreground accessibility inspection was cancelled.");
+      }
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 15_000);
+      const started = Date.now();
+      try {
+        const result = await runProcess(powershell, [
+          "-NoLogo", "-NoProfile", "-NonInteractive", "-File", script, "-MaxNodes", "300", "-MaxDepth", "8",
+        ], process.cwd(), controller.signal);
+        if (result.exitCode !== 0) throw new Error("Windows UI Automation helper failed: " + result.stderr.slice(0, 1_000));
+        const snapshot = parseWindowsUiaSnapshot(result.stdout, randomUUID());
+        recordAction({
+          id: randomUUID(),
+          timestamp: new Date().toISOString(),
+          kind: "desktop",
+          status: "completed",
+          title: "Inspected foreground accessibility tree",
+          summary: snapshot.nodeCount + " accessible UI elements; " + (snapshot.truncated ? "tree truncated at safety limit." : "tree within safety limits."),
+          durationMs: Date.now() - started,
+          approval: "approved",
+          risk: "read",
+        });
+        return JSON.stringify(snapshot);
+      } catch (cause) {
+        recordAction({
+          id: randomUUID(),
+          timestamp: new Date().toISOString(),
+          kind: "desktop",
+          status: "failed",
+          title: "Foreground accessibility inspection failed",
+          summary: cause instanceof Error ? cause.message.slice(0, 300) : "Unknown helper error.",
+          durationMs: Date.now() - started,
+          approval: "approved",
+          risk: "read",
+        });
+        throw cause;
+      } finally {
+        clearTimeout(timeout);
+      }
     },
     listWorkspaceFiles: async (input) => {
       if (!workspace.value) throw new Error("Choose a workspace first.");
