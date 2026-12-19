@@ -1,0 +1,61 @@
+import { describe, expect, test } from "bun:test";
+import { createTaskPlanProviderApi } from "./task-plan-provider";
+import type { TaskPlanService, TaskPlanServiceCaller } from "./task-plan-service";
+import type { TaskRunnerResult } from "./task-runner";
+
+function fakeService() {
+  const calls: { planId: string; caller: TaskPlanServiceCaller }[] = [];
+  let active = false;
+  let closed = false;
+  const result = { status: "completed", planId: "plan-a", completedSteps: 1, failedSteps: 0 } as TaskRunnerResult;
+  const service: TaskPlanService = {
+    get active() { return active; },
+    async start(planId, caller) {
+      calls.push({ planId, caller });
+      active = true;
+      try { return result; } finally { active = false; }
+    },
+    cancel() { return active; },
+    async close() { closed = true; },
+  };
+  return { service, calls, isClosed: () => closed };
+}
+
+describe("task plan provider API", () => {
+  test("resolves the canonical workspace in the main process and forwards the IPC signal", async () => {
+    const fake = fakeService();
+    const controller = new AbortController();
+    const api = createTaskPlanProviderApi(fake.service, async () => "/canonical/workspace");
+    const serialized = await api.start({ id: "plan-a" }, { signal: controller.signal });
+    expect(JSON.parse(serialized)).toMatchObject({ status: "completed", planId: "plan-a" });
+    expect(fake.calls).toHaveLength(1);
+    expect(fake.calls[0]).toMatchObject({ planId: "plan-a", caller: { signal: controller.signal, workspaceRoot: "/canonical/workspace" } });
+  });
+
+  test("fails closed when no workspace is selected", async () => {
+    const fake = fakeService();
+    const api = createTaskPlanProviderApi(fake.service, async () => undefined);
+    await expect(api.start({ id: "plan-a" }, { signal: new AbortController().signal })).rejects.toThrow("Choose a workspace");
+    expect(fake.calls).toHaveLength(0);
+  });
+
+  test("does not resolve or start after the IPC caller is already cancelled", async () => {
+    const fake = fakeService();
+    let resolved = false;
+    const api = createTaskPlanProviderApi(fake.service, async () => { resolved = true; return "/workspace"; });
+    const controller = new AbortController();
+    controller.abort();
+    await expect(api.start({ id: "plan-a" }, { signal: controller.signal })).rejects.toThrow("cancelled");
+    expect(resolved).toBe(false);
+    expect(fake.calls).toHaveLength(0);
+  });
+
+  test("forwards cancel, running state, and awaited close to the provider service", async () => {
+    const fake = fakeService();
+    const api = createTaskPlanProviderApi(fake.service, async () => "/workspace");
+    expect(api.isRunning()).toBe(false);
+    expect(api.cancel()).toBe(false);
+    await api.close();
+    expect(fake.isClosed()).toBe(true);
+  });
+});
