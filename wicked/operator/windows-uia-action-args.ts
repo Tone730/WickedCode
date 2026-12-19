@@ -36,7 +36,7 @@ export function buildWindowsUiaActionArgs(plan: WindowsUiaActionPlan): string[] 
     ["ClassName", element.className, 128],
   ];
   for (const [label, value, max] of fields) {
-    if (typeof value !== "string" || value.length > max || value.includes("\\0")) {
+    if (typeof value !== "string" || value.length > max || value.includes("\0")) {
       throw new Error("The " + label + " fingerprint is invalid.");
     }
   }
