@@ -122,7 +122,7 @@ describe("WickedExecutionLedger", () => {
     ];
     const redacted = redactExecutionLedgerText(secrets.join(" | "));
     for (const secret of secrets) expect(redacted).not.toContain(secret);
-    expect(redacted.match(/\\[REDACTED_TOKEN\\]/g)).toHaveLength(secrets.length);
+    expect(redacted.match(/\[REDACTED_TOKEN\]/g)).toHaveLength(secrets.length);
   });
 
   test("redacts common provider tokens, JWTs, private keys, and URL query secrets", () => {
