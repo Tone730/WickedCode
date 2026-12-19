@@ -428,3 +428,5 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 - [ ] Add Windows handle-based reparse-point/ACL protections and host-level interrupted-write/restore integration tests.
 
 - [x] Add 30-day recovery retention policy and explicit native-confirmation cleanup for expired recovery backups/manifests. Malformed entries and symlinks are skipped; workspace source files are never touched by cleanup. Expiry boundary tests added. CI pending for cleanup UI/IPC batch.
+
+- Recovery retention cleanup verification: [CI 50501979511](https://github.com/Tone730/WickedCode/actions/runs/50501979511) passed on code SHA `aac6693ba69957176323f84e175fd725b0eb3c31`: 674 tests, 0 failures, 2561 assertions; GUI typecheck, plugin build/staging, and Windows installer syntax passed. Later commits `0819190` and `ca13cc5` only updated documentation/checklists.
