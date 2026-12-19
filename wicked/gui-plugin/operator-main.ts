@@ -32,6 +32,7 @@ import { createTaskPlanService } from "../operator/task-plan-service";
 import { createWorkspaceBoundOperatorTaskRunnerHost } from "../operator/operator-task-runner-host";
 import type { OperatorTaskIpcHandlers, OperatorTaskCaller } from "../operator/operator-task-host";
 import { awaitWithAbort } from "../operator/abortable";
+import { createTaskPlanProviderApi } from "../operator/task-plan-provider";
 
 let llamaServerProcess: ChildProcess | undefined;
 let llamaServerState = { running: false, port: 8080, modelId: "", executable: "", log: "" };
@@ -460,6 +461,10 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
     ),
   );
 
+  const taskProvider = createTaskPlanProviderApi(taskService, async () =>
+    workspace.value ? realpath(workspace.value).catch(() => undefined) : undefined,
+  );
+
   const provider = ctx.provide(OperatorIpc, {
     state,
     listTaskTemplates: async () => listTaskTemplates(configuredTaskTemplateDirectory()),
@@ -480,14 +485,9 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       return deleted;
     },
     listTaskPlans: async () => listTaskPlans(configuredTaskPlanDirectory()),
-    startTaskPlan: async (input, caller: OperatorTaskCaller) => {
-      if (!workspace.value) throw new Error("Choose a workspace before starting a task plan.");
-      const root = await realpath(workspace.value);
-      const result = await taskService.start(input.id, { signal: caller.signal, workspaceRoot: root });
-      return JSON.stringify(result, null, 2);
-    },
-    cancelTaskPlan: async () => taskService.cancel(),
-    isTaskPlanRunning: async () => taskService.active,
+    startTaskPlan: (input, caller: OperatorTaskCaller) => taskProvider.start(input, caller),
+    cancelTaskPlan: async () => taskProvider.cancel(),
+    isTaskPlanRunning: async () => taskProvider.isRunning(),
     readTaskPlan: async (input) => JSON.stringify(await readTaskPlan(configuredTaskPlanDirectory(), input.id), null, 2),
     deleteTaskPlan: async (input) => {
       const parent = ctx.windows.focused();
@@ -1212,7 +1212,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
     // This also clears the expiry timer, invalidates in-flight generations, and
     // aborts any foreground-hotkey wait or UIA helper still running.
     revokeWindowsUiaPermission();
-    await taskService.close();
+    await taskProvider.close();
     llamaServerProcess?.kill();
     llamaServerProcess = undefined;
     provider.dispose();
