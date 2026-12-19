@@ -187,6 +187,27 @@ describe("ComfyUI workflow readiness preflight", () => {
     expect(report.blockers[0]).toContain("current ComfyUI node catalog");
   });
 
+  test("distinguishes catalog request failure from an unavailable node class", () => {
+    const failed = inspectComfyUiWorkflowReadiness(workflow, undefined, undefined, true);
+    expect(failed.catalogStatus).toBe("error");
+    expect(failed.missingNodeTypes).toEqual([]);
+    expect(failed.blockers.join(" ")).toContain("availability is unknown, not missing");
+    expect(failed.blockers.join(" ")).toContain("/object_info");
+    expect(failed.readyToSubmit).toBe(false);
+  });
+
+  test("gives actionable recovery guidance for classes absent from a successful catalog", () => {
+    const report = inspectComfyUiWorkflowReadiness(
+      workflow,
+      { CheckpointLoaderSimple: {}, SaveImage: { output_node: true } },
+      selectors,
+    );
+    expect(report.catalogStatus).toBe("available");
+    expect(report.missingNodeTypes).toEqual(["KSampler"]);
+    expect(report.blockers.join(" ")).toContain("disabled, renamed, or version-incompatible");
+    expect(report.blockers.join(" ")).toContain("restart ComfyUI");
+  });
+
   test("blocks unavailable node types and stale model selections", () => {
     const report = inspectComfyUiWorkflowReadiness(workflow, { CheckpointLoaderSimple: {}, SaveImage: { output_node: true } }, selectors);
     expect(report.catalogStatus).toBe("available");
