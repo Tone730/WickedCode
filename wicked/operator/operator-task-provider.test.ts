@@ -104,4 +104,29 @@ describe("Operator task provider production composition", () => {
     expect(dispatches).toBe(0);
     await provider.close();
   });
+  test("provider shutdown cancels an open approval and waits for the terminal checkpoint", async () => {
+    const root = await directory();
+    await saveTaskPlan(root, plan());
+    let approvalStarted!: () => void;
+    const started = new Promise<void>((resolve) => { approvalStarted = resolve; });
+    let dispatches = 0;
+    const provider = createOperatorTaskProvider({
+      directory: root,
+      handlers: handlers(() => { dispatches += 1; }),
+      resolveCanonicalWorkspace: async () => "/canonical/workspace",
+      getCurrentWorkspace: async () => "/canonical/workspace",
+      requestApproval: async () => {
+        approvalStarted();
+        return await new Promise<boolean>(() => {});
+      },
+    });
+    const run = provider.api.start({ id: "provider-plan" }, { signal: new AbortController().signal });
+    await started;
+    const closing = provider.close();
+    const result = JSON.parse(await run);
+    await closing;
+    expect(result.outcome).toBe("cancelled");
+    expect(dispatches).toBe(0);
+  });
+
 });
