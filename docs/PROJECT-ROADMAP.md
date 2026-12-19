@@ -823,3 +823,14 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 - [ ] Verify this change in GitHub Actions; no workflow result has been checked for this commit yet.
 
 **Boundary:** immutable host setup context reduces accidental mutation but does not replace immutable workspace-root binding in the actual file and command handlers. The task service is still not wired into live Operator IPC or UI controls.
+
+### Task approval prompt failure handling — 2026-12-19
+
+- [x] Catch host-owned approval prompt errors instead of allowing the runner to reject with an uncheckpointed running plan.
+- [x] Fail the affected step closed, persist the failed state, and leave dependent steps pending.
+- [x] Treat an approval prompt error arriving after AbortSignal cancellation as cancellation, not failure or approval.
+- [x] Add regression tests for prompt failure checkpointing and cancellation races.
+- [ ] Verify the combined task-runner and immutable-snapshot changes in the current GitHub Actions run; an earlier run exposed and helped correct an outdated mutation test.
+- [ ] Add live Electron/provider integration tests for dialog failure, dismissal, cancellation, and restart recovery.
+
+**Boundary:** this hardens runner state handling only. It does not connect the runner to the live Operator provider or enable saved-plan execution controls.
