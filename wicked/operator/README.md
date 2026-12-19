@@ -273,3 +273,11 @@ This is screen capture/preview plus an explicit screenshot-to-vision handoff to 
 - Emergency stop is always available in the control section. It revokes the session permission, invalidates pending approval, clears the selected snapshot, and aborts the active helper process. A late permission dialog cannot restore authorization after stop.
 - This path supports only InvokePattern, TogglePattern, and SelectionItemPattern on the reviewed role allowlist. It does not type, write values, inject mouse/keyboard input, or accept arbitrary commands.
 - CI verification for this integration is pending. Physical Windows interactive tests are still required before claiming real desktop compatibility.
+
+
+## Foreground-safe target capture
+
+- Read-only inspection now asks for native consent, then waits for the user to switch to the target application and press **Ctrl+Shift+F12**. The global hotkey captures the foreground app without bringing Operator to the front.
+- A UIA action refreshes the target tree through the same hotkey, asks for native per-action approval, then waits for the user to switch back to the target app and press the hotkey a second time before helper launch. The helper independently rechecks foreground HWND/PID and the exact control fingerprint.
+- Hotkey waits are limited to 45 seconds; snapshot and action helper processes are limited to 15 seconds. Emergency stop cancels pending hotkey waits and active child processes.
+- Shortcut registration/focus preservation still needs physical Windows testing. If another app already owns Ctrl+Shift+F12, the operation fails closed and asks the user to resolve the shortcut conflict.
