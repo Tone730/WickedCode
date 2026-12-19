@@ -82,7 +82,8 @@ describe("continuous run engine", () => {
     expect(calls).toBe(2);
     expect(result.checkpoint.rounds).toHaveLength(2);
     expect(result.checkpoint.completedRounds).toBe(0);
-    expect(result.checkpoint.status).toBe("completed");
+    expect(result.checkpoint.status).toBe("failed");
+    expect(result.checkpoint.stopReason).toBe("round-failed");
     expect(result.message).toContain("0 succeeded and 2 failed");
   });
 
