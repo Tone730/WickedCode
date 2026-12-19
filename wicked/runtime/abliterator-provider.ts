@@ -14,6 +14,9 @@ export interface AbliteratorProviderProfile {
   }[];
   usage: "prepaid-metered";
   privacyClaim: "provider-stated-zero-content-retention";
+  /** Generation behavior belongs to the selected provider/model; do not add hidden content filters. */
+  contentHandling: "provider-and-model-controlled";
+  responseTransformation: "passthrough";
 }
 
 export const ABLITERATOR_PROVIDER_PROFILE: AbliteratorProviderProfile = {
@@ -30,6 +33,8 @@ export const ABLITERATOR_PROVIDER_PROFILE: AbliteratorProviderProfile = {
   ],
   usage: "prepaid-metered",
   privacyClaim: "provider-stated-zero-content-retention",
+  contentHandling: "provider-and-model-controlled",
+  responseTransformation: "passthrough",
 };
 
 /** The API's published model list is a starting snapshot, not a live capability guarantee. */
