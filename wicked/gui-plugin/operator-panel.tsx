@@ -24,6 +24,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [newFilePath, setNewFilePath] = createSignal("");
   const [newFileContent, setNewFileContent] = createSignal("");
   const [attachments, setAttachments] = createSignal<Array<{ name: string; relativePath: string; kind: string; extraction: string; sizeBytes: number; warnings: string[] }>>([]);
+  const [actionHistory, setActionHistory] = createSignal<Array<{ id: string; timestamp: string; kind: string; status: string; title: string; summary?: string; workspace?: string; tool?: string; target?: string; durationMs?: number; risk?: string; approval?: string }>>([]);
   const [executable, setExecutable] = createSignal("bun");
   const [argsJson, setArgsJson] = createSignal('["test"]');
   const [purpose, setPurpose] = createSignal("Run the project test suite");
@@ -42,7 +43,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [llamaContext, setLlamaContext] = createSignal("8192");
   const [llamaGpuLayers, setLlamaGpuLayers] = createSignal("0");
 
-  onMount(() => { void refreshRobloxMcp(); void refreshUnrealMcp(); void refreshLlamaRuntime(); });
+  onMount(() => { void refreshRobloxMcp(); void refreshUnrealMcp(); void refreshLlamaRuntime(); void refreshActionHistory(); });
 
   const refreshRobloxMcp = async () => {
     try { setRobloxMcpEnabled((await router().getRobloxStudioMcp({})).enabled); }
@@ -139,6 +140,11 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not choose workspace.");
     }
+  };
+
+  const refreshActionHistory = async () => {
+    try { setActionHistory([...(await operator.getActionHistory({ signal: ctx.signal }))]); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "Could not load Operator action history."); }
   };
 
   const refreshFiles = async () => {
@@ -292,6 +298,19 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
           <For each={attachments()}>{(file) => <div><span>{file.name}</span><small>{file.kind} · {file.extraction} · {(file.sizeBytes / 1024 / 1024).toFixed(2)} MiB</small></div>}</For>
         </div>
       </Show>
+      <div class="wicked-operator-attachments">
+        <div><strong>Recent Operator actions</strong><p>Redacted activity history. Command output and file contents are not stored.</p></div>
+        <Button variant="neutral" onClick={() => void refreshActionHistory()}>Refresh history</Button>
+        <Show when={actionHistory().length > 0} fallback={<p class="wicked-operator-note">No recorded actions yet.</p>}>
+          <For each={actionHistory().slice(0, 20)}>{(event) => (
+            <div>
+              <span>{event.title} · {event.status}</span>
+              <small>{event.timestamp} · {event.kind}{event.tool ? " · " + event.tool : ""}{event.target ? " · " + event.target : ""}</small>
+              <Show when={event.summary}><small>{event.summary}</small></Show>
+            </div>
+          )}</For>
+        </Show>
+      </div>
       <div class="wicked-operator-command">
         <label><span>Executable</span><input value={executable()} onInput={(event) => setExecutable(event.currentTarget.value)} placeholder="bun" /></label>
         <label><span>Arguments (JSON array, not shell text)</span><input value={argsJson()} onInput={(event) => setArgsJson(event.currentTarget.value)} /></label>
