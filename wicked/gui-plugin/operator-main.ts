@@ -368,7 +368,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
         await rename(temporary, file);
       } catch (error) {
         if (backupWritten) {
-          recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "file", status: "recovery-saved", title: "Saved file recovery copy", target: relative(root, file).split(sep).join("/"), workspace: root, summary: "Original content retained in .wicked/recovery/" + recoveryId + ".bak after an interrupted or rejected edit." });
+          recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "file", status: "completed", title: "Saved file recovery copy", target: relative(root, file).split(sep).join("/"), workspace: root, summary: "Original content retained in .wicked/recovery/" + recoveryId + ".bak after an interrupted or rejected edit." });
         }
         throw error;
       } finally {
