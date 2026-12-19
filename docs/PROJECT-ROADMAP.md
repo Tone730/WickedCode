@@ -754,8 +754,12 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 - [x] Return denial immediately when cancellation arrives while a prompt is pending; ignore a late positive dialog response so it cannot grant a cancelled step.
 - [x] Add tests for pre-cancelled signals, cancellation during a pending prompt, active positive approval, and prompt errors.
 - [x] Add the helper to the GUI SDK typecheck staging list.
-- [ ] Integrate this wrapper into the Operator provider's native approval callback and verify that cancellation never dispatches a step.
+- [x] Apply the wrapper in `createOperatorTaskRunnerHost` so its injected approval callback cannot return a late grant after cancellation; add a composition regression test for late positive responses.
+- [ ] Connect the composition factory and wrapped approval callback to the live Operator provider and verify that cancellation never dispatches a step.
 - [ ] Confirm how the supported Electron dialog lifecycle behaves on app shutdown and whether a pending dialog can be dismissed without closing unrelated windows.
 - [ ] Add provider integration tests for late approval responses and caller disconnect.
 
-**Boundary:** cancellation can stop the task from accepting a late approval, but the wrapper cannot close an already-open native dialog by itself. It is not yet connected to the live provider or execution UI.
+**Boundary:** cancellation can stop the task from accepting a late approval, but the wrapper cannot close an already-open native dialog by itself. The wrapper is used by the task-host composition factory, but that factory is not yet connected to the live provider or execution UI.
+
+
+- [x] Add a task-host composition regression test proving a late positive approval response is ignored after task cancellation.
