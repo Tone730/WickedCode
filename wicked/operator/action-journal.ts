@@ -12,7 +12,7 @@ export interface OperatorJournalEvent {
   tool?: string;
   target?: string;
   durationMs?: number;
-  risk?: "read" | "write" | "network" | "destructive" | "sensitive" | "privileged";
+  risk?: "read" | "write" | "build" | "network" | "destructive" | "sensitive" | "privileged";
   approval?: "not-required" | "approved" | "denied" | "pending";
   /** References are opaque host-owned IDs; never embed screenshot bytes or file contents. */
   artifactIds?: string[];
