@@ -61,7 +61,7 @@ export const META_MUSE_PROVIDER_PROFILE: MetaMuseProviderProfile = {
       family: "spark",
       role: "agentic-general",
       contextTokens: 1_048_576,
-      inputModalities: ["text", "image", "pdf"],
+      inputModalities: ["text"],
       outputModalities: ["text"],
       availability: "published",
       recommendedSurfaces: ["responses", "chat-completions"],
@@ -71,7 +71,7 @@ export const META_MUSE_PROVIDER_PROFILE: MetaMuseProviderProfile = {
       family: "spark",
       role: "agentic-general",
       contextTokens: 1_048_576,
-      inputModalities: ["text", "image", "pdf"],
+      inputModalities: ["text"],
       outputModalities: ["text"],
       availability: "published",
       recommendedSurfaces: ["responses", "chat-completions"],
@@ -82,7 +82,7 @@ export const META_MUSE_PROVIDER_PROFILE: MetaMuseProviderProfile = {
       role: "efficient-execution",
       contextTokens: 1_048_576,
       maxOutputTokens: 524_288,
-      inputModalities: ["text", "image", "pdf"],
+      inputModalities: ["text"],
       outputModalities: ["text"],
       availability: "published",
       recommendedSurfaces: ["responses", "chat-completions"],
@@ -138,6 +138,6 @@ export function supportsMetaMuseVideoInput(model: MetaMuseModelProfile, surface:
   return surface === "responses" && model.inputModalities.includes("video");
 }
 
-export function isMetaMuseCloudModel(model: MetaMuseModelProfile): boolean {
-  return model.family !== "image" && model.family !== "voice-transcribe";
+export function isMetaMuseConversationalModel(model: MetaMuseModelProfile): boolean {
+  return model.family === "wonder" || model.family === "spark" || model.family === "ember";
 }
