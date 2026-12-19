@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { homedir } from "node:os";
-import { access, copyFile, link, lstat, mkdir, realpath, readdir, stat, readFile, unlink, writeFile } from "node:fs/promises";
+import { arch, cpus, freemem, homedir, platform, release, totalmem } from "node:os";
+import { access, copyFile, link, lstat, mkdir, realpath, readdir, stat, statfs, readFile, unlink, writeFile } from "node:fs/promises";
 import { constants } from "node:fs";
 import { delimiter, basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -14,6 +14,7 @@ import { createOperatorJournal, type OperatorJournalEvent } from "../operator/ac
 import { buildLlamaServerArgs, llamaServerHealthUrl, validateLlamaServerOptions } from "../runtime/llama-server";
 import { listInstallRecords } from "../runtime/install-store";
 import { modelArtifactFilename } from "../runtime/download";
+import { probeHardware } from "../runtime/probe";
 
 let llamaServerProcess: ChildProcess | undefined;
 let llamaServerState = { running: false, port: 8080, modelId: "", executable: "", log: "" };
@@ -181,6 +182,44 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       return root;
     },
     getActionHistory: async () => journal.list({ limit: 200 }),
+    getSystemDiagnostics: async () => {
+      const processors = cpus();
+      const totalMemoryGiB = Number((totalmem() / 1024 ** 3).toFixed(2));
+      const freeMemoryGiB = Number((freemem() / 1024 ** 3).toFixed(2));
+      let workspaceDiskTotalGiB: number | undefined;
+      let workspaceDiskFreeGiB: number | undefined;
+      if (workspace.value) {
+        try {
+          const root = await realpath(workspace.value);
+          const disk = await statfs(root);
+          workspaceDiskTotalGiB = Number((Number(disk.blocks) * Number(disk.bsize) / 1024 ** 3).toFixed(2));
+          workspaceDiskFreeGiB = Number((Number(disk.bavail) * Number(disk.bsize) / 1024 ** 3).toFixed(2));
+        } catch {
+          // Disk capacity is unknown if the selected workspace filesystem cannot be queried.
+        }
+      }
+      const hardware = await probeHardware();
+      const capturedAt = new Date().toISOString();
+      recordAction({ id: randomUUID(), timestamp: capturedAt, kind: "system", status: "completed", title: "System diagnostics collected", summary: "Read-only hardware, memory, and optional workspace disk probes.", risk: "read" });
+      return {
+        os: platform() + " " + release() + " " + arch(),
+        cpuModel: processors[0]?.model ?? "Unknown",
+        logicalCores: processors.length,
+        totalMemoryGiB,
+        freeMemoryGiB,
+        workspaceDiskTotalGiB,
+        workspaceDiskFreeGiB,
+        gpuName: hardware.gpuName ?? "Not detected",
+        gpuVendor: hardware.snapshot.gpu?.vendor ?? "unknown",
+        gpuMemoryGiB: hardware.snapshot.gpu?.memoryGiB,
+        backendCandidates: hardware.backendCandidates,
+        diagnostics: hardware.diagnostics.slice(0, 20).map((item) => ({
+          probe: item.probe.slice(0, 100),
+          ok: item.ok,
+          detail: item.detail.slice(0, 300),
+        })),
+      };
+    },
     capturePrimaryScreen: async () => {
       const parentWindow = ctx.windows.focused();
       const detail = "Captures the current primary display and previews it in the local Operator panel. The screenshot is not automatically uploaded or sent to a model.";
