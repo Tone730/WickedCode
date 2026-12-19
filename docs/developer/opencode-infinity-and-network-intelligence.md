@@ -76,6 +76,7 @@ Use a staged evidence workflow: identify and hash the artifact; preserve the ori
 Implemented in this change:
 - Catalog entry for OpenCode Infinity and expanded DNS, ISP, OSINT, and reverse-engineering tools.
 - Catalog tests for new tool IDs and safety classifications.
+- `wicked/operator/command-policy.ts` now routes the added network tools through explicit network approval and the reverse-engineering CLIs through explicit build/tool approval; regression tests cover those routes.
 - `wicked/operator/continuous-run-profile.ts` adds a bounded run-profile policy: finite round/duration/token limits, capped retries, prompt rotation, explicit mutation-approval requirement, optional spend ceiling, and fail-closed behavior when configured spend telemetry is missing. Its tests cover these rules.
 - This research and integration blueprint.
 
