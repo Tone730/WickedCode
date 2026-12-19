@@ -779,3 +779,5 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 **Boundary:** the service is a tested orchestration component, not yet wired into the live Operator provider. It does not expose task execution through IPC and does not change the review-only UI.
 
 Additional service regression coverage now verifies that overlapping starts are rejected without disturbing the active run, and that explicit cancellation aborts the active step and persists the cancelled plan state.
+
+The task-plan service now passes an isolated copy of the loaded plan into host construction. This gives the eventual provider adapter the exact workspace/plan context needed for a fail-closed workspace match, without allowing host setup to mutate the plan that will be executed or persisted. Regression coverage verifies this isolation.

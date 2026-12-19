@@ -381,3 +381,5 @@ Task approval now has a reusable cancellation-safe wrapper (`wicked/operator/tas
 A provider-lifetime orchestration service now exists in `wicked/operator/task-plan-service.ts`. It loads saved plans, creates a caller-bound task host, routes execution through the single-run controller, and persists every runner checkpoint. The service is independently tested; it is not yet instantiated by `operator-main.ts` or exposed as execution IPC, so the saved-plan UI remains review-only.
 
 Additional service regression coverage now verifies that overlapping starts are rejected without disturbing the active run, and that explicit cancellation aborts the active step and persists the cancelled plan state.
+
+The task-plan service now passes an isolated copy of the loaded plan into host construction. This gives the eventual provider adapter the exact workspace/plan context needed for a fail-closed workspace match, without allowing host setup to mutate the plan that will be executed or persisted. Regression coverage verifies this isolation.
