@@ -7,15 +7,28 @@ export interface OperatorTaskCaller {
 }
 
 export interface OperatorTaskIpcHandlers {
-  listWorkspaceFiles(input: { path?: string }, caller: OperatorTaskCaller): Promise<unknown>;
-  readTextFile(input: { path: string }, caller: OperatorTaskCaller): Promise<unknown>;
-  writeTextFile(input: { path: string; content: string; expectedSha256: string }, caller: OperatorTaskCaller): Promise<unknown>;
+  listWorkspaceFiles(input: { path?: string }, caller: OperatorTaskCaller): Promise<string[]>;
+  readTextFile(input: { path: string }, caller: OperatorTaskCaller): Promise<{
+    path: string;
+    content: string;
+    sizeBytes: number;
+    sha256: string;
+  }>;
+  writeTextFile(input: { path: string; content: string; expectedSha256: string }, caller: OperatorTaskCaller): Promise<{
+    path: string;
+    sizeBytes: number;
+    recoveryId: string;
+    sha256: string;
+  }>;
   runCommand(input: { executable: string; args: string[]; cwd: string; purpose: string }, caller: OperatorTaskCaller): Promise<{
     status: string;
+    risk: string;
+    approval: string;
     reason: string;
     exitCode?: number;
     stdout?: string;
     stderr?: string;
+    durationMs?: number;
   }>;
 }
 

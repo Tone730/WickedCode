@@ -426,3 +426,6 @@ Execution IPC is available internally, but the saved-plan panel remains review-o
 
 
 Task cancellation now also races native file-edit and command confirmation waits against the task's AbortSignal. Electron's native dialog itself may remain visible until dismissed, but a late approval is ignored and no edit or command is dispatched after cancellation. This prevents provider shutdown from waiting indefinitely on those task-owned dialog promises.
+
+
+The shared Operator task-handler interface now mirrors the concrete IPC output schemas for file listing, text reads, file writes, and command results. This keeps the task adapter strongly typed all the way through the provider and prevents a loose unknown return type from masking drift between the task host and the public IPC contract.
