@@ -33,7 +33,8 @@ function parseCheckpoint(value: unknown, expectedId?: string): ContinuousRunChec
       !Number.isFinite(raw.startedAt) || Number(raw.startedAt) < 0 ||
       !Number.isFinite(raw.updatedAt) || Number(raw.updatedAt) < 0 ||
       (raw.spendUsd !== undefined && (typeof raw.spendUsd !== "number" || !Number.isFinite(raw.spendUsd) || raw.spendUsd < 0)) ||
-      !Array.isArray(raw.rounds) || raw.rounds.length > 100) {
+      !Array.isArray(raw.rounds) || raw.rounds.length > 100 ||
+      (raw.recoveryAudit !== undefined && (!Array.isArray(raw.recoveryAudit) || raw.recoveryAudit.length > 100))) {
     throw new Error("Stored continuous run checkpoint metadata is invalid.");
   }
   let completed = 0;
@@ -52,6 +53,24 @@ function parseCheckpoint(value: unknown, expectedId?: string): ContinuousRunChec
       throw new Error("Stored continuous run contains an invalid round record.");
     }
     if (round.status === "completed") completed += 1;
+  }
+  if (raw.recoveryAudit !== undefined) {
+    for (const entry of raw.recoveryAudit) {
+      if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+        throw new Error("Stored continuous run recovery audit contains an invalid entry.");
+      }
+      const audit = entry as Record<string, unknown>;
+      if (!["abandon", "retry-interrupted-round"].includes(String(audit.action)) ||
+          !Number.isFinite(audit.decidedAt) || Number(audit.decidedAt) < 0 ||
+          !Number.isSafeInteger(audit.lastConfirmedRound) || Number(audit.lastConfirmedRound) < 0 ||
+          (audit.interruptedRound !== undefined &&
+            (!Number.isSafeInteger(audit.interruptedRound) || Number(audit.interruptedRound) < 1)) ||
+          typeof audit.duplicateSideEffectAcknowledged !== "boolean" ||
+          (audit.action === "retry-interrupted-round" && audit.duplicateSideEffectAcknowledged !== true) ||
+          (audit.action === "abandon" && audit.duplicateSideEffectAcknowledged !== false)) {
+        throw new Error("Stored continuous run recovery audit contains invalid metadata.");
+      }
+    }
   }
   if (raw.completedRounds !== completed) throw new Error("Stored continuous run completed-round count is inconsistent.");
   return value as ContinuousRunCheckpoint;
