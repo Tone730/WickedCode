@@ -1228,6 +1228,7 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 - [x] Add append-only, hash-chained execution-ledger foundation with redaction and integrity tests.
 - [x] Validate every persisted event's required field types, bounds, outcome, timestamp, sequence, previous-hash format, and digest before listing or appending; add malformed-record regression coverage.
 - [x] Make the public integrity check fail closed with `false` for malformed ledger documents while preserving explicit errors for list/append operations.
+- [x] Serialize integrity checks behind queued appends so concurrent verification cannot inspect a stale pre-write snapshot; add a delayed-storage regression test.
 - [x] Expand credential redaction for GitHub/GitLab/Slack/npm tokens, AWS access-key IDs, JWT-shaped strings, PEM private-key blocks, and URL query secrets; add regression coverage and document redaction limits.
 - [x] Connect OpenCode `execute.before` / `execute.after` tool lifecycle hooks to record started, succeeded, and failed events with redacted/minimal metadata; verified against the pinned SDK and CI.
 - [x] Redact credential-shaped session and workspace identifiers before persistence; add regression coverage for identifier fields.
