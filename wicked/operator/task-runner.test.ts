@@ -96,6 +96,19 @@ describe("reviewed task runner", () => {
     expect(executed).toEqual(["inspect"]);
   });
 
+  test("writes checkpoints before and after each step transition", async () => {
+    const snapshots: Array<{ status: string; first: string }> = [];
+    const result = await runTaskPlan(makePlan(), hostFor(), {
+      onCheckpoint: (plan) => snapshots.push({
+        status: plan.status,
+        first: plan.steps[0]!.status,
+      }),
+    });
+    expect(result.outcome).toBe("completed");
+    expect(snapshots.some((item) => item.status === "running" && item.first === "running")).toBe(true);
+    expect(snapshots.at(-1)?.status).toBe("completed");
+  });
+
   test("does not resume terminal plans", async () => {
     const plan = makePlan();
     plan.status = "completed";
