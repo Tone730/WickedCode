@@ -364,3 +364,6 @@ Recent additions on develop:
 - [ ] Add host integration and Windows cancellation/recovery tests before exposing execution controls.
 
 **Important:** saved plans remain review-only until the trusted host adapter is implemented. Imported templates do not carry operation payloads or approvals.
+
+
+- [x] Bound aggregate command arguments to 16 KiB, reject duplicate review/report input IDs, and require canonical lowercase SHA-256 edit preconditions.
