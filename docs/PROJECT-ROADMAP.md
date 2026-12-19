@@ -902,3 +902,16 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 - [x] Test active-task cancellation, persisted terminal status, idempotent close, and rejection of post-close starts.
 - [ ] Connect the close hook to the actual Operator provider lifecycle and verify app/window shutdown behavior.
 - [ ] Add provider-level IPC integration tests before enabling task execution controls.
+
+
+### Canonical workspace preflight in the persistent task service — 2026-12-19
+
+- [x] Require every task-service start caller to provide the provider's canonical selected workspace root.
+- [x] Reject a saved plan whose stored workspace does not exactly match that root before constructing a task host or invoking any handler.
+- [x] Add regression coverage proving a mismatched workspace leaves the plan untouched and never constructs the host.
+- [ ] Wire the live Operator IPC start handler to resolve and pass the canonical selected workspace.
+- [ ] Wrap the real task host with the workspace-change guard so a selection change during approval or execution blocks the operation.
+- [ ] Await the service close hook from the confirmed asynchronous main-plugin cleanup.
+- [ ] Add provider-level tests for workspace switching, cancellation, native approval, restart recovery, and shutdown before exposing Start/Resume controls.
+
+**Boundary:** this is a service-level fail-closed preflight. It does not yet instantiate the service in the live provider or enable execution IPC/UI.

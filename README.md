@@ -410,3 +410,6 @@ Task-bound file edits and commands use one main-process-owned native confirmatio
 ### Task service shutdown lifecycle — 2026-12-19
 
 The persistent task-plan service now exposes an idempotent close lifecycle. Closing prevents new starts, aborts the active run, waits for any in-flight plan load/start to finish unwinding, and then waits for the task runner's terminal checkpoint to settle. This is groundwork for provider teardown; the live Operator provider does not yet instantiate the service or call this hook.
+
+
+A provider-integration prerequisite is now enforced by the task service itself: every start request must supply the provider's canonical selected workspace, and the saved plan's workspace must match it exactly before a host is constructed. This closes the gap where a future IPC caller could accidentally start a saved plan against a different currently selected workspace. The live provider still needs to canonicalize and pass the selected root, wrap the host in the workspace-change guard, and await service shutdown in its cleanup; execution remains review-only until that wiring and its integration tests are complete.

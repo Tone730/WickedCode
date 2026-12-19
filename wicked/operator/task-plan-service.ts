@@ -13,6 +13,8 @@ function freezePlanSnapshot<T>(value: T): T {
 
 export interface TaskPlanServiceCaller {
   signal: AbortSignal;
+  /** Canonical workspace selected by the provider for this start request. */
+  workspaceRoot: string;
 }
 
 export interface TaskPlanService {
@@ -54,6 +56,9 @@ export function createTaskPlanService(
       // this provider. The controller remains the authoritative race-safe gate.
       if (controller.active) throw new Error("A task is already running in this Operator session.");
       const plan = await readTaskPlan(directory, planId);
+      if (!caller.workspaceRoot || plan.workspace !== caller.workspaceRoot) {
+        throw new Error("Saved task plan does not match the currently selected canonical workspace.");
+      }
       if (closing) throw new Error("Task plan service is shutting down.");
       if (caller.signal.aborted) throw new Error("Task start request was cancelled.");
       // Another caller may have started while this request was loading its plan.

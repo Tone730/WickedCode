@@ -49,7 +49,7 @@ describe("task plan service", () => {
       };
     });
     const caller = new AbortController();
-    const result = await service.start("service-plan", { signal: caller.signal });
+    const result = await service.start("service-plan", { signal: caller.signal, workspaceRoot: "/workspace" });
     expect(result.outcome).toBe("completed");
     expect(seenCaller).toBe(caller.signal);
     expect(hostPlanId).toBe("service-plan");
@@ -73,7 +73,7 @@ describe("task plan service", () => {
         throw new Error("aborted");
       },
     }));
-    const run = service.start("service-plan", { signal: caller.signal });
+    const run = service.start("service-plan", { signal: caller.signal, workspaceRoot: "/workspace" });
     await began;
     caller.abort();
     const result = await run;
@@ -98,10 +98,10 @@ describe("task plan service", () => {
         },
       };
     });
-    const first = service.start("service-plan", { signal: new AbortController().signal });
+    const first = service.start("service-plan", { signal: new AbortController().signal, workspaceRoot: "/workspace" });
     await started;
     expect(service.active).toBe(true);
-    await expect(service.start("service-plan", { signal: new AbortController().signal })).rejects.toThrow("already running");
+    await expect(service.start("service-plan", { signal: new AbortController().signal, workspaceRoot: "/workspace" })).rejects.toThrow("already running");
     expect(hostFactoryCalls).toBe(1);
     expect(service.active).toBe(true);
     release();
@@ -122,7 +122,7 @@ describe("task plan service", () => {
         throw new Error("cancelled");
       },
     }));
-    const first = service.start("service-plan", { signal: new AbortController().signal });
+    const first = service.start("service-plan", { signal: new AbortController().signal, workspaceRoot: "/workspace" });
     await started;
     expect(service.cancel()).toBe(true);
     expect((await first).outcome).toBe("cancelled");
@@ -141,7 +141,7 @@ describe("task plan service", () => {
         executeStep: async () => "unchanged",
       };
     });
-    const result = await service.start("service-plan", { signal: new AbortController().signal });
+    const result = await service.start("service-plan", { signal: new AbortController().signal, workspaceRoot: "/workspace" });
     expect(result.plan.goal).toBe("Inspect workspace");
     expect((await readTaskPlan(root, "service-plan")).goal).toBe("Inspect workspace");
   });
@@ -163,7 +163,7 @@ describe("task plan service", () => {
         executeStep: async () => "snapshot remained isolated",
       };
     });
-    const result = await service.start("service-plan", { signal: new AbortController().signal });
+    const result = await service.start("service-plan", { signal: new AbortController().signal, workspaceRoot: "/workspace" });
     expect(snapshotFrozen).toBe(true);
     expect(result.outcome).toBe("completed");
     expect((await readTaskPlan(root, "service-plan")).steps[0]?.title).toBe("Inspect workspace");
@@ -182,7 +182,7 @@ describe("task plan service", () => {
         throw new Error("shutdown cancellation");
       },
     }));
-    const run = service.start("service-plan", { signal: new AbortController().signal });
+    const run = service.start("service-plan", { signal: new AbortController().signal, workspaceRoot: "/workspace" });
     await started;
     const closing = service.close();
     await closing;
@@ -201,9 +201,29 @@ describe("task plan service", () => {
     const firstClose = service.close();
     expect(service.close()).toBe(firstClose);
     await firstClose;
-    await expect(service.start("service-plan", { signal: new AbortController().signal }))
+    await expect(service.start("service-plan", { signal: new AbortController().signal, workspaceRoot: "/workspace" }))
       .rejects.toThrow("shutting down");
     expect(service.active).toBe(false);
+  });
+
+  test("rejects a saved plan when the provider workspace does not match", async () => {
+    const root = await directory();
+    await saveTaskPlan(root, samplePlan());
+    let hostFactoryCalled = false;
+    const service = createTaskPlanService(root, () => {
+      hostFactoryCalled = true;
+      return {
+        requestApproval: async () => false,
+        executeStep: async () => "must not run",
+      };
+    });
+    await expect(service.start("service-plan", {
+      signal: new AbortController().signal,
+      workspaceRoot: "/different-workspace",
+    })).rejects.toThrow("does not match");
+    expect(hostFactoryCalled).toBe(false);
+    expect(service.active).toBe(false);
+    expect((await readTaskPlan(root, "service-plan")).status).toBe("planned");
   });
 
   test("rejects an unknown plan without activating the controller", async () => {
@@ -212,7 +232,7 @@ describe("task plan service", () => {
       requestApproval: async () => false,
       executeStep: async () => "unused",
     }));
-    await expect(service.start("missing", { signal: new AbortController().signal })).rejects.toThrow();
+    await expect(service.start("missing", { signal: new AbortController().signal, workspaceRoot: "/workspace" })).rejects.toThrow();
     expect(service.active).toBe(false);
   });
 });
