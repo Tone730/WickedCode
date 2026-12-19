@@ -157,3 +157,5 @@ Latest completed CI: run [50465709873](https://github.com/Tone730/WickedCode/act
 No reproducible open bug is currently confirmed in the roadmap. Unverified integrations and unfinished features are tracked separately rather than mislabeled as bugs. When a defect is reproduced, add exact steps, expected/actual behavior, environment, logs, severity, fix commit, and regression test to the roadmap.
 
 **Maintenance rule:** whenever development advances, update the roadmap checkboxes, known issues, suggestions, and progress log. Remove obsolete TODOs, reopen regressions, and record the exact commit and CI result. Keep this README summary synchronized with the detailed roadmap.
+
+- [x] Add a bounded, explicit ComfyUI custom-node extension metadata parser and diagnostic engine. It only associates node classes when manifests explicitly declare them, distinguishes confirmed absence from incomplete discovery, reports declared Python dependencies and version mismatches, and treats restart state as unknown unless supplied. Runtime tests added; live ComfyUI Manager metadata adapter and UI integration remain open.
