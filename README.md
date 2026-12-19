@@ -261,3 +261,8 @@ Recent additions on develop:
 - The Windows desktop-control adapter remains unfinished: foreground-window monitoring, UI Automation reading, mouse/keyboard input, emergency stop, and physical Windows tests are still on the roadmap.
 
 **Verification status:** latest UIA host-integration CI run [50508240156](https://github.com/Tone730/WickedCode/actions/runs/50508240156) passed: 700 tests, 0 failures; Windows PowerShell syntax parsing, GUI/server typechecks, plugin build, host-loader staging, packaged helper verification, and artifact upload all passed. Real Windows desktop-control and live provider/session tests remain outstanding. See the roadmap for exact handoff details.
+
+
+- [x] Add tested UIA action-plan policy for Invoke, Toggle, and SelectionItem requests with role allowlists, snapshot-local references, HWND/PID checks, sensitive-label rejection, and mandatory native-confirmation metadata.
+- [ ] Implement the Windows action helper and main-process execution gate; action plans are not OS actions and do not yet activate controls.
+- [ ] Add a persistent emergency-stop control and Windows interactive-session verification before enabling actions.
