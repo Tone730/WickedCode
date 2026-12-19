@@ -86,6 +86,13 @@ function within(root: string, target: string): boolean {
   return rel === "" || (!rel.startsWith(".."+sep) && rel !== ".." && !isAbsolute(rel));
 }
 
+/** Reject task-originated operations if the selected workspace no longer matches the saved plan. */
+function assertTaskWorkspace(root: string, expectedWorkspace: string | undefined): void {
+  if (expectedWorkspace !== undefined && root !== expectedWorkspace) {
+    throw new Error("The selected workspace no longer matches this task's original workspace.");
+  }
+}
+
 function envForTools(): NodeJS.ProcessEnv {
   const allowed = ["PATH", "PATHEXT", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "USERPROFILE", "HOME", "APPDATA", "LOCALAPPDATA", "PROGRAMFILES", "PROGRAMFILES(X86)", "COMMONPROGRAMFILES", "LANG", "LC_ALL"];
   const result: NodeJS.ProcessEnv = {};
@@ -570,21 +577,23 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
         if (activeUiaController === controller) activeUiaController = undefined;
       }
     },
-    listWorkspaceFiles: async (input) => {
+    listWorkspaceFiles: async (input, caller) => {
       if (!workspace.value) throw new Error("Choose a workspace first.");
       const root = await realpath(workspace.value);
+      assertTaskWorkspace(root, caller?.workspaceRoot);
       const requested = resolve(root, input.path ?? ".");
       const directory = await realpath(requested);
       if (!within(root, directory)) throw new Error("Directory is outside the selected workspace.");
       const entries = await readdir(directory, { withFileTypes: true });
       return entries.slice(0, 500).map((entry) => (entry.isDirectory() ? "[DIR] " : "") + entry.name).sort();
     },
-    readTextFile: async (input) => {
+    readTextFile: async (input, caller) => {
       if (!workspace.value) throw new Error("Choose a workspace first.");
       const relativePath = validateWorkspaceRelativePath(input.path);
       const decision = authorizeFileOperation({ kind: "read", path: relativePath }, ["workspace-read"]);
       if (!decision.allowed) throw new Error(decision.reason);
       const root = await realpath(workspace.value);
+      assertTaskWorkspace(root, caller?.workspaceRoot);
       const requested = resolve(root, ...relativePath.split("/"));
       const parent = await realpath(dirname(requested));
       if (!within(root, parent)) throw new Error("File parent directory is outside the selected workspace.");
@@ -614,6 +623,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       if (!decision.allowed) throw new Error(decision.reason);
       if (!/^[a-f0-9]{64}$/.test(input.expectedSha256)) throw new Error("A valid original file hash is required before editing.");
       const root = await realpath(workspace.value);
+      assertTaskWorkspace(root, caller?.workspaceRoot);
       const requested = resolve(root, ...relativePath.split("/"));
       const parent = await realpath(dirname(requested));
       if (!within(root, parent)) throw new Error("File parent directory is outside the selected workspace.");
@@ -1099,6 +1109,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
     runCommand: async (input, caller) => {
       if (!workspace.value) throw new Error("Choose a workspace first.");
       const root = await realpath(workspace.value);
+      assertTaskWorkspace(root, caller?.workspaceRoot);
       const cwd = await realpath(resolve(root, input.cwd));
       if (!within(root, cwd)) throw new Error("Command working directory escaped the workspace.");
       const request: CommandRequest = {

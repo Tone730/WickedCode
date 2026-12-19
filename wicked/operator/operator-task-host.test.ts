@@ -27,6 +27,24 @@ describe("Operator task host adapter", () => {
     ]);
   });
 
+  test("forwards the saved plan workspace to every existing IPC handler", async () => {
+    const controller = new AbortController();
+    const expectedRoot = "/canonical/workspace";
+    const seen: Array<string | undefined> = [];
+    const host = createOperatorTaskHost({
+      listWorkspaceFiles: async (_input, caller) => { seen.push(caller.workspaceRoot); return []; },
+      readTextFile: async (_input, caller) => { seen.push(caller.workspaceRoot); return {}; },
+      writeTextFile: async (_input, caller) => { seen.push(caller.workspaceRoot); return {}; },
+      runCommand: async (_input, caller) => { seen.push(caller.workspaceRoot); return { status: "completed", reason: "ok", exitCode: 0 }; },
+    }, { signal: controller.signal, workspaceRoot: expectedRoot });
+
+    await host.listWorkspaceFiles(undefined);
+    await host.readTextFile("src/main.ts");
+    await host.writeTextFile({ path: "src/main.ts", content: "x", expectedSha256: "c".repeat(64) });
+    await host.runCommand({ executable: "bun", args: ["test"], cwd: ".", purpose: "Run tests" });
+    expect(seen).toEqual([expectedRoot, expectedRoot, expectedRoot, expectedRoot]);
+  });
+
   test("forwards caller cancellation to in-flight IPC handlers", async () => {
     const callerController = new AbortController();
     const taskController = new AbortController();

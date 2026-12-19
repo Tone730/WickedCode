@@ -2,6 +2,8 @@ import type { TaskOperationHost } from "./task-operation-executor";
 
 export interface OperatorTaskCaller {
   signal: AbortSignal;
+  /** Canonical workspace captured from the saved task plan, when task-bound. */
+  workspaceRoot?: string;
 }
 
 export interface OperatorTaskIpcHandlers {
@@ -26,9 +28,10 @@ export interface OperatorTaskIpcHandlers {
 async function withCombinedSignal<T>(
   callerSignal: AbortSignal,
   taskSignal: AbortSignal | undefined,
-  operation: (signal: AbortSignal) => Promise<T>,
+  operation: (caller: OperatorTaskCaller) => Promise<T>,
+  workspaceRoot: string | undefined,
 ): Promise<T> {
-  if (!taskSignal) return operation(callerSignal);
+  if (!taskSignal) return operation({ signal: callerSignal, workspaceRoot });
   const combined = new AbortController();
   const forward = (source: AbortSignal) => {
     if (!combined.signal.aborted) combined.abort(source.reason);
@@ -40,7 +43,7 @@ async function withCombinedSignal<T>(
   callerSignal.addEventListener("abort", abortCaller, { once: true });
   taskSignal.addEventListener("abort", abortTask, { once: true });
   try {
-    return await operation(combined.signal);
+    return await operation({ signal: combined.signal, workspaceRoot });
   } finally {
     callerSignal.removeEventListener("abort", abortCaller);
     taskSignal.removeEventListener("abort", abortTask);
@@ -59,12 +62,12 @@ export function createOperatorTaskHost(
 ): TaskOperationHost {
   return {
     listWorkspaceFiles: (path, signal) => withCombinedSignal(caller.signal, signal, (combined) =>
-      handlers.listWorkspaceFiles({ path }, { signal: combined })),
+      handlers.listWorkspaceFiles({ path }, combined), caller.workspaceRoot),
     readTextFile: (path, signal) => withCombinedSignal(caller.signal, signal, (combined) =>
-      handlers.readTextFile({ path }, { signal: combined })),
+      handlers.readTextFile({ path }, combined), caller.workspaceRoot),
     writeTextFile: (input, signal) => withCombinedSignal(caller.signal, signal, (combined) =>
-      handlers.writeTextFile(input, { signal: combined })),
+      handlers.writeTextFile(input, combined), caller.workspaceRoot),
     runCommand: (input, signal) => withCombinedSignal(caller.signal, signal, (combined) =>
-      handlers.runCommand({ ...input, args: [...input.args] }, { signal: combined })),
+      handlers.runCommand({ ...input, args: [...input.args] }, combined), caller.workspaceRoot),
   };
 }

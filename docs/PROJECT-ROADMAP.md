@@ -850,3 +850,16 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 - [ ] Verify the service/test change in the next GitHub Actions run; no CI result is claimed until a run is visible.
 
 **Boundary:** this is lifecycle hardening only. It does not instantiate the service in the live Operator provider, expose execution IPC, or enable Start/Resume controls. Saved plans remain review-only.
+
+
+### Explicit workspace binding in Operator task handler calls — 2026-12-19
+
+- [x] Carry the saved plan's canonical workspace root in the task caller context.
+- [x] Preserve the workspace binding while composing original IPC and task AbortSignals.
+- [x] Enforce the binding inside the existing main-process workspace list, text read, file edit, and command handlers after resolving the selected workspace's canonical path.
+- [x] Add adapter regression coverage proving all four handler calls receive the exact saved workspace root.
+- [ ] Add provider-level tests proving a workspace switch is rejected by each real handler before filesystem or process side effects.
+- [ ] Instantiate the task service in the live provider and define a single clear approval flow without weakening the handlers' native confirmations.
+- [ ] Keep Start/Resume controls disabled until provider lifecycle, native approval, cancellation, and shutdown tests pass.
+
+**Boundary:** the handlers now understand an immutable task workspace when one is supplied, but no live task service currently supplies it. Existing UI remains review-only.
