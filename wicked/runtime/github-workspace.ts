@@ -44,7 +44,7 @@ function parsePorcelainEntry(line: string): GitFileState | undefined {
   const kind = line.startsWith("2 ") ? "renamed" : "ordinary";
   const [record, oldPath] = kind === "renamed" ? line.split("\\t", 2) : [line, undefined];
   const fields = record.split(" ");
-  const path = kind === "renamed" ? fields.slice(9).join(" ") : fields.slice(8).join(" ");
+  const path = kind === "renamed" ? fields.slice(10).join(" ") : fields.slice(8).join(" ");
   const state = fields[1] ?? "  ";
   const entry: GitFileState = {
     path,
