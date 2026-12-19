@@ -26,6 +26,8 @@ describe("workspace file-management policy", () => {
   test("requires separate permission for secret-like files", () => {
     expect(isSensitiveWorkspacePath("config/.env.production")).toBe(true);
     expect(isSensitiveWorkspacePath("keys/id_ed25519")).toBe(true);
+    expect(isSensitiveWorkspacePath("keys/id_rsa")).toBe(true);
+    expect(isSensitiveWorkspacePath("certs/client.pem")).toBe(true);
     expect(authorizeFileOperation({ kind: "read", path: ".env" }, ["workspace-read"]).allowed).toBe(false);
     expect(authorizeFileOperation({ kind: "read", path: ".env" }, ["workspace-read", "sensitive-files"])).toMatchObject({
       allowed: true, requiresApproval: true, risk: "sensitive",
