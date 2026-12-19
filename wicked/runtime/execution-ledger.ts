@@ -115,6 +115,10 @@ export async function verifyExecutionLedger(events: readonly ExecutionLedgerEven
         typeof event.actor !== "string" || !event.actor.trim() || event.actor.length > 120 ||
         typeof event.action !== "string" || !event.action.trim() || event.action.length > 180 ||
         typeof event.summary !== "string" || !event.summary.trim() || event.summary.length > MAX_TEXT ||
+        // A valid hash does not make unsafe legacy or externally-written data safe.
+        [event.sessionId, event.workspaceId, event.actor, event.action, event.summary].some(
+          (field) => redactExecutionLedgerText(field) !== field,
+        ) ||
         !outcomes.has(event.outcome) || typeof event.previousHash !== "string" ||
         !/^[a-f0-9]{64}$/.test(event.previousHash) || event.previousHash !== previousHash) return false;
     const { hash, ...unsigned } = event;
