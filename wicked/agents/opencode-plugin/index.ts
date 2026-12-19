@@ -1846,7 +1846,7 @@ export default definePlugin({
     const executionLedger = new WickedExecutionLedger({
       storage: {
         get: (key) => ctx.storage.get(key),
-        set: (key, value) => ctx.storage.set(key, value),
+        set: (key, value) => ctx.storage.set(key, value as Parameters<typeof ctx.storage.set>[1]),
       },
       namespace: "opencode-global",
     });
