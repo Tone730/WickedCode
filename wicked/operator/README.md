@@ -342,3 +342,14 @@ The library stores templates only. It does not execute steps, grant permissions,
 - [ ] Wire a trusted desktop host adapter to existing command/file policy and native per-step approval dialogs; the runner intentionally has no direct filesystem, process, or shell access.
 - [ ] Persist active plans and add pause/resume/recovery controls in the Operator panel.
 - [ ] Add end-to-end host tests and physical Windows filesystem/process cancellation tests.
+
+
+## Persistent task plan storage
+
+- [x] Store plans atomically in the local Operator data directory with 100-plan and 2 MiB per-plan limits.
+- [x] Validate IDs, dependency graph, and plan shape; reject symlinked plan files.
+- [x] Preserve completed-step results for recovery while resetting in-flight steps to pending.
+- [x] Clear all edit/command/required-step approvals on reload; approvals never survive an app restart.
+- [x] Runner supports asynchronous checkpoints after state transitions so a host can durably persist progress before continuing.
+- [ ] Expose plan history and resume/retry controls in the Operator UI.
+- [ ] Wire the host runner to explicit, per-step native approval and existing command/file policy methods.

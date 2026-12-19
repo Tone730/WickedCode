@@ -27,7 +27,7 @@ function boundedResult(value: string): string {
 export async function runTaskPlan(
   input: TaskPlan,
   host: TaskRunnerHost,
-  options: { signal?: AbortSignal } = {},
+  options: { signal?: AbortSignal; onCheckpoint?: (plan: TaskPlan) => Promise<void> | void } = {},
 ): Promise<TaskRunnerResult> {
   const plan = structuredClone(input);
   const errors = validateTaskPlan(plan);
@@ -36,11 +36,14 @@ export async function runTaskPlan(
     throw new Error("A terminal task plan cannot be resumed.");
   }
 
+  const checkpoint = async () => { await options.onCheckpoint?.(structuredClone(plan)); };
   plan.status = "running";
+  await checkpoint();
   while (true) {
     if (options.signal?.aborted) {
       for (const step of plan.steps) if (step.status === "pending" || step.status === "running" || step.status === "waiting-approval") step.status = "cancelled";
       plan.status = "cancelled";
+      await checkpoint();
       return { plan, outcome: "cancelled", message: "Task cancelled; no further steps will run." };
     }
 
@@ -49,19 +52,23 @@ export async function runTaskPlan(
       const waiting = plan.steps.find((step) => step.status === "waiting-approval");
       if (waiting) {
         plan.status = "paused";
+        await checkpoint();
         return { plan, outcome: "paused", message: "Waiting for explicit approval of: " + waiting.title };
       }
       const failed = plan.steps.find((step) => step.status === "failed");
       if (failed) {
         plan.status = "failed";
+        await checkpoint();
         return { plan, outcome: "failed", message: "Task stopped after a failed step: " + failed.title };
       }
       const unfinished = plan.steps.find((step) => step.status !== "completed");
       if (unfinished) {
         plan.status = "failed";
+        await checkpoint();
         return { plan, outcome: "failed", message: "Task has blocked or unresolved dependencies at: " + unfinished.title };
       }
       plan.status = "completed";
+      await checkpoint();
       return { plan, outcome: "completed", message: "All task steps completed." };
     }
 
@@ -69,18 +76,22 @@ export async function runTaskPlan(
     const approvalRequired = step.requiresApproval || step.kind === "edit" || step.kind === "command";
     if (approvalRequired && step.approved !== true) {
       step.status = "waiting-approval";
+      await checkpoint();
       const approved = await host.requestApproval(structuredClone(step), structuredClone(plan));
       if (options.signal?.aborted) continue;
       if (!approved) {
         plan.status = "paused";
+        await checkpoint();
         return { plan, outcome: "paused", message: "Approval declined or dismissed for: " + step.title };
       }
       step.approved = true;
       step.status = "pending";
+      await checkpoint();
       continue;
     }
 
     step.status = "running";
+    await checkpoint();
     try {
       const result = await host.executeStep(structuredClone(step), {
         workspace: plan.workspace,
@@ -90,15 +101,19 @@ export async function runTaskPlan(
       if (options.signal?.aborted) {
         step.status = "cancelled";
         step.result = "Cancelled while the step was running.";
+        await checkpoint();
         continue;
       }
       step.result = boundedResult(result);
       step.status = "completed";
+      await checkpoint();
     } catch (error) {
       step.status = options.signal?.aborted ? "cancelled" : "failed";
       step.result = boundedResult(error instanceof Error ? error.message : "Task step failed.");
+      await checkpoint();
       if (step.status === "cancelled") continue;
       plan.status = "failed";
+      await checkpoint();
       return { plan, outcome: "failed", message: "Task step failed: " + step.title };
     }
   }
