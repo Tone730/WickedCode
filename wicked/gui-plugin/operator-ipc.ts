@@ -51,6 +51,14 @@ export const OperatorIpc = Ipc.define({
       input: Schema.Struct({ path: Schema.optional(Schema.String) }),
       output: Schema.Array(Schema.String),
     },
+    readTextFile: {
+      input: Schema.Struct({ path: Schema.String }),
+      output: Schema.Struct({ path: Schema.String, content: Schema.String, sizeBytes: Schema.Number }),
+    },
+    createTextFile: {
+      input: Schema.Struct({ path: Schema.String, content: Schema.String }),
+      output: Schema.Struct({ path: Schema.String, sizeBytes: Schema.Number }),
+    },
     attachFiles: { output: Schema.Array(Attachment) },
     readMediaPreview: {
       input: Schema.Struct({ path: Schema.String }),
