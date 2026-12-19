@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   META_MUSE_PROVIDER_PROFILE,
   findMetaMuseModel,
-  isMetaMuseCloudModel,
+  isMetaMuseConversationalModel,
   metaMuseSurfaceForModel,
   supportsMetaMuseVideoInput,
 } from "./meta-muse-provider";
@@ -46,7 +46,7 @@ describe("Meta Muse provider profile", () => {
   });
 
   test("distinguishes general chat models from specialized media models", () => {
-    expect(isMetaMuseCloudModel(findMetaMuseModel("muse-spark-1.3")!)).toBe(true);
-    expect(isMetaMuseCloudModel(findMetaMuseModel("muse-image-1.0")!)).toBe(false);
+    expect(isMetaMuseConversationalModel(findMetaMuseModel("muse-spark-1.3")!)).toBe(true);
+    expect(isMetaMuseConversationalModel(findMetaMuseModel("muse-image-1.0")!)).toBe(false);
   });
 });
