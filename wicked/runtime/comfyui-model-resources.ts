@@ -100,8 +100,9 @@ export function exportComfyUiModelResourceBundle(
 
 /** Parse and validate a portable bundle before it can touch persistent storage. */
 export function importComfyUiModelResourceBundle(source: string): ComfyUiModelResourceProfile[] {
-  if (typeof source !== "string" || !source.trim()) throw new Error("Paste a Wicked Code model resource bundle first.");
+  if (typeof source !== "string") throw new Error("Paste a Wicked Code model resource bundle first.");
   if (utf8ByteLength(source) > MAX_BUNDLE_BYTES) throw new Error("Model resource bundle exceeds the 2 MB size limit.");
+  if (!source.trim()) throw new Error("Paste a Wicked Code model resource bundle first.");
   let parsed: unknown;
   try { parsed = JSON.parse(source); } catch { throw new Error("Model resource bundle must be valid JSON."); }
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Model resource bundle must be an object.");
