@@ -24,7 +24,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: wicked-runtime-tests-${{ github.ref }}
+  group: wicked-runtime-tests-v2-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
