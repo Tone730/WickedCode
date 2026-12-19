@@ -1178,3 +1178,18 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 
 **Boundary:** URL/DNS preflight primitives and tests are committed; no remote MCP connection is initiated by these helpers, and production connector hardening remains pending.
 
+## Model freedom and operational safety boundary
+
+- [x] Record the product requirement that provider/model content behavior remains provider- and user-controlled; Wicked Code must not silently add a blanket content filter, rewrite model responses, or inject hidden restrictive prompts.
+- [x] Separate content-generation behavior from operational controls for workspace access, command execution, network access, credentials, destructive actions, and tool approvals.
+- [ ] Audit all system-prompt templates, provider adapters, agent profiles, response middleware, and UI filters for hidden content suppression or response rewriting.
+- [ ] Add an explicit, transparent user-configurable content-policy setting only if a real product need exists; default behavior must not silently override the selected model/provider.
+- [ ] Add integration tests proving operational authorization gates do not alter ordinary model text, roleplay, research, or code-generation responses.
+- [ ] Clearly label provider-imposed limitations, model-level refusals, and user-configured restrictions; do not attribute them to Wicked Code when they originate elsewhere.
+- [ ] Keep tool authorization independent: model output can be uncensored while host-controlled actions remain scoped, auditable, and approval-gated where appropriate.
+
+## Execution ledger integration
+
+- [x] Add append-only, hash-chained execution-ledger foundation with redaction and integrity tests.
+- [ ] Connect actual agent, file, command, MCP, approval, and recovery lifecycle events to the ledger.
+- [ ] Add durable storage, retention controls, export, and a user-visible audit timeline.
