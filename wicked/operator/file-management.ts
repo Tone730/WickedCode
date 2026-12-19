@@ -45,7 +45,7 @@ export function validateWorkspaceRelativePath(value: string, allowWorkspaceRoot 
     throw new Error("File path is invalid or exceeds the 4096-character limit.");
   }
   const path = value.replace(/\\/g, "/");
-  if (!path && allowWorkspaceRoot) return ".";
+  if ((path === "" || path === ".") && allowWorkspaceRoot) return ".";
   if (!path || path.startsWith("/") || /^[a-zA-Z]:/.test(path) || path.startsWith("//")) {
     throw new Error("File operations accept workspace-relative paths only.");
   }
@@ -98,7 +98,7 @@ export function authorizeFileOperation(
   const sensitive = isSensitiveWorkspacePath(path) || (destination ? isSensitiveWorkspacePath(destination) : false);
   if (sensitive) {
     warnings.push("The path appears to contain secrets or private-key material.");
-    if (!scopes.includes("secret-read")) {
+    if (!scopes.includes("sensitive-files")) {
       return {
         allowed: false,
         requiresApproval: false,
