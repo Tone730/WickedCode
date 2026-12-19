@@ -112,6 +112,35 @@ export function resolveCustomAgentPermission(
 }
 
 
+/**
+ * Apply a profile preference as an additional restriction to OpenCode's
+ * permission evaluation. Profile "allow" never relaxes a native ask/deny.
+ * Unconfigured actions leave the native decision unchanged.
+ */
+export function resolveCustomAgentPermissionEffect(
+  profileValue: unknown,
+  action: string,
+  resources: readonly string[],
+  currentEffect: CustomAgentPermission,
+): CustomAgentPermission {
+  const profile = validateCustomAgentProfile(profileValue);
+  if (profile.disabled) return "deny";
+
+  const hasActionRule = Object.prototype.hasOwnProperty.call(profile.permissions, action);
+  const hasWildcardRule = Object.prototype.hasOwnProperty.call(profile.permissions, "*");
+  if (!hasActionRule && !hasWildcardRule) return currentEffect;
+
+  const targets = resources.length ? resources : ["*"];
+  const decisions = targets.map((resource) => resolveCustomAgentPermission(profile, action, resource));
+  const requested = decisions.includes("deny") ? "deny"
+    : decisions.includes("ask") ? "ask"
+    : "allow";
+
+  if (currentEffect === "deny" || requested === "deny") return "deny";
+  if (currentEffect === "ask" || requested === "ask") return "ask";
+  return "allow";
+}
+
 export interface CustomAgentRuntimeModel {
   providerID: string;
   id: string;
