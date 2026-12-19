@@ -47,7 +47,7 @@ describe("continuous run recovery review", () => {
     const review = (await inspectContinuousRunRecovery(root, profile))!;
     await expect(resolveContinuousRunRecovery(root, review, {
       action: "retry-interrupted-round",
-      acknowledgePossibleDuplicateSideEffect: false as true,
+      acknowledgePossibleDuplicateSideEffect: false as unknown as true,
     })).rejects.toThrow("explicit acknowledgement");
   });
 
