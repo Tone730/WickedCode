@@ -286,3 +286,12 @@ This is screen capture/preview plus an explicit screenshot-to-vision handoff to 
 ## UIA traversal parity
 
 The action helper now uses the same Control View preorder depth and node-count limits as the snapshot collector (depth 8, at most 300 nodes). This matters because an index calculated from a bounded snapshot must resolve to the same preorder position in the helper; otherwise deeper descendants could shift later siblings. The executor also rejects fresh snapshots timestamped more than five seconds in the future to tolerate small clock skew without accepting implausible metadata.
+
+
+## Searchable UIA control picker — 2026-12-19
+
+- [x] Add local search across accessible control name, role, action type, and label without changing the underlying snapshot-local reference or allowed action.
+- [x] Keep the control list bounded by the existing 300-node snapshot; show the number of matches and a no-results state.
+- [x] Clear the displayed snapshot, selection, and search filter when Emergency stop is activated.
+- [x] Add unit tests for case-insensitive search, empty queries, no matches, query bounds, source immutability, and unchanged action permissions.
+- [ ] Verify the new panel UI through full CI and test it with real Windows UIA providers.
