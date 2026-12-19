@@ -30,6 +30,18 @@ describe("Windows UIA helper protocol", () => {
     expect(() => parseWindowsUiaSnapshot(JSON.stringify({ ...response, version: 2 }), "x")).toThrow("version");
   });
 
+  test("truncates oversized accessible labels instead of failing the whole snapshot", () => {
+    const longTitle = "T".repeat(900);
+    const longName = "N".repeat(900);
+    const snapshot = parseWindowsUiaSnapshot(JSON.stringify({
+      ...response,
+      window: { ...response.window, title: longTitle },
+      root: { ...response.root, name: longName },
+    }), "x");
+    expect(snapshot.window.title).toHaveLength(512);
+    expect(snapshot.root.name).toHaveLength(300);
+  });
+
   test("rejects malformed foreground identity and geometry", () => {
     expect(() => parseWindowsUiaSnapshot(JSON.stringify({
       ...response, window: { ...response.window, processId: 0 },
