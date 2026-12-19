@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { parseComfyUiModelCatalog } from "./comfyui-models";
-import { cloneComfyUiWorkflow, inspectComfyUiWorkflow, listComfyUiWorkflowEditableInputs, listComfyUiWorkflowModelInputs, inspectComfyUiWorkflowModels, inspectComfyUiWorkflowReadiness, parseComfyUiWorkflow, updateComfyUiWorkflowInput, updateComfyUiWorkflowModelInput } from "./comfyui-workflow";
+import { cloneComfyUiWorkflow, inspectComfyUiWorkflow, listComfyUiWorkflowEditableInputs, listComfyUiWorkflowModelInputs, inspectComfyUiWorkflowModels, inspectComfyUiWorkflowReadiness, inspectComfyUiWorkflowResources, parseComfyUiWorkflow, updateComfyUiWorkflowInput, updateComfyUiWorkflowModelInput } from "./comfyui-workflow";
 
 describe("ComfyUI API workflow import", () => {
   const workflow = {
@@ -275,5 +275,44 @@ describe("ComfyUI workflow readiness preflight", () => {
     };
     const report = inspectComfyUiWorkflowReadiness(workflowWithArrayValue, { CustomNode: {} }, []);
     expect(report.invalidLinks).toEqual([]);
+  });
+
+  test("keeps resource estimates unknown when model requirements are not supplied", () => {
+    const report = inspectComfyUiWorkflowResources(["large-model.safetensors"], {
+      platform: "windows", systemMemoryGiB: 16, gpu: { vendor: "amd", memoryGiB: 12 },
+      availableBackends: ["cpu"],
+    });
+    expect(report).toMatchObject({
+      status: "unknown", fit: "unknown", selectedModelCount: 1, knownModelCount: 0,
+      unknownModels: ["large-model.safetensors"], availableVramBudgetGiB: 9,
+      availableRamBudgetGiB: 7.7,
+    });
+  });
+
+  test("compares only explicit per-model estimates against conservative hardware budgets", () => {
+    const report = inspectComfyUiWorkflowResources(
+      ["checkpoint.safetensors", "style.safetensors"],
+      { platform: "windows", systemMemoryGiB: 16, gpu: { vendor: "amd", memoryGiB: 12 }, availableBackends: ["cpu"] },
+      [
+        { model: "checkpoint.safetensors", estimatedVramGiB: 5, estimatedRamGiB: 2, source: "runtime" },
+        { model: "style.safetensors", estimatedVramGiB: 5, estimatedRamGiB: 1, source: "user" },
+      ],
+    );
+    expect(report).toMatchObject({
+      status: "estimated", fit: "over-budget", selectedModelCount: 2, knownModelCount: 2,
+      estimatedVramGiB: 10, estimatedRamGiB: 3, availableVramBudgetGiB: 9,
+      availableRamBudgetGiB: 7.7,
+    });
+  });
+
+  test("reports partial estimates when one selected model has no metadata", () => {
+    const report = inspectComfyUiWorkflowResources(
+      ["known.safetensors", "unknown.safetensors"],
+      { platform: "windows", systemMemoryGiB: 16, gpu: { vendor: "amd", memoryGiB: 12 }, availableBackends: ["cpu"] },
+      [{ model: "known.safetensors", estimatedVramGiB: 2, source: "user" }],
+    );
+    expect(report.status).toBe("partial");
+    expect(report.unknownModels).toEqual(["unknown.safetensors"]);
+    expect(report.fit).toBe("within-budget");
   });
 });
