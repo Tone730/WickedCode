@@ -1163,3 +1163,17 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 
 **Boundary:** this is a prioritized architecture backlog, not an implementation claim. Reuse the existing task runner, checkpoint/recovery, observation store, custom-agent registry, and approval infrastructure; do not add a competing runtime or weaken host policy.
 
+### Remote MCP endpoint security preflight — 2026-12-19
+
+- [x] Add HTTPS-first URL validation for remote MCP endpoints.
+- [x] Permit HTTP only for explicitly enabled loopback development endpoints.
+- [x] Reject embedded URL credentials, fragments, private/reserved IP literals, local/reserved hostnames, and cloud metadata hostnames.
+- [x] Add a DNS-result validation contract that fails closed on empty, private, reserved, or unclassified answers.
+- [x] Add regression tests for endpoint normalization, protocol policy, URL abuse, IP ranges, loopback, and DNS result handling.
+- [x] Document the additional host requirements: vetted IP classification, DNS pinning, redirect revalidation, OAuth discovery protection, audience binding, PKCE, and secret isolation.
+- [ ] Wire the preflight and DNS pinning into the actual MCP connector lifecycle before enabling remote connections.
+- [ ] Add per-server/per-tool permission scopes, connection health checks, revocation, and auditable user consent.
+- [ ] Add OAuth flow tests for exact redirect URI matching, single-use state, PKCE S256, token audience validation, and no token passthrough.
+
+**Boundary:** URL/DNS preflight primitives and tests are committed; no remote MCP connection is initiated by these helpers, and production connector hardening remains pending.
+
