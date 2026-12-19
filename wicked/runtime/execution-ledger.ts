@@ -147,8 +147,10 @@ export class WickedExecutionLedger {
 
   async append(input: ExecutionLedgerEventInput): Promise<ExecutionLedgerEvent> {
     const safeInput: ExecutionLedgerEventInput = {
-      sessionId: boundedText(input?.sessionId, "session ID", 256),
-      workspaceId: boundedText(input?.workspaceId, "workspace ID", 256),
+      // Identifiers are normally opaque IDs, but redact defensively in case a host
+      // accidentally supplies a credential-shaped value in either field.
+      sessionId: redactExecutionLedgerText(boundedText(input?.sessionId, "session ID", 256)),
+      workspaceId: redactExecutionLedgerText(boundedText(input?.workspaceId, "workspace ID", 256)),
       actor: redactExecutionLedgerText(boundedText(input?.actor, "actor", 120)),
       action: redactExecutionLedgerText(boundedText(input?.action, "action", 180)),
       outcome: input?.outcome,
