@@ -346,12 +346,12 @@ Recent additions on develop:
 - [x] Add a Saved task plans panel with status, completed-step count, refresh, load-for-review, and native-confirmed deletion.
 - [x] Loading a plan remains read-only; no task step is executed or resumed by loading it.
 - [x] Clear approvals on restart and reset interrupted in-flight steps to pending; completed results remain available for review.
-- [ ] Wire the runner to a trusted host adapter that routes inspect/review/report through bounded read-only operations, edit through the existing file-management policy and native approval, and command through the existing argv-only command policy and native approval.
-- [ ] Add explicit Start, Pause, Resume, Retry, and Cancel controls only after host execution and cancellation lifecycles are integrated and tested.
+- [x] Wire the runner into the live main-process Operator provider; typed operations route through the existing workspace-bound file/command handlers, with host-owned per-step approval and handler-owned native confirmations for edits/commands.
+- [ ] Add explicit Start and Cancel controls only after broader provider lifecycle, cancellation, restart-recovery, and Windows integration tests pass. Pause/resume/retry remain separate follow-up work.
 - [ ] Add end-to-end tests for host approval decline, process cancellation, file recovery, app shutdown, and restart while a step is in flight.
 - [ ] Run physical Windows validation for filesystem reparse points, ACL behavior, interrupted writes/restores, and process-tree termination.
 
-**Current boundary:** plans are persisted and reviewable in the Operator panel. The task runner is tested as an orchestration engine with durable checkpoints, but it is not yet connected to real host execution. Loading a saved plan does not run it.
+**Current boundary:** the task service is connected to the live main-process Operator provider through a production composition factory. It resolves the canonical selected workspace, binds each run to that workspace, reuses existing file/command handlers and native approvals, and persists checkpoints. The panel remains review-only: loading a plan does not run it, and Start/Cancel controls remain hidden pending broader lifecycle and Windows validation.
 
 
 ### Typed task operation contracts
@@ -360,22 +360,22 @@ Recent additions on develop:
 - [x] Require workspace-relative paths, bounded content/argv, exact operation fields, and expected SHA-256 for edit payloads.
 - [x] Validate review/report input step references.
 - [x] Keep validation separate from execution; this does not enable plan execution or grant approvals.
-- [ ] Connect operation payloads to the trusted host adapter and existing file/command policy.
+- [x] Connect operation payloads to the trusted host adapter and existing file/command policy through the live Operator provider.
 - [ ] Add host integration and Windows cancellation/recovery tests before exposing execution controls.
 
-**Important:** saved plans remain review-only until the trusted host adapter is implemented. Imported templates do not carry operation payloads or approvals.
+**Important:** saved plans remain review-only in the UI until the provider lifecycle has broader integration coverage and execution controls are deliberately exposed. Imported templates do not carry operation payloads or approvals.
 
 
 - [x] Bound aggregate command arguments to 16 KiB, reject duplicate review/report input IDs, and require canonical lowercase SHA-256 edit preconditions.
 
 
-The task execution foundation now includes typed operation dispatch, an adapter for existing Operator file/command handlers, a single-run cancellation controller, and cancellation-aware approval callbacks. The latest CI run for `develop` (run [50526284402](https://github.com/Tone730/WickedCode/actions/runs/50526284402)) passed. Saved task plans remain review-only: the adapter/controller are not yet connected to the live Operator provider, and execution controls remain intentionally disabled until that integration and its lifecycle tests are complete.
+The task execution foundation now includes typed operation dispatch, existing Operator file/command handler adapters, a single-run cancellation controller, cancellation-aware approvals, and a live main-process provider composition. The production composition is covered by integration tests for successful dispatch, workspace changes during approval, and mismatched saved-plan workspaces. The latest provider integration still requires CI verification; Start/Cancel controls remain intentionally hidden pending broader lifecycle and Windows tests.
 
 
-The task runner now has a small composition adapter (`wicked/operator/operator-task-runner-host.ts`) that connects typed task dispatch to the existing Operator handler adapter while keeping native approval as an injected host responsibility. This is a tested integration seam, not a live provider connection; saved plans remain review-only until provider lifecycle and cancellable native approval are wired.
+The task runner now has a small composition adapter (`wicked/operator/operator-task-runner-host.ts`) that connects typed task dispatch to the existing Operator handler adapter while keeping native approval as an injected host responsibility. This composition is now used by the live main-process provider; saved plans remain review-only in the UI until broader lifecycle and Windows tests pass.
 
 
-Task approval now has a reusable cancellation-safe wrapper (`wicked/operator/task-step-approval.ts`): it returns a denial immediately on task cancellation and ignores any late response from a still-open native prompt. The native prompt itself may remain visible if the host dialog API cannot dismiss it; execution must still re-check the same abort signal before dispatch. The composition factory now applies this wrapper to its injected approval callback; the factory itself is still not connected to the live Operator provider.
+Task approval now has a reusable cancellation-safe wrapper (`wicked/operator/task-step-approval.ts`): it returns a denial immediately on task cancellation and ignores any late response from a still-open native prompt. The native prompt itself may remain visible if the host dialog API cannot dismiss it; execution must still re-check the same abort signal before dispatch. The production provider composition supplies the native approval callback and is covered by the provider integration tests.
 
 
 A provider-lifetime orchestration service now exists in `wicked/operator/task-plan-service.ts`. It loads saved plans, creates a caller-bound task host, routes execution through the single-run controller, and persists every runner checkpoint. The service is independently tested; it is not yet instantiated by `operator-main.ts` or exposed as execution IPC, so the saved-plan UI remains review-only.
