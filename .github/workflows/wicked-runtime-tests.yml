@@ -23,9 +23,14 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: wicked-runtime-tests-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   windows-installer-syntax:
     runs-on: windows-latest
+    timeout-minutes: 10
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -46,6 +51,7 @@ jobs:
 
   runtime-tests:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Check out repository and pinned upstream
         uses: actions/checkout@v4
