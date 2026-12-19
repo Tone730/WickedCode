@@ -1183,7 +1183,7 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 - [x] Record that provider/model content behavior remains provider- and user-controlled; no hidden blanket content filter or silent response rewrite.
 - [x] Add explicit `contentHandling: provider-and-model-controlled` and `responseTransformation: passthrough` metadata to the Abliterator, Venice, and Meta Muse provider profiles, with regression tests.
 - [x] Clarify agent preference wording: host tool permissions govern actions only and must not silently rewrite or filter generated text.
-- [ ] Audit all prompt templates, provider adapters, agent profiles, response middleware, and UI filters for hidden content suppression or response rewriting.
+- [ ] Complete repository-wide audit of prompt templates, provider adapters, agent profiles, response middleware, and UI filters for hidden content suppression or response rewriting. (Initial source review recorded in `docs/architecture/model-freedom-audit-initial.md`; not complete.)
 - [ ] Add integration tests proving operational authorization gates do not alter ordinary model text when an unrelated tool action is denied.
 - [ ] Clearly label provider-imposed limitations, model-level refusals, and user-configured restrictions; do not attribute them to Wicked Code when they originate elsewhere.
 - [ ] Keep tool authorization independent: model output can be uncensored while host-controlled actions remain scoped and auditable.
