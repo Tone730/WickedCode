@@ -21,6 +21,14 @@ export interface ContinuousRoundRecord {
   error?: string;
 }
 
+export interface ContinuousRunRecoveryAuditEntry {
+  action: "abandon" | "retry-interrupted-round";
+  decidedAt: number;
+  lastConfirmedRound: number;
+  interruptedRound?: number;
+  duplicateSideEffectAcknowledged: boolean;
+}
+
 export interface ContinuousRunCheckpoint {
   version: 1;
   profileId: string;
@@ -35,6 +43,8 @@ export interface ContinuousRunCheckpoint {
   rounds: ContinuousRoundRecord[];
   stopReason?: ContinuousRunStopReason | "cancelled" | "round-failed";
   lastError?: string;
+  /** Recovery decisions are persisted atomically with the checkpoint they change. */
+  recoveryAudit?: ContinuousRunRecoveryAuditEntry[];
 }
 
 export interface ContinuousRoundResult {
