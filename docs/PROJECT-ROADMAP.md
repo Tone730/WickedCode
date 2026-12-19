@@ -1227,6 +1227,7 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 - [x] Add append-only, hash-chained execution-ledger foundation with redaction and integrity tests.
 - [x] Validate every persisted event's required field types, bounds, outcome, timestamp, sequence, previous-hash format, and digest before listing or appending; add malformed-record regression coverage.
 - [x] Make the public integrity check fail closed with `false` for malformed ledger documents while preserving explicit errors for list/append operations.
+- [x] Expand credential redaction for GitHub/GitLab/Slack/npm tokens, AWS access-key IDs, JWT-shaped strings, PEM private-key blocks, and URL query secrets; add regression coverage and document redaction limits.
 - [ ] Connect actual agent, file, command, MCP, approval, and recovery lifecycle events to the ledger.
 - [ ] Add durable storage, retention controls, export, and a user-visible audit timeline.
 
