@@ -468,7 +468,7 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 
 ### Current verification blockers
 
-- Latest vision handoff run 50502995516 is pending with no jobs reported.
-- Earlier run 50502940372 has a Windows installer job still marked in progress without step results; this may be holding the workflow concurrency group.
+- Latest CI run 50503385095 (head abec0d51ebadd58fd7b63db6a8704b90ff0ebf86) is pending with no jobs reported.
+- Earlier run 50502940372 still has Windows installer job 155830093022 marked in progress without step results. The subsequent run 50503385095 also has no jobs, so the stalled runner/run may be preventing useful verification.
 - Last fully green baseline is run 50502544763 at commit 9c43315b876fc094876d7ab71c8d267492d3301a; it predates the vision handoff and new accessibility snapshot files.
 - Do not describe the latest changes as CI-verified until a new run completes successfully.
