@@ -53,7 +53,7 @@ Wicked Code's catalog now includes REA plus complementary tools:
 - JADX and Apktool: Android package/code/resource analysis.
 - ILSpy: managed .NET decompilation.
 
-REA itself is not vendored yet. The recommended next step is an optional REA MCP connection manager: discover an existing `rea` executable or let the user review an install plan; register the official local server; expose tool inventory/health; and install or update the official `reverse-engineer-anything` skill with backup and diff. Do not overwrite an existing agent configuration or automatically install native engines. REA's setup does not install every native provider; engine prerequisites remain separately managed.
+REA itself is not vendored yet. The official upstream MCP launcher is `npx -y rea-agents@7.1.0 mcp` (the version pin must be refreshed deliberately after release review); the package currently requires Node.js `^22.23.4 || ^24.22.1 || >=26.12.1`. The recommended next step is an optional REA MCP connection manager: discover an existing `rea` executable or let the user review an install plan; register the official local server; expose tool inventory/health; and install or update the official `reverse-engineer-anything` skill with backup and diff. Do not overwrite an existing agent configuration or automatically install native engines. REA's setup does not install every native provider; engine prerequisites remain separately managed.
 
 ### REA workflow design
 
