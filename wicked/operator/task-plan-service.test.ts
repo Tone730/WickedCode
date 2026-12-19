@@ -130,7 +130,7 @@ describe("task plan service", () => {
     await saveTaskPlan(root, samplePlan());
     const service = createTaskPlanService(root, (_caller, plan) => {
       expect(plan.id).toBe("service-plan");
-      (plan as TaskPlan).goal = "mutated host copy";
+      expect(() => { (plan as TaskPlan).goal = "mutated host copy"; }).toThrow();
       return {
         requestApproval: async () => false,
         executeStep: async () => "unchanged",
