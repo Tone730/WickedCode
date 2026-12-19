@@ -235,4 +235,6 @@ The latest confirmed green baseline before this addition is [CI run 50496212226]
 - Latest verified recovery build: [CI 50501805991](https://github.com/Tone730/WickedCode/actions/runs/50501805991) — 673 tests passed, 0 failed, 2557 assertions; GUI typecheck, plugin build/staging and Windows installer syntax passed. Tested SHA: `a16f2d913cb8d89a625b9b586bc6372926ed42df`.
 
 - [x] Add explicit 30-day recovery cleanup with native confirmation; malformed records and symlinks are skipped, and workspace source files are not modified by cleanup.
-- [ ] Verify cleanup UI/IPC and recovery expiry boundary tests in the latest full CI run before marking this batch verified.
+- [x] Verify cleanup UI/IPC and recovery expiry boundary tests in full CI: [50501979511](https://github.com/Tone730/WickedCode/actions/runs/50501979511), 674 tests passed, 0 failures, 2561 assertions; GUI typecheck, plugin build/staging and Windows installer syntax passed.
+
+- Latest verified recovery-retention code SHA: `aac6693ba69957176323f84e175fd725b0eb3c31` (subsequent README/roadmap commits are documentation-only).
