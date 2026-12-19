@@ -1,7 +1,15 @@
 import { describe, expect, test } from "bun:test";
-import { assertTaskWorkspace } from "./task-workspace-binding";
+import { assertTaskWorkspace, getTaskWorkspaceRoot } from "./task-workspace-binding";
 
 describe("task workspace binding", () => {
+  test("reads a task workspace binding without widening the upstream caller contract", () => {
+    const signal = new AbortController().signal;
+    expect(getTaskWorkspaceRoot({ signal, workspaceRoot: "/workspace/project" })).toBe("/workspace/project");
+    expect(getTaskWorkspaceRoot({ signal })).toBeUndefined();
+    expect(getTaskWorkspaceRoot({ signal, workspaceRoot: "" })).toBeUndefined();
+    expect(getTaskWorkspaceRoot({ signal, workspaceRoot: 42 } as unknown as { signal: AbortSignal })).toBeUndefined();
+  });
+
   test("accepts the exact canonical workspace captured by the plan", () => {
     expect(() => assertTaskWorkspace("/workspace/project", "/workspace/project")).not.toThrow();
   });

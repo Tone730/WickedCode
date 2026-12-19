@@ -27,7 +27,7 @@ import { deleteTaskTemplate, listTaskTemplates, readTaskTemplate, saveTaskTempla
 import { importTaskTemplate } from "../operator/task-template";
 import { deleteTaskPlan, listTaskPlans, readTaskPlan, saveTaskPlan } from "../operator/task-plan-store";
 import { TaskOperationApprovalRequiredError } from "../operator/task-errors";
-import { assertTaskWorkspace } from "../operator/task-workspace-binding";
+import { assertTaskWorkspace, getTaskWorkspaceRoot } from "../operator/task-workspace-binding";
 
 let llamaServerProcess: ChildProcess | undefined;
 let llamaServerState = { running: false, port: 8080, modelId: "", executable: "", log: "" };
@@ -575,7 +575,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
     listWorkspaceFiles: async (input, caller) => {
       if (!workspace.value) throw new Error("Choose a workspace first.");
       const root = await realpath(workspace.value);
-      assertTaskWorkspace(root, caller?.workspaceRoot);
+      assertTaskWorkspace(root, getTaskWorkspaceRoot(caller));
       const requested = resolve(root, input.path ?? ".");
       const directory = await realpath(requested);
       if (!within(root, directory)) throw new Error("Directory is outside the selected workspace.");
@@ -588,7 +588,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       const decision = authorizeFileOperation({ kind: "read", path: relativePath }, ["workspace-read"]);
       if (!decision.allowed) throw new Error(decision.reason);
       const root = await realpath(workspace.value);
-      assertTaskWorkspace(root, caller?.workspaceRoot);
+      assertTaskWorkspace(root, getTaskWorkspaceRoot(caller));
       const requested = resolve(root, ...relativePath.split("/"));
       const parent = await realpath(dirname(requested));
       if (!within(root, parent)) throw new Error("File parent directory is outside the selected workspace.");
@@ -618,7 +618,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       if (!decision.allowed) throw new Error(decision.reason);
       if (!/^[a-f0-9]{64}$/.test(input.expectedSha256)) throw new Error("A valid original file hash is required before editing.");
       const root = await realpath(workspace.value);
-      assertTaskWorkspace(root, caller?.workspaceRoot);
+      assertTaskWorkspace(root, getTaskWorkspaceRoot(caller));
       const requested = resolve(root, ...relativePath.split("/"));
       const parent = await realpath(dirname(requested));
       if (!within(root, parent)) throw new Error("File parent directory is outside the selected workspace.");
@@ -1104,7 +1104,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
     runCommand: async (input, caller) => {
       if (!workspace.value) throw new Error("Choose a workspace first.");
       const root = await realpath(workspace.value);
-      assertTaskWorkspace(root, caller?.workspaceRoot);
+      assertTaskWorkspace(root, getTaskWorkspaceRoot(caller));
       const cwd = await realpath(resolve(root, input.cwd));
       if (!within(root, cwd)) throw new Error("Command working directory escaped the workspace.");
       const request: CommandRequest = {
@@ -1120,7 +1120,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
         ctx.log.write("warn", "Wicked Operator command denied", { executable: input.executable, reason: decision.reason });
         return { status: "denied", risk: decision.risk, approval: decision.approval, reason: decision.reason };
       }
-      const nativeApprovalRequired = requiresNativeCommandApproval(decision, caller.workspaceRoot !== undefined);
+      const nativeApprovalRequired = requiresNativeCommandApproval(decision, getTaskWorkspaceRoot(caller) !== undefined);
       if (nativeApprovalRequired) {
         const details = [
           "Purpose: " + input.purpose,
