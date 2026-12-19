@@ -59,6 +59,11 @@ export function validateDesktopAction(action: DesktopAction): string | undefined
       if (!Array.isArray(action.keys) || action.keys.length < 1 || action.keys.length > 8 || action.keys.some((key) => typeof key !== "string" || !SAFE_KEY.test(key))) {
         return "Keyboard actions accept one to eight recognized key names only.";
       }
+      const chord = action.keys.map((key) => key.toUpperCase());
+      if ((chord.includes("CTRL") && chord.includes("ALT") && chord.includes("DELETE")) ||
+          (chord.includes("WIN") && chord.includes("L"))) {
+        return "Secure-attention and workstation-lock shortcuts are blocked from automated key injection.";
+      }
       break;
     case "scroll":
       if (![action.x, action.y, action.deltaX, action.deltaY].every(Number.isFinite) ||
