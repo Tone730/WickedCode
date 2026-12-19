@@ -188,7 +188,7 @@ describe("ComfyUI workflow readiness preflight", () => {
   });
 
   test("blocks unavailable node types and stale model selections", () => {
-    const report = inspectComfyUiWorkflowReadiness(workflow, { ...nodeCatalog, KSampler: undefined }, selectors);
+    const report = inspectComfyUiWorkflowReadiness(workflow, { CheckpointLoaderSimple: {}, SaveImage: { output_node: true } }, selectors);
     expect(report.catalogStatus).toBe("available");
     expect(report.missingNodeTypes).toEqual(["KSampler"]);
     expect(report.checkedModelCount).toBe(1);
