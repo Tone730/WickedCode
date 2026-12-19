@@ -209,11 +209,15 @@ Remaining:
 - [x] Workspace confinement and approval-aware scanner execution foundations.
 - [x] VirusTotal, MalwareBazaar, NVD lookup adapters/documentation foundations.
 - [x] IDA Pro MCP integration documentation and Model Hub toggle.
+- [x] Add a pinned REA MCP launch profile with absolute-workspace validation and Node.js engine-range preflight; tests are authored, CI verification pending.
 - [ ] Validate scanners against benign fixtures and malformed files.
 - [ ] Run scanner integrations on Windows and document external binary versions.
 - [ ] Verify per-scanner timeout, memory/output limits, cancellation, process cleanup.
 - [ ] Verify threat-intel secrets are never logged/exported; test provider errors and rate limits.
 - [ ] Verify IDA Pro MCP compatibility with supported IDA/Hex-Rays versions and local endpoint binding.
+- [ ] Build the REA MCP connection manager: approved install/launch, protocol handshake, tools/resources/prompts inventory, health state, cancellation, and shutdown.
+- [ ] Add backup/diff-based REA skill installation and an Evidence viewer with source references, coverage, unknowns, and report export.
+- [ ] Add isolated REA analysis workspaces with artifact hashes/provenance, resource budgets, and explicit approval for runtime instrumentation or patching.
 - [ ] Review licenses/provenance for third-party IDA plugins and SourceForge artifacts before bundling.
 - [ ] Add JSON/Markdown/PDF reports with evidence references and confidence limitations.
 - [ ] Add regression corpus for duplicate findings, malformed paths, and archive bombs.
@@ -322,6 +326,7 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 
 ## Progress log
 
+- 2026-12-19 — Added a pinned REA MCP launch-profile/preflight module (`rea-mcp-profile.ts`) and boundary tests. It validates the upstream Node.js engine range and absolute workspace paths, but intentionally does not install or launch REA; MCP manager, skill installer, and Evidence UI remain open. The latest prior CI run 50538214745 failed during test-file parsing (843 tests passed; one test file had three literal escaped newlines). Corrected the test file on `develop`; a fresh CI result is still pending.
 - 2026-12-19 — CLI catalog expanded and Comfy CLI setup metadata clarified; CLI-only GUI filter added; targeted CI runs 50460394302, 50460403369, 50460408833 completed successfully. This is catalog/discovery/UI work, not yet a real CLI installer or execution adapter.
 - 2026-12-19 — Living roadmap and handoff checklist created. Existing foundations are separated from live integration and manual verification still required.
 - 2026-12-19 — Added a platform-aware Comfy CLI setup plan that checks Python first, creates a project-local `.venv`, and installs Comfy CLI only through that environment. Added Windows and POSIX plan tests. CI runs 50460693763 and 50460703148 completed successfully.
