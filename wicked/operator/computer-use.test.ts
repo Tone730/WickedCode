@@ -81,6 +81,46 @@ describe("permissioned computer-use controller", () => {
     expect((await controller.execute({ kind: "click", x: 1, y: 1 })).status).toBe("denied");
   });
 
+
+  test("emergency stop revokes permissions even when the host stop hook rejects", async () => {
+    const host: ComputerUseHost = {
+      captureScreen: async () => "screen",
+      accessibilityTree: async () => "tree",
+      classify: async () => ({ requiresConfirmation: false }),
+      perform: async (action) => action.kind,
+      stop: async () => { throw new Error("adapter stop failed"); },
+    };
+    const permissions: DesktopPermissionBroker = {
+      request: async () => true,
+      confirmExternalAction: async () => true,
+    };
+    const controller = createComputerUseController(host, permissions);
+    await controller.start(["screen-read", "input-control"]);
+    await expect(controller.execute({ kind: "emergency-stop" })).rejects.toThrow("adapter stop failed");
+    expect(controller.state.active).toBe(false);
+    expect(controller.state.inputControl).toBe(false);
+    expect((await controller.execute({ kind: "click", x: 2, y: 2 })).status).toBe("unavailable");
+  });
+
+  test("explicit stop revokes permissions before a failing host stop hook", async () => {
+    const host: ComputerUseHost = {
+      captureScreen: async () => "screen",
+      accessibilityTree: async () => "tree",
+      classify: async () => ({ requiresConfirmation: false }),
+      perform: async (action) => action.kind,
+      stop: async () => { throw new Error("adapter stop failed"); },
+    };
+    const permissions: DesktopPermissionBroker = {
+      request: async () => true,
+      confirmExternalAction: async () => true,
+    };
+    const controller = createComputerUseController(host, permissions);
+    await controller.start(["screen-read"]);
+    await expect(controller.stop()).rejects.toThrow("adapter stop failed");
+    expect(controller.state.active).toBe(false);
+    expect((await controller.execute({ kind: "screenshot" })).status).toBe("unavailable");
+  });
+
   test("emergency stop disables the session and input control", async () => {
     const state = fixture(true);
     await state.controller.start(["screen-read", "input-control"]);
