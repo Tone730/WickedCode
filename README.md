@@ -279,3 +279,8 @@ Recent additions on develop:
 - [ ] Keep ValuePattern writes and mouse/keyboard injection disabled pending separate permission and safety reviews.
 
 **Current status:** the action helper is implemented and packaged, but intentionally not exposed as an executable Operator action. The existing action-plan policy remains planning-only until the native approval and emergency-stop path is wired and tested.
+
+
+- [x] Add a strict TypeScript argument builder for the fixed Windows UIA helper. It accepts only the typed Invoke/Toggle/Select plan, validates HWND/PID, preorder bounds, role/action pairing, fingerprint lengths, snapshot metadata, and native-confirmation requirement; values are passed as individual argv entries (never shell text).
+- [x] Add regression tests for exact argv construction, shell metacharacters preserved as inert arguments, invalid identities, invalid role/action pairs, oversized fingerprints, and invalid snapshot metadata.
+- [x] Stage the argument-builder module in GUI SDK typecheck. The builder is a tested boundary only; execution remains intentionally unwired until the host confirmation and emergency-stop path is complete.
