@@ -10,6 +10,7 @@ import { OperatorIpc } from "./operator-ipc";
 import { classifyIncomingFile } from "../runtime/file-intake";
 import { evaluateCommand, type CommandRequest } from "../operator/command-policy";
 import { authorizeFileOperation, validateWorkspaceRelativePath } from "../operator/file-management";
+import { authorizeFileRestore, type FileRecoverySnapshot } from "../operator/file-recovery";
 import { createOperatorJournal, type OperatorJournalEvent } from "../operator/action-journal";
 import { buildLlamaServerArgs, llamaServerHealthUrl, validateLlamaServerOptions } from "../runtime/llama-server";
 import { listInstallRecords } from "../runtime/install-store";
@@ -414,6 +415,78 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
         } catch { /* Ignore incomplete or malformed recovery records. */ }
       }
       return snapshots.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    },
+    restoreFileRecovery: async (input, caller) => {
+      if (!workspace.value) throw new Error("Choose a workspace first.");
+      if (!/^[a-f0-9-]{36}$/i.test(input.id)) throw new Error("Invalid recovery snapshot ID.");
+      const root = await realpath(workspace.value);
+      const recoveryDirectory = await realpath(join(root, ".wicked", "recovery"));
+      if (!within(root, recoveryDirectory)) throw new Error("Recovery directory escaped the selected workspace.");
+      const manifestPath = join(recoveryDirectory, input.id + ".json");
+      const manifestInfo = await lstat(manifestPath);
+      if (manifestInfo.isSymbolicLink() || !manifestInfo.isFile() || manifestInfo.size > 16 * 1024) throw new Error("Recovery manifest is unavailable or unsafe.");
+      const snapshot = JSON.parse(await readFile(manifestPath, "utf8")) as FileRecoverySnapshot;
+      if (snapshot.id !== input.id || snapshot.backupArtifactId !== input.id) throw new Error("Recovery manifest identity check failed.");
+      const relativePath = validateWorkspaceRelativePath(snapshot.path);
+      const backupPath = join(recoveryDirectory, input.id + ".bak");
+      const backupInfo = await lstat(backupPath);
+      if (backupInfo.isSymbolicLink() || !backupInfo.isFile() || backupInfo.size > 2 * 1024 * 1024) throw new Error("Recovery backup is missing, oversized, or unsafe.");
+      const backup = await readFile(backupPath);
+      const backupHash = createHash("sha256").update(backup).digest("hex");
+      const requested = resolve(root, ...relativePath.split("/"));
+      const parent = await realpath(dirname(requested));
+      if (!within(root, parent)) throw new Error("Restore target parent is outside the selected workspace.");
+      const file = join(parent, basename(requested));
+      const entry = await lstat(file);
+      if (entry.isSymbolicLink() || !entry.isFile()) throw new Error("Restore only supports existing regular, non-symlink files.");
+      const canonical = await realpath(file);
+      if (canonical !== file || !within(root, canonical)) throw new Error("Restore target identity is unsafe.");
+      const current = await readFile(canonical);
+      const currentHash = createHash("sha256").update(current).digest("hex");
+      const decision = authorizeFileRestore({ snapshot, currentSha256: currentHash, backupSha256: backupHash, backupByteLength: backup.byteLength });
+      if (!decision.allowed || !decision.requiresApproval) throw new Error(decision.reason);
+      if (caller.signal.aborted) throw new Error("Restore was cancelled.");
+      const detail = [
+        "File: " + relativePath,
+        "Workspace: " + root,
+        "Current revision: " + currentHash,
+        "Restored revision: " + backupHash,
+        "A backup of the current revision will be retained so this restore can itself be undone.",
+      ].join("\n");
+      const parentWindow = ctx.windows.focused();
+      const confirmation = parentWindow
+        ? await dialog.showMessageBox(parentWindow, { type: "warning", title: "Restore workspace file?", message: "Replace the current file with this verified recovery snapshot?", detail, buttons: ["Back up current and restore", "Cancel"], defaultId: 1, cancelId: 1, noLink: true })
+        : await dialog.showMessageBox({ type: "warning", title: "Restore workspace file?", message: "Replace the current file with this verified recovery snapshot?", detail, buttons: ["Back up current and restore", "Cancel"], defaultId: 1, cancelId: 1, noLink: true });
+      if (confirmation.response !== 0) throw new Error("User declined file restore.");
+      if (caller.signal.aborted) throw new Error("Restore was cancelled.");
+      const latestParent = await realpath(parent);
+      const latestEntry = await lstat(file);
+      if (latestParent !== parent || latestEntry.isSymbolicLink() || !latestEntry.isFile() || await realpath(file) !== file) throw new Error("Restore target changed after approval.");
+      const latest = await readFile(file);
+      if (createHash("sha256").update(latest).digest("hex") !== currentHash) throw new Error("File changed after approval; no restore was made.");
+      const latestBackup = await readFile(backupPath);
+      if (createHash("sha256").update(latestBackup).digest("hex") !== snapshot.beforeSha256) throw new Error("Recovery backup changed after approval; no restore was made.");
+      const undoId = randomUUID();
+      const undoBackupPath = join(recoveryDirectory, undoId + ".bak");
+      const undoManifestPath = join(recoveryDirectory, undoId + ".json");
+      const temporary = join(parent, "." + basename(file) + "." + randomUUID() + ".wicked-restore-tmp");
+      try {
+        await writeFile(undoBackupPath, current, { flag: "wx", mode: 0o600 });
+        await writeFile(temporary, backup, { flag: "wx", mode: 0o600 });
+        if (caller.signal.aborted) throw new Error("Restore was cancelled.");
+        if (await realpath(parent) !== parent || await realpath(file) !== file ||
+            createHash("sha256").update(await readFile(file)).digest("hex") !== currentHash) {
+          throw new Error("Restore target changed during preparation; no restore was made.");
+        }
+        await rename(temporary, file);
+        const restoredHash = createHash("sha256").update(backup).digest("hex");
+        const undoManifest = { id: undoId, path: relative(root, file).split(sep).join("/"), beforeSha256: currentHash, afterSha256: restoredHash, backupArtifactId: undoId, createdAt: new Date().toISOString(), byteLength: current.byteLength };
+        await writeFile(undoManifestPath, JSON.stringify(undoManifest), { encoding: "utf8", flag: "wx", mode: 0o600 });
+      } finally {
+        await unlink(temporary).catch(() => undefined);
+      }
+      recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "file", status: "completed", title: "Restored workspace file", target: relative(root, file).split(sep).join("/"), workspace: root, summary: "Restored verified snapshot " + input.id + "; prior revision retained as recovery snapshot " + undoId + ".", approval: "approved", risk: "write" });
+      return { path: relative(root, file).split(sep).join("/"), undoId, sha256: backupHash };
     },
     createTextFile: async (input, caller) => {
       if (!workspace.value) throw new Error("Choose a workspace first.");
