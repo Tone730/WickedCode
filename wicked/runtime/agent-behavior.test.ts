@@ -19,7 +19,9 @@ describe("Wicked agent behavior profiles", () => {
     expect(output).toContain("Initiative: proactive");
     expect(output).toContain("Prefer concise implementation summaries.");
     expect(output).toContain("do not grant tools, permissions");
-    expect(output).toContain("system, developer, host, and safety requirements");
+    expect(output).toContain("Host tool permissions govern actions only");
+    expect(output).toContain("must not silently rewrite or filter generated text");
+    expect(output).not.toContain("safety requirements");
   });
 
   test("rejects invalid enums, oversized instructions, and malformed metadata", () => {
