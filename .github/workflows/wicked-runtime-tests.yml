@@ -97,6 +97,7 @@ jobs:
           cp ../../wicked/runtime/caption-style-presets.ts packages/gui-plugins/src/runtime/caption-style-presets.ts
           cp ../../wicked/runtime/media-project.ts packages/gui-plugins/src/runtime/media-project.ts
           cp ../../wicked/runtime/comfyui-workflow.ts packages/gui-plugins/src/runtime/comfyui-workflow.ts
+          cp ../../wicked/runtime/comfyui-model-resources.ts packages/gui-plugins/src/runtime/comfyui-model-resources.ts
           cp ../../wicked/runtime/comfyui-workflow-library.ts packages/gui-plugins/src/runtime/comfyui-workflow-library.ts
           cp ../../wicked/runtime/binary-audit.ts packages/gui-plugins/src/runtime/binary-audit.ts
           cp ../../wicked/runtime/binary-audit-cases.ts packages/gui-plugins/src/runtime/binary-audit-cases.ts
