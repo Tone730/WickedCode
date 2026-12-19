@@ -45,6 +45,28 @@ describe("Operator task host adapter", () => {
     expect(seen).toEqual([expectedRoot, expectedRoot, expectedRoot, expectedRoot]);
   });
 
+  test("does not dispatch handlers when caller or task is already cancelled", async () => {
+    const callerController = new AbortController();
+    const taskController = new AbortController();
+    let calls = 0;
+    const handlers = {
+      listWorkspaceFiles: async () => { calls += 1; return []; },
+      readTextFile: async () => { calls += 1; return {}; },
+      writeTextFile: async () => { calls += 1; return {}; },
+      runCommand: async () => { calls += 1; return { status: "completed", reason: "ok", exitCode: 0 }; },
+    };
+
+    callerController.abort();
+    const callerBound = createOperatorTaskHost(handlers, { signal: callerController.signal, workspaceRoot: "/workspace" });
+    await expect(callerBound.listWorkspaceFiles(undefined)).rejects.toThrow("before handler dispatch");
+
+    callerController = new AbortController();
+    taskController.abort();
+    const taskBound = createOperatorTaskHost(handlers, { signal: callerController.signal, workspaceRoot: "/workspace" });
+    await expect(taskBound.readTextFile("a.txt", taskController.signal)).rejects.toThrow("before handler dispatch");
+    expect(calls).toBe(0);
+  });
+
   test("forwards caller cancellation to in-flight IPC handlers", async () => {
     const callerController = new AbortController();
     const taskController = new AbortController();

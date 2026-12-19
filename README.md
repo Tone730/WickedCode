@@ -399,3 +399,6 @@ Task workspace binding is now carried as an explicit optional `workspaceRoot` on
 
 
 The task workspace comparison is isolated in a small pure helper with regression tests for exact match, changed root, missing selected root, and ordinary non-task calls. CI stages this helper into the pinned OpenCode GUI SDK typecheck alongside the Operator adapter.
+
+
+The Operator task adapter now fails before dispatch if either the original IPC caller or task signal is already aborted, and rechecks the composed signal immediately before invoking a handler. Regression coverage verifies pre-cancelled requests cannot start list/read/write/command work. In-flight handler cancellation still depends on each handler's own signal handling.

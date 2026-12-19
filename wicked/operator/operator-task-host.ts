@@ -31,6 +31,9 @@ async function withCombinedSignal<T>(
   operation: (caller: OperatorTaskCaller) => Promise<T>,
   workspaceRoot: string | undefined,
 ): Promise<T> {
+  if (callerSignal.aborted || taskSignal?.aborted) {
+    throw new Error("Task operation was cancelled before handler dispatch.");
+  }
   if (!taskSignal) return operation({ signal: callerSignal, workspaceRoot });
   const combined = new AbortController();
   const forward = (source: AbortSignal) => {
@@ -43,6 +46,9 @@ async function withCombinedSignal<T>(
   callerSignal.addEventListener("abort", abortCaller, { once: true });
   taskSignal.addEventListener("abort", abortTask, { once: true });
   try {
+    if (combined.signal.aborted) {
+      throw new Error("Task operation was cancelled before handler dispatch.");
+    }
     return await operation({ signal: combined.signal, workspaceRoot });
   } finally {
     callerSignal.removeEventListener("abort", abortCaller);

@@ -868,3 +868,14 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 - [x] Extract the immutable task-workspace equality check into a pure helper and add tests for matching, changed, missing, and non-task workspace contexts.
 - [x] Stage the helper in the pinned OpenCode GUI SDK typecheck workflow.
 - [ ] Verify the complete workspace-binding change in GitHub Actions; no CI result is claimed until the run is visible.
+
+
+### Pre-cancelled task handler dispatch guard — 2026-12-19
+
+- [x] Reject an already-aborted original IPC caller before invoking any Operator handler.
+- [x] Reject an already-aborted task signal before invoking any Operator handler.
+- [x] Recheck the composed signal immediately before dispatch to close the listener-registration race.
+- [x] Add regression tests proving no list/read/write/command handler is invoked for a pre-cancelled request.
+- [ ] Verify this adapter hardening in GitHub Actions; no CI result is claimed yet.
+
+**Boundary:** this prevents new handler dispatch after cancellation has already occurred. It does not make synchronous filesystem operations interruptible once started; task execution remains disabled pending provider lifecycle integration.
