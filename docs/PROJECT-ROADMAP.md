@@ -142,7 +142,8 @@ Remaining:
 - [x] Surface exact node/input model availability diagnostics in the workflow editor, including unknown state when no catalog is available. UI integration is implemented; live ComfyUI verification remains pending.
 - [ ] Distinguish unsupported custom nodes from catalog-fetch failures and add clearer catalog freshness/error states.
 - [ ] Add custom-node compatibility diagnostics, dependency/version detection, restart-required indicators.
-- [ ] Add pre-submit readiness report: missing nodes/models, invalid links, unsupported inputs, resource estimate.
+- [x] Add pre-submit readiness report: live catalog required, unavailable node types and stale model selections block submission, output nodes counted, and warnings displayed. No resource estimate or full link validation yet.
+- [ ] Add workflow link/reference validation, unsupported input checks, and conservative VRAM/RAM estimates.
 - [ ] Add safe custom-node install/update with source allowlist, license review, version pinning, and restart approval.
 - [ ] Add model download manager with folder mapping, hash/size verification, duplicate detection.
 - [ ] Add workflow gallery with tags, search, favorites, version history, provenance.
