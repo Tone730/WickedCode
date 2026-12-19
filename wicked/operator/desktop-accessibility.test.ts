@@ -53,6 +53,16 @@ describe("bounded accessibility snapshots", () => {
     expect(resolveSnapshotElement(snapshot, "snap-4", "e2")).toBeUndefined();
   });
 
+  test("authorizes only a live snapshot element in the same foreground window", async () => {
+    const { authorizeSnapshotAction } = await import("./desktop-accessibility");
+    const snapshot = buildAccessibilitySnapshot({
+      role: "Window", children: [{ role: "Button", name: "Save", isEnabled: true }],
+    }, { snapshotId: "snap-action", window: windowIdentity });
+    expect(authorizeSnapshotAction(snapshot, windowIdentity, "snap-action", "e1")).toMatchObject({ name: "Save" });
+    expect(authorizeSnapshotAction(snapshot, { ...windowIdentity, processId: 43 }, "snap-action", "e1")).toBeUndefined();
+    expect(authorizeSnapshotAction(snapshot, windowIdentity, "old-snapshot", "e1")).toBeUndefined();
+  });
+
   test("requires the exact foreground window handle and process identity", () => {
     expect(isSameForegroundWindow(windowIdentity, windowIdentity)).toBe(true);
     expect(isSameForegroundWindow(windowIdentity, { ...windowIdentity, processId: 99 })).toBe(false);
