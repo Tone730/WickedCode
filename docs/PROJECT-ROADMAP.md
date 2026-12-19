@@ -1234,6 +1234,7 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 - [x] Redact credential-shaped session and workspace identifiers before persistence; add regression coverage for identifier fields.
 - [x] Expand execution-ledger redaction for additional payment, webhook, cloud, email, and chat provider token formats; add regression coverage using split test fixtures to avoid committing credential-shaped literals.
 - [x] Fail closed during ledger verification when stored session, workspace, actor, action, or summary fields contain detectable credential-shaped values, even if the document is structurally valid.
+- [x] Expand Operator action-journal redaction for common provider tokens, PEM private-key blocks, and credential-bearing URLs; add regression coverage. This is defense-in-depth, not a guarantee that every secret format is detectable.
 - [ ] Extend ledger coverage to file, approval, MCP, recovery, and other host lifecycle events.
 - [ ] Add durable encrypted storage, retention controls, export, and a user-visible audit timeline.
 
