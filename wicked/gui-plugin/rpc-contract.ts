@@ -599,7 +599,7 @@ export const AgentRouterRpc = {
           readiness: {
             type: "object", additionalProperties: false,
             properties: {
-              catalogStatus: { type: "string", enum: ["available", "unavailable"] },
+              catalogStatus: { type: "string", enum: ["available", "unavailable", "error"] },
               nodeCount: { type: "integer", minimum: 0 }, outputCount: { type: "integer", minimum: 0 },
               missingNodeTypes: { type: "array", items: { type: "string" } },
               checkedModelCount: { type: "integer", minimum: 0 }, staleModelCount: { type: "integer", minimum: 0 },
