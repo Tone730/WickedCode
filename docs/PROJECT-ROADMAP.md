@@ -138,7 +138,8 @@ Existing foundations:
 Remaining:
 - [ ] Run end-to-end smoke test against a real local ComfyUI instance on Windows.
 - [ ] Verify server-version variants for object_info, queue, history, system_stats, and prompt endpoints.
-- [ ] Add model availability diagnostics distinguishing confirmed missing, unavailable catalog, unsupported node, and unknown.
+- [x] Add workflow model diagnostics against the supplied live catalog: exact node/input match, currently advertised choices, stale selection warnings, and an explicit unknown state when no catalog is available. A stale choice is not claimed to be absent from disk.
+- [ ] Extend diagnostics to distinguish unsupported custom nodes and catalog-fetch failures, then surface the report in the pre-submit UI.
 - [ ] Add custom-node compatibility diagnostics, dependency/version detection, restart-required indicators.
 - [ ] Add pre-submit readiness report: missing nodes/models, invalid links, unsupported inputs, resource estimate.
 - [ ] Add safe custom-node install/update with source allowlist, license review, version pinning, and restart approval.
@@ -280,4 +281,5 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 
 - 2026-12-19 — CLI catalog expanded and Comfy CLI setup metadata clarified; CLI-only GUI filter added; targeted CI runs 50460394302, 50460403369, 50460408833 completed successfully. This is catalog/discovery/UI work, not yet a real CLI installer or execution adapter.
 - 2026-12-19 — Living roadmap and handoff checklist created. Existing foundations are separated from live integration and manual verification still required.
-- 2026-12-19 — Added a platform-aware Comfy CLI setup plan that checks Python first, creates a project-local `.venv`, and installs Comfy CLI only through that environment. Added Windows and POSIX plan tests. CI for this change is pending; do not mark runtime validation complete until the run finishes.
+- 2026-12-19 — Added a platform-aware Comfy CLI setup plan that checks Python first, creates a project-local `.venv`, and installs Comfy CLI only through that environment. Added Windows and POSIX plan tests. CI runs 50460693763 and 50460703148 completed successfully.
+- 2026-12-19 — Added ComfyUI workflow model availability reports. Reports identify exact node/input selections that are not in the supplied catalog, count available/stale selections, and report unknown when no catalog is available. Tests cover stale values and the no-catalog state. UI integration and real-server verification remain open.
