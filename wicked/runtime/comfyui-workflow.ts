@@ -276,6 +276,51 @@ export type ComfyUiWorkflowModelReport = {
   warnings: string[];
 };
 
+export type ComfyUiWorkflowReadinessReport = {
+  catalogStatus: "available" | "unavailable";
+  nodeCount: number;
+  outputCount: number;
+  missingNodeTypes: string[];
+  checkedModelCount: number;
+  staleModelCount: number;
+  blockers: string[];
+  warnings: string[];
+  readyToSubmit: boolean;
+};
+
+/**
+ * Combines structural, node-catalog, and model-selector checks into a
+ * conservative preflight. Missing catalog data is unknown, never a pass.
+ * Node types absent from object_info are called unavailable, not assumed
+ * to be third-party custom nodes or deleted files.
+ */
+export function inspectComfyUiWorkflowReadiness(
+  workflow: unknown,
+  catalog: ComfyUiNodeCatalog | undefined,
+  selectors: readonly import("./comfyui-models").ComfyUiModelSelector[] | undefined,
+): ComfyUiWorkflowReadinessReport {
+  const structure = inspectComfyUiWorkflow(workflow, catalog);
+  const models = inspectComfyUiWorkflowModels(workflow, selectors);
+  const blockers: string[] = [];
+  const warnings = [...structure.warnings, ...models.warnings];
+  if (!catalog) blockers.push("A current ComfyUI node catalog is required before submission.");
+  if (structure.missingNodeTypes.length) blockers.push("Unavailable node types: " + structure.missingNodeTypes.join(", "));
+  if (models.missingCount) blockers.push(models.missingCount + " model selection(s) are not advertised by the current catalog.");
+  if (selectors && models.checkedCount === 0) warnings.push("No model selectors were matched; this does not prove the workflow has no model dependencies.");
+  if (!structure.outputs.length) warnings.push("No recognized output node was found; confirm the workflow produces the intended artifact.");
+  return {
+    catalogStatus: catalog ? "available" : "unavailable",
+    nodeCount: structure.nodeCount,
+    outputCount: structure.outputs.length,
+    missingNodeTypes: structure.missingNodeTypes,
+    checkedModelCount: models.checkedCount,
+    staleModelCount: models.missingCount,
+    blockers,
+    warnings: [...new Set(warnings)],
+    readyToSubmit: blockers.length === 0,
+  };
+}
+
 /**
  * Compares workflow model selections with the current /object_info-derived
  * catalog. "Missing" means the current value is not among choices advertised
