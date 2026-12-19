@@ -43,7 +43,7 @@ function parsePorcelainEntry(line: string): GitFileState | undefined {
   if (!line.startsWith("1 ") && !line.startsWith("2 ")) return undefined;
   const fields = line.split(" ");
   const kind = line.startsWith("2 ") ? "renamed" : "ordinary";
-  const path = kind === "renamed" ? (line.split("\\t")[0].split(" ").slice(9).join(" ")) : fields.slice(8).join(" ");
+  const path = kind === "renamed" ? (line.split("\\t")[0].split(" ").slice(10).join(" ")) : fields.slice(8).join(" ");
   const state = fields[1] ?? "  ";
   const entry: GitFileState = {
     path,
@@ -116,7 +116,7 @@ export function parseGitRemotes(output: string): GitRemote[] {
 
 /** Derive a compact, UI-ready health summary without hiding dirty-worktree details. */
 export function summarizeGitWorkspace(status: GitWorkspaceStatus) {
-  const dirty = status.staged + status.unstaged + status.untracked;
+  const dirty = status.files.length;
   return {
     dirty,
     clean: dirty === 0 && status.conflicted === 0,
