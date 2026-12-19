@@ -84,6 +84,18 @@ describe("reviewed task runner", () => {
     expect(result.plan.status).toBe("cancelled");
   });
 
+  test("cancels while waiting for approval without executing the step", async () => {
+    const controller = new AbortController();
+    const executed: string[] = [];
+    const result = await runTaskPlan(makePlan(), {
+      requestApproval: async () => { controller.abort(); return true; },
+      executeStep: async (step) => { executed.push(step.id); return "ok"; },
+    }, { signal: controller.signal });
+    expect(result.outcome).toBe("cancelled");
+    expect(result.plan.steps.find((step) => step.id === "edit")?.status).toBe("cancelled");
+    expect(executed).toEqual(["inspect"]);
+  });
+
   test("does not resume terminal plans", async () => {
     const plan = makePlan();
     plan.status = "completed";

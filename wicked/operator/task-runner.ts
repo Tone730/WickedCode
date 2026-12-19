@@ -39,7 +39,7 @@ export async function runTaskPlan(
   plan.status = "running";
   while (true) {
     if (options.signal?.aborted) {
-      for (const step of plan.steps) if (step.status === "pending" || step.status === "running") step.status = "cancelled";
+      for (const step of plan.steps) if (step.status === "pending" || step.status === "running" || step.status === "waiting-approval") step.status = "cancelled";
       plan.status = "cancelled";
       return { plan, outcome: "cancelled", message: "Task cancelled; no further steps will run." };
     }
