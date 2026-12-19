@@ -155,4 +155,52 @@ describe("desktop action input validation", () => {
     expect(validateDesktopAction({ kind: "send-message", target: " " })).toContain("target");
     expect(validateDesktopAction({ kind: "launch-app", appId: "app\u0000name" })).toContain("identifier");
   });
+
+  test("emergency stop cancels a sensitive action while native confirmation is pending", async () => {
+    let finishConfirmation!: (approved: boolean) => void;
+    const calls: string[] = [];
+    const host: ComputerUseHost = {
+      captureScreen: async () => "screen",
+      accessibilityTree: async () => "tree",
+      classify: async () => ({ requiresConfirmation: true, reason: "Sensitive control" }),
+      perform: async (action) => { calls.push(action.kind); return action.kind; },
+      stop: async () => { calls.push("stop"); },
+    };
+    const permissions: DesktopPermissionBroker = {
+      request: async () => true,
+      confirmExternalAction: async () => await new Promise<boolean>((resolve) => { finishConfirmation = resolve; }),
+    };
+    const controller = createComputerUseController(host, permissions);
+    await controller.start(["input-control", "external-actions"]);
+    const pending = controller.execute({ kind: "click", x: 10, y: 10 });
+    await Promise.resolve();
+    await controller.execute({ kind: "emergency-stop" });
+    finishConfirmation(true);
+    expect(await pending).toMatchObject({ status: "stopped" });
+    expect(calls).toEqual(["stop"]);
+  });
+
+  test("stop invalidates a permission prompt that completes late", async () => {
+    let finishPermission!: (granted: boolean) => void;
+    const host: ComputerUseHost = {
+      captureScreen: async () => "screen",
+      accessibilityTree: async () => "tree",
+      classify: async () => ({ requiresConfirmation: false }),
+      perform: async (action) => action.kind,
+      stop: async () => undefined,
+    };
+    const permissions: DesktopPermissionBroker = {
+      request: async () => await new Promise<boolean>((resolve) => { finishPermission = resolve; }),
+      confirmExternalAction: async () => true,
+    };
+    const controller = createComputerUseController(host, permissions);
+    const pending = controller.start(["screen-read"]);
+    await Promise.resolve();
+    await controller.stop();
+    finishPermission(true);
+    expect(await pending).toMatchObject({ status: "denied" });
+    expect(controller.state.active).toBe(false);
+    expect(controller.state.screenRead).toBe(false);
+  });
+
 });
