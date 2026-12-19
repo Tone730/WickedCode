@@ -1115,3 +1115,15 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 - [x] Refuse automatic resume of an interrupted run because the prior model/tool side effect may have completed before its result was persisted.
 - [x] Add a regression test proving interrupted checkpoints require an explicit recovery review.
 - [ ] Build a recovery-review UI showing the last confirmed round, in-flight attempt, workspace, and audit trail; require the user to choose whether to retry, skip, or abandon before resuming.
+
+
+### Explicit interrupted-run recovery workflow — 2026-12-19
+
+- [x] Add read-only recovery inspection with workspace, last confirmed round, interrupted attempt, and duplicate-side-effect warning.
+- [x] Add explicit abandon and retry-interrupted-round decisions; retry requires acknowledgement that an action may be repeated.
+- [x] Preserve previously recorded token usage when clearing an unconfirmed round for retry.
+- [x] Reject stale recovery reviews if the checkpoint changed after inspection.
+- [x] Add recovery workflow regression tests.
+- [ ] Present this review and its decisions in the Operator UI; require the user to confirm before invoking the model-session host.
+
+**Boundary:** recovery inspection and checkpoint decisions are implemented as backend primitives. The user-facing recovery UI and live model-session integration are still pending.
