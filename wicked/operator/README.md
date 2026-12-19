@@ -223,3 +223,12 @@ This is screen capture/preview plus an explicit screenshot-to-vision handoff to 
 - `windows-uia-protocol.ts` parses the versioned JSON response, caps it at 2 MiB, validates foreground identity and tree limits, and sends nodes through the shared password-redaction normalizer.
 - The helper is packaged in `dist/windows-uia-snapshot.ps1`, resolved from the configured OpenCode plugin directory (with a project-local `.opencode` fallback), and launched by the main process only after a native confirmation. The Operator panel shows the bounded JSON snapshot locally. The tree is not sent to AI or written to the action journal.
 - CI run 50508240156 passed: 700 tests, 0 failures; PowerShell helper syntax, GUI/server typechecks, plugin build, OpenCode host-loader staging, packaged helper verification, and artifact upload all passed. This is not a live Windows UIA runtime test; test against Windows 10/11 and different application frameworks before enabling input actions.
+
+
+## Windows UI Automation action policy (planning only)
+
+- `windows-uia-actions.ts` creates a bounded action plan for InvokePattern, TogglePattern, and SelectionItemPattern operations.
+- Each plan is tied to one snapshot ID, the captured foreground HWND/PID, the preorder index, and the target's role/name/AutomationId/class fingerprint.
+- Only narrow role/action pairs are accepted. Disabled/offscreen controls, stale references, changed foreground windows, malformed selectors, and potentially sensitive labels are rejected.
+- Every plan declares that a native confirmation is required. This is a policy/test layer only: it does not call Windows UI Automation, perform an action, or grant an input-control permission.
+- ValuePattern writes, mouse/keyboard injection, and action execution remain disabled pending the Windows helper, main-process approval gate, emergency stop, and physical Windows tests.
