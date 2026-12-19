@@ -81,7 +81,7 @@ describe("Operator task provider production composition", () => {
       requestApproval: async () => { currentWorkspace = "/other/workspace"; return true; },
     });
     const result = JSON.parse(await provider.api.start({ id: "provider-plan" }, { signal: new AbortController().signal }));
-    expect(result.outcome).toBe("failed");
+    expect(result.outcome).toBe("paused");
     expect(dispatches).toBe(0);
     await provider.close();
   });
