@@ -21,6 +21,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [files, setFiles] = createSignal<string[]>([]);
   const [textFilePath, setTextFilePath] = createSignal("");
   const [textFileContent, setTextFileContent] = createSignal("");
+  const [textFileSha256, setTextFileSha256] = createSignal("");
   const [newFilePath, setNewFilePath] = createSignal("");
   const [newFileContent, setNewFileContent] = createSignal("");
   const [attachments, setAttachments] = createSignal<Array<{ name: string; relativePath: string; kind: string; extraction: string; sizeBytes: number; warnings: string[] }>>([]);
@@ -213,9 +214,25 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
       const result = await operator.readTextFile({ path: textFilePath().trim() }, { signal: ctx.signal });
       setTextFilePath(result.path);
       setTextFileContent(result.content);
-      setOutput("Opened " + result.path + " (" + result.sizeBytes + " bytes). Read-only preview; editing is not enabled yet.");
+      setTextFileSha256(result.sha256);
+      setOutput("Opened " + result.path + " (" + result.sizeBytes + " bytes). Review edits before saving.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not open workspace text file.");
+    } finally { setBusy(false); }
+  };
+
+  const saveTextFile = async () => {
+    if (!textFilePath().trim() || !textFileSha256()) { setError("Open a text file before saving changes."); return; }
+    setBusy(true);
+    setError("");
+    try {
+      const result = await operator.writeTextFile({ path: textFilePath(), content: textFileContent(), expectedSha256: textFileSha256() }, { signal: ctx.signal });
+      setTextFileSha256(result.sha256);
+      setOutput("Saved " + result.path + " (" + result.sizeBytes + " bytes). Recovery copy: .wicked/recovery/" + result.recoveryId + ".bak");
+      await refreshFiles();
+      await refreshActionHistory();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not save workspace text file.");
     } finally { setBusy(false); }
   };
 
@@ -358,14 +375,15 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
       <div class="wicked-operator-files">
         <strong>Workspace text files</strong>
         <label><span>Open relative path (UTF-8, up to 2 MiB)</span><input value={textFilePath()} onInput={(event) => setTextFilePath(event.currentTarget.value)} placeholder="src/index.ts" /></label>
-        <Button variant="neutral" busy={busy()} disabled={!workspace() || busy()} onClick={() => void openTextFile()}>Open read-only preview</Button>
-        <Show when={textFileContent() || textFilePath()}>
-          <pre class="wicked-operator-output">{textFileContent()}</pre>
+        <Button variant="neutral" busy={busy()} disabled={!workspace() || busy()} onClick={() => void openTextFile()}>Open text file</Button>
+        <Show when={textFileSha256()}>
+          <label><span>Edit contents (UTF-8, up to 2 MiB)</span><textarea value={textFileContent()} onInput={(event) => setTextFileContent(event.currentTarget.value)} rows={12} /></label>
+          <Button variant="neutral" busy={busy()} disabled={busy()} onClick={() => void saveTextFile()}>Back up and save changes (approval required)</Button>
         </Show>
         <label><span>New file path</span><input value={newFilePath()} onInput={(event) => setNewFilePath(event.currentTarget.value)} placeholder="src/new-module.ts" /></label>
         <label><span>New UTF-8 file contents</span><textarea value={newFileContent()} onInput={(event) => setNewFileContent(event.currentTarget.value)} rows={5} /></label>
         <Button variant="neutral" busy={busy()} disabled={!workspace() || busy() || !newFilePath().trim()} onClick={() => void createTextFile()}>Create new file (approval required)</Button>
-        <p class="wicked-operator-note">Existing files open read-only. New files are created only after a native approval prompt; existing files are never overwritten. Sensitive paths are blocked by default.</p>
+        <p class="wicked-operator-note">Existing-file edits require native approval, a matching SHA-256 conflict check, and a recovery backup. New files are created without overwriting existing files. Sensitive paths are blocked by default.</p>
       </div>
       <Show when={attachments().length > 0}>
         <div class="wicked-operator-attachments">
