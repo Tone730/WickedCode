@@ -23,7 +23,7 @@ function validateProfile(value: ComfyUiModelResourceProfile): ComfyUiModelResour
       throw new Error(label + " estimate must be a finite number between 0 and 1024 GiB.");
     }
   }
-  if (!Number.isFinite(value.updatedAt) || value.updatedAt < 0) throw new Error("Profile timestamp is invalid.");
+  if (!Number.isSafeInteger(value.updatedAt) || value.updatedAt < 0) throw new Error("Profile timestamp is invalid.");
   return {
     model,
     ...(vram !== undefined ? { estimatedVramGiB: vram } : {}),
@@ -69,4 +69,65 @@ export function removeComfyUiModelResourceProfile(
   const key = model.trim().toLocaleLowerCase();
   if (!key) throw new Error("Select a model profile to remove.");
   return current.filter((item) => item.model.toLocaleLowerCase() !== key);
+}
+
+
+export type ComfyUiModelResourceBundle = {
+  format: "wicked-code-comfyui-model-resources";
+  version: 1;
+  profiles: ComfyUiModelResourceProfile[];
+};
+
+const MAX_BUNDLE_BYTES = 2_000_000;
+
+function utf8ByteLength(value: string): number {
+  return new TextEncoder().encode(value).byteLength;
+}
+
+/** Export only validated profile data in a bounded, versioned JSON bundle. */
+export function exportComfyUiModelResourceBundle(
+  profiles: readonly ComfyUiModelResourceProfile[],
+): string {
+  const bundle: ComfyUiModelResourceBundle = {
+    format: "wicked-code-comfyui-model-resources",
+    version: 1,
+    profiles: validateComfyUiModelResourceProfiles(profiles),
+  };
+  const source = JSON.stringify(bundle, null, 2);
+  if (utf8ByteLength(source) > MAX_BUNDLE_BYTES) throw new Error("Model resource bundle exceeds the 2 MB size limit.");
+  return source;
+}
+
+/** Parse and validate a portable bundle before it can touch persistent storage. */
+export function importComfyUiModelResourceBundle(source: string): ComfyUiModelResourceProfile[] {
+  if (typeof source !== "string" || !source.trim()) throw new Error("Paste a Wicked Code model resource bundle first.");
+  if (utf8ByteLength(source) > MAX_BUNDLE_BYTES) throw new Error("Model resource bundle exceeds the 2 MB size limit.");
+  let parsed: unknown;
+  try { parsed = JSON.parse(source); } catch { throw new Error("Model resource bundle must be valid JSON."); }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Model resource bundle must be an object.");
+  const bundle = parsed as Record<string, unknown>;
+  if (bundle.format !== "wicked-code-comfyui-model-resources" || bundle.version !== 1 || !Array.isArray(bundle.profiles)) {
+    throw new Error("Unsupported model resource bundle format or version.");
+  }
+  return validateComfyUiModelResourceProfiles(bundle.profiles as ComfyUiModelResourceProfile[]);
+}
+
+/** Merge without overwriting local profiles; incoming name collisions are skipped. */
+export function mergeComfyUiModelResourceProfiles(
+  existing: readonly ComfyUiModelResourceProfile[],
+  incoming: readonly ComfyUiModelResourceProfile[],
+): { profiles: ComfyUiModelResourceProfile[]; imported: number; skipped: number } {
+  const current = validateComfyUiModelResourceProfiles(existing);
+  const additions = validateComfyUiModelResourceProfiles(incoming);
+  const names = new Set(current.map((item) => item.model.toLocaleLowerCase()));
+  const profiles = [...current];
+  let skipped = 0;
+  for (const item of additions) {
+    const key = item.model.toLocaleLowerCase();
+    if (names.has(key)) { skipped++; continue; }
+    if (profiles.length >= MAX_PROFILES) throw new Error("Import would exceed the 200-profile library limit. Remove local profiles first.");
+    names.add(key);
+    profiles.push({ ...item });
+  }
+  return { profiles, imported: profiles.length - current.length, skipped };
 }
