@@ -243,6 +243,19 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     } finally { setBusy(false); }
   };
 
+  const pruneExpiredRecovery = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const removed = await operator.pruneExpiredFileRecovery({ signal: ctx.signal });
+      setOutput(removed > 0 ? "Removed " + removed + " expired recovery snapshot(s)." : "No expired recovery snapshots were removed.");
+      await refreshRecoverySnapshots();
+      await refreshActionHistory();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not remove expired recovery snapshots.");
+    } finally { setBusy(false); }
+  };
+
   const restoreFileSnapshot = async (id: string) => {
     setBusy(true);
     setError("");
@@ -407,9 +420,10 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
         <div class="wicked-operator-recovery">
           <strong>Recovery snapshots</strong>
           <Button variant="neutral" busy={busy()} disabled={!workspace() || busy()} onClick={() => void refreshRecoverySnapshots()}>Refresh recovery list</Button>
+          <Button variant="neutral" busy={busy()} disabled={!workspace() || busy()} onClick={() => void pruneExpiredRecovery()}>Remove expired snapshots (approval required)</Button>
           <Show when={recoverySnapshots().length === 0}><small>No verified recovery snapshots found in this workspace.</small></Show>
           <For each={recoverySnapshots()}>{(snapshot) => <div><span>{snapshot.path}</span><small>{new Date(snapshot.createdAt).toLocaleString()} · {snapshot.byteLength} bytes · ID {snapshot.id}</small><small>Original SHA-256: {snapshot.beforeSha256.slice(0, 16)}… · Saved SHA-256: {snapshot.afterSha256.slice(0, 16)}…</small><Button variant="neutral" busy={busy()} disabled={busy()} onClick={() => void restoreFileSnapshot(snapshot.id)}>Restore this snapshot (approval required)</Button></div>}</For>
-          <p class="wicked-operator-note">Restore checks the current file revision and backup hash, asks for native approval, and retains the replaced revision as a new undo snapshot. Restore is limited to existing regular text files in the selected workspace.</p>
+          <p class="wicked-operator-note">Restore checks the current file revision and backup hash, asks for native approval, and retains the replaced revision as a new undo snapshot. Restore is limited to existing regular text files in the selected workspace. Snapshots older than 30 days can be removed only after a separate native confirmation; current workspace files are never changed by cleanup.</p>
         </div>
         <p class="wicked-operator-note">Existing-file edits require native approval, a matching SHA-256 conflict check, and a recovery backup. New files are created without overwriting existing files. Sensitive paths are blocked by default.</p>
       </div>
