@@ -102,6 +102,7 @@ Remaining:
 - [ ] Add visual model routing for full-resolution user-selected images and screen captures, OCR, PDF/document page rendering, and multi-image context with size/retention controls.
 - [ ] Implement actual workspace file CRUD IPC/UI (read, preview, create, edit, copy, move, rename, delete) using canonical-path checks, symlink/junction defenses, atomic writes, overwrite previews, and approval prompts.
 - [x] Add a bounded, redacted in-memory Operator action-journal foundation with command/desktop/file/workflow/approval/system event types, filtering, text and event limits, and opaque artifact references. Unit tests added; durable persistence and GUI timeline remain open.
+- [x] Add a compare-before-restore recovery policy with SHA-256 verification, conflict detection, 2 MiB and 30-day bounds, safe relative paths, and mandatory approval; policy tests only, not a connected restore service.
 - [ ] Add recoverable file operations (trash/undo, snapshots or patch-based rollback) and a durable user-visible file/action audit log.
 - [ ] Add browser automation adapter (Playwright/CDP) separately from OS-wide desktop control; include domain/session permissions and explicit confirmation for submissions/purchases/messages.
 - [x] Allowlisted argv-only command policy; no shell wrappers.
@@ -377,3 +378,5 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 - [ ] Add a system-diagnostics collector with fixed executable adapters, strict timeouts/output caps, and truthful unknown/unavailable states.
 - [ ] Add a plugin/MCP trust center with per-server capabilities, endpoint/source visibility, credential isolation, and scoped permission grants.
 - [ ] Add Windows Computer Use adapter and end-to-end manual test matrix; no OS-level control is claimed until tested on Windows.
+
+- 2026-12-19 — Added `file-recovery.ts` and regression tests for hash-verified compare-before-restore decisions (commits `981f727`, `1870c5f`). This does not yet write files or provide undo UI; host integration must re-check the target immediately before atomic restore and protect backup artifacts.
