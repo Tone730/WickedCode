@@ -254,6 +254,9 @@ Still required:
 - [ ] External scanner binaries/credentials are not all available in CI.
 - [ ] CLI catalog entries are discovery metadata, not proof of installation or execution adapters.
 
+- [x] Expose the target catalog's full bounded node-class list through the GUI RPC so portability comparisons use actual `/object_info` class names, not a synthetic empty catalog.
+- [x] Preserve full mismatch counts and the `needs-attention` status even when detailed node display is capped at 500; add regression coverage for a 501-class workflow.
+
 ### Confirmed bugs
 
 No reproducible open bug is currently recorded. Do not label missing features or unverified integrations as bugs.
@@ -318,3 +321,5 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 - CI completion update — run 50465709873 completed successfully on code commit 752ceb82fda15f1e19f6307db8e80b4ab0484465. Runtime tests, GUI SDK typecheck, plugin bundle build, OpenCode staging/host-loader validation, and Windows installer syntax all passed. This verifies the editor wording and unknown/error-state presentation in the staged GUI build; it does not replace live ComfyUI or Windows hardware testing.
 
 - 2026-12-19 — Added ComfyUI workflow portability analysis and regression tests. The report deduplicates node classes, compares node/model requirements with a target catalog, distinguishes unknown/error from unadvertised items, and exports a versioned JSON handoff checklist. Added the target catalog node-class list to the ComfyUI catalog RPC and integrated the report into the workflow inspector. Commits: `e7b927e` portability utility, `ea886f2` tests, `79dc752` initial UI, `2ddf1d4` catalog node-class exposure, `96f990e` corrected target catalog mapping, `de1192c` complete catalog class list, `c6f66dc` parser regression test. Utility/runtime test run `50466212552` passed; latest integration run `50493485518` was pending at documentation update. Real ComfyUI server, custom-node version/dependency detection, and physical GPU testing remain open.
+
+- Follow-up — Corrected the UI integration to compare against the actual target `/object_info` node-class list, exposed that list in the catalog RPC contract, and added a regression test proving a missing class beyond the 500-item display cap still marks the report `needs-attention`. Latest integration run `50493602155` on code commit `9490f6d` is pending; utility-only CI run `50466212552` passed.
