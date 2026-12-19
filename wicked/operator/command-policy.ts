@@ -164,7 +164,7 @@ export function evaluateCommand(request: CommandRequest): CommandDecision {
   if (executable === "gh") {
     const subcommand = request.args[0]?.toLowerCase() ?? "";
     const second = request.args[1]?.toLowerCase() ?? "";
-    const action = subcommand + " " + second;
+    const action = second ? subcommand + " " + second : subcommand;
     if (subcommand === "version" || SAFE_INSPECT_ARGS.has(subcommand)) {
       return { allowed: true, risk: "read", approval: "none", reason: "GitHub CLI version/help inspection is read-only." };
     }
