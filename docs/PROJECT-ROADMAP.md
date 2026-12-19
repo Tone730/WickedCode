@@ -101,6 +101,7 @@ Remaining:
 - [ ] Implement Windows desktop capture and UI Automation/input adapter with foreground-window targeting, multi-monitor/DPI handling, action history, and reliable emergency stop.
 - [ ] Add visual model routing for full-resolution user-selected images and screen captures, OCR, PDF/document page rendering, and multi-image context with size/retention controls.
 - [ ] Implement actual workspace file CRUD IPC/UI (read, preview, create, edit, copy, move, rename, delete) using canonical-path checks, symlink/junction defenses, atomic writes, overwrite previews, and approval prompts.
+- [x] Add a bounded, redacted in-memory Operator action-journal foundation with command/desktop/file/workflow/approval/system event types, filtering, text and event limits, and opaque artifact references. Unit tests added; durable persistence and GUI timeline remain open.
 - [ ] Add recoverable file operations (trash/undo, snapshots or patch-based rollback) and a durable user-visible file/action audit log.
 - [ ] Add browser automation adapter (Playwright/CDP) separately from OS-wide desktop control; include domain/session permissions and explicit confirmation for submissions/purchases/messages.
 - [x] Allowlisted argv-only command policy; no shell wrappers.
@@ -362,3 +363,17 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 - [ ] Add a plugin/MCP trust center: source/provenance, declared capabilities, permission scopes, local/network endpoints, secret handling, and per-server enable/disable.
 - [ ] Add reusable workflow templates with inputs, preflight checks, step approvals, retries, cancellation, and verified postconditions.
 - [ ] Add offline/local-first status and explicit cloud/provider cost disclosure before any metered remote work.
+
+
+## 2026-12-19 — Operator expansion continuation
+
+- [x] Confirmed CI run [50496212226](https://github.com/Tone730/WickedCode/actions/runs/50496212226) passed after workspace-root and permission-scope corrections.
+- [x] Added bounded action journal module and regression tests: `wicked/operator/action-journal.ts`, `wicked/operator/action-journal.test.ts` (commits `debde2e`, `b94f9e9`).
+- [x] Corrected stale sensitive-file permission denial text (commit `4e45db5`).
+- [ ] Add durable journal storage, GUI event timeline, event export/deletion and configurable retention.
+- [ ] Wire command execution, file operations, computer-use, and task runner into one journal with action correlation IDs.
+- [ ] Add filesystem transaction/recovery adapter with canonical-path checks, symlink/junction defenses, atomic writes, conflict detection, and OS trash.
+- [ ] Add a task recorder/replay format with versioned steps, input schemas, explicit permission manifests, checkpoints, and no replay of stale approvals.
+- [ ] Add a system-diagnostics collector with fixed executable adapters, strict timeouts/output caps, and truthful unknown/unavailable states.
+- [ ] Add a plugin/MCP trust center with per-server capabilities, endpoint/source visibility, credential isolation, and scoped permission grants.
+- [ ] Add Windows Computer Use adapter and end-to-end manual test matrix; no OS-level control is claimed until tested on Windows.
