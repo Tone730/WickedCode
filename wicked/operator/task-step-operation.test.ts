@@ -32,6 +32,8 @@ describe("task step operation validation", () => {
     expect(validateTaskStepOperation("command", { type: "command", executable: "bun", args: Array(65).fill("x"), purpose: "Run" }).length).toBeGreaterThan(0);
     expect(validateTaskStepOperation("command", { type: "command", executable: "bun", args: Array(5).fill("x".repeat(4_000)), purpose: "Run" }).length).toBeGreaterThan(0);
     expect(validateTaskStepOperation("command", { type: "command", executable: "bun", args: ["bad\0arg"], purpose: "Run" }).length).toBeGreaterThan(0);
+    const sparseArgs = new Array(1);
+    expect(validateTaskStepOperation("command", { type: "command", executable: "bun", args: sparseArgs, purpose: "Run" }).length).toBeGreaterThan(0);
   });
 
   test("rejects kind mismatches and unknown operation fields", () => {
