@@ -26,6 +26,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [attachments, setAttachments] = createSignal<Array<{ name: string; relativePath: string; kind: string; extraction: string; sizeBytes: number; warnings: string[] }>>([]);
   const [actionHistory, setActionHistory] = createSignal<Array<{ id: string; timestamp: string; kind: string; status: string; title: string; summary?: string; workspace?: string; tool?: string; target?: string; durationMs?: number; risk?: string; approval?: string }>>([]);
   const [screenCapture, setScreenCapture] = createSignal<{ dataUrl: string; width: number; height: number; capturedAt: string }>();
+  const [systemDiagnostics, setSystemDiagnostics] = createSignal<{ os: string; cpuModel: string; logicalCores: number; totalMemoryGiB: number; freeMemoryGiB: number; workspaceDiskTotalGiB?: number; workspaceDiskFreeGiB?: number; gpuName: string; gpuVendor: string; gpuMemoryGiB?: number; backendCandidates: string[]; diagnostics: Array<{ probe: string; ok: boolean; detail: string }> }>();
   const [executable, setExecutable] = createSignal("bun");
   const [argsJson, setArgsJson] = createSignal('["test"]');
   const [purpose, setPurpose] = createSignal("Run the project test suite");
@@ -141,6 +142,17 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not choose workspace.");
     }
+  };
+
+  const runSystemDiagnostics = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      setSystemDiagnostics(await operator.getSystemDiagnostics({ signal: ctx.signal }));
+      await refreshActionHistory();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not collect system diagnostics.");
+    } finally { setBusy(false); }
   };
 
   const captureScreen = async () => {
@@ -292,6 +304,23 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
       <Show when={files().length > 0}>
         <div class="wicked-operator-files"><For each={files()}>{(file) => <span>{file}</span>}</For></div>
       </Show>
+      <div class="wicked-operator-attachments">
+        <div><strong>System diagnostics</strong><p>Read-only checks for OS, CPU, RAM, workspace disk, GPU and available inference backends.</p></div>
+        <Button variant="neutral" busy={busy()} disabled={busy()} onClick={() => void runSystemDiagnostics()}>Run system diagnostics</Button>
+        <Show when={systemDiagnostics()}>
+          <div>
+            <strong>{systemDiagnostics()!.os}</strong>
+            <small>{systemDiagnostics()!.cpuModel} · {systemDiagnostics()!.logicalCores} logical cores</small>
+            <small>RAM: {systemDiagnostics()!.freeMemoryGiB} GiB free / {systemDiagnostics()!.totalMemoryGiB} GiB total</small>
+            <small>GPU: {systemDiagnostics()!.gpuName} · {systemDiagnostics()!.gpuVendor}{systemDiagnostics()!.gpuMemoryGiB === undefined ? "" : " · " + systemDiagnostics()!.gpuMemoryGiB + " GiB VRAM"}</small>
+            <small>Inference backends: {systemDiagnostics()!.backendCandidates.join(", ") || "None detected"}</small>
+            <Show when={systemDiagnostics()!.workspaceDiskFreeGiB !== undefined}>
+              <small>Workspace disk: {systemDiagnostics()!.workspaceDiskFreeGiB} GiB free / {systemDiagnostics()!.workspaceDiskTotalGiB} GiB total</small>
+            </Show>
+          </div>
+          <For each={systemDiagnostics()!.diagnostics}>{(item) => <div><span>{item.ok ? "✓ " : "— "}{item.probe}</span><small>{item.detail || "No detail reported"}</small></div>}</For>
+        </Show>
+      </div>
       <div class="wicked-operator-attachments">
         <div><strong>Screen preview</strong><p>Captures only after confirmation. This preview stays in the local panel and is not automatically sent to a model.</p></div>
         <Button variant="neutral" busy={busy()} disabled={busy()} onClick={() => void captureScreen()}>Capture primary screen</Button>
