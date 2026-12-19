@@ -38,6 +38,11 @@ export function validateTaskPlan(plan: TaskPlan): string[] {
     for (const dependency of step.dependsOn) {
       if (!ids.has(dependency) || dependency === step.id) errors.push("Task step dependency is missing or self-referential.");
     }
+    if (step.operation && (step.kind === "review" || step.kind === "report")) {
+      for (const inputId of step.operation.inputStepIds) {
+        if (!ids.has(inputId) || inputId === step.id) errors.push("Review/report input references a missing or self-referential task step.");
+      }
+    }
   }
   const byId = new Map(plan.steps.map((step) => [step.id, step]));
   const visiting = new Set<string>();
