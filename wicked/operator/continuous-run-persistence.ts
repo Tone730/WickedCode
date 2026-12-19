@@ -30,6 +30,12 @@ export async function openContinuousRunPersistence(
   if (checkpoint && checkpoint.workspaceRoot !== profile.workspaceRoot) {
     throw new Error("Saved continuous-run checkpoint belongs to a different workspace.");
   }
+  // A process can exit after a side effect but before its result is checkpointed.
+  // Never automatically replay an in-flight run: require an explicit recovery
+  // decision in the future Operator UI before any model/tool call is repeated.
+  if (checkpoint?.status === "running") {
+    throw new Error("Saved continuous run was interrupted while running; explicit recovery review is required before resuming.");
+  }
 
   return {
     checkpoint,
