@@ -14,6 +14,7 @@ import { parseTranscriptSpeakerProfileLibrary, upsertTranscriptSpeakerProfile, r
 import { OperatorIpc } from "./operator-ipc";
 import { listComfyUiWorkflowEditableInputs, listComfyUiWorkflowModelInputs, inspectComfyUiWorkflowModels, inspectComfyUiWorkflowResources, updateComfyUiWorkflowInput, updateComfyUiWorkflowModelInput, type ComfyUiWorkflowModelReport } from "../runtime/comfyui-workflow";
 import { exportComfyUiWorkflowBundle, importComfyUiWorkflowBundle, mergeComfyUiWorkflowPresets } from "../runtime/comfyui-workflow-library";
+import { upsertComfyUiModelResourceProfile, removeComfyUiModelResourceProfile } from "../runtime/comfyui-model-resources";
 import { countBinaryAuditCasesByDisposition, queryBinaryAuditCases, type BinaryAuditCaseFindingFilter, type BinaryAuditCaseReviewFilter, type BinaryAuditCaseSort } from "../runtime/binary-audit-case-query";
 
 function parseTranscriptSource(source: string) {
@@ -105,6 +106,7 @@ export function ModelHubPage(props: {
   const captionStyleLibraryStore = ctx.stores.captionStyleLibrary;
   const transcriptSpeakerProfilesStore = ctx.stores.transcriptSpeakerProfiles;
   const comfyUiWorkflowLibraryStore = ctx.stores.comfyUiWorkflowLibrary;
+  const comfyUiModelResourceProfilesStore = ctx.stores.comfyUiModelResourceProfiles;
   const operator = ctx.main(OperatorIpc);
   const getRouter = () => ctx.client.rpc(AgentRouterRpc) as unknown as {
     getOperatorPolicyMode(input: Record<string, never>): Promise<{ mode: OperatorPolicyMode }>;
@@ -328,6 +330,11 @@ export function ModelHubPage(props: {
   const [comfyUiHardware, setComfyUiHardware] = createSignal<ComfyUiHardwareReport>();
   const [comfyUiHardwareBusy, setComfyUiHardwareBusy] = createSignal(false);
   const [comfyUiHardwareMessage, setComfyUiHardwareMessage] = createSignal("");
+  const [comfyUiResourceModel, setComfyUiResourceModel] = createSignal("");
+  const [comfyUiResourceVram, setComfyUiResourceVram] = createSignal("");
+  const [comfyUiResourceRam, setComfyUiResourceRam] = createSignal("");
+  const [comfyUiResourceProfileMessage, setComfyUiResourceProfileMessage] = createSignal("");
+  const comfyUiResourceProfiles = () => comfyUiModelResourceProfilesStore.value?.profiles ?? [];
   const [comfyUiCatalogBusy, setComfyUiCatalogBusy] = createSignal(false);
   const [comfyUiCatalogKind, setComfyUiCatalogKind] = createSignal("all");
   const [comfyUiWorkflowSource, setComfyUiWorkflowSource] = createSignal("");
@@ -1667,8 +1674,42 @@ export function ModelHubPage(props: {
 
   const comfyUiResourceEstimate = createMemo(() => {
     const hardware = comfyUiHardware()?.snapshot;
-    return inspectComfyUiWorkflowResources(comfyUiModelFields().map((field) => field.value), hardware);
+    return inspectComfyUiWorkflowResources(
+      comfyUiModelFields().map((field) => field.value),
+      hardware,
+      comfyUiResourceProfiles().map((profile) => ({
+        model: profile.model,
+        ...(profile.estimatedVramGiB !== undefined ? { estimatedVramGiB: profile.estimatedVramGiB } : {}),
+        ...(profile.estimatedRamGiB !== undefined ? { estimatedRamGiB: profile.estimatedRamGiB } : {}),
+        source: "user" as const,
+      })),
+    );
   });
+
+  const saveComfyUiResourceProfile = () => {
+    try {
+      const model = comfyUiResourceModel().trim();
+      const vramText = comfyUiResourceVram().trim();
+      const ramText = comfyUiResourceRam().trim();
+      const profile = upsertComfyUiModelResourceProfile(comfyUiResourceProfiles(), {
+        model,
+        ...(vramText ? { estimatedVramGiB: Number(vramText) } : {}),
+        ...(ramText ? { estimatedRamGiB: Number(ramText) } : {}),
+      });
+      comfyUiModelResourceProfilesStore.set({ profiles: profile });
+      setComfyUiResourceProfileMessage("Saved model resource profile. Estimates are user-supplied planning values, not measured guarantees.");
+    } catch (cause) {
+      setComfyUiResourceProfileMessage(cause instanceof Error ? cause.message : "Could not save the model resource profile.");
+    }
+  };
+  const deleteComfyUiResourceProfile = (model: string) => {
+    try {
+      comfyUiModelResourceProfilesStore.set({ profiles: removeComfyUiModelResourceProfile(comfyUiResourceProfiles(), model) });
+      setComfyUiResourceProfileMessage("Removed resource profile for " + model + ".");
+    } catch (cause) {
+      setComfyUiResourceProfileMessage(cause instanceof Error ? cause.message : "Could not remove the resource profile.");
+    }
+  };
 
   const inspectComfyUiWorkflow = async () => {
     if (comfyUiWorkflowBusy()) return;
@@ -2938,6 +2979,21 @@ export function ModelHubPage(props: {
               <p>Planning budgets: {comfyUiResourceEstimate().availableRamBudgetGiB !== undefined ? comfyUiResourceEstimate().availableRamBudgetGiB + " GiB system RAM" : "RAM budget unknown"} · {comfyUiResourceEstimate().availableVramBudgetGiB !== undefined ? comfyUiResourceEstimate().availableVramBudgetGiB + " GiB VRAM" : "VRAM budget unknown"}.</p>
               <p>Model requirements: {comfyUiResourceEstimate().knownModelCount}/{comfyUiResourceEstimate().selectedModelCount} selected model(s) have explicit resource metadata. {comfyUiResourceEstimate().status === "unknown" ? "Per-model requirements are unknown; no fit claim is made." : "Estimate status: " + comfyUiResourceEstimate().status + ". " + comfyUiResourceEstimate().fit + "."}</p>
               <Show when={comfyUiHardware()!.diagnostics.length > 0}><details><summary>Hardware probe diagnostics</summary><For each={comfyUiHardware()!.diagnostics}>{(item) => <p>{item.probe}: {item.ok ? "detected" : "not detected"}{item.detail ? " · " + item.detail : ""}</p>}</For></details></Show>
+              <details>
+                <summary>Model resource profiles ({comfyUiResourceProfiles().length}/200)</summary>
+                <p>Enter estimates from trusted model documentation or your own measurements. These values are not automatically inferred.</p>
+                <label>Exact model filename or catalog name<input value={comfyUiResourceModel()} maxlength="500" placeholder="checkpoint.safetensors" onInput={(event) => setComfyUiResourceModel(event.currentTarget.value)} /></label>
+                <label>Estimated VRAM (GiB)<input type="number" min="0" max="1024" step="0.1" value={comfyUiResourceVram()} placeholder="e.g. 8" onInput={(event) => setComfyUiResourceVram(event.currentTarget.value)} /></label>
+                <label>Estimated system RAM (GiB)<input type="number" min="0" max="1024" step="0.1" value={comfyUiResourceRam()} placeholder="e.g. 4" onInput={(event) => setComfyUiResourceRam(event.currentTarget.value)} /></label>
+                <ctx.ui.Button variant="submit" onClick={saveComfyUiResourceProfile}>Save / update profile</ctx.ui.Button>
+                <Show when={comfyUiResourceProfileMessage()}><p aria-live="polite">{comfyUiResourceProfileMessage()}</p></Show>
+                <Show when={comfyUiResourceProfiles().length > 0}>
+                  <For each={comfyUiResourceProfiles()}>{(profile) => <div class="wicked-media-output-heading">
+                    <span>{profile.model} · VRAM {profile.estimatedVramGiB ?? "—"} GiB · RAM {profile.estimatedRamGiB ?? "—"} GiB</span>
+                    <ctx.ui.Button variant="ghost" onClick={() => deleteComfyUiResourceProfile(profile.model)}>Remove</ctx.ui.Button>
+                  </div>}</For>
+                </Show>
+              </details>
             </div>
           </Show>
           <Show when={comfyUiWorkflowReport()}>{(report) => <div class="wicked-media-options">
