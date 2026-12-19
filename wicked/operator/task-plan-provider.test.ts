@@ -2,12 +2,17 @@ import { describe, expect, test } from "bun:test";
 import { createTaskPlanProviderApi } from "./task-plan-provider";
 import type { TaskPlanService, TaskPlanServiceCaller } from "./task-plan-service";
 import type { TaskRunnerResult } from "./task-runner";
+import type { TaskPlan } from "./task-plan";
 
 function fakeService() {
   const calls: { planId: string; caller: TaskPlanServiceCaller }[] = [];
   let active = false;
   let closed = false;
-  const result = { status: "completed", planId: "plan-a", completedSteps: 1, failedSteps: 0 } as TaskRunnerResult;
+  const result: TaskRunnerResult = {
+    plan: { id: "plan-a", goal: "Test provider", workspace: "/canonical/workspace", status: "completed", steps: [] } as TaskPlan,
+    outcome: "completed",
+    message: "Task plan completed.",
+  };
   const service: TaskPlanService = {
     get active() { return active; },
     async start(planId, caller) {
@@ -27,7 +32,7 @@ describe("task plan provider API", () => {
     const controller = new AbortController();
     const api = createTaskPlanProviderApi(fake.service, async () => "/canonical/workspace");
     const serialized = await api.start({ id: "plan-a" }, { signal: controller.signal });
-    expect(JSON.parse(serialized)).toMatchObject({ status: "completed", planId: "plan-a" });
+    expect(JSON.parse(serialized)).toMatchObject({ outcome: "completed", message: "Task plan completed.", plan: { id: "plan-a" } });
     expect(fake.calls).toHaveLength(1);
     expect(fake.calls[0]).toMatchObject({ planId: "plan-a", caller: { signal: controller.signal, workspaceRoot: "/canonical/workspace" } });
   });
