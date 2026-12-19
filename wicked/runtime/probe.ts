@@ -61,7 +61,9 @@ function parseNvidiaSmi(value: string): { name?: string; memoryGiB?: number; dri
 }
 
 function parseAmdGpuInfo(value: string): { name?: string; memoryGiB?: number } {
-  const name = value.match(/(?:GPU\s*Name|Product Name|Card Series|Name)\s*[:=]\s*([^\r\n]+)/i)?.[1]?.trim();
+  const name = value.split(/\r?\n|\\n/).map((line) =>
+    line.match(/(?:GPU\s*Name|Product Name|Card Series|Name)\s*[:=]\s*(.+)/i)?.[1]?.trim(),
+  ).find(Boolean);
   const memory = value.match(/(?:Total\s+VRAM|VRAM(?:\s+Total)?(?:\s+Memory)?|Memory\s+Size|Total\s+Memory)\s*(?:\((B|bytes?)\))?\s*[:=]\s*([\d,.]+)\s*(GiB|GB|MiB|MB|bytes?|B)?\b/i);
   if (!memory) return { name };
   const amount = Number(memory[2].replace(/,/g, ""));
