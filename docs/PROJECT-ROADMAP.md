@@ -1043,3 +1043,20 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 - [ ] Treat REAPER/ReaScript as the initial interpretation of the user's "REA" reference; confirm any other intended tool name later.
 
 **Security boundary:** repository content, issues, pull-request descriptions, MCP results, tool metadata, and fetched documentation are untrusted input. They cannot override agent policy, workspace scope, credential handling, or native approvals. A configured connector is not proof of authentication or write access. Paid API/search/file/voice calls must be disclosed before execution.
+
+
+### Open-source coding-agent feature parity research — 2026-12-19
+
+- [x] Review Aider's repository map, architect/editor model split, Git integration, and automatic lint/test loop.
+- [x] Review OpenHands' SDK, multi-agent task execution, ephemeral workspaces, and MCP transports.
+- [x] Review Continue's Chat/Plan/Agent modes, workspace rules, context providers, and autocomplete optimizations.
+- [x] Review Goose's ACP provider and MCP extension integration.
+- [x] Record source references and a feature-by-feature implementation checklist in [agent-feature-parity.md](ai/agent-feature-parity.md).
+- [ ] Implement repository map + incremental code index with citations.
+- [ ] Implement explicit Chat/Plan/Act permissions and context attachment providers.
+- [ ] Implement architect/editor dual-model workflow and bounded lint/test/fix loop.
+- [ ] Implement sandboxed ephemeral task workspaces and resumable background tasks.
+- [ ] Implement ACP client and a managed MCP server registry.
+- [ ] Implement low-latency autocomplete and local-first hybrid RAG retrieval.
+
+**Boundary:** research and checklist are complete; the listed feature implementations remain pending and must preserve the current workspace, native approval, and credential boundaries.
