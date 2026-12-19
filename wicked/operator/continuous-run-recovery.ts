@@ -60,7 +60,7 @@ export async function resolveContinuousRunRecovery(
 
   const next = structuredClone(current);
   const actionAt = Date.now();
-  const interruptedRoundNumber = review.interruptedRound?.round;
+  const interruptedRoundNumber = current.rounds.at(-1)?.round;
   const audit = next.recoveryAudit ?? [];
   if (audit.length >= 100) {
     throw new Error("Recovery audit reached its 100-decision limit; export or archive this run before another recovery decision.");
@@ -90,7 +90,7 @@ export async function resolveContinuousRunRecovery(
   audit.push({
     action: decision.action,
     decidedAt: actionAt,
-    lastConfirmedRound: review.lastConfirmedRound,
+    lastConfirmedRound: current.completedRounds,
     ...(interruptedRoundNumber === undefined ? {} : { interruptedRound: interruptedRoundNumber }),
     duplicateSideEffectAcknowledged: decision.action === "retry-interrupted-round",
   });
