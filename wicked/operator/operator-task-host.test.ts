@@ -76,6 +76,22 @@ describe("Operator task host adapter", () => {
     expect(callerController.signal.aborted).toBe(false);
   });
 
+  test("removes composed abort listeners after a handler completes", async () => {
+    const callerController = new AbortController();
+    const taskController = new AbortController();
+    let seen: AbortSignal | undefined;
+    const host = createOperatorTaskHost({
+      listWorkspaceFiles: async (_input, caller) => { seen = caller.signal; return []; },
+      readTextFile: async (_input, caller) => { seen = caller.signal; return {}; },
+      writeTextFile: async (_input, caller) => { seen = caller.signal; return {}; },
+      runCommand: async (_input, caller) => { seen = caller.signal; return { status: "completed", reason: "ok", exitCode: 0 }; },
+    }, { signal: callerController.signal });
+    await host.listWorkspaceFiles(undefined, taskController.signal);
+    expect(seen?.aborted).toBe(false);
+    callerController.abort();
+    expect(seen?.aborted).toBe(false);
+  });
+
   test("uses the original IPC caller signal when no task signal is supplied", async () => {
     const callerController = new AbortController();
     let seen: AbortSignal | undefined;
