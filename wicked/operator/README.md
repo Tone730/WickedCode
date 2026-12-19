@@ -73,7 +73,7 @@ The server plugin exposes this planner as `wicked_media_plan`. It supports GIF p
 - Secret-like paths (including environment files, credentials, tokens, private keys, and certificate/key extensions) require a separate `sensitive-files` scope and explicit approval. This is a conservative name-based warning boundary, not a content scanner or guarantee that every secret filename is recognized.
 - Text writes are capped at 2 MiB per operation. Bulk operations are capped at 100 items; bulk deletion additionally requires `bulk-delete`.
 - The policy also rejects unknown runtime operation names, same-source/destination moves, and accepts `.` or an empty path only when explicitly listing the workspace root. Regression tests cover these edge cases.
-- The policy module deliberately does not touch the filesystem. The host must still canonicalize every existing path with `realpath`, validate the canonical target remains inside the selected workspace, defend against symlinks/junctions and TOCTOU races, and perform operations through the main process. The current GUI has workspace listing and safe attachment; full file CRUD UI/IPC is still pending.
+- The policy module deliberately does not touch the filesystem. The host must still canonicalize every existing path with `realpath`, validate the canonical target remains inside the selected workspace, defend against symlinks/junctions and TOCTOU races, and perform operations through the main process. The GUI now supports workspace listing, safe attachment, read-only UTF-8 text preview, and approval-gated exclusive new-file creation. Existing-file editing and the remaining CRUD operations are still pending.
 
 ## Computer-use and visual understanding roadmap
 
@@ -102,7 +102,7 @@ The server plugin exposes this planner as `wicked_media_plan`. It supports GIF p
 - Operator IPC now exposes `readTextFile` and `createTextFile`. The main-process read path requires a selected workspace, rejects secret-like paths through the permission policy, checks canonical parent/target containment, rejects symlink targets and non-regular files, caps content at 2 MiB, rejects binary/NUL and invalid UTF-8 content, and returns text only.
 - New-file creation requires workspace-write policy approval plus a native confirmation dialog. It creates UTF-8 files exclusively via a same-directory temporary file and hard-link publication; existing targets are never overwritten. It validates parent containment, bounds content to 2 MiB, and cleans up the temporary file.
 - The GUI currently exposes read-only text preview and approved new-file creation. Existing-file editing, delete/move/copy, directory creation, trash/undo UI, and durable recovery remain unimplemented.
-- Host caveat: canonical checks reduce path escape risk but cannot fully eliminate filesystem TOCTOU races in a path-based Node API. Before broad CRUD/restore support, use handle-relative operations where available and repeat canonical/reparse-point checks immediately before mutation; test Windows junctions, symlinks, and concurrent path replacement.
+- File operations now resolve the parent directory first and operate against the canonical parent path, which avoids following a changed intermediate symlink after the parent check. Host caveat: canonical checks reduce path escape risk but cannot fully eliminate filesystem TOCTOU races in a path-based Node API. Before broad CRUD/restore support, use handle-relative operations where available and repeat canonical/reparse-point checks immediately before mutation; test Windows junctions, symlinks, and concurrent path replacement.
 
 
 ## Persistent action history integration
@@ -117,3 +117,10 @@ The server plugin exposes this planner as `wicked_media_plan`. It supports GIF p
 - Operator IPC now exposes `capturePrimaryScreen`. The Electron main process requests a native confirmation for each capture, asks Electron's `desktopCapturer` for the primary display thumbnail, caps the PNG at 8 MiB, and returns an in-memory data URL to the Operator panel.
 - The panel displays the capture dimensions and timestamp; the journal records only metadata. Screenshot bytes are not persisted, uploaded, or sent to a model automatically.
 - This is a one-shot screen preview, not continuous screen monitoring, accessibility-tree inspection, mouse/keyboard control, or AI vision routing. Those require a separately permissioned adapter and explicit image handoff to a vision-capable model.
+
+
+## Computer-use input validation
+
+- The controller now validates pointer coordinates, scroll deltas, text length, key names, app identifiers, external-action targets, and HTTP(S)-only URL requests before an adapter can act.
+- Secure-attention and workstation-lock shortcuts (Ctrl+Alt+Delete and Win+L) are blocked. This prevents malformed/unbounded action payloads from reaching a future OS adapter; it does not replace OS permissions or adapter-side foreground-window checks.
+- Tests cover valid actions, out-of-range coordinates, oversized text, malformed keys, blocked secure shortcuts, and invalid URL/target values.
