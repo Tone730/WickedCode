@@ -115,7 +115,7 @@ The checklist is deliberately detailed and separates implemented foundations fro
 - [x] OpenCode submodule foundation, Wicked plugin overlay, and CI build/staging/entrypoint validation.
 - [x] Hardware probing, model metadata, safe model download foundations, Ollama/LM Studio discovery, and llama.cpp server controls.
 - [x] Wicked Operator workspace/file/argv policy foundations and approval gates.
-- [x] ComfyUI local client, workflow validation, approval-gated submission, bounded model catalog, jobs/history, and workflow library foundations.
+- [x] ComfyUI local client, workflow validation, approval-gated submission, bounded model catalog, jobs/history, workflow library, and model availability diagnostic foundations.
 - [x] Media timeline, Smart Cut/transcription, caption/speaker profiles, and KLIPY integration foundations.
 - [x] Binary audit/scanner integration foundations and IDA Pro MCP documentation.
 - [x] CLI tool catalog, CLI-only filter, PATH-only executable detection, reviewable setup plans, and project-local Comfy CLI virtual-environment plan.
@@ -126,7 +126,7 @@ The checklist is deliberately detailed and separates implemented foundations fro
 - [ ] Add version-aware CLI probing and approved per-tool execution adapters with cancellation, timeouts, and output limits.
 - [ ] Complete real Windows desktop install/launch/uninstall smoke tests.
 - [ ] Validate AMD/NVIDIA local inference on real hardware.
-- [ ] Run end-to-end ComfyUI workflows against a real local server, including custom-node/model readiness diagnostics.
+- [ ] Surface model availability reports in the pre-submit UI, distinguish unsupported custom nodes/catalog fetch failures, and run end-to-end workflows against a real local server.
 - [ ] Run full Windows FFmpeg render and media preview parity tests.
 - [ ] Complete security regression, fuzz, crash/recovery, and live integration testing.
 
