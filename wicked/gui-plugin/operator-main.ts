@@ -10,7 +10,7 @@ import { OperatorIpc } from "./operator-ipc";
 import { classifyIncomingFile } from "../runtime/file-intake";
 import { evaluateCommand, type CommandRequest } from "../operator/command-policy";
 import { authorizeFileOperation, validateWorkspaceRelativePath } from "../operator/file-management";
-import { authorizeFileRestore, type FileRecoverySnapshot } from "../operator/file-recovery";
+import { authorizeFileRestore, isFileRecoveryExpired, type FileRecoverySnapshot } from "../operator/file-recovery";
 import { createOperatorJournal, type OperatorJournalEvent } from "../operator/action-journal";
 import { buildLlamaServerArgs, llamaServerHealthUrl, validateLlamaServerOptions } from "../runtime/llama-server";
 import { listInstallRecords } from "../runtime/install-store";
@@ -405,7 +405,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
           if (typeof parsed.id !== "string" || !/^[a-f0-9-]{36}$/i.test(parsed.id) || entry.name !== parsed.id + ".json" ||
               typeof parsed.path !== "string" || typeof parsed.beforeSha256 !== "string" || !/^[a-f0-9]{64}$/i.test(parsed.beforeSha256) ||
               typeof parsed.afterSha256 !== "string" || !/^[a-f0-9]{64}$/i.test(parsed.afterSha256) ||
-              typeof parsed.createdAt !== "string" || !Number.isFinite(Date.parse(parsed.createdAt)) ||
+              typeof parsed.createdAt !== "string" || !Number.isFinite(Date.parse(parsed.createdAt)) || isFileRecoveryExpired(parsed.createdAt) ||
               typeof parsed.byteLength !== "number" || !Number.isSafeInteger(parsed.byteLength) || parsed.byteLength < 0 ||
               parsed.byteLength > 2 * 1024 * 1024 || parsed.backupArtifactId !== parsed.id) continue;
           validateWorkspaceRelativePath(parsed.path);
@@ -427,6 +427,63 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
         } catch { /* Ignore incomplete or malformed recovery records. */ }
       }
       return snapshots.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    },
+    pruneExpiredFileRecovery: async () => {
+      if (!workspace.value) throw new Error("Choose a workspace first.");
+      const root = await realpath(workspace.value);
+      const recoveryDirectory = await realpath(join(root, ".wicked", "recovery")).catch(() => undefined);
+      if (!recoveryDirectory || !within(root, recoveryDirectory)) return 0;
+      const entries = await readdir(recoveryDirectory, { withFileTypes: true });
+      const expired: string[] = [];
+      for (const entry of entries) {
+        if (!entry.isFile() || !/^[a-f0-9-]{36}\.json$/i.test(entry.name)) continue;
+        try {
+          const manifestPath = join(recoveryDirectory, entry.name);
+          const info = await lstat(manifestPath);
+          if (info.isSymbolicLink() || !info.isFile() || info.size > 16 * 1024) continue;
+          const manifest = JSON.parse(await readFile(manifestPath, "utf8")) as Record<string, unknown>;
+          if (manifest.id !== entry.name.slice(0, -5) || typeof manifest.createdAt !== "string" ||
+              !isFileRecoveryExpired(manifest.createdAt) || manifest.backupArtifactId !== manifest.id) continue;
+          validateWorkspaceRelativePath(String(manifest.path ?? ""));
+          const backupPath = join(recoveryDirectory, manifest.id + ".bak");
+          try {
+            const backupInfo = await lstat(backupPath);
+            if (backupInfo.isSymbolicLink() || !backupInfo.isFile()) continue;
+          } catch (error) {
+            if ((error as NodeJS.ErrnoException).code !== "ENOENT") continue;
+          }
+          expired.push(String(manifest.id));
+        } catch { /* Malformed and unsafe entries are never deleted automatically. */ }
+      }
+      if (expired.length === 0) return 0;
+      const detail = expired.length + " expired recovery snapshot(s) older than 30 days will be permanently removed. Workspace files will not be changed. This cannot be undone.";
+      const parentWindow = ctx.windows.focused();
+      const confirmation = parentWindow
+        ? await dialog.showMessageBox(parentWindow, { type: "warning", title: "Remove expired recovery snapshots?", message: "Permanently delete expired recovery backups?", detail, buttons: ["Delete expired backups", "Cancel"], defaultId: 1, cancelId: 1, noLink: true })
+        : await dialog.showMessageBox({ type: "warning", title: "Remove expired recovery snapshots?", message: "Permanently delete expired recovery backups?", detail, buttons: ["Delete expired backups", "Cancel"], defaultId: 1, cancelId: 1, noLink: true });
+      if (confirmation.response !== 0) return 0;
+      let removed = 0;
+      for (const id of expired) {
+        const manifestPath = join(recoveryDirectory, id + ".json");
+        const backupPath = join(recoveryDirectory, id + ".bak");
+        try {
+          const info = await lstat(manifestPath);
+          if (info.isSymbolicLink() || !info.isFile() || info.size > 16 * 1024) continue;
+          const manifest = JSON.parse(await readFile(manifestPath, "utf8")) as Record<string, unknown>;
+          if (manifest.id !== id || typeof manifest.createdAt !== "string" || !isFileRecoveryExpired(manifest.createdAt)) continue;
+          try {
+            const backupInfo = await lstat(backupPath);
+            if (backupInfo.isSymbolicLink() || !backupInfo.isFile()) continue;
+            await unlink(backupPath);
+          } catch (error) {
+            if ((error as NodeJS.ErrnoException).code !== "ENOENT") continue;
+          }
+          await unlink(manifestPath);
+          removed += 1;
+        } catch { /* Preserve entries that change or become unsafe after approval. */ }
+      }
+      if (removed > 0) recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "file", status: "completed", title: "Pruned expired recovery snapshots", workspace: root, summary: "Permanently removed " + removed + " recovery snapshot(s) older than 30 days after approval.", approval: "approved", risk: "write" });
+      return removed;
     },
     restoreFileRecovery: async (input, caller) => {
       if (!workspace.value) throw new Error("Choose a workspace first.");
