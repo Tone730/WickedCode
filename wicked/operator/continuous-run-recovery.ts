@@ -53,8 +53,8 @@ export async function resolveContinuousRunRecovery(
 ): Promise<ContinuousRunCheckpoint> {
   const current = await readContinuousRunCheckpoint(directory, review.checkpoint.profileId);
   if (current.status !== "running" ||
-      current.updatedAt !== review.checkpoint.updatedAt ||
-      current.workspaceRoot !== review.workspaceRoot) {
+      current.workspaceRoot !== review.workspaceRoot ||
+      JSON.stringify(current) !== JSON.stringify(review.checkpoint)) {
     throw new Error("Recovery review is stale; inspect the latest checkpoint again.");
   }
 
