@@ -87,17 +87,22 @@ describe("task plan service", () => {
     let release!: () => void;
     let began!: () => void;
     const started = new Promise<void>((resolve) => { began = resolve; });
-    const service = createTaskPlanService(root, () => ({
-      requestApproval: async () => false,
-      executeStep: async () => {
-        began();
-        return await new Promise<string>((resolve) => { release = () => resolve("finished"); });
-      },
-    }));
+    let hostFactoryCalls = 0;
+    const service = createTaskPlanService(root, () => {
+      hostFactoryCalls += 1;
+      return {
+        requestApproval: async () => false,
+        executeStep: async () => {
+          began();
+          return await new Promise<string>((resolve) => { release = () => resolve("finished"); });
+        },
+      };
+    });
     const first = service.start("service-plan", { signal: new AbortController().signal });
     await started;
     expect(service.active).toBe(true);
     await expect(service.start("service-plan", { signal: new AbortController().signal })).rejects.toThrow("already running");
+    expect(hostFactoryCalls).toBe(1);
     expect(service.active).toBe(true);
     release();
     expect((await first).outcome).toBe("completed");

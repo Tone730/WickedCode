@@ -839,3 +839,14 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 - [ ] Add live Electron/provider integration tests for dialog failure, dismissal, cancellation, and restart recovery.
 
 **Boundary:** this hardens runner state handling only. It does not connect the runner to the live Operator provider or enable saved-plan execution controls.
+
+
+### Task service duplicate-start preflight — 2026-12-19
+
+- [x] Reject a new task start before loading a plan when the provider already owns an active run.
+- [x] Re-check after asynchronous plan loading and before constructing a host, so a concurrent request does not unnecessarily construct a second set of host capabilities.
+- [x] Keep the controller's own synchronous active-state check as the authoritative race-safe gate.
+- [x] Extend the concurrent-start regression test to assert the host factory is called only for the active run.
+- [ ] Verify the service/test change in the next GitHub Actions run; no CI result is claimed until a run is visible.
+
+**Boundary:** this is lifecycle hardening only. It does not instantiate the service in the live Operator provider, expose execution IPC, or enable Start/Resume controls. Saved plans remain review-only.

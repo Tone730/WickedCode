@@ -390,3 +390,6 @@ The task runner now also handles host approval-dialog failures explicitly: it fa
 
 
 The workspace-bound task host now verifies both sides of the binding: the saved plan's workspace and the runner execution context must exactly match the provider's expected canonical workspace, and the currently selected workspace is rechecked before approval, after approval, before execution, and after execution. Empty expected roots fail at construction. Regression tests cover mismatched plan/context values. This remains defense in depth: the eventual live adapter must still bind each filesystem and process operation to an immutable root. No execution IPC or Start/Resume controls have been enabled.
+
+
+Latest task-service hardening: duplicate starts now fail before plan loading when a run is already active, and the active state is rechecked after plan loading before a second host is constructed. The controller still performs the authoritative start lock. This is unit-test coverage only; live Operator provider wiring and execution controls remain pending.
