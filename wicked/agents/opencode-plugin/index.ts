@@ -40,7 +40,7 @@ import { discoverProjectInstructions } from "../../runtime/project-instructions"
 import { AgentLoopGuard } from "../agent-loop-guard";
 import { createCustomAgentRegistry } from "../../runtime/custom-agent-registry";
 import { resolveCustomAgentModel } from "../../runtime/custom-agent";
-import { inspectComfyUiWorkflow, parseComfyUiWorkflow } from "../../runtime/comfyui-workflow";
+import { inspectComfyUiWorkflow, inspectComfyUiWorkflowReadiness, parseComfyUiWorkflow } from "../../runtime/comfyui-workflow";
 import { createBinaryAuditPlan, createBinaryAuditReport } from "../../runtime/binary-audit";
 import { createBinaryAuditCaseLibrary } from "../../runtime/binary-audit-cases";
 import { importBinaryScannerJson } from "../../runtime/binary-scanner-import";
@@ -780,7 +780,9 @@ export default definePlugin({
         const workflow = parseComfyUiWorkflow(source);
         const catalogPayload = await createComfyUiClient().getNodeCatalog();
         const report = inspectComfyUiWorkflow(workflow, catalogPayload as Record<string, unknown>);
-        return { ...report, available: true, message: "Workflow parsed and checked against the live local ComfyUI node catalog." };
+        const modelCatalog = parseComfyUiModelCatalog(catalogPayload);
+        const readiness = inspectComfyUiWorkflowReadiness(workflow, catalogPayload as Record<string, unknown>, modelCatalog.selectors);
+        return { ...report, readiness, available: true, message: "Workflow parsed and checked against the live local ComfyUI node and model catalogs." };
       },
       submitComfyUiWorkflow: async (input: unknown) => {
         const value = input as { source: string; approved: boolean };
@@ -789,7 +791,9 @@ export default definePlugin({
         const client = createComfyUiClient();
         const catalogPayload = await client.getNodeCatalog();
         const report = inspectComfyUiWorkflow(workflow, catalogPayload as Record<string, unknown>);
-        if (!report.canSubmit) throw new Error("Workflow contains node types that are not installed in local ComfyUI.");
+        const modelCatalog = parseComfyUiModelCatalog(catalogPayload);
+        const readiness = inspectComfyUiWorkflowReadiness(workflow, catalogPayload as Record<string, unknown>, modelCatalog.selectors);
+        if (!readiness.readyToSubmit) throw new Error("ComfyUI workflow preflight blocked submission: " + readiness.blockers.join(" "));
         const result = await client.submitWorkflow({ approved: true, workflow });
         if (!result || typeof result !== "object" || typeof (result as { prompt_id?: unknown }).prompt_id !== "string") {
           throw new Error("ComfyUI did not return a valid prompt ID; check its queue before retrying.");
