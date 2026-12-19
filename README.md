@@ -226,5 +226,5 @@ The latest confirmed green baseline before this addition is [CI run 50496212226]
 - [x] Persist recovery metadata manifests and show verified backup snapshots in the Operator panel.
 - [ ] Implement explicit approval-gated restore/undo with full backup hash verification, target identity checks, atomic compare-before-restore and recovery retention controls.
 
-- [x] Add native-approval recovery restore with SHA-256 conflict/integrity checks and retain the replaced revision as a new undo snapshot.
+- [ ] Verify native-approval recovery restore with SHA-256 conflict/integrity checks and reversible undo in full CI; implementation is committed, verification is running.
 - [ ] Add Windows handle-based reparse-point protection and end-to-end filesystem restore/undo tests; verify recovery retention and cleanup behavior.
