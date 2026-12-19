@@ -117,6 +117,7 @@ The checklist is deliberately detailed and separates implemented foundations fro
 - [x] OpenCode submodule foundation, Wicked plugin overlay, and CI build/staging/entrypoint validation, with a live GitHub Actions status badge for `develop`.
 - [x] Hardware probing, model metadata, safe model download foundations, Ollama/LM Studio discovery, and llama.cpp server controls.
 - [x] Add on-demand ComfyUI hardware probing and show conservative RAM/VRAM planning budgets in the workflow editor; unknown per-model requirements are not guessed.
+- [x] Add persistent editable ComfyUI per-model VRAM/RAM profiles with validation and resource-estimator integration.
 - [x] Wicked Operator workspace/file/argv policy foundations and approval gates.
 - [x] ComfyUI local client, workflow validation, approval-gated submission, bounded model catalog, jobs/history, workflow library, and model availability diagnostic foundations.
 - [x] Media timeline, Smart Cut/transcription, caption/speaker profiles, and KLIPY integration foundations.
@@ -138,13 +139,13 @@ The checklist is deliberately detailed and separates implemented foundations fro
 
 1. **Model Hub and session routing:** panel source and assignment persistence exist, but the panel is not mounted in the upstream UI and live session routing remains to be integrated/verified.
 2. **CLI execution:** PATH-only executable detection and reviewable setup plans exist; Comfy CLI has a project-local virtual-environment plan. Version probing, robust PATH/Windows alias diagnostics, and actual approved argv execution adapters remain to be implemented.
-3. **ComfyUI live readiness:** model-selection diagnostics and on-demand hardware budgets are now visible in the workflow editor, but tests remain mocked. A real Windows ComfyUI smoke test, custom-node compatibility checks, trusted per-model VRAM/RAM metadata, editable resource profiles, and real Windows/live-server testing remain.
+3. **ComfyUI live readiness:** model-selection diagnostics and on-demand hardware budgets are now visible in the workflow editor, but tests remain mocked. A real Windows ComfyUI smoke test, custom-node compatibility checks, curated trusted model metadata sources, profile import/export, and real Windows/live-server testing remain.
 4. **Agent autonomy:** autonomy preferences are currently metadata/UI only; host permission enforcement remains authoritative. Do not describe per-tool autonomy as enforced until implemented.
 5. **Media output:** timeline and FFmpeg plans exist, but real render tests and preview-vs-render synchronization validation remain.
 6. **Hardware:** AMD/NVIDIA paths have unit coverage but need validation on physical target hardware.
 7. **Windows release readiness:** CI validates plugin build/staging and installer syntax, not a complete desktop install/use/uninstall cycle.
 
-Latest verified CI: run [50462164529](https://github.com/Tone730/WickedCode/actions/runs/50462164529) passed both runtime tests and Windows installer syntax checks on commit `9422ee6017fc99ce0430db571bd4d22b761fdf42`. The workflow now cancels superseded runs on the same branch and applies explicit job timeouts. Subsequent workflow-hardening changes will receive a fresh run.
+Latest verified CI: run [50462670604](https://github.com/Tone730/WickedCode/actions/runs/50462670604) passed runtime tests, GUI SDK typecheck, plugin bundle build, OpenCode config staging/host-loader validation, and Windows installer syntax on commit `598f2cac19e33d518e91c3a1f8a22ac68d7c35a0`. The workflow cancels superseded runs on the same branch and applies explicit job timeouts. CI also caught and verified the fix for a missing runtime-module staging entry.
 
 No reproducible open bug is currently confirmed in the roadmap. Unverified integrations and unfinished features are tracked separately rather than mislabeled as bugs. When a defect is reproduced, add exact steps, expected/actual behavior, environment, logs, severity, fix commit, and regression test to the roadmap.
 
