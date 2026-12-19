@@ -141,6 +141,29 @@ describe("task plan service", () => {
     expect((await readTaskPlan(root, "service-plan")).goal).toBe("Inspect workspace");
   });
 
+  test("freezes the host snapshot including nested steps and operation payloads", async () => {
+    const root = await directory();
+    await saveTaskPlan(root, samplePlan());
+    let snapshotFrozen = false;
+    const service = createTaskPlanService(root, (_caller, plan) => {
+      snapshotFrozen = Object.isFrozen(plan) &&
+        Object.isFrozen(plan.steps) &&
+        Object.isFrozen(plan.steps[0]) &&
+        Object.isFrozen(plan.steps[0]?.operation);
+      expect(() => {
+        (plan.steps[0] as { title: string }).title = "mutated";
+      }).toThrow();
+      return {
+        requestApproval: async () => false,
+        executeStep: async () => "snapshot remained isolated",
+      };
+    });
+    const result = await service.start("service-plan", { signal: new AbortController().signal });
+    expect(snapshotFrozen).toBe(true);
+    expect(result.outcome).toBe("completed");
+    expect((await readTaskPlan(root, "service-plan")).steps[0]?.title).toBe("Inspect workspace");
+  });
+
   test("rejects an unknown plan without activating the controller", async () => {
     const root = await directory();
     const service = createTaskPlanService(root, () => ({
