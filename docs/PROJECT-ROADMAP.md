@@ -347,3 +347,18 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 - 2026-12-19 — Integrated explicit custom-node extension diagnostics into the ComfyUI workflow inspector. Users can provide required and installed manifest JSON, mark whether the installed inventory is complete, and review declared node classes, Python dependencies, version differences, and restart metadata. Diagnostic-only; no installation or restart actions. Updated `.github/workflows/wicked-runtime-tests.yml` to stage the shared module for GUI typechecking. Live ComfyUI Manager inventory integration and hardware/server validation remain open. UI commit `a78b832`; CI staging commit `0140e4b`.
 
 - 2026-12-19 — Added a ComfyUI-Manager installed-inventory adapter for the documented `/customnode/installed` keyed-object response and wired the inspector to accept that response directly (or the normalized manifest array). The official schema provides package metadata such as title/name/version; missing node-class, Python dependency, and restart details remain unknown rather than fabricated. Added adapter tests. Commits `fae08bc`, `74293c5`, `e16da49`. Source: Comfy-Org/ComfyUI-Manager OpenAPI schema for `/customnode/installed` and `NodePackageMetadata`.
+
+- 2026-12-19 — Added the first workspace file-management permission policy and tests (`5fbb167`, `34eb457`). CI run [50495990672](https://github.com/Tone730/WickedCode/actions/runs/50495990672) exposed one test failure: the explicitly permitted workspace-root path `.` was rejected. Corrected root-list handling, rejected unknown runtime operation names and same-source/destination moves, renamed the extra sensitive-file scope to `sensitive-files`, and added regression cases (commits `2867f9e`, `587303d`). Run `50495990672` is a failed historical run; the correction requires a new full CI run. The policy is still not a filesystem adapter: canonical-path/symlink/junction/TOCTOU enforcement and real CRUD/undo UI remain open.
+
+### Additional Operator improvements to plan
+
+- [ ] Add a transaction journal with before/after hashes and atomic writes; only claim undo when the original bytes are safely recoverable.
+- [ ] Add a recycle-bin/trash adapter rather than permanent deletion by default; require explicit confirmation for permanent purge.
+- [ ] Add file diff/preview, conflict detection, overwrite preview, and restore-from-snapshot.
+- [ ] Add task recording/replay with redacted command arguments, action receipts, screenshots only when user-enabled, and a visible pause/stop control.
+- [ ] Add desktop focus-loss detection and confirmation when the foreground window changes during an automation task.
+- [ ] Add OCR/accessibility text extraction and screenshot-to-vision routing with clear distinction between observed text and model inference.
+- [ ] Add structured system diagnostics for CPU, RAM, GPU/VRAM, disk, drivers, runtimes, PATH, and installed tool versions; unknown values remain unknown.
+- [ ] Add a plugin/MCP trust center: source/provenance, declared capabilities, permission scopes, local/network endpoints, secret handling, and per-server enable/disable.
+- [ ] Add reusable workflow templates with inputs, preflight checks, step approvals, retries, cancellation, and verified postconditions.
+- [ ] Add offline/local-first status and explicit cloud/provider cost disclosure before any metered remote work.
