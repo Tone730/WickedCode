@@ -1065,7 +1065,8 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 - [ ] Add optional REA MCP connection manager with setup preview, backup/diff, tool inventory, health, and official skill install/update.
 - [ ] Add REA Evidence viewer with source links, coverage/unknowns, report export, and traceable claim citations.
 - [ ] Add guided workflows for static binary/package analysis, Android/.NET/Electron inspection, firmware inventory, recorded network captures, and authorized runtime observation.
-- [ ] Connect the continuous-run profile policy to the model-session adapter and Operator task service; re-check limits before each round and persist every round checkpoint.
+- [x] Add a native bounded continuous-run engine with prompt rotation, capped retries, per-attempt checkpoints, finite attempted-round limits, token/spend checks, cancellation, and optional session rollover; host/model integration remains separate and pending.
+- [ ] Connect the continuous-run engine to the model-session adapter and Operator task service; re-check limits before each round and persist every round checkpoint.
 - [ ] Build the native Infinity-style run-profile editor and bounded loop UI: prompt rotation, finite default rounds, duration/spend limits, capped retries, token-aware session rollover, checkpoints, pause/resume/stop, and per-round audit logs.
 - [ ] Add an optional pinned OpenCode Infinity companion launcher only after upstream license verification, Python/runtime checks, user approval, and isolated workspace validation; never inherit full-auto or unlimited-run defaults.
 - [ ] Build scoped DNS/OSINT/ISP workflows with passive-first profiles, explicit domain/IP allowlists, rate/depth/time budgets, consent, and structured source-linked results.
