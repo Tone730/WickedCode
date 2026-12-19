@@ -1,0 +1,279 @@
+# Wicked Code — Living Roadmap, Handoff Checklist & Known Issues
+
+> Keep this document current as development continues. It is the durable handoff record if work moves to another chat, developer, or machine. Update the checkboxes, bugs, suggestions, and progress log whenever code changes.
+>
+> Last checked before this roadmap commit: develop at 0d02f5914f7ccdfd5b733702c403032487ca6a09. Re-check live HEAD and CI before continuing. Work on develop; do not alter main without explicit approval.
+
+## Checklist rules
+
+- [ ] = not done or not yet verified.
+- [x] = implemented in the repository. This does not automatically mean live-service or manual testing passed.
+- Label verification precisely: unit tested, CI verified, Windows smoke tested, live service tested, or manual verification pending.
+- Check items off only after implementation and relevant tests. Documentation alone does not complete a feature.
+- Reopen items when regressions appear. Move obsolete tasks out instead of leaving duplicate TODOs.
+- Add confirmed bugs with reproduction details; distinguish confirmed defects from missing features and unverified integrations.
+- Keep secrets out of logs, use argv arrays (never shell-string concatenation), confine file access to approved workspaces, preserve approval gates, and never silently trigger paid cloud work.
+
+## 1. Product direction and requirements
+
+- [x] Wicked Code identity and repository established.
+- [x] OpenCode-based foundation/submodule strategy documented.
+- [x] Familiar coding-agent workflow plus cyberpunk/glass visual direction recorded.
+- [x] Local-first, provider-flexible approach documented.
+- [x] Hardware target recorded: Windows x64, 16 GB RAM, 12 GB VRAM, AMD and NVIDIA where supported.
+- [ ] Finalize architecture diagram and package boundaries against the pinned upstream version.
+- [ ] Define supported Windows versions, update policy, release channels, and rollback behavior.
+- [ ] Publish feature matrix: stable, experimental, planned, unsupported.
+- [ ] Define opt-in telemetry fields, retention, export, and deletion policy.
+- [ ] Define accessibility targets: keyboard-only use, screen readers, contrast, reduced motion, scalable text.
+
+## 2. Foundation, upstream, builds, and releases
+
+- [x] OpenCode pinned as a Git submodule under upstream/opencode.
+- [x] Wicked overlay/plugin packages and reproducible Bun build scripts exist.
+- [x] CI builds plugin bundles and stages them through OpenCode's local-plugin discovery layout.
+- [x] CI resolves both plugin entrypoints using the host resolver.
+- [x] Windows installer PowerShell syntax is checked in CI.
+- [ ] Validate clean clone and recursive submodule initialization.
+- [ ] Run a clean reproducible build on Windows 10/11 x64.
+- [ ] Manually test install, upgrade, rollback/downgrade, and uninstall.
+- [ ] Verify installer preserves existing OpenCode settings and unrelated plugins.
+- [ ] Add signed Windows installer and document certificate/renewal process.
+- [ ] Add release pipeline, checksums, provenance, SBOM, and upgrade notes.
+- [ ] Audit licenses of upstream and bundled dependencies before distribution.
+- [ ] Establish upstream update cadence and documented conflict/rebase process.
+- [ ] Add dependency pinning, vulnerability review, lockfile, and update policy.
+
+## 3. Model Hub and local inference
+
+Existing foundations:
+- [x] Hardware probing and backend candidate detection.
+- [x] Hardware-aware inference profiles and conservative low-memory planning.
+- [x] Model-family catalog and artifact metadata assessment.
+- [x] Read-only local discovery for Ollama and LM Studio.
+- [x] Provider-neutral install state, progress, retries, cancellation, and trusted HTTPS descriptors.
+- [x] Streamed model downloads with size/SHA-256 verification, partial cleanup, and safe publication.
+- [x] Ollama native pull progress/cancellation and persistent install records.
+- [x] llama.cpp local server lifecycle controls and loopback health checks.
+- [x] Per-agent model assignment data model and server persistence foundation.
+
+Remaining:
+- [ ] Mount Model Hub panel into actual upstream application navigation (current panel source is standalone/not mounted).
+- [ ] Wire agent model assignments into live OpenCode session and agent routing.
+- [ ] Add model catalog source adapters, freshness timestamps, and availability status.
+- [ ] Add LM Studio-specific model installation/import.
+- [ ] Add standalone llama.cpp binary acquisition/verification or guided install; executable is currently a separate prerequisite.
+- [ ] Validate AMD acceleration on real supported hardware; record driver/backend versions.
+- [ ] Validate NVIDIA CUDA acceleration on real supported hardware.
+- [ ] Validate Vulkan and CPU fallback on representative Windows systems.
+- [ ] Score model fit using context, quantization, architecture, RAM, VRAM, and task.
+- [ ] Add pause/resume downloads across app restarts and disk-space preflight.
+- [ ] Add safe model deletion with confirmation, active-model checks, and recovery.
+- [ ] Display model license, source, revision, hash, and provenance on every install path.
+- [ ] Add provider outage UX and redacted diagnostic export.
+- [ ] Test concurrent downloads, cancellation races, corrupted artifacts, and low disk.
+- [ ] Benchmark/tune 12 GB VRAM and 16 GB RAM profiles on real hardware.
+
+## 4. Agents, orchestration, memory, autonomy
+
+- [x] Specialist agent profiles and role-to-model assignment foundations.
+- [x] Project instructions via AGENTS.md / WICKED.md.
+- [x] Plan/Build/Explore modes and autonomy-profile metadata.
+- [x] Parallel task planning/scheduler data model.
+- [x] Agent loop-guard foundation.
+- [ ] Verify live role routing and fallback behavior in OpenCode sessions.
+- [ ] Implement actual parallel agent dispatch; current scheduler/planner does not launch workers itself.
+- [ ] Integrate Observer/Reflector memory into the live agent loop.
+- [ ] Add user-visible memory review, edit, retention, and project reset controls.
+- [ ] Enforce per-tool autonomy preferences at policy boundary; UI metadata alone is not enforcement.
+- [ ] Add task cancellation, pause/resume, retry, deadlines, and restart recovery.
+- [ ] Add durable task/event history and auditable agent actions.
+- [ ] Add context-budget management and source-linked summarization.
+- [ ] Require explicit checkpoints for destructive, network, install, and paid actions.
+- [ ] Test multi-agent conflicts, duplicate edits, stale context, and concurrent workspace writes.
+
+## 5. Wicked Operator and CLI tools
+
+- [x] Typed Operator RPC boundary and workspace selection foundation.
+- [x] Workspace-confined file access and safe attachment handling.
+- [x] Allowlisted argv-only command policy; no shell wrappers.
+- [x] Approval gates for writes, builds, and network operations.
+- [x] Developer tool catalog supports CLI/application/library/MCP kinds.
+- [x] CLI-only catalog filter in GUI.
+- [x] Comfy CLI metadata and Windows setup guidance.
+- [x] Catalog tests cover ComfyUI, coding agents, API, and build tools.
+
+Remaining:
+- [ ] Implement actual CLI discovery: executable/version detection, PATH diagnostics, Windows aliases.
+- [ ] Show installed, missing, outdated, incompatible, and unknown states accurately.
+- [ ] Add platform-aware installation plans: PowerShell, winget, Scoop, pipx/uv, Cargo, npm, official installers.
+- [ ] Require review before installation; show source, version, license, privileges, and changes.
+- [ ] Install Comfy CLI only in an explicitly selected project virtual environment; never mutate global Python silently.
+- [ ] Validate Comfy CLI command syntax against a pinned release before invoking it.
+- [ ] Add safe argv adapters for Git, GitHub CLI, Docker, ripgrep, jq/yq, HTTPie/Hurl, uv, Cargo, FFprobe, and Hugging Face CLI.
+- [ ] Add tool-specific capabilities and permissions; do not create a generic unrestricted command switch.
+- [ ] Add timeouts, cancellation, bounded stdout/stderr, redaction, process-tree termination, structured exit results.
+- [ ] Test Windows quoting, spaces, Unicode, symlinks, junctions, UNC paths, traversal, and long paths.
+- [ ] Verify downloaded executable signatures/hashes where supported.
+- [ ] Add CLI diagnostics screen and copyable redacted troubleshooting report.
+- [ ] Document optional tools and which product features work without them.
+
+## 6. ComfyUI and creative generation
+
+Existing foundations:
+- [x] Loopback-only ComfyUI client with redirect/timeout controls.
+- [x] Response body and workflow request byte limits.
+- [x] API workflow validation; UI-format exports rejected.
+- [x] Approval-gated workflow submission.
+- [x] Queue/history/job tracking and safe output asset handling.
+- [x] Bounded model catalog discovery from node metadata.
+- [x] Model families include checkpoint, LoRA, VAE, ControlNet, upscale, embedding, CLIP, UNet, CLIP Vision, Style Model, IP-Adapter, Motion Model, Hypernetwork, and GLIGEN.
+- [x] Workflow model-input caps and catalog UI rendering bounds.
+- [x] Workflow preset library, import/export, prompt library, and generation-history foundations.
+- [x] Job and optional CLI documentation.
+
+Remaining:
+- [ ] Run end-to-end smoke test against a real local ComfyUI instance on Windows.
+- [ ] Verify server-version variants for object_info, queue, history, system_stats, and prompt endpoints.
+- [ ] Add model availability diagnostics distinguishing confirmed missing, unavailable catalog, unsupported node, and unknown.
+- [ ] Add custom-node compatibility diagnostics, dependency/version detection, restart-required indicators.
+- [ ] Add pre-submit readiness report: missing nodes/models, invalid links, unsupported inputs, resource estimate.
+- [ ] Add safe custom-node install/update with source allowlist, license review, version pinning, and restart approval.
+- [ ] Add model download manager with folder mapping, hash/size verification, duplicate detection.
+- [ ] Add workflow gallery with tags, search, favorites, version history, provenance.
+- [ ] Add image/video/GIF/audio/3D workflow examples and required node/model manifests.
+- [ ] Add output gallery, previews, metadata, open-folder, and cleanup controls.
+- [ ] Add generation progress, cancel/retry, and restart recovery.
+- [ ] Add bounded batch generation and per-item status/cost estimates.
+- [ ] Add Comfy CLI adapter only after command verification and approval-policy integration.
+- [ ] Add ComfyUI Skill CLI adapter only after license, supply-chain, and behavior review.
+- [ ] Test offline server, missing nodes, corrupt history, huge responses, and queue truncation.
+
+## 7. Media editing and production
+
+- [x] FFmpeg argument planning for exports, clips, GIFs, captions, audio mix, and batch jobs.
+- [x] Timeline project model, autosave/recovery, revisions, templates, import/export foundations.
+- [x] Waveform, keyframe, automation, gain, track ordering, snapping, ripple, source-slip foundations.
+- [x] Smart Cut silence detection and Faster-Whisper integration.
+- [x] Transcript editing, speaker profiles, TXT/VTT/SRT/ASS exports, persistent caption presets.
+- [x] KLIPY search/favorites integration foundations.
+- [ ] Run real Windows FFmpeg render tests for every export preset and inspect outputs with FFprobe.
+- [ ] Add frame-accurate preview/render parity tests; browser preview is best-effort and may drift in A/V timing.
+- [ ] Add persistent render queue, progress, cancellation, retry, crash recovery.
+- [ ] Validate codecs, variable frame rate, rotation metadata, audio channel layouts.
+- [ ] Add proxy media generation and relinking for large sources.
+- [ ] Add loudness normalization, peak checks, and audio export presets.
+- [ ] Add subtitle safe-area preview, font fallback, multilingual font checks.
+- [ ] Add transition/effect render parity and timeline edge-case tests.
+- [ ] Add project packaging/collect-media with missing-file report.
+- [ ] Verify KLIPY production credentials, rate limits, attribution, and license metadata.
+- [ ] Add authorized media-source workflow and copyright/terms reminders.
+
+## 8. Reverse engineering and security analysis
+
+- [x] Binary audit case library, findings, notes, import/export, archive validation.
+- [x] Scanner correlation and normalized finding-import foundations.
+- [x] YARA-X, capa, Detect It Easy, Binwalk command planning and output parsers.
+- [x] Workspace confinement and approval-aware scanner execution foundations.
+- [x] VirusTotal, MalwareBazaar, NVD lookup adapters/documentation foundations.
+- [x] IDA Pro MCP integration documentation and Model Hub toggle.
+- [ ] Validate scanners against benign fixtures and malformed files.
+- [ ] Run scanner integrations on Windows and document external binary versions.
+- [ ] Verify per-scanner timeout, memory/output limits, cancellation, process cleanup.
+- [ ] Verify threat-intel secrets are never logged/exported; test provider errors and rate limits.
+- [ ] Verify IDA Pro MCP compatibility with supported IDA/Hex-Rays versions and local endpoint binding.
+- [ ] Review licenses/provenance for third-party IDA plugins and SourceForge artifacts before bundling.
+- [ ] Add JSON/Markdown/PDF reports with evidence references and confidence limitations.
+- [ ] Add regression corpus for duplicate findings, malformed paths, and archive bombs.
+
+## 9. UI, themes, backgrounds, accessibility
+
+- [x] Cyberpunk/glass visual direction documented.
+- [x] Theme/background selector foundation exists.
+- [ ] Mount all themes in actual desktop UI and verify contrast.
+- [ ] Add user-imported static backgrounds with safe handling and reset.
+- [ ] Add GIF/video backgrounds with size/duration limits and reduced-motion fallback.
+- [ ] Add fit, position, opacity, blur, dim controls and per-workspace persistence.
+- [ ] Add final logo/app icon assets after user supplies or approves artwork.
+- [ ] Add responsive layouts and high-DPI scaling.
+- [ ] Add keyboard navigation, focus indicators, screen-reader labels, reduced motion.
+- [ ] Add visual regression tests for themes.
+- [ ] Test long paths, large font settings, light/dark/high-contrast modes.
+
+## 10. Tests, known gaps, and bugs
+
+- [x] Runtime unit-test workflow exists.
+- [x] GUI SDK typecheck and plugin build/staging checks exist.
+- [x] Windows installer syntax CI exists.
+- [x] Latest CLI metadata, filter, and metadata-test CI runs completed successfully (runs 50460394302, 50460403369, 50460408833).
+
+Still required:
+- [ ] Windows desktop end-to-end smoke test: install, launch, settings, model discovery, command approvals, uninstall.
+- [ ] Live integrations for Ollama, LM Studio, llama.cpp, and ComfyUI using opt-in local fixtures.
+- [ ] End-to-end tests proving model assignments reach actual agent sessions.
+- [ ] Security regression suite: traversal, symlink/junction escape, malicious filenames, command injection, secret redaction, redirects, oversized payloads.
+- [ ] Fuzz/property tests for workflow JSON, model metadata, scanner output, import/export, persisted records.
+- [ ] Performance tests for large catalogs/workflows, long transcripts, and large timelines.
+- [ ] Crash/restart tests for downloads, renders, jobs, and project recovery.
+- [ ] Coverage thresholds for security-critical parsers and policy modules.
+- [ ] CI summary distinguishing automated checks from manual/live tests.
+
+### Known gaps to track (not all are confirmed bugs)
+
+- [ ] Model Hub panel source exists but is not mounted in upstream app navigation.
+- [ ] Agent assignment persistence exists, but live session routing is not yet verified/integrated.
+- [ ] Parallel task scheduler plans work but does not launch parallel agents.
+- [ ] Autonomy preferences are metadata/UI only; host permissions remain authoritative.
+- [ ] llama.cpp executable must currently be installed separately.
+- [ ] AMD/NVIDIA acceleration has unit coverage, but real target-hardware acceleration is unverified.
+- [ ] ComfyUI tests are mocked; live local-server compatibility is unverified.
+- [ ] Comfy CLI command names/options can drift; pin and validate before execution.
+- [ ] Browser media preview may drift from final FFmpeg A/V output.
+- [ ] Media pipeline planning exists, but full Windows render matrix is unverified.
+- [ ] Windows desktop smoke test is pending; CI plugin validation is not a substitute.
+- [ ] External scanner binaries/credentials are not all available in CI.
+- [ ] CLI catalog entries are discovery metadata, not proof of installation or execution adapters.
+
+### Confirmed bugs
+
+No reproducible open bug is currently recorded. Do not label missing features or unverified integrations as bugs.
+
+Bug template:
+- [ ] BUG-XXX — title; severity; affected version/commit; OS/environment; reproduction steps; expected result; actual result; logs; owner/fix; regression test.
+
+When a bug is fixed, keep the record with fixed commit and regression test, then move it to a resolved-bugs section or close the linked issue.
+
+## 11. Suggested additions and improvements
+
+- [ ] Project Doctor: one-click diagnostics for OS, dependencies, GPU/runtime, models, ports, permissions, disk, and safe repair suggestions.
+- [ ] Portable project bundle: prompts, workflows, model references, tool versions, environment manifest; exclude secrets by default.
+- [ ] Reproducible generation manifest: workflow hash, node versions, model hashes, seed, parameters, runtime versions.
+- [ ] MCP/ACP connection manager: inspect servers, permissions, tools, health, logs, and per-project enablement.
+- [ ] Signed plugin marketplace: manifests, source/license, permission declarations, pinned versions, rollback.
+- [ ] Workflow portability checker: compare required nodes/models with target ComfyUI and generate readiness/install plan.
+- [ ] Prompt/workflow diff and restore.
+- [ ] Shared bounded local queue for model downloads, ComfyUI jobs, FFmpeg renders, and agent tasks.
+- [ ] Resource monitor for VRAM/RAM/CPU/disk and job estimates.
+- [ ] Usage/cost dashboard separating local compute, API usage, and Comfy Cloud costs.
+- [ ] OS credential-store integration, scoped tokens, rotation guidance, redacted diagnostics.
+- [ ] Accessibility/localization framework.
+- [ ] Backup/restore with preview and selective restore.
+- [ ] Extension SDK with documented contracts, sample extension, compatibility matrix, and test harness.
+
+## 12. Handoff steps for another chat/developer
+
+1. Read README.md, this roadmap, CONTRIBUTING.md, and docs/upstream-integration.md.
+2. Check live branch/HEAD. Continue on develop; leave main untouched.
+3. Inspect latest Actions runs and failure logs before editing.
+4. Inspect current branch state/recent commits; do not assume the SHA in this document is still HEAD.
+5. Choose the highest-priority unchecked task with dependencies satisfied.
+6. Fetch current file contents and latest SHA before every edit; avoid overwriting concurrent changes.
+7. Add/update tests with every behavior change.
+8. Wait for CI and record run ID, URL, and exact outcomes.
+9. Update this roadmap and README checklist in the same batch. Check off only what is implemented and verified.
+10. Report commit SHA, files changed, checks passed/failed/pending, and remaining limitations.
+
+## Progress log
+
+- 2026-12-19 — CLI catalog expanded and Comfy CLI setup metadata clarified; CLI-only GUI filter added; targeted CI runs 50460394302, 50460403369, 50460408833 completed successfully. This is catalog/discovery/UI work, not yet a real CLI installer or execution adapter.
+- 2026-12-19 — Living roadmap and handoff checklist created. Existing foundations are separated from live integration and manual verification still required.
