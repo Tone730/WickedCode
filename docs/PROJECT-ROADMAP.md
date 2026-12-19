@@ -814,3 +814,12 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 - [x] Let the task runner pause the edit step and persist it as `waiting-approval` instead of incorrectly reporting a write failure.
 - [x] Preserve the file handler's existing hash precondition, native confirmation, recovery backup, post-approval rechecks, and cancellation checks.
 - [ ] Add an Electron-host integration test proving decline, cancellation, and resume behavior through the real provider; task execution controls remain disabled until provider integration is complete.
+
+### Immutable task host snapshots — 2026-12-19
+
+- [x] Deep-freeze the isolated plan snapshot passed to task-host construction, including nested steps and typed operation payloads.
+- [x] Replace the inline imported TaskPlan type with a normal type import.
+- [x] Add regression coverage proving nested host snapshot objects are frozen and attempted host mutation cannot alter the executable or persisted plan.
+- [ ] Verify this change in GitHub Actions; no workflow result has been checked for this commit yet.
+
+**Boundary:** immutable host setup context reduces accidental mutation but does not replace immutable workspace-root binding in the actual file and command handlers. The task service is still not wired into live Operator IPC or UI controls.
