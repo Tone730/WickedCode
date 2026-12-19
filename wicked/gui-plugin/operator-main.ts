@@ -1,14 +1,15 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { homedir } from "node:os";
-import { access, copyFile, mkdir, realpath, readdir, stat, readFile } from "node:fs/promises";
+import { access, copyFile, link, lstat, mkdir, realpath, readdir, stat, readFile, unlink, writeFile } from "node:fs/promises";
 import { constants } from "node:fs";
-import { delimiter, basename, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { delimiter, basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { randomUUID } from "node:crypto";
 import { Schema } from "effect";
 import type { Plugin } from "@opencode/plugin/gui";
 import { OperatorIpc } from "./operator-ipc";
 import { classifyIncomingFile } from "../runtime/file-intake";
 import { evaluateCommand, type CommandRequest } from "../operator/command-policy";
+import { authorizeFileOperation, validateWorkspaceRelativePath } from "../operator/file-management";
 import { buildLlamaServerArgs, llamaServerHealthUrl, validateLlamaServerOptions } from "../runtime/llama-server";
 import { listInstallRecords } from "../runtime/install-store";
 import { modelArtifactFilename } from "../runtime/download";
@@ -161,6 +162,71 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       if (!within(root, directory)) throw new Error("Directory is outside the selected workspace.");
       const entries = await readdir(directory, { withFileTypes: true });
       return entries.slice(0, 500).map((entry) => (entry.isDirectory() ? "[DIR] " : "") + entry.name).sort();
+    },
+    readTextFile: async (input) => {
+      if (!workspace.value) throw new Error("Choose a workspace first.");
+      const relativePath = validateWorkspaceRelativePath(input.path);
+      const decision = authorizeFileOperation({ kind: "read", path: relativePath }, ["workspace-read"]);
+      if (!decision.allowed) throw new Error(decision.reason);
+      const root = await realpath(workspace.value);
+      const requested = resolve(root, ...relativePath.split("/"));
+      const parent = await realpath(dirname(requested));
+      if (!within(root, parent)) throw new Error("File parent directory is outside the selected workspace.");
+      const entry = await lstat(requested);
+      if (entry.isSymbolicLink() || !entry.isFile()) throw new Error("Text preview only supports regular, non-symlink files.");
+      const file = await realpath(requested);
+      if (!within(root, file)) throw new Error("File is outside the selected workspace.");
+      const info = await stat(file);
+      const maxTextBytes = 2 * 1024 * 1024;
+      if (info.size > maxTextBytes) throw new Error("Text preview is limited to 2 MiB.");
+      const bytes = await readFile(file);
+      if (bytes.byteLength !== info.size || bytes.byteLength > maxTextBytes) throw new Error("File changed during preview or exceeded the size limit.");
+      if (bytes.includes(0)) throw new Error("Binary files cannot be opened in the text editor.");
+      let content: string;
+      try { content = new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
+      catch { throw new Error("File is not valid UTF-8 text and cannot be opened in the text editor."); }
+      return { path: relative(root, file).split(sep).join("/"), content, sizeBytes: bytes.byteLength };
+    },
+    createTextFile: async (input, caller) => {
+      if (!workspace.value) throw new Error("Choose a workspace first.");
+      const relativePath = validateWorkspaceRelativePath(input.path);
+      const contentBytes = Buffer.byteLength(input.content, "utf8");
+      const decision = authorizeFileOperation({ kind: "create-file", path: relativePath, contentBytes }, ["workspace-write"]);
+      if (!decision.allowed) throw new Error(decision.reason);
+      const root = await realpath(workspace.value);
+      const requested = resolve(root, ...relativePath.split("/"));
+      const parent = await realpath(dirname(requested));
+      if (!within(root, parent)) throw new Error("File parent directory is outside the selected workspace.");
+      const parentInfo = await stat(parent);
+      if (!parentInfo.isDirectory()) throw new Error("File parent must be an existing directory.");
+      try {
+        await lstat(requested);
+        throw new Error("File already exists. Opening and editing existing files is a separate, approval-gated operation.");
+      } catch (error) {
+        if (error instanceof Error && error.message.startsWith("File already exists.")) throw error;
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      }
+      const details = [
+        "Path: " + relativePath,
+        "Workspace: " + root,
+        "Bytes: " + contentBytes,
+        "Operation: create a new UTF-8 text file; existing files will not be overwritten.",
+      ].join("\n");
+      const parentWindow = ctx.windows.focused();
+      const confirmation = parentWindow
+        ? await dialog.showMessageBox(parentWindow, { type: "warning", title: "Create workspace file?", message: "Wicked Code wants to create a new file.", detail: details, buttons: ["Create file", "Cancel"], defaultId: 1, cancelId: 1, noLink: true })
+        : await dialog.showMessageBox({ type: "warning", title: "Create workspace file?", message: "Wicked Code wants to create a new file.", detail: details, buttons: ["Create file", "Cancel"], defaultId: 1, cancelId: 1, noLink: true });
+      if (confirmation.response !== 0) throw new Error("User declined file creation.");
+      if (caller.signal.aborted) throw new Error("File creation was cancelled.");
+      const temporary = join(parent, "." + basename(requested) + "." + randomUUID() + ".wicked-tmp");
+      try {
+        await writeFile(temporary, input.content, { encoding: "utf8", flag: "wx", mode: 0o600 });
+        await link(temporary, requested);
+      } finally {
+        await unlink(temporary).catch(() => undefined);
+      }
+      ctx.log.write("info", "Wicked Operator created workspace file", { relativePath, sizeBytes: contentBytes });
+      return { path: relativePath, sizeBytes: contentBytes };
     },
     attachFiles: async () => {
       if (!workspace.value) throw new Error("Choose a workspace first.");
