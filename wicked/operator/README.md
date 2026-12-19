@@ -242,3 +242,11 @@ This is screen capture/preview plus an explicit screenshot-to-vision handoff to 
 - The build packages this helper beside the read-only snapshot helper, and Windows CI parses both scripts for syntax.
 - **It is not yet connected to Operator IPC or the panel.** The main-process native confirmation, fresh-snapshot orchestration, cancellation/emergency-stop control, and interactive Windows behavior tests must be completed before the helper is exposed. Do not manually launch it as a substitute for the missing approval path.
 - ValuePattern writes and mouse/keyboard injection remain out of scope for this helper.
+
+
+## Windows UIA helper argument boundary
+
+- `windows-uia-action-args.ts` maps a validated `WindowsUiaActionPlan` to a fixed sequence of PowerShell parameters. It validates the HWND/PID, preorder index, role/action allowlist, bounded fingerprint fields, snapshot ID/time, and the mandatory native-confirmation marker.
+- Each value is passed as a separate process argument. Shell metacharacters remain ordinary argument text; no shell is involved and no caller-controlled executable or script path is accepted.
+- Regression tests cover exact argv shape and malformed plans. The module is included in GUI SDK typecheck staging.
+- This is not an execution gate: Operator IPC does not yet invoke it. Fresh snapshot orchestration, per-action native approval, and emergency-stop revocation must precede any exposed action.
