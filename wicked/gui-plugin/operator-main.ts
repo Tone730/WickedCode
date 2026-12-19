@@ -222,9 +222,10 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       const requested = resolve(root, ...relativePath.split("/"));
       const parent = await realpath(dirname(requested));
       if (!within(root, parent)) throw new Error("File parent directory is outside the selected workspace.");
-      const entry = await lstat(requested);
+      const target = join(parent, basename(requested));
+      const entry = await lstat(target);
       if (entry.isSymbolicLink() || !entry.isFile()) throw new Error("Text preview only supports regular, non-symlink files.");
-      const file = await realpath(requested);
+      const file = await realpath(target);
       if (!within(root, file)) throw new Error("File is outside the selected workspace.");
       const info = await stat(file);
       const maxTextBytes = 2 * 1024 * 1024;
@@ -249,10 +250,11 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       const requested = resolve(root, ...relativePath.split("/"));
       const parent = await realpath(dirname(requested));
       if (!within(root, parent)) throw new Error("File parent directory is outside the selected workspace.");
+      const target = join(parent, basename(requested));
       const parentInfo = await stat(parent);
       if (!parentInfo.isDirectory()) throw new Error("File parent must be an existing directory.");
       try {
-        await lstat(requested);
+        await lstat(target);
         throw new Error("File already exists. Opening and editing existing files is a separate, approval-gated operation.");
       } catch (error) {
         if (error instanceof Error && error.message.startsWith("File already exists.")) throw error;
@@ -273,13 +275,13 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       const temporary = join(parent, "." + basename(requested) + "." + randomUUID() + ".wicked-tmp");
       try {
         await writeFile(temporary, input.content, { encoding: "utf8", flag: "wx", mode: 0o600 });
-        await link(temporary, requested);
+        await link(temporary, target);
       } finally {
         await unlink(temporary).catch(() => undefined);
       }
       recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "file", status: "completed", title: "Created new text file", target: relativePath, workspace: root, summary: "Created " + contentBytes + " UTF-8 bytes after approval.", approval: "approved", risk: "write" });
       ctx.log.write("info", "Wicked Operator created workspace file", { relativePath, sizeBytes: contentBytes });
-      return { path: relativePath, sizeBytes: contentBytes };
+      return { path: relative(root, target).split(sep).join("/"), sizeBytes: contentBytes };
     },
     attachFiles: async () => {
       if (!workspace.value) throw new Error("Choose a workspace first.");
