@@ -39,7 +39,7 @@ Before installation, verify the exact repository, immutable revision, file size,
 
 ## REA — Reverse Engineer Anything
 
-The intended REA is the MIT-licensed agent toolchain at `https://github.com/morluto/rea` / `https://rea.tools`, not a generic label for binary reversing.
+The intended REA is the MIT-licensed agent toolchain at `https://github.com/morluto/rea` / `https://rea.tools`, not a generic label for binary reversing. I also inspected `isTurn/REA`; it is a fork whose repository metadata points back to `morluto/rea`, so Wicked Code's integration guidance uses the upstream project's official package and release instructions.
 
 REA offers a local MCP/CLI and an agent skill for evidence-led analysis across shipped native binaries, JavaScript/Electron packages, .NET assemblies, Android packages, firmware, browser applications, recorded network traffic, and runtime behavior. Its result model emphasizes source-linked Evidence, coverage, and explicit unknowns/limitations.
 
