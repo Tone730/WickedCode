@@ -972,6 +972,14 @@ export default definePlugin({
         enabled: await ctx.storage.get(GITHUB_MCP_STORAGE_KEY) === true,
         serverUrl: GITHUB_MCP_SERVER_URL,
       }),
+      getMcpServerStatuses: async () => ({
+        servers: (await ctx.mcp.list()).map((server) => ({
+          name: server.name,
+          status: server.status.status,
+          ...(server.title ? { title: server.title } : {}),
+          ...("error" in server.status && server.status.error ? { error: server.status.error.slice(0, 500) } : {}),
+        })),
+      }),
       setGitHubMcp: async (input: unknown) => configureGitHubMcp((input as { enabled: boolean }).enabled),
       getElevenLabsMcp: async () => ({
         enabled: await ctx.storage.get(ELEVENLABS_MCP_STORAGE_KEY) === true,
