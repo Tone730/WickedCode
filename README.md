@@ -458,6 +458,12 @@ The planned integration includes web/deep-thinking search, citations, URL readin
 
 We are also tracking proven capabilities from Aider, OpenHands, Continue, and Goose: repository maps and hybrid RAG, architect/editor model routing, Chat/Plan/Act modes, context providers, bounded test/fix loops, sandboxed task workspaces, background task recovery, autocomplete, voice/image context, and ACP/MCP interoperability. The researched checklist is in [agent feature parity](docs/ai/agent-feature-parity.md).
 
+## Long-running automation, network intelligence, and reverse engineering
+
+The developer-tool catalog now includes [OpenCode Infinity](https://github.com/Wing9897/opencode-infinity) as a reference for long-running coding-agent loops, plus expanded DNS, ISP diagnostics, OSINT, and reverse-engineering tools. The goal is to bring its useful ideas—prompt rotation, retries, timeouts, session rollover, hot-reloaded profiles, live status, and resumable rounds—into Wicked Code's native Operator runner, not to bypass the existing workspace and approval protections by launching an unlimited external loop.
+
+DNS/OSINT/network entries distinguish passive lookups from active crawls, port scans, packet capture, and vulnerability checks. Active operations must have explicit target scope, rate/time limits, and approval. Reverse-engineering additions include radare2, x64dbg, Detect It Easy, Qiling, DynamoRIO, QBDI, Kaitai Struct, Sysinternals, FLOSS, capa, RetDec, rev.ng, and GoReSym. Catalog entries are discovery metadata, not proof of installation or integration. See [OpenCode Infinity and network intelligence blueprint](docs/developer/opencode-infinity-and-network-intelligence.md).
+
 
 ## Venice, Abliterated models, and REA reverse engineering
 
