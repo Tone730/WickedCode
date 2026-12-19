@@ -420,7 +420,14 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
           Date.now() - Date.parse(snapshot.capturedAt) > 120_000) {
         return { status: "denied", reason: "The selected accessibility snapshot is missing or older than two minutes. Inspect the foreground window again." };
       }
-      const request: WindowsUiaActionRequest = { snapshotId: input.snapshotId, ref: input.ref, action: input.action };
+      if (!["invoke", "toggle", "select"].includes(input.action)) {
+        return { status: "denied", reason: "Unsupported Windows UI Automation action." };
+      }
+      const request: WindowsUiaActionRequest = {
+        snapshotId: input.snapshotId,
+        ref: input.ref,
+        action: input.action as WindowsUiaActionRequest["action"],
+      };
       let plan: ReturnType<typeof prepareWindowsUiaAction>;
       try {
         plan = prepareWindowsUiaAction(snapshot, snapshot.window, request);
