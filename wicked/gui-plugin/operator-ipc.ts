@@ -86,6 +86,17 @@ export const OperatorIpc = Ipc.define({
     exportActionHistory: { output: Schema.String },
     clearActionHistory: { output: Schema.Boolean },
     getAccessibilitySnapshot: { output: Schema.String },
+    getWindowsUiaControlState: { output: Schema.Boolean },
+    enableWindowsUiaControl: { output: Schema.Boolean },
+    emergencyStopWindowsUia: { output: Schema.Boolean },
+    executeWindowsUiaAction: {
+      input: Schema.Struct({
+        snapshotId: Schema.String,
+        ref: Schema.String,
+        action: Schema.Literal("invoke", "toggle", "select"),
+      }),
+      output: Schema.Struct({ status: Schema.String, reason: Schema.optional(Schema.String) }),
+    },
     listScreenDisplays: {
       output: Schema.Array(Schema.Struct({ id: Schema.String, label: Schema.String, width: Schema.Number, height: Schema.Number, primary: Schema.Boolean })),
     },
