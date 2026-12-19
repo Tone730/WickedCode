@@ -221,10 +221,14 @@ export default definePlugin({
         if (existing) {
           editor.update(providerId, (provider) => {
             provider.name = spec.name;
-            provider.activation = "enabled";
+            // Respect a user's disabled/auto activation choice and any configured gateway URL.
             provider.package = "@opencode/ai/providers/openai-compatible";
             provider.integrationID = Integration.ID.make(spec.integrationID);
-            provider.settings = { ...provider.settings, baseURL: spec.baseURL, provider: spec.id };
+            provider.settings = {
+              ...provider.settings,
+              baseURL: provider.settings?.baseURL ?? spec.baseURL,
+              provider: spec.id,
+            };
           });
           // Preserve a previously discovered live catalog if discovery is temporarily unavailable.
           if (models.length > 0) editor.models.set(providerId, models);
