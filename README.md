@@ -284,3 +284,18 @@ Recent additions on develop:
 - [x] Add a strict TypeScript argument builder for the fixed Windows UIA helper. It accepts only the typed Invoke/Toggle/Select plan, validates HWND/PID, preorder bounds, role/action pairing, fingerprint lengths, snapshot metadata, and native-confirmation requirement; values are passed as individual argv entries (never shell text).
 - [x] Add regression tests for exact argv construction, shell metacharacters preserved as inert arguments, invalid identities, invalid role/action pairs, oversized fingerprints, and invalid snapshot metadata.
 - [x] Stage the argument-builder module in GUI SDK typecheck. The builder is a tested boundary only; execution remains intentionally unwired until the host confirmation and emergency-stop path is complete.
+
+
+
+### UIA execution-gate and emergency-stop hardening — 2026-12-19
+
+- [x] Add a fail-closed TypeScript UIA executor that requires a distinct fresh snapshot, same foreground HWND/PID, and exact role/name/AutomationId/class fingerprint match before confirmation.
+- [x] Reject disabled, offscreen, sensitive-label, stale-timestamp, and invalid action targets in the executor.
+- [x] Require native per-action confirmation and re-check live input-control authorization after the dialog returns; do not invoke the helper if permission was revoked while approval was pending.
+- [x] Add executor regression tests for changed windows/controls, stale snapshots, disabled targets, denied permission, helper failure, and emergency-stop during confirmation.
+- [x] Harden the shared computer-use controller so stop/emergency-stop invalidates pending permission prompts and confirmations; late grants/approvals cannot reactivate or execute actions.
+- [x] Add race-condition regression tests and stage the executor/controller modules in the GUI SDK typecheck workspace.
+- [ ] Wire the tested executor into main-process IPC using a host-resolved PowerShell executable/helper path and `spawn(..., { shell: false })`; add a persistent emergency-stop UI control.
+- [ ] Run Windows interactive-session tests for real Invoke/Toggle/Select provider behavior, focus changes, UAC/locked desktop, and elevated-process boundaries.
+
+**Current boundary:** the fresh-snapshot executor and controller race protections are implemented as tested TypeScript policy/orchestration modules. The main process still does not expose UIA control actions, and no physical Windows desktop action test has been performed. ValuePattern writes and mouse/keyboard injection remain disabled.
