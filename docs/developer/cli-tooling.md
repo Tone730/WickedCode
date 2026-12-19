@@ -54,6 +54,23 @@ The expanded catalog also covers:
 - uvx for isolated Python CLI tools and FFprobe for media inspection.
 - Hugging Face CLI for model and dataset discovery/download workflows.
 
+
+## Git hosting, MCP, and API integrations
+
+Wicked Code's developer catalog now includes:
+
+- Git and GitHub CLI for local history, branches, remotes, issues, pull requests, releases, and Actions.
+- GitLab CLI and Gitea/Forgejo CLI for other source-hosting platforms.
+- GitHub's official remote MCP server, plus GitLab and Atlassian MCP integration candidates.
+- Playwright MCP for authorized browser testing; Sentry MCP for error/trace investigation.
+- Docker MCP, PostgreSQL MCP, SQLite MCP, Fetch MCP, Memory MCP, and Sequential Thinking MCP as optional connectors.
+- MCP Inspector for debugging server capabilities and protocol behavior.
+- REAPER/ReaScript for scriptable audio editing and rendering.
+
+GitHub remote MCP endpoint: `https://api.githubcopilot.com/mcp/`. Wicked Code uses host-managed OAuth. The integration does not collect a PAT in chat or persist one in plugin settings. The actual toolset is determined by the GitHub account's permissions.
+
+The catalog is discovery metadata, not an assertion that every MCP server is installed or connected. Use a managed connector lifecycle with explicit transport, auth, health, tool/resource/prompt inventory, and per-tool allow/ask/deny policy. Keep remote writes, merges, releases, database mutations, and workflow changes approval-gated.
+
 ## Discovery API
 
 The runtime catalog exposes `listCliDeveloperTools()` to return only entries whose `kind` is `cli`. Existing `listDeveloperTools(category?)` and `findDeveloperTool(id)` remain available for category and exact-ID lookups.
