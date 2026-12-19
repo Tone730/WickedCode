@@ -601,3 +601,21 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 - [ ] Run physical Windows 10/11 tests for UIA provider support, focus/hotkey behavior, duplicate/recycled elements, multi-monitor/DPI, UAC/secure desktop, and elevation boundaries.
 - [ ] Verify screenshot-to-vision delivery against a real selected OpenCode session/provider.
 - [ ] Keep ValuePattern writes, mouse/keyboard injection, and unrestricted command entry disabled pending separate security review.
+
+
+## Latest Operator desktop-control progress — 2026-12-19
+
+### Temporary UI Automation permission lifetime
+
+- [x] Replace indefinite session permission with an in-memory five-minute grant after explicit native confirmation.
+- [x] Gate every UIA operation against the live expiry timestamp and generation, not renderer state.
+- [x] On expiry, increment the generation, revoke permission, clear the last accessibility snapshot, abort any pending foreground-hotkey wait, and terminate an active helper through its abort signal.
+- [x] Re-grant starts a fresh five-minute interval; Emergency stop invalidates any earlier pending grant/action.
+- [x] Add deterministic unit tests for grant, exact expiry boundary, re-grant, explicit revoke, and invalid duration limits.
+- [x] Update the Operator panel confirmation text and README/handoff notes.
+- [x] Verify on CI run [50519097950](https://github.com/Tone730/WickedCode/actions/runs/50519097950): 732 tests across 107 files, 0 failures; GUI SDK and server typechecks, plugin build, OpenCode host-loader staging, artifact upload, Windows installer syntax, and UIA PowerShell syntax passed.
+- [ ] Test automatic expiry while waiting for the global hotkey and while the UIA helper is running on physical Windows 10/11.
+- [ ] Verify app shutdown/reload cleanup of the temporary permission timer and pending helper process on Windows.
+- [ ] Add a visible countdown/remaining-time indicator to the Operator panel if it can be kept synchronized without polling or stale UI state.
+
+**Security boundary:** this is a bounded permission for the existing Invoke/Toggle/Select accessibility actions only. It does not enable ValuePattern writes, arbitrary text entry, mouse/keyboard injection, or unrestricted desktop control. CI does not establish live Windows behavior.

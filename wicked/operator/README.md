@@ -305,3 +305,6 @@ The action helper now uses the same Control View preorder depth and node-count l
 - [x] Emergency stop performs the same immediate revocation and cancellation path.
 - [x] Add deterministic unit tests for grant, expiry boundary, re-grant, explicit revocation, and invalid duration bounds.
 - [ ] Verify permission expiry while a live Windows hotkey wait and UIA helper are pending on physical Windows 10/11.
+
+
+**Latest CI verification:** [run 50519097950](https://github.com/Tone730/WickedCode/actions/runs/50519097950) passed on the five-minute permission-expiry integration: 732 tests across 107 files, GUI/server typechecks, plugin build/staging, artifact upload, and Windows installer/UIA helper syntax checks. Live Windows expiry and shutdown behavior remain unverified.

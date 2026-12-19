@@ -262,7 +262,7 @@ Recent additions on develop:
 - A bounded accessibility snapshot policy plus a read-only PowerShell/.NET Windows UIA helper, strict JSON parser, plugin packaging, native consent, IPC, and a local-only Operator panel view.
 - Guarded Invoke/Toggle/Select actions are now wired into the main process and panel with temporary permission, native per-action approval, fresh foreground snapshots, fixed helper arguments, cancellation, and Emergency stop. `Ctrl+Shift+F12` lets the user switch to the target app without Operator stealing focus.
 
-**Verification status:** latest UIA integration CI run [50518425913](https://github.com/Tone730/WickedCode/actions/runs/50518425913) passed: 724 tests across 105 files; GUI/server typechecks, plugin build, OpenCode host-loader staging, artifact upload, and Windows PowerShell syntax all passed. Real Windows desktop-control and live provider/session tests remain outstanding. See the roadmap for exact handoff details.
+**Verification status:** latest UIA integration CI run [50518425913](https://github.com/Tone730/WickedCode/actions/runs/50519097950) passed: 732 tests across 107 files; GUI/server typechecks, plugin build, OpenCode host-loader staging, artifact upload, and Windows PowerShell syntax all passed. Real Windows desktop-control and live provider/session tests remain outstanding. See the roadmap for exact handoff details.
 
 
 - [x] Add tested UIA action-plan policy for Invoke, Toggle, and SelectionItem requests with role allowlists, snapshot-local references, HWND/PID checks, sensitive-label rejection, and mandatory native-confirmation metadata.
