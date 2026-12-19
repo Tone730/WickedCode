@@ -16,6 +16,7 @@ import { buildLlamaServerArgs, llamaServerHealthUrl, validateLlamaServerOptions 
 import { listInstallRecords } from "../runtime/install-store";
 import { modelArtifactFilename } from "../runtime/download";
 import { probeHardware } from "../runtime/probe";
+import { resolveScreenDisplayId } from "../operator/screen-capture";
 
 let llamaServerProcess: ChildProcess | undefined;
 let llamaServerState = { running: false, port: 8080, modelId: "", executable: "", log: "" };
@@ -251,7 +252,11 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
     },
     capturePrimaryScreen: async (input) => {
       const displays = screen.getAllDisplays().slice(0, 16);
-      const requestedId = input.displayId || String(screen.getPrimaryDisplay().id);
+      const requestedId = resolveScreenDisplayId(
+        displays.map((item) => ({ id: String(item.id) })),
+        input.displayId,
+        String(screen.getPrimaryDisplay().id),
+      );
       const display = displays.find((item) => String(item.id) === requestedId);
       if (!display) throw new Error("The selected display is no longer available. Refresh the display list and try again.");
       const displayIndex = displays.indexOf(display) + 1;
