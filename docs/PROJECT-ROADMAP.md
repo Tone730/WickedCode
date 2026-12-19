@@ -2,7 +2,16 @@
 
 > Keep this document current as development continues. It is the durable handoff record if work moves to another chat, developer, or machine. Update the checkboxes, bugs, suggestions, and progress log whenever code changes.
 >
-> Last updated after GitHub MCP OAuth and DeepSeek capability-profile foundations were added. The provider now reuses the existing workspace-bound file/command handlers and native approvals; UI execution controls remain gated on broader lifecycle and Windows validation. Re-check live HEAD and CI before continuing. Work on develop; do not alter main without explicit approval.
+> Last updated after Meta Muse provider and Muse Code integration profiles were added. GitHub MCP OAuth and DeepSeek capability-profile foundations remain in scope. The provider now reuses the existing workspace-bound file/command handlers and native approvals; UI execution controls remain gated on broader lifecycle and Windows validation. Re-check live HEAD and CI before continuing. Work on develop; do not alter main without explicit approval.
+
+## Meta Muse integration
+
+- [x] Add Meta Model API provider capability profile and unit tests for documented Muse Wonder, Spark, Ember, Image, and Voice Transcribe models.
+- [x] Add Muse Code CLI/session-protocol capability profile and research notes for its MCP client, skills, hooks, subagents, and workflows.
+- [ ] Wire Meta Model API into the live OpenCode Model Hub and host secret manager; refresh model availability, entitlements, and pricing dynamically.
+- [ ] Implement the Muse Code SDK session adapter with workspace confinement, approval forwarding, and cancellation.
+- [ ] Evaluate Muse Spark Open and Muse Glimmer artifacts for local AMD/NVIDIA inference and license compatibility.
+- [ ] Add optional usemuse.me MCP design-canvas connector after host/account configuration.
 
 ## Checklist rules
 
