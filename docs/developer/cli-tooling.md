@@ -9,8 +9,24 @@ Wicked Code keeps a curated, optional CLI catalog so users can discover command-
 | Comfy CLI | `comfy` | Install/launch ComfyUI, manage custom nodes and models, validate and run workflows, inspect jobs, and download outputs | https://github.com/Comfy-Org/comfy-cli |
 | ComfyUI Skill CLI | `comfyui-skill` | Agent-friendly workflow discovery, validation, execution, queue/job status, multi-server management, and model/node discovery | https://github.com/HuangYuChuh/ComfyUI_Skill_CLI |
 
-Comfy CLI is GPL-3.0 and is an optional external dependency; Wicked Code does not vendor or relicense it. The Skill CLI project is MIT-licensed. Review each upstream project's current license and release before installing. The official Comfy CLI supports Windows, macOS, and Linux, and documents installation with pip/pipx/uv-compatible Python tooling.
+Comfy CLI is GPL-3.0 and is an optional external dependency; Wicked Code does not vendor or relicense it. The official README currently documents Python 3.10+ and Windows, macOS, and Linux support. On Windows, activate a project virtual environment, run `pip install comfy-cli`, then use `comfy setup` for guided setup or `comfy install` for direct local installation. Pin the CLI release in reproducible environments. The Skill CLI project is MIT-licensed. Review each upstream project's current license and release before installing.
 
+### Comfy CLI capabilities and operating notes
+
+The official CLI exposes a structured command surface for automation:
+
+- `comfy setup` — guided local/cloud setup and agent-skill installation.
+- `comfy install`, `comfy launch`, `comfy update`, and `comfy stop` — manage local instances.
+- `comfy node` and `comfy extension` — manage custom nodes and frontend extensions.
+- Model download helpers — retrieve model files from supported registries and direct URLs.
+- `comfy validate --workflow <file>` — check workflow node/model readiness before generation.
+- `comfy run --workflow <file>`, `comfy jobs`, and `comfy download` — submit workflows, inspect/wait for jobs, and collect outputs.
+- `--json` — return structured command envelopes suitable for agent orchestration and CI.
+- `comfy skills` — install and inspect bundled agent guidance.
+
+Cloud/partner runs are not equivalent to local inference: Comfy Cloud requires sign-in and generation may spend credits. Wicked Code must show the selected target (local, cloud, or partner), any account requirement, and estimated cost before a cloud/partner run. Read-only discovery and validation should not silently trigger paid generation.
+
+Official references: [Comfy CLI README](https://github.com/Comfy-Org/comfy-cli/blob/main/README.md), [Comfy CLI product guide](https://comfy.org/cli), and [Comfy MCP documentation](https://docs.comfy.org/agent-tools/mcp).
 ## Coding-agent companions
 
 The catalog includes optional terminal agents for different model ecosystems and workflows:
