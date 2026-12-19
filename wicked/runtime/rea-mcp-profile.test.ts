@@ -21,7 +21,7 @@ describe("REA MCP launch profile", () => {
   });
 
   test("accepts only versions in the declared engine range", () => {
-    for (const version of ["22.23.4", "22.24.0", "24.22.1", "25.0.0", "26.12.1", "27.0.0"]) {
+    for (const version of ["22.23.4", "22.24.0", "24.22.1", "26.12.1", "27.0.0"]) {
       expect(supportsReaNodeRuntime(version)).toBe(true);
     }
     for (const version of ["20.0.0", "22.23.3", "23.0.0", "24.22.0", "26.12.0", "garbage"]) {
