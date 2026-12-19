@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { parseComfyUiModelCatalog } from "./comfyui-models";
-import { cloneComfyUiWorkflow, inspectComfyUiWorkflow, listComfyUiWorkflowEditableInputs, listComfyUiWorkflowModelInputs, parseComfyUiWorkflow, updateComfyUiWorkflowInput, updateComfyUiWorkflowModelInput } from "./comfyui-workflow";
+import { cloneComfyUiWorkflow, inspectComfyUiWorkflow, listComfyUiWorkflowEditableInputs, listComfyUiWorkflowModelInputs, inspectComfyUiWorkflowModels, parseComfyUiWorkflow, updateComfyUiWorkflowInput, updateComfyUiWorkflowModelInput } from "./comfyui-workflow";
 
 describe("ComfyUI API workflow import", () => {
   const workflow = {
@@ -142,5 +142,20 @@ describe("ComfyUI workflow model selectors", () => {
     expect(() => updateComfyUiWorkflowModelInput(workflow, "1", "ckpt_name", "unlisted.safetensors", catalog.selectors)).toThrow(/advertised choice/);
     expect(() => updateComfyUiWorkflowModelInput(workflow, "1", "lora_name", "style.safetensors", catalog.selectors)).toThrow(/does not exist/);
     expect(() => updateComfyUiWorkflowModelInput(workflow, "1", "ckpt_name", "base.safetensors", [])).toThrow(/advertised choice/);
+  });
+
+  test("reports stale model selections without claiming files are absent on disk", () => {
+    const report = inspectComfyUiWorkflowModels(workflow, catalog.selectors);
+    expect(report).toMatchObject({ checkedCount: 2, availableCount: 1, missingCount: 1 });
+    expect(report.diagnostics[0]).toMatchObject({
+      nodeId: "1", inputName: "ckpt_name", requestedModel: "old-model.safetensors", status: "missing",
+    });
+    expect(report.warnings[0]).toContain("not advertised");
+  });
+
+  test("keeps model availability unknown when no live catalog is available", () => {
+    const report = inspectComfyUiWorkflowModels(workflow, undefined);
+    expect(report).toMatchObject({ checkedCount: 0, availableCount: 0, missingCount: 0 });
+    expect(report.warnings[0]).toContain("unknown");
   });
 });
