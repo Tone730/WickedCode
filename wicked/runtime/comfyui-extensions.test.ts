@@ -3,6 +3,7 @@ import {
   diagnoseComfyUiExtensions,
   parseComfyUiExtensionManifest,
   parseComfyUiExtensionManifestCatalog,
+  parseComfyUiManagerInstalledCatalog,
 } from "./comfyui-extensions";
 
 const required = parseComfyUiExtensionManifest({
@@ -61,6 +62,20 @@ describe("ComfyUI explicit extension metadata", () => {
     expect(() => parseComfyUiExtensionManifestCatalog(JSON.stringify(Array(2001).fill({ id: "x", name: "x" })))).toThrow(/2000/);
     expect(() => parseComfyUiExtensionManifest({ id: "x", name: "x", nodeClasses: Array(2001).fill("N") })).toThrow(/item limit/);
     expect(() => parseComfyUiExtensionManifest({ id: "x", name: "x", pythonDependencies: Array(501).fill("pkg") })).toThrow(/item limit/);
+  });
+
+  test("normalizes the ComfyUI-Manager installed inventory without inventing unavailable metadata", () => {
+    const installed = parseComfyUiManagerInstalledCatalog({
+      "example.nodes": { title: "Example Nodes", name: "example-nodes", version: "1.2.0", install_type: "git" },
+      "another.nodes": { name: "another-nodes" },
+    });
+    expect(installed).toHaveLength(2);
+    expect(installed[0]).toMatchObject({ id: "example.nodes", name: "Example Nodes", version: "1.2.0", nodeClasses: [], pythonDependencies: [] });
+    expect(installed[1]).toMatchObject({ id: "another.nodes", name: "another-nodes" });
+    expect(installed[1].version).toBeUndefined();
+    expect(installed[1].restartRequired).toBeUndefined();
+    expect(() => parseComfyUiManagerInstalledCatalog([])).toThrow(/object keyed/);
+    expect(() => parseComfyUiManagerInstalledCatalog({ "bad/id": { name: "Bad" } })).toThrow(/invalid package key/);
   });
 
   test("treats missing version and restart metadata as unknown", () => {
