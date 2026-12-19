@@ -480,7 +480,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
               <For each={visionSessions()}>{(session) => <option value={session.id}>{session.title}</option>}</For>
             </select>
             <Button variant="neutral" busy={busy()} disabled={busy() || !workspace()} onClick={() => void refreshVisionSessions()}>Refresh AI sessions</Button>
-            <Button variant="primary" busy={busy()} disabled={busy() || !selectedVisionSession()} onClick={() => void shareScreenWithAI()}>Share screenshot with AI (approval required)</Button>
+            <Button variant="neutral" busy={busy()} disabled={busy() || !selectedVisionSession()} onClick={() => void shareScreenWithAI()}>Share screenshot with AI (approval required)</Button>
           </div>
           <small>The screenshot is sent only after a second native confirmation. If the selected session uses a remote provider, the image may leave this device.</small>
           <Show when={visionShareStatus()}><small>{visionShareStatus()}</small></Show>
