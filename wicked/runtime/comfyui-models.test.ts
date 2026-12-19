@@ -15,6 +15,7 @@ describe("ComfyUI model catalog", () => {
         input: { optional: { control_net_name: ["COMBO", { choices: ["depth.safetensors"] }] } },
       },
     });
+    expect(result.nodeTypes).toEqual(["CheckpointLoaderSimple", "LoraLoader", "ControlNetLoader"]);
     expect(result.selectors).toEqual([
       { nodeType: "CheckpointLoaderSimple", nodeName: "Load Checkpoint", inputName: "ckpt_name", kind: "checkpoint", choices: ["base.safetensors", "anime.safetensors"] },
       { nodeType: "LoraLoader", nodeName: "LoraLoader", inputName: "lora_name", kind: "lora", choices: ["style.safetensors"] },
