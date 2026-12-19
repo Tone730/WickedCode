@@ -265,7 +265,7 @@ export function listComfyUiWorkflowModelInputs(
  */
 export function inspectComfyUiWorkflowResources(
   selectedModels: readonly string[],
-  hardware?: import("./profile").HardwareSnapshot,
+  hardware?: { systemMemoryGiB?: number; gpu?: { memoryGiB?: number } },
   metadata: readonly ComfyUiModelResourceMetadata[] = [],
 ): ComfyUiWorkflowResourceEstimate {
   const requirements = new Map<string, ComfyUiModelResourceMetadata>();
