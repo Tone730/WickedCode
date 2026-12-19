@@ -974,7 +974,7 @@ export default definePlugin({
         serverUrl: GITHUB_MCP_SERVER_URL,
       }),
       getMcpServerStatuses: async () => ({
-        servers: (await ctx.mcp.list()).map((server) => ({
+        servers: (await ctx.mcp.list()).data.map((server) => ({
           name: server.name,
           status: server.status.status,
           ...(server.title ? { title: server.title } : {}),
