@@ -118,10 +118,12 @@ The checklist is deliberately detailed and separates implemented foundations fro
 - [x] ComfyUI local client, workflow validation, approval-gated submission, bounded model catalog, jobs/history, and workflow library foundations.
 - [x] Media timeline, Smart Cut/transcription, caption/speaker profiles, and KLIPY integration foundations.
 - [x] Binary audit/scanner integration foundations and IDA Pro MCP documentation.
-- [x] CLI tool catalog, CLI-only filter, and Comfy CLI setup guidance.
+- [x] CLI tool catalog, CLI-only filter, PATH-only executable detection, reviewable setup plans, and project-local Comfy CLI virtual-environment plan.
+- [ ] Version-aware CLI diagnostics and actual approved CLI execution adapters.
 - [ ] Mount Model Hub into the upstream app and verify live agent model routing.
 - [ ] Implement actual parallel agent dispatch and live memory/autonomy enforcement.
-- [ ] Add real CLI detection, safe installation plans, and approved per-tool execution adapters.
+- [x] Add PATH-only CLI executable discovery and reviewable platform setup plans, including project-isolated Comfy CLI setup.
+- [ ] Add version-aware CLI probing and approved per-tool execution adapters with cancellation, timeouts, and output limits.
 - [ ] Complete real Windows desktop install/launch/uninstall smoke tests.
 - [ ] Validate AMD/NVIDIA local inference on real hardware.
 - [ ] Run end-to-end ComfyUI workflows against a real local server, including custom-node/model readiness diagnostics.
@@ -131,7 +133,7 @@ The checklist is deliberately detailed and separates implemented foundations fro
 ### Known high-priority gaps
 
 1. **Model Hub and session routing:** panel source and assignment persistence exist, but the panel is not mounted in the upstream UI and live session routing remains to be integrated/verified.
-2. **CLI execution:** catalog entries are descriptive discovery metadata. Tool detection, version checks, platform install plans, and actual approved argv adapters remain to be implemented.
+2. **CLI execution:** PATH-only executable detection and reviewable setup plans exist; Comfy CLI has a project-local virtual-environment plan. Version probing, robust PATH/Windows alias diagnostics, and actual approved argv execution adapters remain to be implemented.
 3. **ComfyUI live readiness:** current tests are mocked. A real Windows ComfyUI smoke test, missing-model/node diagnostics, custom-node compatibility checks, and pre-submit readiness report remain.
 4. **Agent autonomy:** autonomy preferences are currently metadata/UI only; host permission enforcement remains authoritative. Do not describe per-tool autonomy as enforced until implemented.
 5. **Media output:** timeline and FFmpeg plans exist, but real render tests and preview-vs-render synchronization validation remain.
