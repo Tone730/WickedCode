@@ -1180,14 +1180,13 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 
 ## Model freedom and operational safety boundary
 
-- [x] Record the product requirement that provider/model content behavior remains provider- and user-controlled; Wicked Code must not silently add a blanket content filter, rewrite model responses, or inject hidden restrictive prompts.
-- [x] Separate content-generation behavior from operational controls for workspace access, command execution, network access, credentials, destructive actions, and tool approvals.
-- [ ] Audit all system-prompt templates, provider adapters, agent profiles, response middleware, and UI filters for hidden content suppression or response rewriting.
-- [ ] Add an explicit, transparent user-configurable content-policy setting only if a real product need exists; default behavior must not silently override the selected model/provider.
-- [ ] Add integration tests proving operational authorization gates do not alter ordinary model text, roleplay, research, or code-generation responses.
+- [x] Record that provider/model content behavior remains provider- and user-controlled; no hidden blanket content filter or silent response rewrite.
+- [x] Add explicit `contentHandling: provider-and-model-controlled` and `responseTransformation: passthrough` metadata to the Abliterator, Venice, and Meta Muse provider profiles, with regression tests.
+- [x] Clarify agent preference wording: host tool permissions govern actions only and must not silently rewrite or filter generated text.
+- [ ] Audit all prompt templates, provider adapters, agent profiles, response middleware, and UI filters for hidden content suppression or response rewriting.
+- [ ] Add integration tests proving operational authorization gates do not alter ordinary model text when an unrelated tool action is denied.
 - [ ] Clearly label provider-imposed limitations, model-level refusals, and user-configured restrictions; do not attribute them to Wicked Code when they originate elsewhere.
-- [ ] Keep tool authorization independent: model output can be uncensored while host-controlled actions remain scoped, auditable, and approval-gated where appropriate.
-
+- [ ] Keep tool authorization independent: model output can be uncensored while host-controlled actions remain scoped and auditable.
 ## Execution ledger integration
 
 - [x] Add append-only, hash-chained execution-ledger foundation with redaction and integrity tests.
