@@ -410,3 +410,5 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 - 2026-12-19 — Added versioned portable task-template export/import with 256 KiB/100-step bounds, dependency graph validation/cycle detection, no embedded workspace paths or results, and approval reset on import (commits `56ba1d6`, `4575f3a`). Template library UI and task-runner replay wiring remain open.
 
 - 2026-12-19 — Full CI run [50497820117](https://github.com/Tone730/WickedCode/actions/runs/50497820117) passed after task-template integration: 672 tests, 0 failures; GUI typecheck, plugin bundle build/staging/host-loader checks, and Windows installer syntax all passed. Tested code through commit `b09f654`.
+
+- 2026-12-19 — Added existing-file text editing to the Operator panel and IPC. Save requires native approval, matching SHA-256 revision, a recovery copy under `.wicked/recovery`, and a temporary-file replacement. Rejects symlinks, binary/invalid UTF-8 and oversized files. Regression policy tests added; CI pending. Commits `eeee1b3`, `57325cf`, `7eebd27`, `bd9a095`.
