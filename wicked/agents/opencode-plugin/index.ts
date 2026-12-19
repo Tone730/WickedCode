@@ -1,5 +1,5 @@
 import { Integration, Model, Provider } from "@opencode/plugin";
-import { VENICE_PROVIDER_PROFILE, parseVeniceModels } from "../../runtime/venice-provider";
+import { VENICE_PROVIDER_PROFILE, labelVeniceModelsWithTraits, parseVeniceModels, parseVeniceTraits } from "../../runtime/venice-provider";
 import { ABLITERATOR_PROVIDER_PROFILE } from "../../runtime/abliterator-provider";
 import { META_MUSE_PROVIDER_PROFILE, isMetaMuseConversationalModel } from "../../runtime/meta-muse-provider";
 import type { Plugin as OpenCodePlugin } from "@opencode/plugin";
@@ -263,11 +263,25 @@ export default definePlugin({
         });
         if (!response.ok) throw new Error("Venice model discovery returned HTTP " + response.status + ".");
         const liveModels = parseVeniceModels(await response.json());
-        const veniceModels = liveModels.map((model) =>
+        // Traits are account-selected recommendations, not capability guarantees. Fetch
+        // independently so a traits outage never discards a valid /models catalog.
+        let traits: Record<string, string> = {};
+        try {
+          const traitsResponse = await fetch(VENICE_PROVIDER_PROFILE.baseUrl + "/models/traits", {
+            headers: { authorization: "Bearer " + credential.key },
+            signal: AbortSignal.timeout(12000),
+          });
+          if (!traitsResponse.ok) throw new Error("Venice model traits returned HTTP " + traitsResponse.status + ".");
+          traits = parseVeniceTraits(await traitsResponse.json());
+        } catch (error) {
+          console.warn("[wicked.agent-router] Venice model traits are unavailable; using the live model catalog without trait labels:", error);
+        }
+        const modelsWithTraits = labelVeniceModelsWithTraits(liveModels, traits);
+        const veniceModels = modelsWithTraits.map((model) =>
           makeCloudModel(
             Provider.ID.make("wicked-venice"),
             model.id,
-            model.name + (model.capabilities.uncensored ? " (Uncensored)" : ""),
+            model.name + (model.capabilities.uncensored && !model.name.toLowerCase().includes("uncensored") ? " (Uncensored)" : ""),
             model.contextLength ?? 200000,
             32768,
             model.capabilities.vision ? ["text", "image"] : ["text"],

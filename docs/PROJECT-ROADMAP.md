@@ -1072,7 +1072,8 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 - [x] Document model privacy/capability display, cloud cost consent, local model provenance, REA Evidence workflow, and integration boundaries.
 - [x] Register Venice and Abliterator in the live OpenCode provider registry with native host-managed API-key credentials.
 - [x] Implement Venice startup-time live `/models` discovery and per-model function-calling/vision capability mapping; preserve the prior catalog if refresh fails.
-- [ ] Add Venice `/models/traits` refresh, live pricing display, web-search request controls, usage reporting, and automatic refresh after credential changes.
+- [x] Fetch Venice `/models/traits` alongside the live model catalog at plugin startup; display recognized account-selected traits as labels only, and keep the model catalog available when traits discovery fails.
+- [ ] Add live pricing display, web-search request controls, usage reporting, and automatic refresh after credential changes. Trait refresh is currently startup-only.
 - [x] Register Abliterator documented model IDs through the OpenAI-compatible adapter and native credential lookup.
 - [ ] Add Abliterator Anthropic Messages adapter, live model/credit discovery, usage display, and paid-account connection tests.
 - [ ] Add optional REA MCP connection manager with setup preview, backup/diff, tool inventory, health, and official skill install/update.

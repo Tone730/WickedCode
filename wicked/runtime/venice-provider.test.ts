@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   VENICE_PROVIDER_PROFILE, canUseVeniceWebSearch, findVeniceModel,
-  parseVeniceModels, parseVeniceTraits,
+  labelVeniceModelsWithTraits, parseVeniceModels, parseVeniceTraits,
 } from "./venice-provider";
 
 describe("Venice AI provider profile", () => {
@@ -58,6 +58,28 @@ describe("Venice AI provider profile", () => {
       most_uncensored: "uncensored-model",
       default: "general-model",
     });
+  });
+
+
+  test("labels only models selected by recognized live account traits", () => {
+    const models = parseVeniceModels({ data: [
+      { id: "code", name: "Code", type: "text" },
+      { id: "uncensored", name: "Open", type: "text" },
+      { id: "other", name: "Other", type: "text" },
+    ] });
+    const labeled = labelVeniceModelsWithTraits(models, {
+      default_code: "code",
+      most_uncensored: "uncensored",
+      unknown_trait: "other",
+      default_vision: "missing-model",
+    });
+    expect(labeled.map(model => model.name)).toEqual([
+      "Code (Default code)", "Open (Most uncensored)", "Other",
+    ]);
+    expect(labeled[0].capabilities).toEqual(models[0].capabilities);
+    expect(models[0].name).toBe("Code");
+    expect(labelVeniceModelsWithTraits(labeled, { default_code: "code" })[0].name)
+      .toBe("Code (Default code)");
   });
 
   test("rejects malformed catalog payloads", () => {

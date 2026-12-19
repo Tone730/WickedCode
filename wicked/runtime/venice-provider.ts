@@ -138,6 +138,41 @@ export function parseVeniceTraits(payload: unknown): Record<string, string> {
   return traits;
 }
 
+
+const VENICE_TRAIT_LABELS: Readonly<Record<string, string>> = {
+  default: "Default",
+  default_code: "Default code",
+  default_vision: "Default vision",
+  default_fast: "Default fast",
+  default_reasoning: "Default reasoning",
+  most_uncensored: "Most uncensored",
+};
+
+/** Add account-selected Venice trait labels without inventing capabilities or changing model IDs. */
+export function labelVeniceModelsWithTraits(
+  models: readonly VeniceModel[],
+  traits: Readonly<Record<string, string>>,
+): VeniceModel[] {
+  const labelsByModel = new Map<string, string[]>();
+  for (const [trait, modelId] of Object.entries(traits)) {
+    const label = VENICE_TRAIT_LABELS[trait];
+    if (!label || !models.some(model => model.id === modelId)) continue;
+    const labels = labelsByModel.get(modelId) ?? [];
+    labels.push(label);
+    labelsByModel.set(modelId, labels);
+  }
+  return models.map(model => {
+    const labels = labelsByModel.get(model.id);
+    if (!labels?.length) return { ...model, capabilities: { ...model.capabilities } };
+    const suffix = labels.join(", ");
+    return {
+      ...model,
+      name: model.name.includes("(" + suffix + ")") ? model.name : model.name + " (" + suffix + ")",
+      capabilities: { ...model.capabilities },
+    };
+  });
+}
+
 export function findVeniceModel(models: readonly VeniceModel[], id: string): VeniceModel | undefined {
   return models.find(model => model.id === id);
 }

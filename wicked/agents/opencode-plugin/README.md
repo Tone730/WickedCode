@@ -52,11 +52,11 @@ The broader scope is opt-in per call, not a persistent global bypass. It does no
 
 The plugin registers Venice AI, Abliterator, and Meta Muse through OpenCode's native provider and integration registries. API keys are entered through native key integrations and remain in OpenCode's credential store; Wicked Code does not copy them into plugin project storage.
 
-- Venice uses the OpenAI-compatible endpoint and queries the account's live `/models` catalog at plugin startup when an active key is available. The catalog's per-model tool-calling and vision flags are used; models are not guessed. If discovery is unavailable, an existing discovered catalog is preserved.
+- Venice uses the OpenAI-compatible endpoint and queries the account's live `/models` catalog and `/models/traits` at plugin startup when an active key is available. The catalog's per-model tool-calling and vision flags are used; account-selected trait labels (such as default code or most uncensored) are display hints only and do not invent model capabilities. A traits endpoint failure does not discard a valid model catalog. If discovery is unavailable, an existing discovered catalog is preserved.
 - Abliterator currently exposes the documented DeepSeek V4.1 Flash and Kimi K3.1 Pro model IDs through the OpenAI-compatible adapter.
 - Meta Muse currently exposes conversational Wonder, Spark, and Ember models through the OpenAI-compatible adapter. Image generation and audio transcription models are intentionally not presented as chat models.
 - Tool calling remains disabled for Abliterator and Meta Muse until model-specific probes verify it. Venice follows its live per-model function-calling metadata.
-- These initial registrations do not yet provide dynamic pricing/credit display, Venice `/models/traits` refresh or web-search controls, automatic refresh after a credential is added without restarting the plugin, or Abliterator's Anthropic Messages adapter. Muse account entitlements and paid usage still require live verification.
+- These initial registrations do not yet provide dynamic pricing/credit display, Venice web-search request controls, automatic refresh after a credential is added without restarting the plugin, or Abliterator's Anthropic Messages adapter. Venice trait labels currently refresh at plugin startup only. Muse account entitlements and paid usage still require live verification.
 
 ## Packaging status
 
