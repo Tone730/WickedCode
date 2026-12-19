@@ -68,11 +68,12 @@ describe("remote MCP lifecycle", () => {
     await f.lifecycle.connect("docs");
     f.setPingFails(true);
     expect((await f.lifecycle.healthCheck("docs")).state).toBe("unhealthy");
+    await f.lifecycle.connect("docs");
     expect((await f.lifecycle.revoke("docs")).state).toBe("revoked");
-    expect(f.closeCount()).toBe(1);
+    expect(f.closeCount()).toBe(2);
     expect(f.lifecycle.list()[0].tools).toEqual([]);
     await expect(f.lifecycle.connect("docs")).rejects.toThrow("revoked");
-    expect(f.events).toEqual(["connect", "health-failed", "revoke"]);
+    expect(f.events).toEqual(["connect", "health-failed", "connect", "revoke"]);
   });
 
   test("rejects unsafe endpoints before DNS or network access", async () => {
