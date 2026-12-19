@@ -63,6 +63,13 @@ describe("continuous run recovery review", () => {
     expect(next.rounds).toHaveLength(1);
     expect(next.completedRounds).toBe(1);
     expect(next.tokensUsed).toBe(42);
+    expect(next.recoveryAudit).toEqual([{
+      action: "retry-interrupted-round",
+      decidedAt: expect.any(Number),
+      lastConfirmedRound: 1,
+      interruptedRound: 2,
+      duplicateSideEffectAcknowledged: true,
+    }]);
     expect((await readContinuousRunCheckpoint(root, profile.id)).status).toBe("paused");
   });
 
@@ -73,6 +80,12 @@ describe("continuous run recovery review", () => {
     const next = await resolveContinuousRunRecovery(root, review, { action: "abandon" });
     expect(next.status).toBe("stopped");
     expect(next.rounds).toHaveLength(2);
+    expect(next.recoveryAudit?.[0]).toMatchObject({
+      action: "abandon",
+      lastConfirmedRound: 1,
+      interruptedRound: 2,
+      duplicateSideEffectAcknowledged: false,
+    });
   });
 
   test("rejects stale review after checkpoint changes", async () => {
