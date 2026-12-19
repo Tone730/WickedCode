@@ -51,7 +51,7 @@ export function validateDesktopAction(action: DesktopAction): string | undefined
       }
       break;
     case "type-text":
-      if (typeof action.text !== "string" || action.text.length > MAX_TEXT_INPUT || action.text.includes("\\0")) {
+      if (typeof action.text !== "string" || action.text.length > MAX_TEXT_INPUT || action.text.includes("\0")) {
         return "Typed text must be valid text of 20000 characters or fewer.";
       }
       break;
@@ -76,7 +76,7 @@ export function validateDesktopAction(action: DesktopAction): string | undefined
       }
       break;
     case "launch-app":
-      if (typeof action.appId !== "string" || !action.appId.trim() || action.appId.length > 256 || /[\\u0000-\\u001f\\u007f]/.test(action.appId)) {
+      if (typeof action.appId !== "string" || !action.appId.trim() || action.appId.length > 256 || /[\u0000-\u001f\u007f]/.test(action.appId)) {
         return "Application identifier is invalid or too long.";
       }
       break;
@@ -86,7 +86,7 @@ export function validateDesktopAction(action: DesktopAction): string | undefined
     case "publish":
     case "send-message":
     case "account-change":
-      if (typeof action.target !== "string" || !action.target.trim() || action.target.length > 1_024 || /[\\u0000-\\u001f\\u007f]/.test(action.target)) {
+      if (typeof action.target !== "string" || !action.target.trim() || action.target.length > 1_024 || /[\u0000-\u001f\u007f]/.test(action.target)) {
         return "External-action target is required and must be at most 1024 characters.";
       }
       break;
