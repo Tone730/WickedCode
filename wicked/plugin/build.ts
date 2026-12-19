@@ -1,3 +1,4 @@
+import { copyFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -32,4 +33,6 @@ if (!gui.success) {
   process.exit(1);
 }
 
-console.log("Built Wicked Code server and gui-experimental plugin entries.");
+await copyFile(join(root, "../operator/windows-uia-snapshot.ps1"), join(outdir, "windows-uia-snapshot.ps1"));
+
+console.log("Built Wicked Code server and gui-experimental plugin entries, including the read-only Windows UIA helper.");
