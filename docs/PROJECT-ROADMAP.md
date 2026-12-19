@@ -452,13 +452,13 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 - [x] Add foreground-window identity comparison using both window handle and process ID; adapter must revalidate before acting.
 - [x] Revoke controller permissions before invoking the emergency-stop host hook, so a rejected/hung stop hook cannot leave the policy controller authorized; regression tests cover rejection.
 - [x] Add screenshot-to-vision attachment builder and selected-session prompt handoff with a second native confirmation and an 8 MiB PNG limit. CI and end-to-end verification for this latest code are pending.
-- [ ] Connect the snapshot normalizer to a real Windows UI Automation reader; no OS adapter is implemented by the normalizer itself.
+- [x] Connect the snapshot normalizer to a real Windows UI Automation reader through the packaged, read-only PowerShell/.NET helper and consent-gated host IPC.
 - [ ] Revalidate the foreground window immediately before every input action and abort on focus changes.
-- [ ] Implement bounded UIA Invoke/Value/Selection patterns before coordinate fallbacks; do not trust snapshot-local refs after a new snapshot.
+- [x] Add the pure policy layer for bounded Invoke/Toggle/SelectionItem action plans, role allowlists, snapshot-local refs, HWND/PID checks, and mandatory confirmation metadata.\n- [ ] Implement actual UIA pattern execution with fresh foreground/element revalidation and per-action native approval; ValuePattern writes remain disabled.
 - [ ] Add OCR fallback only when UIA/MSAA provides insufficient text, with explicit screenshot consent and redaction controls.
 - [ ] Add a persistent, user-visible emergency-stop control and test it while actions are in progress.
 - [ ] Add Windows interactive-session tests for focus changes, password fields, stale references, multi-monitor/DPI geometry, and locked/UAC/secure-desktop behavior.
-- [ ] Decide whether to vendor/adapt a built-in PowerShell/.NET UIA helper or adopt a maintained native binding only after license, maintenance, packaging, and security review.
+- [x] Select and package the built-in PowerShell/.NET UIA helper; no third-party native binding was added. Continue reviewing Windows runtime behavior before enabling actions.
 
 ### Desktop adapter research notes
 
