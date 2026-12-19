@@ -62,6 +62,22 @@ describe("continuous run checkpoint store", () => {
     await expect(saveContinuousRunCheckpoint(directory, invalid)).rejects.toThrow("inconsistent");
   });
 
+  test("rejects malformed recovery audit metadata", async () => {
+    const directory = await root();
+    const invalid = {
+      ...checkpoint(),
+      recoveryAudit: [{
+        action: "retry-interrupted-round",
+        decidedAt: 2_100,
+        lastConfirmedRound: 1,
+        interruptedRound: 2,
+        duplicateSideEffectAcknowledged: false,
+      }],
+    };
+    await expect(saveContinuousRunCheckpoint(directory, invalid as unknown as ContinuousRunCheckpoint))
+      .rejects.toThrow("recovery audit");
+  });
+
   test("deletes only the requested checkpoint", async () => {
     const directory = await root();
     await saveContinuousRunCheckpoint(directory, checkpoint());
