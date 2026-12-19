@@ -22,6 +22,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [textFilePath, setTextFilePath] = createSignal("");
   const [textFileContent, setTextFileContent] = createSignal("");
   const [textFileSha256, setTextFileSha256] = createSignal("");
+  const [recoverySnapshots, setRecoverySnapshots] = createSignal<Array<{ id: string; path: string; beforeSha256: string; afterSha256: string; backupArtifactId: string; createdAt: string; byteLength: number }>>([]);
   const [newFilePath, setNewFilePath] = createSignal("");
   const [newFileContent, setNewFileContent] = createSignal("");
   const [attachments, setAttachments] = createSignal<Array<{ name: string; relativePath: string; kind: string; extraction: string; sizeBytes: number; warnings: string[] }>>([]);
@@ -140,7 +141,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     try {
       const selected = await operator.chooseWorkspace({ signal: ctx.signal });
       setWorkspace(selected);
-      if (selected) await refreshFiles();
+      if (selected) { await refreshFiles(); await refreshRecoverySnapshots(); }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not choose workspace.");
     }
@@ -198,6 +199,11 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     catch (cause) { setError(cause instanceof Error ? cause.message : "Could not load Operator action history."); }
   };
 
+  const refreshRecoverySnapshots = async () => {
+    try { setRecoverySnapshots([...(await operator.listFileRecovery({ signal: ctx.signal }))]); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "Could not load file recovery snapshots."); }
+  };
+
   const refreshFiles = async () => {
     try {
       setFiles([...(await operator.listWorkspaceFiles({ path: "." }, { signal: ctx.signal }))]);
@@ -231,6 +237,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
       setOutput("Saved " + result.path + " (" + result.sizeBytes + " bytes). Recovery copy: .wicked/recovery/" + result.recoveryId + ".bak");
       await refreshFiles();
       await refreshActionHistory();
+      await refreshRecoverySnapshots();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not save workspace text file.");
     } finally { setBusy(false); }
@@ -383,6 +390,13 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
         <label><span>New file path</span><input value={newFilePath()} onInput={(event) => setNewFilePath(event.currentTarget.value)} placeholder="src/new-module.ts" /></label>
         <label><span>New UTF-8 file contents</span><textarea value={newFileContent()} onInput={(event) => setNewFileContent(event.currentTarget.value)} rows={5} /></label>
         <Button variant="neutral" busy={busy()} disabled={!workspace() || busy() || !newFilePath().trim()} onClick={() => void createTextFile()}>Create new file (approval required)</Button>
+        <div class="wicked-operator-recovery">
+          <strong>Recovery snapshots</strong>
+          <Button variant="neutral" busy={busy()} disabled={!workspace() || busy()} onClick={() => void refreshRecoverySnapshots()}>Refresh recovery list</Button>
+          <Show when={recoverySnapshots().length === 0}><small>No verified recovery snapshots found in this workspace.</small></Show>
+          <For each={recoverySnapshots()}>{(snapshot) => <div><span>{snapshot.path}</span><small>{new Date(snapshot.createdAt).toLocaleString()} · {snapshot.byteLength} bytes · ID {snapshot.id}</small><small>Original SHA-256: {snapshot.beforeSha256.slice(0, 16)}… · Saved SHA-256: {snapshot.afterSha256.slice(0, 16)}…</small></div>}</For>
+          <p class="wicked-operator-note">Snapshots are listed only when their metadata and backup file are present and size-consistent. Restore/undo is not enabled yet.</p>
+        </div>
         <p class="wicked-operator-note">Existing-file edits require native approval, a matching SHA-256 conflict check, and a recovery backup. New files are created without overwriting existing files. Sensitive paths are blocked by default.</p>
       </div>
       <Show when={attachments().length > 0}>
