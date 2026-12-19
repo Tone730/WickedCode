@@ -250,3 +250,16 @@ This is screen capture/preview plus an explicit screenshot-to-vision handoff to 
 - Each value is passed as a separate process argument. Shell metacharacters remain ordinary argument text; no shell is involved and no caller-controlled executable or script path is accepted.
 - Regression tests cover exact argv shape and malformed plans. The module is included in GUI SDK typecheck staging.
 - This is not an execution gate: Operator IPC does not yet invoke it. Fresh snapshot orchestration, per-action native approval, and emergency-stop revocation must precede any exposed action.
+
+
+
+## Fresh-snapshot UIA executor and emergency-stop race protection
+
+- `windows-uia-executor.ts` is the fail-closed orchestration boundary for a planned Invoke/Toggle/Select action. It requires a fresh snapshot with a new snapshot ID and non-regressing capture timestamp, the same foreground HWND/PID, and an exact role/name/AutomationId/class match at the planned preorder index.
+- It rejects disabled/offscreen controls and sensitive labels before asking for approval. It then requests native per-action confirmation and checks the live input-control authorization again after the dialog returns. If the user revoked permission or pressed stop while the dialog was open, the helper callback is never called.
+- The executor receives its snapshot, native confirmation, authorization check, and helper invocation through explicit host callbacks. It does not choose a PowerShell executable or helper path and does not invoke a shell.
+- `computer-use.ts` now invalidates in-flight permission prompts and action confirmations whenever stop, emergency stop, or scope revocation occurs. Late permission responses cannot restore the session, and late confirmation responses cannot perform an action.
+- Regression tests cover changed foreground windows, changed fingerprints, disabled controls, stale timestamps, denied permission, helper failure, and emergency-stop races.
+- The executor is included in the GUI SDK typecheck workspace.
+- **Not yet wired:** the Windows main process and Operator IPC do not call this executor yet. A persistent emergency-stop control, host-resolved PowerShell/helper path, `spawn` with `shell: false`, process cancellation, and physical Windows interactive tests are still required.
+- Keep ValuePattern writes and mouse/keyboard injection disabled.
