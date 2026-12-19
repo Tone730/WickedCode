@@ -56,7 +56,7 @@ export async function executeWindowsUiaAction(
   }
 
   const node = nodeAtPreorder(fresh.root, plan.element.preorderIndex);
-  const sensitiveLabel = /password|passcode|one[ -]?time code|security code|recovery code|credit.?card|card number|\\bcvv\\b|social security|\\bssn\\b|api.?key|secret|token/i;
+  const sensitiveLabel = /password|passcode|one[ -]?time code|security code|recovery code|credit.?card|card number|\bcvv\b|social security|\bssn\b|api.?key|secret|token/i;
   if (!node || !node.enabled || node.offscreen || sensitiveLabel.test(node.name) ||
       node.role !== plan.element.role ||
       node.name !== plan.element.name ||
