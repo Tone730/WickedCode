@@ -47,7 +47,8 @@ function parseStoredTaskPlan(value: unknown): TaskPlan {
         typeof step.requiresApproval !== "boolean" || !Array.isArray(step.dependsOn) ||
         step.dependsOn.length > 100 || step.dependsOn.some((dependency) => typeof dependency !== "string") ||
         (step.result !== undefined && typeof step.result !== "string") ||
-        (step.approved !== undefined && typeof step.approved !== "boolean")) {
+        (step.approved !== undefined && typeof step.approved !== "boolean") ||
+        (step.operation !== undefined && (!step.operation || typeof step.operation !== "object" || Array.isArray(step.operation)))) {
       throw new Error("Stored task plan contains an invalid step shape.");
     }
   }
