@@ -23,6 +23,13 @@ describe("workspace file-management policy", () => {
     });
   });
 
+  test("requires explicit approval for existing-file edits and enforces the 2 MiB limit", () => {
+    expect(authorizeFileOperation({ kind: "write-file", path: "src/app.ts", contentBytes: 128 }, ["workspace-write"])).toMatchObject({
+      allowed: true, requiresApproval: true, risk: "write",
+    });
+    expect(authorizeFileOperation({ kind: "write-file", path: "src/app.ts", contentBytes: 2 * 1024 * 1024 + 1 }, ["workspace-write"]).allowed).toBe(false);
+  });
+
   test("requires separate permission for secret-like files", () => {
     expect(isSensitiveWorkspacePath("config/.env.production")).toBe(true);
     expect(isSensitiveWorkspacePath("keys/id_ed25519")).toBe(true);
