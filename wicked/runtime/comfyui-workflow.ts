@@ -290,7 +290,6 @@ export function inspectComfyUiWorkflowResources(
     if (!item) { unknownModels.push(model); continue; }
     if (item.estimatedVramGiB !== undefined) { estimatedVramGiB += item.estimatedVramGiB; hasVramEstimate = true; }
     if (item.estimatedRamGiB !== undefined) { estimatedRamGiB += item.estimatedRamGiB; hasRamEstimate = true; }
-    if (item.source === "user") continue;
   }
   const vram = hardware?.gpu?.memoryGiB;
   const ram = hardware?.systemMemoryGiB;
@@ -304,7 +303,7 @@ export function inspectComfyUiWorkflowResources(
   const checks: boolean[] = [];
   if (hasVramEstimate && availableVramBudgetGiB !== undefined) checks.push(estimatedVramGiB <= availableVramBudgetGiB);
   if (hasRamEstimate && availableRamBudgetGiB !== undefined) checks.push(estimatedRamGiB <= availableRamBudgetGiB);
-  const fit: ComfyUiWorkflowResourceEstimate["fit"] = checks.length === 0
+  const fit: ComfyUiWorkflowResourceEstimate["fit"] = checks.length === 0 || unknownModels.length > 0
     ? "unknown" : checks.every(Boolean) ? "within-budget" : "over-budget";
   const warnings = [
     "Estimates are advisory and depend on supplied per-model metadata; they do not guarantee generation will fit.",
@@ -448,7 +447,7 @@ function inspectWorkflowLinks(
       if (value.length !== 2 || typeof value[0] !== "string" ||
         !Number.isInteger(value[1]) || (value[1] as number) < 0) {
         if (value.length === 2 && typeof value[0] === "string" &&
-            (nodes.has(value[0]) || NODE_ID.test(value[0]))) {
+            (nodes.has(value[0]) || typeof value[1] === "number")) {
           issues.push({ nodeId, inputName, reason: "malformed-link" });
         }
         continue;
