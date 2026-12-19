@@ -36,6 +36,32 @@ describe("bounded redacted Operator action journal", () => {
     expect(serialized).toContain("[REDACTED]");
   });
 
+  test("redacts common provider tokens, private keys, and credential-bearing URLs", () => {
+    const journal = createOperatorJournal();
+    const secrets = [
+      "ghp_" + "abcdefghijklmnopqrstuvwxyz1234",
+      "glpat-" + "abcdefghijklmnopqrstuvwxyz123456",
+      "xoxb-" + "1234567890-1234567890",
+      "npm_" + "abcdefghijklmnopqrstuvwxyz123456",
+      "sk_live_" + "abcdefghijklmnop123456",
+      "rk_test_" + "abcdefghijklmnop123456",
+      "whsec_" + "abcdefghijklmnop123456",
+      "SG." + "abcdefghijklmnop123456" + "." + "abcdefghijklmnop123456",
+      "AIza" + "1234567890abcdefghijklmnopqrstuv",
+      "AKIA" + "ABCDEFGHIJKLMNOP",
+    ];
+    const privateKey = "-----BEGIN PRIVATE KEY-----\\n" + "private-material" + "\\n-----END PRIVATE KEY-----";
+    const saved = journal.append(event({
+      summary: secrets.join(" ") + " " + privateKey + " https://user:password@example.invalid/path",
+    }));
+    const serialized = JSON.stringify(saved);
+    for (const secret of secrets) expect(serialized).not.toContain(secret);
+    expect(serialized).not.toContain("private-material");
+    expect(serialized).not.toContain("user:password");
+    expect(serialized).toContain("[REDACTED_TOKEN]");
+    expect(serialized).toContain("[REDACTED_PRIVATE_KEY]");
+  });
+
   test("redacts secret paths when the secret name is the first path segment", () => {
     const journal = createOperatorJournal();
     const saved = journal.append(event({ target: ".env.production" }));
