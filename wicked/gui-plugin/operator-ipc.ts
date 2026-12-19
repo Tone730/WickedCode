@@ -85,8 +85,12 @@ export const OperatorIpc = Ipc.define({
     getActionHistory: { output: Schema.Array(JournalEvent) },
     exportActionHistory: { output: Schema.String },
     clearActionHistory: { output: Schema.Boolean },
+    listScreenDisplays: {
+      output: Schema.Array(Schema.Struct({ id: Schema.String, label: Schema.String, width: Schema.Number, height: Schema.Number, primary: Schema.Boolean })),
+    },
     capturePrimaryScreen: {
-      output: Schema.Struct({ dataUrl: Schema.String, width: Schema.Number, height: Schema.Number, capturedAt: Schema.String }),
+      input: Schema.Struct({ displayId: Schema.optional(Schema.String) }),
+      output: Schema.Struct({ dataUrl: Schema.String, width: Schema.Number, height: Schema.Number, capturedAt: Schema.String, displayId: Schema.String, displayLabel: Schema.String }),
     },
     getSystemDiagnostics: {
       output: Schema.Struct({
