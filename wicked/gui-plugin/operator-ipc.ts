@@ -93,7 +93,7 @@ export const OperatorIpc = Ipc.define({
       input: Schema.Struct({
         snapshotId: Schema.String,
         ref: Schema.String,
-        action: Schema.Literal("invoke", "toggle", "select"),
+        action: Schema.Union(Schema.Literal("invoke"), Schema.Literal("toggle"), Schema.Literal("select")),
       }),
       output: Schema.Struct({ status: Schema.String, reason: Schema.optional(Schema.String) }),
     },
