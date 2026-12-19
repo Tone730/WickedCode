@@ -18,6 +18,7 @@ describe("ComfyUI local connection planning", () => {
   test("marks workflow submission as approval-gated", () => {
     const operations = describeComfyUiOperations(createComfyUiEndpoints());
     expect(operations.filter((operation) => operation.mutates).map((operation) => operation.id)).toEqual(["submit-workflow"]);
+    expect(operations.find((operation) => operation.id === "installed-custom-nodes")).toMatchObject({ method: "GET", mutates: false });
     expect(operations.at(-1)).toMatchObject({ method: "POST", approvalRequired: true });
   });
 });
