@@ -59,6 +59,12 @@ export async function resolveContinuousRunRecovery(
   }
 
   const next = structuredClone(current);
+  const actionAt = Date.now();
+  const interruptedRoundNumber = review.interruptedRound?.round;
+  const audit = next.recoveryAudit ?? [];
+  if (audit.length >= 100) {
+    throw new Error("Recovery audit reached its 100-decision limit; export or archive this run before another recovery decision.");
+  }
   if (decision.action === "abandon") {
     next.status = "stopped";
     next.stopReason = "cancelled";
@@ -81,7 +87,15 @@ export async function resolveContinuousRunRecovery(
     throw new Error("Unsupported recovery decision: " + String(exhaustive));
   }
 
-  next.updatedAt = Date.now();
+  audit.push({
+    action: decision.action,
+    decidedAt: actionAt,
+    lastConfirmedRound: review.lastConfirmedRound,
+    ...(interruptedRoundNumber === undefined ? {} : { interruptedRound: interruptedRoundNumber }),
+    duplicateSideEffectAcknowledged: decision.action === "retry-interrupted-round",
+  });
+  next.recoveryAudit = audit;
+  next.updatedAt = actionAt;
   await saveContinuousRunCheckpoint(directory, next);
   return next;
 }
