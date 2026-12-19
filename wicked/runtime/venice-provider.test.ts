@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   VENICE_PROVIDER_PROFILE, canUseVeniceWebSearch, findVeniceModel,
-  labelVeniceModelsWithTraits, parseVeniceModels, parseVeniceTraits,
+  labelVeniceModelsWithTraits, createVeniceChatParameters, parseVeniceModels, parseVeniceTraits,
 } from "./venice-provider";
 
 describe("Venice AI provider profile", () => {
@@ -80,6 +80,21 @@ describe("Venice AI provider profile", () => {
     expect(models[0].name).toBe("Code");
     expect(labelVeniceModelsWithTraits(labeled, { default_code: "code" })[0].name)
       .toBe("Code (Default code)");
+  });
+
+
+  test("keeps paid Venice web search off unless explicitly enabled and confirmed", () => {
+    const [model] = parseVeniceModels({ data: [{ id: "search-model", type: "text", model_spec: { capabilities: { supportsWebSearch: true } } }] });
+    expect(createVeniceChatParameters(model)).toEqual({});
+    expect(createVeniceChatParameters(model, { webSearchMode: "off", confirmPaidWebSearch: true })).toEqual({});
+    expect(() => createVeniceChatParameters(model, { webSearchMode: "auto" })).toThrow("explicit per-request confirmation");
+    expect(createVeniceChatParameters(model, { webSearchMode: "auto", webSearchProvider: "brave", webCitations: true, confirmPaidWebSearch: true })).toEqual({ venice_parameters: { enable_web_search: "auto", web_search_provider: "brave", enable_web_citations: true } });
+  });
+
+  test("refuses paid search for unknown or unsupported model capabilities", () => {
+    const [model] = parseVeniceModels({ data: [{ id: "plain", type: "text" }] });
+    expect(() => createVeniceChatParameters(model, { webSearchMode: "on", confirmPaidWebSearch: true })).toThrow("capability was not confirmed");
+    expect(() => createVeniceChatParameters(undefined, { webSearchMode: "on", confirmPaidWebSearch: true })).toThrow("capability was not confirmed");
   });
 
   test("rejects malformed catalog payloads", () => {

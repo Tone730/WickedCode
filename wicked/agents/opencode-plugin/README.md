@@ -56,7 +56,7 @@ The plugin registers Venice AI, Abliterator, and Meta Muse through OpenCode's na
 - Abliterator currently exposes the documented DeepSeek V4.1 Flash and Kimi K3.1 Pro model IDs through the OpenAI-compatible adapter.
 - Meta Muse currently exposes conversational Wonder, Spark, and Ember models through the OpenAI-compatible adapter. Image generation and audio transcription models are intentionally not presented as chat models.
 - Tool calling remains disabled for Abliterator and Meta Muse until model-specific probes verify it. Venice follows its live per-model function-calling metadata.
-- These initial registrations do not yet provide dynamic pricing/credit display, Venice web-search request controls, automatic refresh after a credential is added without restarting the plugin, or Abliterator's Anthropic Messages adapter. Venice trait labels currently refresh at plugin startup only. Muse account entitlements and paid usage still require live verification.
+- Venice's runtime now includes a tested chat-parameter builder for web search (off/auto/on), Exa/Brave provider selection, and citations. Paid search is off by default and requires explicit per-request confirmation plus a positively discovered model capability. This helper is not yet wired into OpenCode's live chat request path or a user-facing consent control. The integrations do not yet provide dynamic pricing/credit display, usage reporting, automatic refresh after a credential is added without restarting the plugin, or Abliterator's Anthropic Messages adapter. Venice model and trait discovery currently refreshes at plugin startup only. Muse account entitlements and paid usage still require live verification.
 
 ## Packaging status
 

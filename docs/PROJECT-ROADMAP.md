@@ -1073,7 +1073,9 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 - [x] Register Venice and Abliterator in the live OpenCode provider registry with native host-managed API-key credentials.
 - [x] Implement Venice startup-time live `/models` discovery and per-model function-calling/vision capability mapping; preserve the prior catalog if refresh fails.
 - [x] Fetch Venice `/models/traits` alongside the live model catalog at plugin startup; display recognized account-selected traits as labels only, and keep the model catalog available when traits discovery fails.
-- [ ] Add live pricing display, web-search request controls, usage reporting, and automatic refresh after credential changes. Trait refresh is currently startup-only.
+- [x] Add a tested Venice chat-parameter builder for explicit `off/auto/on` web search, Exa/Brave selection, and optional citations; search stays off by default and paid search requires explicit per-request confirmation plus a positively discovered model capability.
+- [ ] Wire those settings into the actual chat request path and expose a user-visible per-request paid-search consent control. The builder is a tested policy primitive, not a live UI/request interceptor.
+- [ ] Add live pricing display, usage reporting, and automatic refresh after credential changes. Trait refresh is currently startup-only.
 - [x] Register Abliterator documented model IDs through the OpenAI-compatible adapter and native credential lookup.
 - [ ] Add Abliterator Anthropic Messages adapter, live model/credit discovery, usage display, and paid-account connection tests.
 - [ ] Add optional REA MCP connection manager with setup preview, backup/diff, tool inventory, health, and official skill install/update.

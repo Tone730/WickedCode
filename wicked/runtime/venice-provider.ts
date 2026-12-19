@@ -180,3 +180,42 @@ export function findVeniceModel(models: readonly VeniceModel[], id: string): Ven
 export function canUseVeniceWebSearch(model: VeniceModel | undefined): boolean {
   return model?.capabilities.webSearch === true;
 }
+
+
+export type VeniceWebSearchMode = "off" | "auto" | "on";
+export type VeniceWebSearchProvider = "exa" | "brave";
+
+export interface VeniceChatFeatureSettings {
+  webSearchMode?: VeniceWebSearchMode;
+  webSearchProvider?: VeniceWebSearchProvider;
+  webCitations?: boolean;
+  /** Explicit per-request consent to Venice's usage-billed web search. */
+  confirmPaidWebSearch?: boolean;
+}
+
+/**
+ * Build only documented Venice chat-completions extension fields.
+ * Search defaults off and requires explicit paid-use confirmation; model capability
+ * must be positively discovered before a paid search request can be enabled.
+ */
+export function createVeniceChatParameters(
+  model: VeniceModel | undefined,
+  settings: VeniceChatFeatureSettings = {},
+): { venice_parameters?: Record<string, string | boolean> } {
+  const mode = settings.webSearchMode ?? "off";
+  if (mode === "off") return {};
+  if (mode !== "auto" && mode !== "on") throw new Error("Unsupported Venice web-search mode.");
+  if (!model || !canUseVeniceWebSearch(model)) {
+    throw new Error("Venice web search is unavailable because this model's capability was not confirmed.");
+  }
+  if (settings.confirmPaidWebSearch !== true) {
+    throw new Error("Venice web search can incur additional usage charges; explicit per-request confirmation is required.");
+  }
+  const provider = settings.webSearchProvider ?? "exa";
+  if (provider !== "exa" && provider !== "brave") throw new Error("Unsupported Venice web-search provider.");
+  return { venice_parameters: {
+    enable_web_search: mode,
+    web_search_provider: provider,
+    ...(settings.webCitations === true ? { enable_web_citations: true } : {}),
+  } };
+}
