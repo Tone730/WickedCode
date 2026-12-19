@@ -68,6 +68,9 @@ export const OperatorIpc = Ipc.define({
     saveTaskTemplate: { input: Schema.Struct({ id: Schema.String, serialized: Schema.String }), output: Schema.Struct({ id: Schema.String, name: Schema.String, description: Schema.String, stepCount: Schema.Number, updatedAt: Schema.String }) },
     deleteTaskTemplate: { input: Schema.Struct({ id: Schema.String }), output: Schema.Boolean },
     prepareTaskTemplate: { input: Schema.Struct({ serialized: Schema.String }), output: Schema.String },
+    listTaskPlans: { output: Schema.Array(Schema.Struct({ id: Schema.String, goal: Schema.String, status: Schema.String, stepCount: Schema.Number, completedSteps: Schema.Number, updatedAt: Schema.String })) },
+    readTaskPlan: { input: Schema.Struct({ id: Schema.String }), output: Schema.String },
+    deleteTaskPlan: { input: Schema.Struct({ id: Schema.String }), output: Schema.Boolean },
     listWorkspaceFiles: {
       input: Schema.Struct({ path: Schema.optional(Schema.String) }),
       output: Schema.Array(Schema.String),

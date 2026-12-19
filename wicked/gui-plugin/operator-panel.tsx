@@ -67,6 +67,8 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [taskTemplateId, setTaskTemplateId] = createSignal("");
   const [taskTemplateJson, setTaskTemplateJson] = createSignal("");
   const [preparedTaskPlan, setPreparedTaskPlan] = createSignal("");
+  const [savedTaskPlans, setSavedTaskPlans] = createSignal<Array<{ id: string; goal: string; status: string; stepCount: number; completedSteps: number; updatedAt: string }>>([]);
+  const [selectedSavedTaskPlan, setSelectedSavedTaskPlan] = createSignal("");
   const [screenDisplays, setScreenDisplays] = createSignal<Array<{ id: string; label: string; width: number; height: number; primary: boolean }>>([]);
   const [accessibilitySnapshot, setAccessibilitySnapshot] = createSignal("");
   const [uiaControlEnabled, setUiaControlEnabled] = createSignal(false);
@@ -97,7 +99,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [llamaContext, setLlamaContext] = createSignal("8192");
   const [llamaGpuLayers, setLlamaGpuLayers] = createSignal("0");
 
-  onMount(() => { void refreshRobloxMcp(); void refreshUnrealMcp(); void refreshLlamaRuntime(); void refreshActionHistory(); void refreshScreenDisplays(); void refreshVisionSessions(); void refreshUiaControlState(); void refreshTaskTemplates(); });
+  onMount(() => { void refreshRobloxMcp(); void refreshUnrealMcp(); void refreshLlamaRuntime(); void refreshActionHistory(); void refreshScreenDisplays(); void refreshVisionSessions(); void refreshUiaControlState(); void refreshTaskTemplates(); void refreshSavedTaskPlans(); });
 
   const refreshRobloxMcp = async () => {
     try { setRobloxMcpEnabled((await router().getRobloxStudioMcp({})).enabled); }
@@ -382,6 +384,35 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     } finally { setBusy(false); }
   };
 
+  const refreshSavedTaskPlans = async () => {
+    try {
+      const entries = [...(await operator.listTaskPlans({ signal: ctx.signal }))];
+      setSavedTaskPlans(entries);
+      setSelectedSavedTaskPlan((current) => entries.some((entry) => entry.id === current) ? current : entries[0]?.id ?? "");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not load saved task plans."); }
+  };
+
+  const loadSavedTaskPlan = async () => {
+    if (!selectedSavedTaskPlan()) return;
+    setBusy(true); setError("");
+    try {
+      setPreparedTaskPlan(await operator.readTaskPlan({ id: selectedSavedTaskPlan() }, { signal: ctx.signal }));
+      setOutput("Loaded saved task plan for review. Interrupted approvals were cleared; no steps were executed.");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not load the selected task plan."); }
+    finally { setBusy(false); }
+  };
+
+  const removeSavedTaskPlan = async () => {
+    if (!selectedSavedTaskPlan()) return;
+    setBusy(true); setError("");
+    try {
+      const deleted = await operator.deleteTaskPlan({ id: selectedSavedTaskPlan() }, { signal: ctx.signal });
+      if (deleted) { setPreparedTaskPlan(""); setOutput("Saved task plan deleted. Completed workspace changes were not undone."); }
+      await refreshSavedTaskPlans(); await refreshActionHistory();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not delete the saved task plan."); }
+    finally { setBusy(false); }
+  };
+
   const refreshTaskTemplates = async () => {
     try {
       const entries = [...(await operator.listTaskTemplates({ signal: ctx.signal }))];
@@ -420,7 +451,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     try {
       setPreparedTaskPlan(await operator.prepareTaskTemplate({ serialized: taskTemplateJson() }, { signal: ctx.signal }));
       setOutput("Task plan prepared for review. No steps have run; edit and command steps still require fresh approval.");
-      await refreshActionHistory();
+      await refreshSavedTaskPlans(); await refreshActionHistory();
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not prepare task plan."); }
     finally { setBusy(false); }
   };
@@ -603,6 +634,23 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
           <Button variant="neutral" busy={busy()} disabled={busy() || !workspace() || !taskTemplateJson().trim()} onClick={() => void prepareTaskPlanFromTemplate()}>Prepare task plan</Button>
         </div>
         <Show when={preparedTaskPlan()}><pre class="wicked-operator-output">{preparedTaskPlan()}</pre></Show>
+      <div class="wicked-operator-llama">
+        <div class="wicked-operator-llama-heading">
+          <div><strong>Saved task plans</strong><p>Local progress history · approvals never survive restart</p></div>
+          <Button variant="neutral" busy={busy()} onClick={() => void refreshSavedTaskPlans()}>Refresh</Button>
+        </div>
+        <Show when={savedTaskPlans().length > 0} fallback={<p class="wicked-operator-note">No saved task plans yet. Preparing a template automatically saves a reviewable plan here.</p>}>
+          <div class="wicked-operator-llama-actions">
+            <select value={selectedSavedTaskPlan()} onChange={(event) => setSelectedSavedTaskPlan(event.currentTarget.value)} disabled={busy()}>
+              <For each={savedTaskPlans()}>{(entry) => <option value={entry.id}>{entry.goal} · {entry.completedSteps}/{entry.stepCount} · {entry.status}</option>}</For>
+            </select>
+            <Button variant="neutral" busy={busy()} onClick={() => void loadSavedTaskPlan()}>Load plan</Button>
+            <Button variant="ghost" busy={busy()} onClick={() => void removeSavedTaskPlan()}>Delete plan</Button>
+          </div>
+        </Show>
+        <p class="wicked-operator-note">Loading a plan is read-only. Execution, resume, retry, and cancellation controls will be enabled only after the host adapter is connected to the existing native command and file approval policies.</p>
+      </div>
+      
         <p class="wicked-operator-note">Templates are stored locally under the OpenCode configuration directory. They exclude prior workspace paths, results, and approvals. Preparing a plan only creates a pending review document; execution is not wired to this library.</p>
       </div>
       <div class="wicked-operator-llama">

@@ -25,6 +25,7 @@ import { waitForWindowsForegroundHotkey } from "../operator/windows-foreground-h
 import { createTemporaryWindowsUiaPermission } from "../operator/windows-uia-permission";
 import { deleteTaskTemplate, listTaskTemplates, readTaskTemplate, saveTaskTemplate } from "../operator/task-template-library";
 import { importTaskTemplate } from "../operator/task-template";
+import { deleteTaskPlan, listTaskPlans, readTaskPlan, saveTaskPlan } from "../operator/task-plan-store";
 
 let llamaServerProcess: ChildProcess | undefined;
 let llamaServerState = { running: false, port: 8080, modelId: "", executable: "", log: "" };
@@ -38,6 +39,10 @@ function configuredOpenCodeConfigDirectory(): string {
 
 function configuredTaskTemplateDirectory(): string {
   return join(configuredOpenCodeConfigDirectory(), "wicked-code", "task-templates");
+}
+
+function configuredTaskPlanDirectory(): string {
+  return join(configuredOpenCodeConfigDirectory(), "wicked-code", "task-plans");
 }
 
 function configuredModelDirectory(): string {
@@ -248,10 +253,22 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       if (deleted) recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "workflow", status: "completed", title: "Deleted reusable task template", summary: "Template " + input.id, risk: "destructive", approval: "approved" });
       return deleted;
     },
+    listTaskPlans: async () => listTaskPlans(configuredTaskPlanDirectory()),
+    readTaskPlan: async (input) => JSON.stringify(await readTaskPlan(configuredTaskPlanDirectory(), input.id), null, 2),
+    deleteTaskPlan: async (input) => {
+      const parent = ctx.windows.focused();
+      const options = { type: "warning" as const, title: "Delete saved task plan?", message: "Delete this saved task plan and its local progress history?", detail: "This does not undo workspace changes already made by completed steps.", buttons: ["Delete plan", "Cancel"], defaultId: 1, cancelId: 1, noLink: true };
+      const confirmation = parent ? await dialog.showMessageBox(parent, options) : await dialog.showMessageBox(options);
+      if (confirmation.response !== 0) return false;
+      const deleted = await deleteTaskPlan(configuredTaskPlanDirectory(), input.id);
+      if (deleted) recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "workflow", status: "completed", title: "Deleted saved task plan", summary: "Plan " + input.id, risk: "destructive", approval: "approved" });
+      return deleted;
+    },
     prepareTaskTemplate: async (input) => {
       if (!workspace.value) throw new Error("Choose a workspace before preparing a task plan.");
       const plan = importTaskTemplate(input.serialized, { id: randomUUID(), workspace: await realpath(workspace.value) });
-      recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "workflow", status: "completed", title: "Prepared task plan from template", summary: plan.goal + " · " + plan.steps.length + " steps · no steps executed", risk: "read" });
+      await saveTaskPlan(configuredTaskPlanDirectory(), plan);
+      recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "workflow", status: "completed", title: "Prepared and saved task plan", summary: plan.goal + " · " + plan.steps.length + " steps · no steps executed", risk: "write" });
       return JSON.stringify(plan, null, 2);
     },
     chooseWorkspace: async () => {

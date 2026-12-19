@@ -353,3 +353,13 @@ The library stores templates only. It does not execute steps, grant permissions,
 - [x] Runner supports asynchronous checkpoints after state transitions so a host can durably persist progress before continuing.
 - [ ] Expose plan history and resume/retry controls in the Operator UI.
 - [ ] Wire the host runner to explicit, per-step native approval and existing command/file policy methods.
+
+
+## Saved task plan history
+
+- [x] Expose list/read/delete operations for saved plans through Operator IPC.
+- [x] Preparing a template now persists the pending plan in the local task-plan store.
+- [x] Show saved plans, completed-step counts, status, load-for-review, and native-confirmed deletion in the Operator panel.
+- [x] Loading a plan remains read-only; it does not start or resume execution.
+- [ ] Connect reviewed plan execution to per-step native approvals and existing command/file policy handlers.
+- [ ] Add explicit resume, retry, and cancel controls after safe host execution integration.
