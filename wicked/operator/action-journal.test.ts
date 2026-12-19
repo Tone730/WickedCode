@@ -30,6 +30,7 @@ describe("bounded redacted Operator action journal", () => {
     const serialized = JSON.stringify(saved);
     expect(serialized).not.toContain(".env.production");
     expect(serialized).not.toContain("id_ed25519");
+    expect(serialized).not.toContain(".ssh");
     expect(serialized).not.toContain("supersecret");
     expect(serialized).not.toContain("topsecret");
     expect(serialized).toContain("[REDACTED]");
