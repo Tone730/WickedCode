@@ -60,3 +60,16 @@ The developer catalog includes GitLab CLI/MCP and Gitea/Forgejo CLI discovery. A
 - [ ] Add GitHub Enterprise and other source-host adapters after endpoint/auth support is validated.
 
 **Boundary:** a configured MCP server is not proof that OAuth completed or that write tools are available. Local Git operations and GitHub MCP are separate paths; each remote write remains subject to the host's permissions and approval flow.
+
+## Local repository dashboard data layer
+
+The repository dashboard's local workspace snapshot is normalized by `wicked/runtime/github-workspace.ts`:
+
+- Parse `git status --porcelain=v2 --branch --untracked-files=all` into branch/upstream/OID, ahead/behind counts, staged and unstaged state, untracked files, and merge conflicts.
+- Preserve filenames containing spaces and original paths for rename records.
+- Parse `git remote -v` into separate fetch and push URLs per remote.
+- Derive a file-level dirty count, conflict flag, and synchronization state (`in-sync`, `ahead`, `behind`, or `diverged`).
+
+The parser is deliberately separate from command execution and UI state. The host adapter remains responsible for running Git in a canonical, user-approved workspace and for applying native confirmation to writes. The dashboard must never infer that a push, pull, commit, or merge succeeded from a planned command; refresh the repository snapshot after the host reports completion.
+
+Coverage: `wicked/runtime/github-workspace.test.ts`. The repository CI run for the parser addition is tracked at [Actions run 50537600241](https://github.com/Tone730/WickedCode/actions/runs/50537600241).
