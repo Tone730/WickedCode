@@ -915,3 +915,17 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 - [ ] Add provider-level tests for workspace switching, cancellation, native approval, restart recovery, and shutdown before exposing Start/Resume controls.
 
 **Boundary:** this is a service-level fail-closed preflight. It does not yet instantiate the service in the live provider or enable execution IPC/UI.
+
+
+### Canonical workspace-bound Operator host composition — 2026-12-19
+
+- [x] Add one factory that composes the typed Operator handler adapter with the live workspace-selection guard.
+- [x] Bind the immutable expected workspace into the caller context passed to the existing main-process handlers.
+- [x] Reject a provider caller whose pre-existing workspace binding conflicts with the expected root.
+- [x] Test edit and command dispatch through the existing handler interfaces, including the workspace binding passed to each handler.
+- [x] Test that a changed workspace blocks later dispatch.
+- [ ] Refactor the live provider handler object into reusable typed handler references so the service can safely call the exact same functions exposed by IPC.
+- [ ] Instantiate the service with a host factory using this composition, and await service shutdown in asynchronous plugin cleanup.
+- [ ] Add IPC start/cancel/status and provider integration tests before enabling execution UI.
+
+**Boundary:** this factory is tested and ready for provider composition, but it is not yet used by the live provider. No task execution controls are enabled.

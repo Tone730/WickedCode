@@ -3,6 +3,7 @@ import type { TaskStep, TaskPlan } from "./task-plan";
 import { createTaskOperationExecutor } from "./task-operation-executor";
 import { createOperatorTaskHost, type OperatorTaskCaller, type OperatorTaskIpcHandlers } from "./operator-task-host";
 import { requestTaskStepApproval } from "./task-step-approval";
+import { createWorkspaceBoundTaskRunnerHost } from "./workspace-bound-task-host";
 
 /**
  * Composes the typed operation dispatcher with the existing Operator IPC
@@ -32,4 +33,30 @@ export function createOperatorTaskRunnerHost(
     },
     executeStep: (step, context) => executeOperation(step, context),
   };
+}
+
+
+/**
+ * Canonical composition for a provider-owned task run. It binds every existing
+ * Operator handler call to the plan workspace and checks the live selection
+ * around approvals and execution. The handlers remain responsible for their
+ * own realpath, path-policy, hash, native-confirmation, and process checks.
+ */
+export function createWorkspaceBoundOperatorTaskRunnerHost(
+  handlers: OperatorTaskIpcHandlers,
+  caller: OperatorTaskCaller,
+  requestApproval: (
+    step: TaskStep,
+    plan: Readonly<TaskPlan>,
+    context: { signal?: AbortSignal },
+  ) => Promise<boolean>,
+  expectedWorkspace: string,
+  getCurrentWorkspace: () => Promise<string | undefined>,
+): TaskRunnerHost {
+  if (caller.workspaceRoot !== undefined && caller.workspaceRoot !== expectedWorkspace) {
+    throw new Error("Operator task caller workspace does not match the expected canonical workspace.");
+  }
+  const boundCaller = { ...caller, workspaceRoot: expectedWorkspace };
+  const host = createOperatorTaskRunnerHost(handlers, boundCaller, requestApproval);
+  return createWorkspaceBoundTaskRunnerHost(host, expectedWorkspace, getCurrentWorkspace);
 }

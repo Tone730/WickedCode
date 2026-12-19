@@ -413,3 +413,6 @@ The persistent task-plan service now exposes an idempotent close lifecycle. Clos
 
 
 A provider-integration prerequisite is now enforced by the task service itself: every start request must supply the provider's canonical selected workspace, and the saved plan's workspace must match it exactly before a host is constructed. This closes the gap where a future IPC caller could accidentally start a saved plan against a different currently selected workspace. The live provider still needs to canonicalize and pass the selected root, wrap the host in the workspace-change guard, and await service shutdown in its cleanup; execution remains review-only until that wiring and its integration tests are complete.
+
+
+The Operator task-host composition now has one canonical workspace-bound factory. It binds the immutable plan workspace into the existing main-process handler calls, wraps approval and execution with live workspace-selection checks, and rejects a mismatched provider caller before constructing capabilities. Regression tests exercise both edit and command dispatch through the existing handler interfaces and verify a later workspace switch blocks subsequent work. This is still an integration-ready adapter; the live provider has not yet instantiated the task service or exposed execution IPC.

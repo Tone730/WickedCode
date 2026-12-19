@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createOperatorTaskRunnerHost } from "./operator-task-runner-host";
+import { createOperatorTaskRunnerHost, createWorkspaceBoundOperatorTaskRunnerHost } from "./operator-task-runner-host";
 import type { TaskPlan, TaskStep } from "./task-plan";
 
 const plan: TaskPlan = {
@@ -146,6 +146,65 @@ describe("Operator task runner host composition", () => {
     expect(await approval).toBe(false);
     resolvePrompt(true);
     await Promise.resolve();
+  });
+
+
+  test("composes live workspace checks with the existing edit and command handlers", async () => {
+    const caller = new AbortController();
+    let currentWorkspace = "/workspace";
+    const dispatched: string[] = [];
+    let approvalCalls = 0;
+    const edit: TaskStep = {
+      ...plan.steps[0]!, id: "edit", kind: "edit", operation: {
+        type: "edit", path: "src/a.ts", content: "new", expectedSha256: "b".repeat(64),
+      },
+    };
+    const command: TaskStep = {
+      ...plan.steps[0]!, id: "command", kind: "command", operation: {
+        type: "command", executable: "bun", args: ["test"], purpose: "Run tests",
+      },
+    };
+    const taskPlan: TaskPlan = { ...plan, workspace: "/workspace", steps: [edit, command] };
+    const host = createWorkspaceBoundOperatorTaskRunnerHost({
+      listWorkspaceFiles: async () => [],
+      readTextFile: async () => ({}),
+      writeTextFile: async (input, context) => {
+        expect(context.workspaceRoot).toBe("/workspace");
+        dispatched.push("edit:" + input.path);
+        return { path: input.path };
+      },
+      runCommand: async (input, context) => {
+        expect(context.workspaceRoot).toBe("/workspace");
+        dispatched.push("command:" + input.executable);
+        return { status: "completed", reason: "ok", exitCode: 0 };
+      },
+    }, { signal: caller.signal, workspaceRoot: "/workspace" }, async () => {
+      approvalCalls += 1;
+      return true;
+    }, "/workspace", async () => currentWorkspace);
+
+    expect(await host.requestApproval(edit, taskPlan, {})).toBe(true);
+    expect(await host.executeStep(edit, { workspace: "/workspace", planId: taskPlan.id })).toContain("src/a.ts");
+    expect(await host.requestApproval(command, taskPlan, {})).toBe(true);
+    expect(await host.executeStep(command, { workspace: "/workspace", planId: taskPlan.id })).toContain("exitCode");
+    expect(approvalCalls).toBe(0);
+    expect(dispatched).toEqual(["edit:src/a.ts", "command:bun"]);
+
+    currentWorkspace = "/other";
+    await expect(host.executeStep(edit, { workspace: "/workspace", planId: taskPlan.id }))
+      .rejects.toThrow("selected workspace changed");
+    expect(dispatched).toHaveLength(2);
+  });
+
+  test("rejects a mismatched provider caller workspace before constructing the host", () => {
+    const caller = new AbortController();
+    expect(() => createWorkspaceBoundOperatorTaskRunnerHost({
+      listWorkspaceFiles: async () => [],
+      readTextFile: async () => ({}),
+      writeTextFile: async () => ({}),
+      runCommand: async () => ({ status: "completed", reason: "ok", exitCode: 0 }),
+    }, { signal: caller.signal, workspaceRoot: "/other" }, async () => true,
+    "/workspace", async () => "/workspace")).toThrow("does not match");
   });
 
 });
