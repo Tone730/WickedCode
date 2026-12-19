@@ -430,3 +430,12 @@ The operation validator also caps the aggregate argv text at 16 KiB (in addition
 **Boundary:** this is an in-process lifecycle primitive, not yet a user-facing execution feature. It does not persist plans by itself, grant approvals, or make review/report operations executable.
 
 - [x] Extend the runner approval callback with the controller AbortSignal so an in-flight host-owned approval flow can observe cancellation; add a regression test proving cancellation prevents the step from executing.
+
+
+## Workspace-bound task execution guard
+
+- `workspace-bound-task-host.ts` wraps a task host with a fail-closed check against the plan's canonical workspace root before approval and execution.
+- It re-checks after an approval prompt, so a user changing projects while a native prompt is open cannot leave a stale approval active.
+- It rejects results when the selected workspace changes during an operation and respects task cancellation.
+- This is defense in depth only. A live provider must still bind its filesystem and command handlers to the immutable plan workspace root; a mutable UI workspace check cannot eliminate a switch race by itself.
+- The guard is covered by unit tests and staged in GUI SDK typecheck. It is not yet connected to Operator IPC, and saved task plans remain review-only.

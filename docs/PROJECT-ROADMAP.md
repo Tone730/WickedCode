@@ -781,3 +781,15 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 Additional service regression coverage now verifies that overlapping starts are rejected without disturbing the active run, and that explicit cancellation aborts the active step and persists the cancelled plan state.
 
 The task-plan service now passes an isolated copy of the loaded plan into host construction. This gives the eventual provider adapter the exact workspace/plan context needed for a fail-closed workspace match, without allowing host setup to mutate the plan that will be executed or persisted. Regression coverage verifies this isolation.
+
+
+### Workspace-bound task host guard — 2026-12-19
+
+- [x] Add a wrapper that checks the canonical selected workspace before approval and task dispatch.
+- [x] Re-check the workspace after an approval prompt so a late approval cannot authorize a task after the user switches projects.
+- [x] Reject task results if the selected workspace changes while the host operation is in flight.
+- [x] Add regression tests for matching, missing, changed, and cancelled workspace contexts; stage the module in GUI SDK typecheck.
+- [ ] Refactor the live Operator file/command handlers to bind every operation to the task plan's immutable workspace root; a selection check alone is defense-in-depth, not an atomic filesystem boundary.
+- [ ] Wire this guard into the provider-owned task-plan service only after the handler refactor and duplicate-native-approval design are complete.
+
+**Boundary:** the guard is a tested composition layer, not live task execution. Saved plans remain review-only and the existing native file/command approval policies remain authoritative.
