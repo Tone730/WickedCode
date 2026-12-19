@@ -390,12 +390,13 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
     getWindowsUiaControlState: async () => uiaAuthorized,
     enableWindowsUiaControl: async () => {
       if (process.platform !== "win32") throw new Error("Windows UI Automation control is available only on Windows.");
+      const permissionGeneration = uiaGeneration;
       const parentWindow = ctx.windows.focused();
       const detail = "This grants Wicked Code a temporary local input-control permission for the current app session. It does not permit actions without a separate native confirmation for each selected control. You can revoke it at any time with Emergency stop.";
       const confirmation = parentWindow
         ? await dialog.showMessageBox(parentWindow, { type: "warning", title: "Enable Windows control permission?", message: "Allow Wicked Code to activate selected accessible controls?", detail, buttons: ["Enable control permission", "Cancel"], defaultId: 1, cancelId: 1, noLink: true })
         : await dialog.showMessageBox({ type: "warning", title: "Enable Windows control permission?", message: "Allow Wicked Code to activate selected accessible controls?", detail, buttons: ["Enable control permission", "Cancel"], defaultId: 1, cancelId: 1, noLink: true });
-      if (confirmation.response !== 0) return false;
+      if (confirmation.response !== 0 || permissionGeneration !== uiaGeneration) return false;
       uiaGeneration += 1;
       uiaAuthorized = true;
       recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "desktop", status: "completed", title: "Enabled temporary Windows control permission", approval: "approved", risk: "input" });
@@ -404,6 +405,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
     emergencyStopWindowsUia: async () => {
       uiaGeneration += 1;
       uiaAuthorized = false;
+      lastAccessibilitySnapshot = undefined;
       activeUiaController?.abort();
       activeUiaController = undefined;
       recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "desktop", status: "stopped", title: "Windows control emergency stop", summary: "Temporary input-control permission revoked; pending helper execution cancelled.", approval: "revoked", risk: "input" });
@@ -419,7 +421,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
         return { status: "denied", reason: "The selected accessibility snapshot is missing or older than two minutes. Inspect the foreground window again." };
       }
       const request: WindowsUiaActionRequest = { snapshotId: input.snapshotId, ref: input.ref, action: input.action };
-      let plan;
+      let plan: ReturnType<typeof prepareWindowsUiaAction>;
       try {
         plan = prepareWindowsUiaAction(snapshot, snapshot.window, request);
       } catch (cause) {
