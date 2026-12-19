@@ -50,6 +50,19 @@ const BLOCKED_EXECUTABLES = new Set(["cmd", "cmd.exe", "powershell", "powershell
 const SAFE_INSPECT_ARGS = new Set(["--version", "-version", "--help", "-h"]);
 const GIT_READ = new Set(["status", "diff", "log", "show", "branch", "rev-parse", "ls-files", "remote", "tag", "stash"]);
 const GIT_ALLOWED = new Set([...GIT_READ, "add", "commit", "checkout", "switch", "restore", "merge", "fetch", "pull", "push"]);
+const GH_READ_COMMANDS = new Set([
+  "auth status", "status", "repo view", "repo list",
+  "pr view", "pr list", "pr status", "pr checks",
+  "issue view", "issue list", "run list", "run view", "run watch",
+  "release list", "release view", "workflow list", "workflow view",
+  "search code", "search repos", "search issues", "search prs",
+]);
+const GH_WRITE_COMMANDS = new Set([
+  "repo clone", "repo fork", "pr create", "pr edit", "pr merge", "pr review",
+  "issue create", "issue edit", "issue comment", "issue close", "issue reopen",
+  "run rerun", "workflow run", "release create", "release edit", "release upload", "gist create",
+]);
+
 const SHELL_META = /[;|<>\x60\n\r]/;
 
 function normalized(value: string): string {
@@ -146,6 +159,29 @@ export function evaluateCommand(request: CommandRequest): CommandDecision {
   }
   if (/(^|\s)(-rf|--recursive\s+--force|del\s+\/s|rm\s+-|Remove-Item|rmdir\s+\/s|push\s+--force|push\s+--force-with-lease)(\s|$)/i.test(all)) {
     return blocked("Destructive deletion or forced remote history changes are blocked by default.", "destructive");
+  }
+
+  if (executable === "gh") {
+    const subcommand = request.args[0]?.toLowerCase() ?? "";
+    const second = request.args[1]?.toLowerCase() ?? "";
+    const action = subcommand + " " + second;
+    if (subcommand === "version" || SAFE_INSPECT_ARGS.has(subcommand)) {
+      return { allowed: true, risk: "read", approval: "none", reason: "GitHub CLI version/help inspection is read-only." };
+    }
+    if (subcommand === "auth") {
+      if (second === "status") return { allowed: true, risk: "read", approval: "none", reason: "GitHub CLI authentication status is read-only." };
+      return blocked("Interactive GitHub credential setup and token extraction are not available through the command runner; use the host-managed GitHub OAuth connection.");
+    }
+    if (["api", "secret", "variable", "ssh-key", "gpg-key", "extension"].includes(subcommand)) {
+      return blocked("This GitHub CLI surface is too broad or credential-sensitive for the generic command runner; use a scoped MCP tool or an explicit reviewed integration.");
+    }
+    if (GH_READ_COMMANDS.has(action)) {
+      return { allowed: true, risk: "read", approval: "none", reason: "This GitHub CLI operation is read-only." };
+    }
+    if (GH_WRITE_COMMANDS.has(action)) {
+      return approved("network", "This GitHub CLI operation changes a remote repository, issue, pull request, release, or workflow and requires explicit native approval.", request);
+    }
+    return blocked("GitHub CLI subcommand is not in the reviewed Operator allowlist.");
   }
 
   if (executable === "git") {
