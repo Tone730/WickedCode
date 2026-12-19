@@ -195,7 +195,11 @@ export class WickedExecutionLedger {
   }
 
   async verify(): Promise<boolean> {
-    const document = parseDocument(await this.options.storage.get(this.key));
-    return verifyExecutionLedger(document.events);
+    try {
+      const document = parseDocument(await this.options.storage.get(this.key));
+      return await verifyExecutionLedger(document.events);
+    } catch {
+      return false;
+    }
   }
 }
