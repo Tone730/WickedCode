@@ -1,0 +1,35 @@
+import { describe, expect, test } from "bun:test";
+import { validateTaskStepOperation } from "./task-step-operation";
+
+describe("task step operation validation", () => {
+  test("accepts only workspace-relative inspect requests", () => {
+    expect(validateTaskStepOperation("inspect", { type: "inspect", target: "workspace" })).toEqual([]);
+    expect(validateTaskStepOperation("inspect", { type: "inspect", target: "text-file", path: "src/main.ts" })).toEqual([]);
+    expect(validateTaskStepOperation("inspect", { type: "inspect", target: "text-file", path: "../secrets.txt" }).length).toBeGreaterThan(0);
+    expect(validateTaskStepOperation("inspect", { type: "inspect", target: "text-file", path: "C:\\secret.txt" }).length).toBeGreaterThan(0);
+  });
+
+  test("requires review/report inputs to be bounded and well-formed", () => {
+    expect(validateTaskStepOperation("review", { type: "review", prompt: "Review changed files", inputStepIds: ["inspect-1"] })).toEqual([]);
+    expect(validateTaskStepOperation("report", { type: "report", prompt: "", inputStepIds: [] }).length).toBeGreaterThan(0);
+  });
+
+  test("requires edits to carry a safe path and expected content hash", () => {
+    const edit = { type: "edit", path: "src/app.ts", content: "export {};", expectedSha256: "a".repeat(64) };
+    expect(validateTaskStepOperation("edit", edit)).toEqual([]);
+    expect(validateTaskStepOperation("edit", { ...edit, path: "../../outside" }).length).toBeGreaterThan(0);
+    expect(validateTaskStepOperation("edit", { ...edit, expectedSha256: "unknown" }).length).toBeGreaterThan(0);
+    expect(validateTaskStepOperation("edit", { ...edit, extra: true }).length).toBeGreaterThan(0);
+  });
+
+  test("accepts argv data but rejects malformed executable and oversized argument lists", () => {
+    expect(validateTaskStepOperation("command", { type: "command", executable: "bun", args: ["test", "wicked"], purpose: "Run unit tests" })).toEqual([]);
+    expect(validateTaskStepOperation("command", { type: "command", executable: "C:\\Windows\\cmd.exe", args: [], purpose: "Run" }).length).toBeGreaterThan(0);
+    expect(validateTaskStepOperation("command", { type: "command", executable: "bun", args: Array(65).fill("x"), purpose: "Run" }).length).toBeGreaterThan(0);
+  });
+
+  test("rejects kind mismatches and unknown operation fields", () => {
+    expect(validateTaskStepOperation("edit", { type: "command", executable: "bun", args: [], purpose: "Run" }).length).toBeGreaterThan(0);
+    expect(validateTaskStepOperation("inspect", { type: "inspect", target: "workspace", shell: "no" }).length).toBeGreaterThan(0);
+  });
+});
