@@ -144,3 +144,12 @@ The server plugin exposes this planner as `wicked_media_plan`. It supports GIF p
 - `task-template.ts` exports/imports versioned `wicked-code-task-template` JSON with bounded size and step count, dependency validation, and cycle detection.
 - Templates contain no workspace path, step result, execution status, or previous approval. Import requires a new task ID and an explicitly selected workspace, resets all steps to pending, and forces approval for edit/command steps.
 - This is a tested serialization foundation; template library storage, GUI template browser, schedule/trigger support, and replay integration remain open.
+
+
+## Approval-gated existing-file editing
+
+- The Operator text editor now supports saving an existing UTF-8 text file up to 2 MiB after a native confirmation dialog.
+- Opening computes a SHA-256 revision token. Saving requires that exact token and rechecks the file after approval and immediately before replacement; if it changed, the save is rejected rather than silently overwriting newer work.
+- Before replacement, the original bytes are copied to `.wicked/recovery/<id>.bak`; the new content is written to a unique temporary file and renamed into place. The action journal records the recovery ID, path and new-content hash prefix, never the file contents.
+- Existing symlinks, non-regular files, binary data, invalid UTF-8 and files larger than 2 MiB are rejected. New-file creation remains exclusive and does not overwrite.
+- Limitations: this is a local workspace recovery copy, not yet a full recovery browser/restore workflow. The path-based Node API still cannot eliminate every hostile concurrent directory replacement race; Windows reparse-point/ACL hardening and dedicated integration tests remain required.
