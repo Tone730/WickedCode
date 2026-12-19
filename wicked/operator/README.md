@@ -95,3 +95,11 @@ The server plugin exposes this planner as `wicked_media_plan`. It supports GIF p
 
 - `file-recovery.ts` validates a proposed restore using SHA-256 values for the before/after versions, current target, and backup bytes. It refuses restore if the target has changed since the snapshot, backup integrity/size does not match, the path is unsafe, the snapshot is unchanged/invalid/older than 30 days, or the backup exceeds 2 MiB.
 - A valid restore still requires explicit approval. The host must re-check the current hash immediately before an atomic write, validate the backup artifact in protected app data, and defend against symlink/junction and TOCTOU races. This is a tested policy only; no filesystem snapshot store, trash integration, or undo UI is connected yet.
+
+
+## Workspace text-file operations (GUI host integration)
+
+- Operator IPC now exposes `readTextFile` and `createTextFile`. The main-process read path requires a selected workspace, rejects secret-like paths through the permission policy, checks canonical parent/target containment, rejects symlink targets and non-regular files, caps content at 2 MiB, rejects binary/NUL and invalid UTF-8 content, and returns text only.
+- New-file creation requires workspace-write policy approval plus a native confirmation dialog. It creates UTF-8 files exclusively via a same-directory temporary file and hard-link publication; existing targets are never overwritten. It validates parent containment, bounds content to 2 MiB, and cleans up the temporary file.
+- The GUI currently exposes read-only text preview and approved new-file creation. Existing-file editing, delete/move/copy, directory creation, trash/undo UI, and durable recovery remain unimplemented.
+- Host caveat: canonical checks reduce path escape risk but cannot fully eliminate filesystem TOCTOU races in a path-based Node API. Before broad CRUD/restore support, use handle-relative operations where available and repeat canonical/reparse-point checks immediately before mutation; test Windows junctions, symlinks, and concurrent path replacement.
