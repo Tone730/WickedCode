@@ -41,7 +41,7 @@ describe("REA MCP launch profile", () => {
   });
 
   test("rejects relative, empty, and NUL-containing workspaces", () => {
-    for (const path of ["", "relative/project", "/work/\\0project"]) {
+    for (const path of ["", "relative/project", "/work/\0project"]) {
       expect(() => createReaMcpLaunchSpec(path)).toThrow();
     }
   });
