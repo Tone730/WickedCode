@@ -28,7 +28,9 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [attachments, setAttachments] = createSignal<Array<{ name: string; relativePath: string; kind: string; extraction: string; sizeBytes: number; warnings: string[] }>>([]);
   const [actionHistory, setActionHistory] = createSignal<Array<{ id: string; timestamp: string; kind: string; status: string; title: string; summary?: string; workspace?: string; tool?: string; target?: string; durationMs?: number; risk?: string; approval?: string }>>([]);
   const [historyExport, setHistoryExport] = createSignal("");
-  const [screenCapture, setScreenCapture] = createSignal<{ dataUrl: string; width: number; height: number; capturedAt: string }>();
+  const [screenDisplays, setScreenDisplays] = createSignal<Array<{ id: string; label: string; width: number; height: number; primary: boolean }>>([]);
+  const [selectedScreenDisplay, setSelectedScreenDisplay] = createSignal("");
+  const [screenCapture, setScreenCapture] = createSignal<{ dataUrl: string; width: number; height: number; capturedAt: string; displayId: string; displayLabel: string }>();
   const [systemDiagnostics, setSystemDiagnostics] = createSignal<{ os: string; cpuModel: string; logicalCores: number; totalMemoryGiB: number; freeMemoryGiB: number; workspaceDiskTotalGiB?: number; workspaceDiskFreeGiB?: number; gpuName: string; gpuVendor: string; gpuMemoryGiB?: number; backendCandidates: string[]; diagnostics: Array<{ probe: string; ok: boolean; detail: string }> }>();
   const [executable, setExecutable] = createSignal("bun");
   const [argsJson, setArgsJson] = createSignal('["test"]');
@@ -48,7 +50,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [llamaContext, setLlamaContext] = createSignal("8192");
   const [llamaGpuLayers, setLlamaGpuLayers] = createSignal("0");
 
-  onMount(() => { void refreshRobloxMcp(); void refreshUnrealMcp(); void refreshLlamaRuntime(); void refreshActionHistory(); });
+  onMount(() => { void refreshRobloxMcp(); void refreshUnrealMcp(); void refreshLlamaRuntime(); void refreshActionHistory(); void refreshScreenDisplays(); });
 
   const refreshRobloxMcp = async () => {
     try { setRobloxMcpEnabled((await router().getRobloxStudioMcp({})).enabled); }
@@ -163,14 +165,26 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     } finally { setBusy(false); }
   };
 
+  const refreshScreenDisplays = async () => {
+    try {
+      const displays = await operator.listScreenDisplays({ signal: ctx.signal });
+      setScreenDisplays(displays.map((display) => ({ ...display })));
+      setSelectedScreenDisplay((current) => displays.some((display) => display.id === current) ? current : displays.find((display) => display.primary)?.id ?? displays[0]?.id ?? "");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not list connected displays.");
+    }
+  };
+
   const captureScreen = async () => {
+    if (!selectedScreenDisplay()) { setError("Select a connected display first."); return; }
     setBusy(true);
     setError("");
     try {
-      setScreenCapture(await operator.capturePrimaryScreen({ signal: ctx.signal }));
+      setScreenCapture(await operator.capturePrimaryScreen({ displayId: selectedScreenDisplay() }, { signal: ctx.signal }));
       await refreshActionHistory();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not capture the primary screen.");
+      setError(cause instanceof Error ? cause.message : "Could not capture the selected display.");
+      await refreshScreenDisplays();
     } finally { setBusy(false); }
   };
 
@@ -399,11 +413,18 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
         </Show>
       </div>
       <div class="wicked-operator-attachments">
-        <div><strong>Screen preview</strong><p>Captures only after confirmation. This preview stays in the local panel and is not automatically sent to a model.</p></div>
-        <Button variant="neutral" busy={busy()} disabled={busy()} onClick={() => void captureScreen()}>Capture primary screen</Button>
+        <div><strong>Screen preview</strong><p>Select any connected display. Every capture requires a native confirmation and stays in this local panel; it is not automatically sent to a model.</p></div>
+        <div class="wicked-operator-llama-actions">
+          <select value={selectedScreenDisplay()} onChange={(event) => setSelectedScreenDisplay(event.currentTarget.value)} disabled={busy()}>
+            <option value="">Select display</option>
+            <For each={screenDisplays()}>{(display) => <option value={display.id}>{display.label} · {display.width} × {display.height}</option>}</For>
+          </select>
+          <Button variant="neutral" busy={busy()} disabled={busy()} onClick={() => void refreshScreenDisplays()}>Refresh displays</Button>
+          <Button variant="neutral" busy={busy()} disabled={busy() || !selectedScreenDisplay()} onClick={() => void captureScreen()}>Capture selected display</Button>
+        </div>
         <Show when={screenCapture()}>
-          <img src={screenCapture()!.dataUrl} alt="User-approved primary screen capture" style={{ "max-width": "100%", height: "auto", "object-fit": "contain" }} />
-          <small>{screenCapture()!.width} × {screenCapture()!.height} · {screenCapture()!.capturedAt}</small>
+          <img src={screenCapture()!.dataUrl} alt={"User-approved " + screenCapture()!.displayLabel + " capture"} style={{ "max-width": "100%", height: "auto", "object-fit": "contain" }} />
+          <small>{screenCapture()!.displayLabel} · {screenCapture()!.width} × {screenCapture()!.height} · {screenCapture()!.capturedAt}</small>
         </Show>
       </div>
       <div class="wicked-operator-files">
