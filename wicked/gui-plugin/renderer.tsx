@@ -2015,6 +2015,19 @@ export function ModelHubPage(props: {
     setMcpServerStatuses(result.servers);
   };
 
+  const refreshMcpStatuses = async () => {
+    if (mcpBusy()) return;
+    setMcpBusy("refresh");
+    try {
+      await refreshMcpServerStatuses();
+      setMcpMessage("MCP server status refreshed.");
+    } catch (cause) {
+      setMcpMessage(cause instanceof Error ? cause.message : "Could not refresh MCP server status.");
+    } finally {
+      setMcpBusy("");
+    }
+  };
+
   const toggleRobloxMcp = async () => {
     if (mcpBusy()) return;
     setMcpBusy("roblox");
@@ -2302,6 +2315,7 @@ export function ModelHubPage(props: {
     try {
       const result = await getRouter().setGhidraMcp({ enabled: !ghidraMcpEnabled(), port });
       setGhidraMcpEnabled(result.enabled);
+      await refreshMcpServerStatuses();
       setMcpMessage(result.message ?? "Ghidra MCP settings updated.");
     } catch (cause) {
       setMcpMessage(cause instanceof Error ? cause.message : "Could not update Ghidra MCP.");
@@ -2322,6 +2336,7 @@ export function ModelHubPage(props: {
     try {
       const result = await getRouter().setIdaProMcp({ enabled: !idaMcpEnabled(), port, endpointPath: idaMcpEndpointPath() });
       setIdaMcpEnabled(result.enabled);
+      await refreshMcpServerStatuses();
       setMcpMessage(result.message ?? "IDA Pro MCP settings updated.");
     } catch (cause) {
       setMcpMessage(cause instanceof Error ? cause.message : "Could not update IDA Pro MCP.");
@@ -2342,6 +2357,7 @@ export function ModelHubPage(props: {
     try {
       const result = await getRouter().setUnrealMcp({ enabled: !unrealMcpEnabled(), port });
       setUnrealMcpEnabled(result.enabled);
+      await refreshMcpServerStatuses();
       setMcpMessage(result.message ?? "Unreal MCP settings updated.");
     } catch (cause) {
       setMcpMessage(cause instanceof Error ? cause.message : "Could not update Unreal MCP.");
@@ -2918,7 +2934,10 @@ export function ModelHubPage(props: {
         </div>
         <Show when={mcpMessage()}><p class="wicked-hub-runtime-status">{mcpMessage()}</p></Show>
         <div class="wicked-hub-runtime-status" aria-live="polite">
-          <strong>Live OpenCode MCP server status</strong>
+          <div class="wicked-hub-mcp-row">
+            <strong>Live OpenCode MCP server status</strong>
+            <ctx.ui.Button variant="neutral" busy={mcpBusy() === "refresh"} disabled={!!mcpBusy()} onClick={() => void refreshMcpStatuses()}>Refresh</ctx.ui.Button>
+          </div>
           <Show when={mcpServerStatuses().length > 0} fallback={<p>No MCP servers are currently registered.</p>}>
             <For each={mcpServerStatuses()}>{(server) => <p><strong>{server.title ?? server.name}</strong> · {server.status}{server.error ? " · " + server.error : ""}</p>}</For>
           </Show>
