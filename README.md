@@ -114,6 +114,7 @@ The checklist is deliberately detailed and separates implemented foundations fro
 
 - [x] OpenCode submodule foundation, Wicked plugin overlay, and CI build/staging/entrypoint validation.
 - [x] Hardware probing, model metadata, safe model download foundations, Ollama/LM Studio discovery, and llama.cpp server controls.
+- [x] Add on-demand ComfyUI hardware probing and show conservative RAM/VRAM planning budgets in the workflow editor; unknown per-model requirements are not guessed.
 - [x] Wicked Operator workspace/file/argv policy foundations and approval gates.
 - [x] ComfyUI local client, workflow validation, approval-gated submission, bounded model catalog, jobs/history, workflow library, and model availability diagnostic foundations.
 - [x] Media timeline, Smart Cut/transcription, caption/speaker profiles, and KLIPY integration foundations.
@@ -135,7 +136,7 @@ The checklist is deliberately detailed and separates implemented foundations fro
 
 1. **Model Hub and session routing:** panel source and assignment persistence exist, but the panel is not mounted in the upstream UI and live session routing remains to be integrated/verified.
 2. **CLI execution:** PATH-only executable detection and reviewable setup plans exist; Comfy CLI has a project-local virtual-environment plan. Version probing, robust PATH/Windows alias diagnostics, and actual approved argv execution adapters remain to be implemented.
-3. **ComfyUI live readiness:** model-selection diagnostics are now visible in the workflow editor, but tests remain mocked. A real Windows ComfyUI smoke test, custom-node compatibility checks, catalog-failure differentiation, resource estimates, custom-node compatibility checks, and real Windows/live-server testing remain.
+3. **ComfyUI live readiness:** model-selection diagnostics and on-demand hardware budgets are now visible in the workflow editor, but tests remain mocked. A real Windows ComfyUI smoke test, custom-node compatibility checks, trusted per-model VRAM/RAM metadata, editable resource profiles, and real Windows/live-server testing remain.
 4. **Agent autonomy:** autonomy preferences are currently metadata/UI only; host permission enforcement remains authoritative. Do not describe per-tool autonomy as enforced until implemented.
 5. **Media output:** timeline and FFmpeg plans exist, but real render tests and preview-vs-render synchronization validation remain.
 6. **Hardware:** AMD/NVIDIA paths have unit coverage but need validation on physical target hardware.
