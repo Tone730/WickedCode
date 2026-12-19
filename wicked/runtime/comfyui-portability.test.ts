@@ -64,6 +64,19 @@ describe("ComfyUI workflow portability reports", () => {
     expect(() => exportComfyUiWorkflowPortabilityReport({} as never)).toThrow(/Invalid/);
   });
 
+  test("preserves compatibility status when node detail display is capped", () => {
+    const manyWorkflow = Object.fromEntries(Array.from({ length: 501 }, (_, index) => [
+      String(index + 1),
+      { class_type: "Node" + index, inputs: {} },
+    ]));
+    const catalog = Object.fromEntries(Array.from({ length: 500 }, (_, index) => ["Node" + index, {}]));
+    const report = createComfyUiWorkflowPortabilityReport(manyWorkflow, catalog, []);
+    expect(report.nodes).toHaveLength(500);
+    expect(report.unadvertisedNodeCount).toBe(1);
+    expect(report.status).toBe("needs-attention");
+    expect(report.warnings.join(" ")).toContain("capped");
+  });
+
   test("does not treat arbitrary string inputs as model requirements", () => {
     const report = createComfyUiWorkflowPortabilityReport({
       "1": { class_type: "CustomNode", inputs: { prompt: "a model.safetensors scene", filename_prefix: "model.safetensors" } },
