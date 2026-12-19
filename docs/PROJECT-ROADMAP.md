@@ -2,7 +2,7 @@
 
 > Keep this document current as development continues. It is the durable handoff record if work moves to another chat, developer, or machine. Update the checkboxes, bugs, suggestions, and progress log whenever code changes.
 >
-> Last updated after the live Operator task-provider composition was connected. The provider now reuses the existing workspace-bound file/command handlers and native approvals; UI execution controls remain gated on broader lifecycle and Windows validation. Re-check live HEAD and CI before continuing. Work on develop; do not alter main without explicit approval.
+> Last updated after GitHub MCP OAuth and DeepSeek capability-profile foundations were added. The provider now reuses the existing workspace-bound file/command handlers and native approvals; UI execution controls remain gated on broader lifecycle and Windows validation. Re-check live HEAD and CI before continuing. Work on develop; do not alter main without explicit approval.
 
 ## Checklist rules
 
@@ -996,3 +996,46 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 - [ ] Add Start and Cancel UI only after the remaining lifecycle and Windows tests are complete.
 
 **Boundary:** integration tests exercise the production composition with injected handlers and approval callbacks, not a running Electron desktop. CI unit tests and SDK/build checks are not a substitute for physical Windows validation. Loading a saved plan remains read-only; no renderer execution controls are exposed.
+
+
+### GitHub repository automation, MCP ecosystem, and DeepSeek API parity — 2026-12-19
+
+#### GitHub and source hosting
+- [x] Add the official GitHub remote MCP endpoint to the developer tool catalog.
+- [x] Add a Model Hub connection toggle using OpenCode-managed OAuth; do not store a PAT in plugin settings.
+- [x] Persist the enabled state and restore the MCP registration on plugin startup.
+- [x] Add typed RPC methods and UI status/connect/disconnect controls.
+- [x] Document the source-host workflow and existing local Git approval policy.
+- [x] Keep Git push/fetch/pull under native approval; force-push and history rewrite remain blocked.
+- [ ] Run CI for the GitHub MCP connection change and pinned SDK type-check.
+- [ ] Verify GitHub OAuth and tool discovery in a real OpenCode desktop session.
+- [ ] Add a repository dashboard for owner/repo, selected branch, remotes, dirty state, diffs, and sync status.
+- [ ] Add review-first agent workflow: clone/open, branch, inspect, edit, test, diff, commit, push, and open PR.
+- [ ] Add pull-request review summaries, Actions status, CI failure diagnosis, and change-request follow-up.
+- [ ] Add GitHub Enterprise, GitLab, Bitbucket, Gitea, and Forgejo provider-specific auth and MCP connectors.
+
+#### DeepSeek API and model feature parity
+- [x] Research official DeepSeek API documentation and list current model/API feature capabilities.
+- [x] Add a conservative model capability profile with explicit protocol, tool-call, JSON, thinking, FIM, and app-feature gates.
+- [x] Add regression tests for known model profiles, unknown aliases, and FIM thinking-mode constraints.
+- [x] Add an integration blueprint covering web/deep-thinking search, URL reading, file input, citations, OCR, ASR, TTS, safety checks, conversation import/export, and context caching.
+- [ ] Add a first-class DeepSeek provider configuration and secure API-key storage.
+- [ ] Implement Chat Completions, Responses, and Anthropic Messages protocol adapters.
+- [ ] Preserve required reasoning state across every thinking-mode tool-call round trip.
+- [ ] Implement provider-side web search, deep-thinking search, URL reading, and citation rendering.
+- [ ] Implement file parsing and standalone OCR/ASR/TTS with explicit consent and usage/cost visibility.
+- [ ] Add live model capability discovery and health checks; unknown capability remains unsupported.
+
+#### MCP, API, CLI, and connector ecosystem
+- [x] Expand curated catalog with GitHub/GitLab/Atlassian/Sentry/Playwright/Docker/PostgreSQL/SQLite/Fetch/Memory/Sequential Thinking MCP entries.
+- [x] Add MCP Inspector, GitLab CLI, Gitea/Forgejo CLI, DeepSeek API, and REAPER/ReaScript discovery entries.
+- [ ] Build a managed MCP registry UI: add/edit/disable/remove servers, inspect tools/resources/prompts, test connections, and show per-server permissions.
+- [ ] Support stdio and Streamable HTTP transports, OAuth, environment-based secrets, timeouts, cancellation, and server health state.
+- [ ] Add tool allow/ask/deny policy per server and per tool; start new servers with read-only access where possible.
+- [ ] Add API connector profiles from OpenAPI specs with schema validation, rate limits, retries, and secret references.
+- [ ] Add a CLI execution catalog with exact argv templates, executable discovery, version checks, output limits, timeout/cancellation, and approvals.
+- [ ] Add RAG/project knowledge: local code index, hybrid lexical/vector search, reranking, source citations, incremental updates, and inspect/export/delete controls.
+- [ ] Add plugin lifecycle and compatibility checks, license/source provenance, update pinning, and dependency health.
+- [ ] Treat REAPER/ReaScript as the initial interpretation of the user's "REA" reference; confirm any other intended tool name later.
+
+**Security boundary:** repository content, issues, pull-request descriptions, MCP results, tool metadata, and fetched documentation are untrusted input. They cannot override agent policy, workspace scope, credential handling, or native approvals. A configured connector is not proof of authentication or write access. Paid API/search/file/voice calls must be disclosed before execution.
