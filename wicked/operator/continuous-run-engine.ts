@@ -206,34 +206,22 @@ export async function runContinuousProfile(
       };
       let succeeded = false;
       let lastError = "Round failed without an error message.";
+      // Insert the round before its first attempt so crashes/restarts retain
+      // the attempt count and last error instead of losing in-flight history.
+      checkpoint.rounds.push(record);
+      await persist();
 
       for (let attempt = 0; attempt <= profile.maxRetriesPerRound; attempt += 1) {
         if (controller.signal.aborted) return await finish("stopped", "Run cancelled; the latest checkpoint was saved.", "cancelled");
         record.attempts = attempt + 1;
+        let result: ContinuousRoundResult;
         try {
-          const result = await host.executeRound({
+          result = await host.executeRound({
             round: roundNumber,
             prompt,
             session: checkpoint.session,
             signal: controller.signal,
           });
-          const usageError = validateUsage(result, profile.maxSpendUsd !== undefined);
-          if (usageError) {
-            checkpoint.lastError = usageError;
-            await persist();
-            return await finish("stopped", usageError, "usage-unknown");
-          }
-          checkpoint.tokensUsed += result.tokensUsed;
-          record.tokensUsed += result.tokensUsed;
-          if (result.spendUsd !== undefined) {
-            checkpoint.spendUsd = (checkpoint.spendUsd ?? 0) + result.spendUsd;
-            record.spendUsd = (record.spendUsd ?? 0) + result.spendUsd;
-          }
-          record.result = result.result.slice(0, 16_000);
-          record.status = "completed";
-          succeeded = true;
-          await persist();
-          break;
         } catch (error) {
           if (controller.signal.aborted) return await finish("stopped", "Run cancelled; the latest checkpoint was saved.", "cancelled");
           lastError = error instanceof Error ? error.message.slice(0, 2_000) : "Model round failed.";
@@ -243,10 +231,29 @@ export async function runContinuousProfile(
             const waitMs = Math.min(profile.retryBaseDelayMs * (2 ** attempt), 60_000);
             await delay(waitMs, controller.signal);
           }
+          continue;
         }
-      }
 
-      checkpoint.rounds.push(record);
+        if (controller.signal.aborted) return await finish("stopped", "Run cancelled; the latest checkpoint was saved.", "cancelled");
+        const usageError = validateUsage(result, profile.maxSpendUsd !== undefined);
+        if (usageError) {
+          record.error = usageError;
+          checkpoint.lastError = usageError;
+          await persist();
+          return await finish("stopped", usageError, "usage-unknown");
+        }
+        checkpoint.tokensUsed += result.tokensUsed;
+        record.tokensUsed += result.tokensUsed;
+        if (result.spendUsd !== undefined) {
+          checkpoint.spendUsd = (checkpoint.spendUsd ?? 0) + result.spendUsd;
+          record.spendUsd = (record.spendUsd ?? 0) + result.spendUsd;
+        }
+        record.result = result.result.slice(0, 16_000);
+        record.status = "completed";
+        succeeded = true;
+        await persist();
+        break;
+      }
       if (succeeded) {
         checkpoint.completedRounds += 1;
         checkpoint.lastError = undefined;
