@@ -34,6 +34,13 @@ describe("Windows UIA action argument builder", () => {
     expect(() => buildWindowsUiaActionArgs({ ...plan, element: { ...plan.element, role: "Edit" } })).toThrow("role");
   });
 
+  test("rejects embedded NUL bytes before process argument construction", () => {
+    expect(() => buildWindowsUiaActionArgs({
+      ...plan,
+      element: { ...plan.element, name: "Save\\0button" },
+    })).toThrow("fingerprint");
+  });
+
   test("rejects malformed fingerprints and stale plan metadata", () => {
     expect(() => buildWindowsUiaActionArgs({ ...plan, element: { ...plan.element, name: "x".repeat(301) } })).toThrow("fingerprint");
     expect(() => buildWindowsUiaActionArgs({ ...plan, capturedAt: "not-a-date" })).toThrow("capture time");
