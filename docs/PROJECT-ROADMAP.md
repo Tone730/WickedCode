@@ -363,7 +363,8 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 - [ ] Add task recording/replay with redacted command arguments, action receipts, screenshots only when user-enabled, and a visible pause/stop control.
 - [ ] Add desktop focus-loss detection and confirmation when the foreground window changes during an automation task.
 - [ ] Add OCR/accessibility text extraction and screenshot-to-vision routing with clear distinction between observed text and model inference.
-- [ ] Add structured system diagnostics for CPU, RAM, GPU/VRAM, disk, drivers, runtimes, PATH, and installed tool versions; unknown values remain unknown.
+- [x] Add a read-only Operator diagnostics dashboard for OS, CPU, RAM, optional workspace disk capacity, GPU/VRAM, backend candidates, and bounded probe details. Unknown values remain unknown; no driver or tool installation is attempted.
+- [ ] Add richer driver/runtime/PATH and installed-tool version diagnostics with fixed argv adapters, timeouts, output caps, and redaction.
 - [ ] Add a plugin/MCP trust center: source/provenance, declared capabilities, permission scopes, local/network endpoints, secret handling, and per-server enable/disable.
 - [ ] Add reusable workflow templates with inputs, preflight checks, step approvals, retries, cancellation, and verified postconditions.
 - [ ] Add offline/local-first status and explicit cloud/provider cost disclosure before any metered remote work.
@@ -397,3 +398,5 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 - 2026-12-19 — Hardened the computer-use action contract: finite/bounded pointer and scroll coordinates, bounded typed text, recognized key names, HTTP(S)-only URL opening, validated app/action targets, and blocks for secure-attention/workstation-lock chords. Regression tests added (commits `c1eaee9`, `a46a640`, `6ed1c05`, `cc0a97b`). The controller remains a permission/validation layer; no OS mouse/keyboard adapter is connected yet.
 
 - 2026-12-19 — Tightened file-operation path handling to resolve and operate against the canonical parent directory rather than reusing the original possibly symlinked parent path (commit `193abca`). Documented desktop action validation and blocked sensitive system key chords (commit `982b76c`). Full CI run after these latest changes is pending.
+
+- 2026-12-19 — Added system diagnostics through Operator IPC and UI using OS APIs, workspace statfs, and the existing fixed-argument hardware probe. Displays CPU/RAM/disk/GPU/backend candidates and per-probe status. Commits `3e7c4aa`, `2d1699e`, `6eb6cdf`, `9b14629`. New CI verification pending.
