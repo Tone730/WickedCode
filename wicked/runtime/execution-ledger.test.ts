@@ -70,6 +70,22 @@ describe("WickedExecutionLedger", () => {
     expect(redactExecutionLedgerText("ghp_abcdefghijklmnopqrstuvwxyz1234")).toBe("[REDACTED_TOKEN]");
   });
 
+  test("redacts credential-shaped session and workspace identifiers before persistence", async () => {
+    const { ledger, storage } = setup();
+    await ledger.append({
+      ...event,
+      sessionId: "ghp_abcdefghijklmnopqrstuvwxyz1234",
+      workspaceId: "workspace-ak=not-a-secret",
+    });
+    const rows = await ledger.list();
+    expect(rows[0]!.sessionId).toBe("[REDACTED_TOKEN]");
+    expect(rows[0]!.sessionId).not.toContain("ghp_");
+    expect(rows[0]!.workspaceId).not.toContain("not-a-secret");
+    const stored = [...storage.values.values()][0] as { events: Array<Record<string, unknown>> };
+    expect(JSON.stringify(stored)).not.toContain("ghp_");
+    expect(JSON.stringify(stored)).not.toContain("not-a-secret");
+  });
+
   test("redacts common provider tokens, JWTs, private keys, and URL query secrets", () => {
     const text = [
       "glpat-abcdefghijklmnopqrstuvwxyz",
