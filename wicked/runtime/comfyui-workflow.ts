@@ -363,7 +363,8 @@ function inspectWorkflowLinks(
       if (!Array.isArray(value)) continue;
       if (value.length !== 2 || typeof value[0] !== "string" ||
         !Number.isInteger(value[1]) || (value[1] as number) < 0) {
-        if (typeof value[0] === "string" && (nodes.has(value[0]) || NODE_ID.test(value[0]))) {
+        if (value.length === 2 && typeof value[0] === "string" &&
+            (nodes.has(value[0]) || NODE_ID.test(value[0]))) {
           issues.push({ nodeId, inputName, reason: "malformed-link" });
         }
         continue;
