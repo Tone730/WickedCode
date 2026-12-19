@@ -457,3 +457,14 @@ The planned integration includes web/deep-thinking search, citations, URL readin
 ## AI coding-agent feature roadmap
 
 We are also tracking proven capabilities from Aider, OpenHands, Continue, and Goose: repository maps and hybrid RAG, architect/editor model routing, Chat/Plan/Act modes, context providers, bounded test/fix loops, sandboxed task workspaces, background task recovery, autocomplete, voice/image context, and ACP/MCP interoperability. The researched checklist is in [agent feature parity](docs/ai/agent-feature-parity.md).
+
+
+## Venice, Abliterated models, and REA reverse engineering
+
+The developer catalog now includes **Venice AI**, **Abliterator**, **OBLITERATUS**, and **REA — Reverse Engineer Anything** as separate integrations. Venice uses an OpenAI-compatible API with live model/trait discovery and per-model privacy/capability metadata. Abliterator provides a separate OpenAI/Anthropic-compatible hosted API for abliterated DeepSeek and Kimi models. OBLITERATUS is a separate AGPL-3.0 local research toolkit; it is not the hosted API and is not bundled into Wicked Code.
+
+The initial provider contracts and parsers are in `wicked/runtime/venice-provider.ts` and `wicked/runtime/abliterator-provider.ts`, with tests. These are provider foundations, not yet live Model Hub adapters or completed cloud inference.
+
+The REA project is the MIT-licensed [morluto/rea](https://github.com/morluto/rea) agent toolchain. It provides local MCP/CLI and skill workflows for evidence-led reverse engineering of native binaries, Electron/JavaScript apps, .NET, Android, firmware, web apps, and recorded runtime/network behavior. Wicked Code's catalog now includes REA and complementary Ghidra, Rizin, Cutter, angr, Frida, Binwalk, JADX, Apktool, and ILSpy tools. REA itself is not yet installed or connected; see the [Venice, Abliterator, and REA integration blueprint](docs/ai/venice-abliterator-rea.md).
+
+The separate REAPER/ReaScript entry remains in the catalog for audio production; it was not what the user meant by REA.
