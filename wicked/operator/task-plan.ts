@@ -39,8 +39,11 @@ export function validateTaskPlan(plan: TaskPlan): string[] {
       if (!ids.has(dependency) || dependency === step.id) errors.push("Task step dependency is missing or self-referential.");
     }
     if (step.operation && (step.kind === "review" || step.kind === "report")) {
-      for (const inputId of step.operation.inputStepIds) {
-        if (!ids.has(inputId) || inputId === step.id) errors.push("Review/report input references a missing or self-referential task step.");
+      const inputs = (step.operation as { inputStepIds?: unknown }).inputStepIds;
+      if (Array.isArray(inputs)) for (const inputId of inputs) {
+        if (typeof inputId === "string" && (!ids.has(inputId) || inputId === step.id)) {
+          errors.push("Review/report input references a missing or self-referential task step.");
+        }
       }
     }
   }
