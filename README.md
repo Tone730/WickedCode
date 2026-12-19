@@ -222,3 +222,6 @@ The latest confirmed green baseline before this addition is [CI run 50496212226]
 - [ ] Finish recovery browser/restore/undo UI and add Windows reparse-point, ACL, and hostile concurrent filesystem integration tests.
 
 - [ ] Re-run full CI after correcting the recovery-journal event status identified by typecheck in run [50498294270](https://github.com/Tone730/WickedCode/actions/runs/50498294270). The 673 unit tests passed; GUI typecheck found and prompted the `849431e` correction.
+
+- [x] Persist recovery metadata manifests and show verified backup snapshots in the Operator panel.
+- [ ] Implement explicit approval-gated restore/undo with full backup hash verification, target identity checks, atomic compare-before-restore and recovery retention controls.
