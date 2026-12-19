@@ -6,10 +6,10 @@ function makePlan(): TaskPlan {
   return {
     id: "task-1", goal: "Build and verify", workspace: "/workspace", status: "planned",
     steps: [
-      { id: "inspect", kind: "inspect", title: "Inspect project", status: "pending", requiresApproval: false, dependsOn: [] },
-      { id: "edit", kind: "edit", title: "Edit source", status: "pending", requiresApproval: false, dependsOn: ["inspect"], approved: false },
-      { id: "build", kind: "command", title: "Run build", status: "pending", requiresApproval: true, dependsOn: ["edit"], approved: false },
-      { id: "report", kind: "report", title: "Summarize", status: "pending", requiresApproval: false, dependsOn: ["build"] },
+      { id: "inspect", kind: "inspect", title: "Inspect project", status: "pending", requiresApproval: false, dependsOn: [], operation: { type: "inspect", target: "workspace" } },
+      { id: "edit", kind: "edit", title: "Edit source", status: "pending", requiresApproval: false, dependsOn: ["inspect"], approved: false, operation: { type: "edit", path: "src/app.ts", content: "export {};", expectedSha256: "a".repeat(64) } },
+      { id: "build", kind: "command", title: "Run build", status: "pending", requiresApproval: true, dependsOn: ["edit"], approved: false, operation: { type: "command", executable: "bun", args: ["run", "build"], purpose: "Build project" } },
+      { id: "report", kind: "report", title: "Summarize", status: "pending", requiresApproval: false, dependsOn: ["build"], operation: { type: "report", prompt: "Summarize build results", inputStepIds: ["build"] } },
     ],
   };
 }
@@ -114,4 +114,15 @@ describe("reviewed task runner", () => {
     plan.status = "completed";
     await expect(runTaskPlan(plan, hostFor())).rejects.toThrow("terminal");
   });
+});
+
+
+test("runner refuses template-only steps without a typed operation", async () => {
+  const plan = makePlan();
+  delete plan.steps[0]!.operation;
+  const executed: string[] = [];
+  const result = await runTaskPlan(plan, hostFor(async () => true, async (step) => { executed.push(step.id); return "ok"; }));
+  expect(result.outcome).toBe("failed");
+  expect(result.message).toContain("typed operation payload");
+  expect(executed).toEqual([]);
 });
