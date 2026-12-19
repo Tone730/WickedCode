@@ -213,3 +213,13 @@ This is screen capture/preview only. Screenshot-to-vision handoff, OCR, Windows 
 - The captured foreground window is identified by both handle and process ID. A future adapter must re-check this identity immediately before acting.
 - This is a pure normalization and policy layer, not a Windows UI Automation reader and not a mouse/keyboard implementation.
 - Tests cover password redaction, node limits, malformed geometry, disabled/offscreen controls, stale snapshot references, and window identity changes. CI run 50503571722 passed with 691 total tests and 0 failures.
+
+
+## Windows UI Automation snapshot helper (experimental, read-only)
+
+- `windows-uia-snapshot.ps1` is a fixed-purpose Windows PowerShell helper using the built-in .NET UI Automation client assemblies.
+- It reads the current foreground window identity (HWND, process ID, title) and a bounded Control View tree. Traversal is limited to 500 nodes and depth 12 and includes truncation metadata.
+- The helper exports accessible role/name, automation ID, class name, enabled/offscreen/focused/password flags, and valid bounds. It deliberately does not read ValuePattern/TextPattern contents and does not inject mouse or keyboard input.
+- `windows-uia-protocol.ts` parses the versioned JSON response, caps it at 2 MiB, validates foreground identity and tree limits, and sends nodes through the shared password-redaction normalizer.
+- The helper and protocol are not yet launched by the Operator host or exposed in the panel. Packaging/path resolution, native consent, IPC integration, and live Windows desktop testing remain unfinished.
+- Windows CI now parses the helper's PowerShell syntax. Full CI run 50507789403 is still in progress; check its GUI typecheck and unit-test job before treating this addition as verified.
