@@ -169,3 +169,10 @@ The custom-agent registry provides storage-agnostic list/get/save/remove/disable
 - `meta-muse-provider.ts`: documented Meta Model API endpoints, supported API surfaces, model-family profiles, modalities, and secret-reference requirements. This is a provider foundation, not yet wired into the live Model Hub or tested against a paid account.
 - `muse-code-integration.ts`: capability profile for the external `muse` CLI, headless mode, `muse serve` session protocol, and `@muse-code/sdk`. It does not install or launch Muse Code.
 - See [Meta Muse integration research](../../docs/developer/meta-muse-integration.md) for API, MCP, multi-agent, skills, hooks, local-model, and separate usemuse.me design connector analysis.
+
+
+## Tamper-evident execution ledger
+
+`execution-ledger.ts` provides a storage-agnostic, append-only event ledger for agent and Operator activity. Each bounded event records a session/workspace identity, actor, action, outcome, timestamp, sequence number, previous-event hash, and SHA-256 digest. Concurrent appends are serialized; reads verify the complete chain and fail closed on tampering or malformed history. Common API-key, bearer-token, password/secret assignments, GitHub tokens, and credential-bearing URL patterns are redacted before persistence. The event schema intentionally excludes prompts, raw tool arguments, model output, command output, and credentials.
+
+This is a tested runtime primitive, not yet connected to the live agent/tool lifecycle or Operator timeline. The host must provide encrypted durable storage, access control, retention/export/deletion policy, and atomic writes. Hash chaining detects accidental or unauthorized edits to stored history, but does not provide authenticity against an attacker who can rewrite the entire store and recompute hashes; stronger tamper resistance requires a host-held signing key or remote append-only sink.
