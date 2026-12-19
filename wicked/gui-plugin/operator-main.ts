@@ -446,9 +446,15 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
             const snapshotScript = await resolveWindowsUiaHelper();
             const powershell = await resolveWindowsPowerShell();
             if (!uiaAuthorized || generation !== uiaGeneration || controller.signal.aborted) throw new Error("Control permission was revoked.");
-            const capture = await runProcess(powershell, [
-              "-NoLogo", "-NoProfile", "-NonInteractive", "-File", snapshotScript, "-MaxNodes", "300", "-MaxDepth", "8",
-            ], process.cwd(), controller.signal);
+            const captureTimeout = setTimeout(() => controller.abort(), 15_000);
+            let capture: Awaited<ReturnType<typeof runProcess>>;
+            try {
+              capture = await runProcess(powershell, [
+                "-NoLogo", "-NoProfile", "-NonInteractive", "-File", snapshotScript, "-MaxNodes", "300", "-MaxDepth", "8",
+              ], process.cwd(), controller.signal);
+            } finally {
+              clearTimeout(captureTimeout);
+            }
             if (capture.exitCode !== 0) throw new Error("Fresh UIA snapshot failed.");
             return parseWindowsUiaSnapshot(capture.stdout, randomUUID());
           },
@@ -473,8 +479,13 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
             if (fileIndex < 0) throw new Error("Fixed helper arguments are malformed.");
             const args = [...helperArgs];
             args.splice(fileIndex + 1, 0, actionScript);
-            const execution = await runProcess(powershell, args, process.cwd(), controller.signal);
-            return { exitCode: execution.exitCode, stderr: execution.stderr.slice(0, 1_000) };
+            const actionTimeout = setTimeout(() => controller.abort(), 15_000);
+            try {
+              const execution = await runProcess(powershell, args, process.cwd(), controller.signal);
+              return { exitCode: execution.exitCode, stderr: execution.stderr.slice(0, 1_000) };
+            } finally {
+              clearTimeout(actionTimeout);
+            }
           },
         });
         recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "desktop", status: result.status, title: result.status === "completed" ? "Completed Windows UIA action" : "Windows UIA action denied", summary: "Action " + plan.action + " on role " + plan.element.role + "; control label and helper output omitted.", durationMs: Date.now() - started, approval: result.status === "completed" ? "approved" : "denied", risk: "sensitive" });
