@@ -62,11 +62,11 @@ function parseNvidiaSmi(value: string): { name?: string; memoryGiB?: number; dri
 
 function parseAmdGpuInfo(value: string): { name?: string; memoryGiB?: number } {
   const name = value.match(/(?:GPU\s*Name|Product Name|Card Series|Name)\s*[:=]\s*([^\r\n]+)/i)?.[1]?.trim();
-  const memory = value.match(/(?:Total\s+VRAM|VRAM(?:\s+Total)?(?:\s+Memory)?|Memory\s+Size|Total\s+Memory)\s*[:=]\s*([\d,.]+)\s*(GiB|GB|MiB|MB|bytes?|B)\b/i);
+  const memory = value.match(/(?:Total\s+VRAM|VRAM(?:\s+Total)?(?:\s+Memory)?|Memory\s+Size|Total\s+Memory)\s*(?:\((B|bytes?)\))?\s*[:=]\s*([\d,.]+)\s*(GiB|GB|MiB|MB|bytes?|B)?\b/i);
   if (!memory) return { name };
-  const amount = Number(memory[1].replace(/,/g, ""));
+  const amount = Number(memory[2].replace(/,/g, ""));
   if (!Number.isFinite(amount) || amount <= 0) return { name };
-  const unit = memory[2].toLowerCase();
+  const unit = (memory[3] ?? memory[1] ?? "B").toLowerCase();
   const memoryGiB = unit === "gib" || unit === "gb"
     ? amount
     : unit === "mib" || unit === "mb"
