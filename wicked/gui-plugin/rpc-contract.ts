@@ -584,6 +584,23 @@ export const AgentRouterRpc = {
       input: { type: "object", additionalProperties: false, properties: {} },
       output: GitHubMcpResult,
     },
+    getMcpServerStatuses: {
+      input: { type: "object", additionalProperties: false, properties: {} },
+      output: {
+        type: "object", additionalProperties: false,
+        properties: { servers: { type: "array", items: {
+          type: "object", additionalProperties: false,
+          properties: {
+            name: { type: "string" },
+            status: { type: "string", enum: ["connected", "pending", "disabled", "failed", "needs_auth"] },
+            title: { type: "string" },
+            error: { type: "string" },
+          },
+          required: ["name", "status"],
+        } } },
+        required: ["servers"],
+      },
+    },
     setGitHubMcp: {
       input: GitHubMcpToggle,
       output: GitHubMcpResult,
