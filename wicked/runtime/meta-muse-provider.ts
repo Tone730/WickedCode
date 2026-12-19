@@ -22,6 +22,9 @@ export interface MetaMuseProviderProfile {
   surfaces: readonly MetaMuseApiSurface[];
   models: readonly MetaMuseModelProfile[];
   pricing: "live-provider-pricing";
+  /** Provider/model controls generation behavior; Wicked must not silently rewrite responses. */
+  contentHandling: "provider-and-model-controlled";
+  responseTransformation: "passthrough";
   notes: readonly string[];
 }
 
@@ -34,6 +37,8 @@ export const META_MUSE_PROVIDER_PROFILE: MetaMuseProviderProfile = {
   environmentVariable: "MODEL_API_KEY",
   surfaces: ["responses", "chat-completions", "anthropic-messages"],
   pricing: "live-provider-pricing",
+  contentHandling: "provider-and-model-controlled",
+  responseTransformation: "passthrough",
   models: [
     {
       id: "muse-wonder-1.0",
