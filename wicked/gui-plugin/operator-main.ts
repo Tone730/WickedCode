@@ -398,10 +398,18 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
           const info = await lstat(manifestPath);
           if (info.isSymbolicLink() || !info.isFile() || info.size > 16 * 1024) continue;
           const parsed = JSON.parse(await readFile(manifestPath, "utf8")) as Record<string, unknown>;
-          if (typeof parsed.id !== "string" || entry.name !== parsed.id + ".json" || typeof parsed.path !== "string" || typeof parsed.beforeSha256 !== "string" || typeof parsed.afterSha256 !== "string" || typeof parsed.createdAt !== "string" || typeof parsed.byteLength !== "number" || parsed.backupArtifactId !== parsed.id) continue;
+          if (typeof parsed.id !== "string" || !/^[a-f0-9-]{36}$/i.test(parsed.id) || entry.name !== parsed.id + ".json" ||
+              typeof parsed.path !== "string" || typeof parsed.beforeSha256 !== "string" || !/^[a-f0-9]{64}$/i.test(parsed.beforeSha256) ||
+              typeof parsed.afterSha256 !== "string" || !/^[a-f0-9]{64}$/i.test(parsed.afterSha256) ||
+              typeof parsed.createdAt !== "string" || !Number.isFinite(Date.parse(parsed.createdAt)) ||
+              typeof parsed.byteLength !== "number" || !Number.isSafeInteger(parsed.byteLength) || parsed.byteLength < 0 ||
+              parsed.byteLength > 2 * 1024 * 1024 || parsed.backupArtifactId !== parsed.id) continue;
+          validateWorkspaceRelativePath(parsed.path);
           const backup = join(directory, parsed.id + ".bak");
           const backupInfo = await lstat(backup);
           if (backupInfo.isSymbolicLink() || !backupInfo.isFile() || backupInfo.size !== parsed.byteLength) continue;
+          const backupBytes = await readFile(backup);
+          if (createHash("sha256").update(backupBytes).digest("hex") !== parsed.beforeSha256.toLowerCase()) continue;
           snapshots.push(parsed as typeof snapshots[number]);
         } catch { /* Ignore incomplete or malformed recovery records. */ }
       }
