@@ -793,3 +793,16 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 - [ ] Wire this guard into the provider-owned task-plan service only after the handler refactor and duplicate-native-approval design are complete.
 
 **Boundary:** the guard is a tested composition layer, not live task execution. Saved plans remain review-only and the existing native file/command approval policies remain authoritative.
+
+
+### Native command approval pause semantics — 2026-12-19
+
+- [x] Distinguish an explicit host response of `approval-required` from a command execution failure.
+- [x] Pause the task and persist the affected step as `waiting-approval` rather than marking the plan failed when the existing native command dialog is declined.
+- [x] Clear that step's approval flag so a resumed attempt must pass fresh approval again.
+- [x] Preserve ordinary command failures as failed steps and keep dependent steps blocked.
+- [x] Add regression tests for pause-vs-failure behavior and stage the shared typed error in CI.
+- [ ] Apply the same typed approval-required outcome to native file-edit decline without changing the existing file-edit confirmation policy.
+- [ ] Verify resume behavior through provider-owned task service and real Electron approval dialogs; execution controls remain disabled until integration is complete.
+
+**Boundary:** this fixes task-runner state semantics for an explicit command-handler response. It does not enable task execution or bypass the existing native command confirmation.

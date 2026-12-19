@@ -1,3 +1,4 @@
+import { TaskOperationApprovalRequiredError } from "./task-errors";
 import { nextRunnableSteps, validateTaskPlan, type TaskPlan, type TaskStep } from "./task-plan";
 
 const MAX_STEP_RESULT_CHARS = 16_000;
@@ -115,6 +116,14 @@ export async function runTaskPlan(
       step.status = "completed";
       await checkpoint();
     } catch (error) {
+      if (error instanceof TaskOperationApprovalRequiredError && !options.signal?.aborted) {
+        step.status = "waiting-approval";
+        step.approved = false;
+        step.result = boundedResult(error.message);
+        plan.status = "paused";
+        await checkpoint();
+        return { plan, outcome: "paused", message: "Native approval is required to continue: " + step.title };
+      }
       step.status = options.signal?.aborted ? "cancelled" : "failed";
       step.result = boundedResult(error instanceof Error ? error.message : "Task step failed.");
       await checkpoint();

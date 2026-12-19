@@ -1,3 +1,4 @@
+import { TaskOperationApprovalRequiredError } from "./task-errors";
 import { describe, expect, test } from "bun:test";
 import { runTaskPlan, type TaskRunnerHost } from "./task-runner";
 import type { TaskPlan, TaskStep } from "./task-plan";
@@ -125,4 +126,36 @@ test("runner refuses template-only steps without a typed operation", async () =>
   expect(result.outcome).toBe("failed");
   expect(result.message).toContain("typed operation payload");
   expect(executed).toEqual([]);
+});
+
+
+test("runner pauses instead of failing when a host command reports native approval required", async () => {
+  const plan = makePlan();
+  const result = await runTaskPlan(plan, {
+    requestApproval: async () => true,
+    executeStep: async (step) => {
+      if (step.id === "inspect") return "inspected";
+      if (step.id === "edit") return "edited";
+      throw new TaskOperationApprovalRequiredError("User declined the native command confirmation.");
+    },
+  });
+  expect(result.outcome).toBe("paused");
+  expect(result.plan.status).toBe("paused");
+  expect(result.plan.steps.find((step) => step.id === "build")?.status).toBe("waiting-approval");
+  expect(result.plan.steps.find((step) => step.id === "build")?.approved).toBe(false);
+  expect(result.plan.steps.find((step) => step.id === "build")?.result).toContain("declined");
+  expect(result.plan.steps.find((step) => step.id === "report")?.status).toBe("pending");
+});
+
+test("ordinary host failures still fail the plan", async () => {
+  const plan = makePlan();
+  const result = await runTaskPlan(plan, {
+    requestApproval: async () => true,
+    executeStep: async (step) => {
+      if (step.id === "edit") throw new Error("disk failure");
+      return "ok";
+    },
+  });
+  expect(result.outcome).toBe("failed");
+  expect(result.plan.steps.find((step) => step.id === "edit")?.status).toBe("failed");
 });

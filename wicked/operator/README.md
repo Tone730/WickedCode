@@ -439,3 +439,11 @@ The operation validator also caps the aggregate argv text at 16 KiB (in addition
 - It rejects results when the selected workspace changes during an operation and respects task cancellation.
 - This is defense in depth only. A live provider must still bind its filesystem and command handlers to the immutable plan workspace root; a mutable UI workspace check cannot eliminate a switch race by itself.
 - The guard is covered by unit tests and staged in GUI SDK typecheck. It is not yet connected to Operator IPC, and saved task plans remain review-only.
+
+
+## Native approval pause semantics
+
+- The typed task dispatcher now treats the existing command handler's explicit `approval-required` response as a resumable pause, not a command failure.
+- The runner records the command step as `waiting-approval`, clears its approval flag, persists the checkpoint, and leaves dependent steps pending.
+- Actual command execution remains behind the existing native command confirmation. Ordinary command errors still fail the plan.
+- This is a state-machine improvement only; provider wiring and the equivalent typed file-edit decline signal are still pending.

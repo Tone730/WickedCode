@@ -1,3 +1,4 @@
+import { TaskOperationApprovalRequiredError } from "./task-errors";
 import type { TaskStep } from "./task-plan";
 import { validateTaskStepOperation } from "./task-step-operation";
 
@@ -64,6 +65,9 @@ export function createTaskOperationExecutor(host: TaskOperationHost) {
         purpose: operation.purpose,
       }, context.signal);
       throwIfCancelled(context.signal);
+      if (result.status === "approval-required") {
+        throw new TaskOperationApprovalRequiredError(result.reason || "Command approval was declined.");
+      }
       if (result.status !== "completed" || result.exitCode !== 0) {
         throw new Error(result.reason || "Approved command did not complete successfully.");
       }
