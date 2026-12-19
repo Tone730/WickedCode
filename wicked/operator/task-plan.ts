@@ -41,8 +41,8 @@ export function validateTaskPlan(plan: TaskPlan): string[] {
     if (step.operation && (step.kind === "review" || step.kind === "report")) {
       const inputs = (step.operation as { inputStepIds?: unknown }).inputStepIds;
       if (Array.isArray(inputs)) for (const inputId of inputs) {
-        if (typeof inputId === "string" && (!ids.has(inputId) || inputId === step.id)) {
-          errors.push("Review/report input references a missing or self-referential task step.");
+        if (typeof inputId === "string" && (!ids.has(inputId) || inputId === step.id || !step.dependsOn.includes(inputId))) {
+          errors.push("Review/report inputs must reference existing, distinct dependency steps.");
         }
       }
     }
