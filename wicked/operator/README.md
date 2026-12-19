@@ -153,3 +153,12 @@ The server plugin exposes this planner as `wicked_media_plan`. It supports GIF p
 - Before replacement, the original bytes are copied to `.wicked/recovery/<id>.bak`; the new content is written to a unique temporary file and renamed into place. The action journal records the recovery ID, path and new-content hash prefix, never the file contents.
 - Existing symlinks, non-regular files, binary data, invalid UTF-8 and files larger than 2 MiB are rejected. New-file creation remains exclusive and does not overwrite.
 - Limitations: this is a local workspace recovery copy, not yet a full recovery browser/restore workflow. The path-based Node API still cannot eliminate every hostile concurrent directory replacement race; Windows reparse-point/ACL hardening and dedicated integration tests remain required.
+
+
+## Recovery snapshot browser
+
+- Successful text-file edits now write a small JSON manifest beside the original `.bak` bytes in `.wicked/recovery`.
+- The manifest records a generated ID, workspace-relative target, before/after SHA-256 hashes, creation time and original byte length; it never contains file content.
+- The Operator panel can enumerate up to 100 verified entries. It ignores malformed manifests, symlinked entries, oversized metadata and missing/mismatched backup files.
+- The list is informational only. Restore and undo remain disabled until the host implements full hash verification, explicit native approval, target identity checks, and atomic compare-before-restore using the existing pure recovery policy.
+- Backups and manifests currently live inside the workspace and may be included in workspace backups or version control unless users exclude `.wicked/recovery`; a future app-data protected store and retention controls are recommended.
