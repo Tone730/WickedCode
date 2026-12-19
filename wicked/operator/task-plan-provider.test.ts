@@ -55,6 +55,20 @@ describe("task plan provider API", () => {
     expect(fake.calls).toHaveLength(0);
   });
 
+  test("stops when the caller cancels while canonical workspace resolution is pending", async () => {
+    const fake = fakeService();
+    let finishResolution!: (value: string) => void;
+    const resolution = new Promise<string>((resolve) => { finishResolution = resolve; });
+    const api = createTaskPlanProviderApi(fake.service, () => resolution);
+    const controller = new AbortController();
+    const pending = api.start({ id: "plan-a" }, { signal: controller.signal });
+    await Promise.resolve();
+    controller.abort();
+    finishResolution("/canonical/workspace");
+    await expect(pending).rejects.toThrow("cancelled");
+    expect(fake.calls).toHaveLength(0);
+  });
+
   test("forwards cancel, running state, and awaited close to the provider service", async () => {
     const fake = fakeService();
     const api = createTaskPlanProviderApi(fake.service, async () => "/workspace");
