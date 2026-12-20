@@ -39,3 +39,53 @@ describe("agent assignment config boundary", () => {
     })).toThrow("Invalid agent assignments")
   })
 })
+
+
+describe("ordered fallback assignment validation", () => {
+  test("round-trips an ordered fallback list", () => {
+    const source = {
+      coder: {
+        primary: { provider: "ollama", modelId: "primary" },
+        fallbacks: [
+          { provider: "ollama", modelId: "fallback-a" },
+          { provider: "ollama", modelId: "fallback-b" },
+        ],
+      },
+    };
+    expect(parseAgentAssignments(serializeAgentAssignments(source))).toMatchObject({
+      ok: true,
+      assignments: source,
+    });
+  });
+
+  test("rejects duplicate fallback entries and lists over the limit", () => {
+    const duplicate = parseAgentAssignments(JSON.stringify({
+      coder: {
+        primary: { provider: "ollama", modelId: "primary" },
+        fallbacks: [{ provider: "ollama", modelId: "primary" }],
+      },
+    }));
+    expect(duplicate.ok).toBe(false);
+    expect(duplicate.errors.join(" ")).toContain("duplicate fallback");
+
+    const tooMany = parseAgentAssignments(JSON.stringify({
+      coder: {
+        primary: { provider: "ollama", modelId: "primary" },
+        fallbacks: Array.from({ length: 9 }, (_, index) => ({
+          provider: "ollama", modelId: `fallback-${index}`,
+        })),
+      },
+    }));
+    expect(tooMany.ok).toBe(false);
+    expect(tooMany.errors.join(" ")).toContain("at most 8");
+  });
+
+  test("rejects malformed fallback arrays without throwing", () => {
+    expect(parseAgentAssignments(JSON.stringify({
+      coder: {
+        primary: { provider: "ollama", modelId: "primary" },
+        fallbacks: "not-an-array",
+      },
+    })).ok).toBe(false);
+  });
+});
