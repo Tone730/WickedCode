@@ -20,12 +20,12 @@ export interface HardwareSnapshot {
   /** Backends that a runtime actually probed and can initialize. */
   availableBackends: ComputeBackend[]
   /** Local servers discovered by health/API checks, not merely installed binaries. */
-  localServers?: Array<"ollama" | "lmstudio" | "llamacpp">
+  localServers?: Array<"ollama" | "lmstudio" | "llamacpp" | "vllm" | "jan" | "koboldcpp">
 }
 
 export interface InferencePlan {
   backend: ComputeBackend
-  server?: "ollama" | "lmstudio" | "llamacpp"
+  server?: "ollama" | "lmstudio" | "llamacpp" | "vllm" | "jan" | "koboldcpp"
   gpuOffloadRecommended: boolean
   gpuMemoryBudgetGiB: number
   hostMemoryBudgetGiB: number
@@ -68,7 +68,7 @@ export function buildInferencePlan(input: HardwareSnapshot): InferencePlan {
   const contextTokens = ram >= 24 && vram >= 16 ? 16384 : ram >= 16 ? 8192 : 4096
   const batchSize = ram >= 32 && vram >= 16 ? 512 : ram >= 16 ? 256 : 64
   const servers = input.localServers ?? []
-  const server = (["ollama", "lmstudio", "llamacpp"] as const).find((item) => servers.includes(item))
+  const server = (["ollama", "lmstudio", "llamacpp", "vllm", "jan", "koboldcpp"] as const).find((item) => servers.includes(item))
 
   const notes = [
     "Memory budgets are conservative estimates, not model-fit guarantees.",
