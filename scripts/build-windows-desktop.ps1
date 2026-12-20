@@ -51,7 +51,9 @@ $identityReplacements = @(
   @{ From = 'dev: "ai.opencode.desktop.dev",'; To = 'dev: "com.wickedcode.desktop",'; },
   @{ From = 'beta: "ai.opencode.desktop.beta",'; To = 'beta: "com.wickedcode.desktop",'; },
   @{ From = 'prod: "ai.opencode.desktop",'; To = 'prod: "com.wickedcode.desktop",'; },
-  @{ From = 'const LOCAL_APP_USER_MODEL_ID = "ai.opencode.desktop.local"'; To = 'const LOCAL_APP_USER_MODEL_ID = "com.wickedcode.desktop.local"'; }
+  @{ From = 'const LOCAL_APP_USER_MODEL_ID = "ai.opencode.desktop.local"'; To = 'const LOCAL_APP_USER_MODEL_ID = "com.wickedcode.desktop.local"'; },
+  @{ From = 'packaged ? appNames[channel] : "OpenCode Dev"'; To = 'packaged ? appNames[channel] : "Wicked Code"'; },
+  @{ From = 'packaged ? appIDs[channel] : "ai.opencode.desktop.dev"'; To = 'packaged ? appIDs[channel] : "com.wickedcode.desktop"'; }
 )
 foreach ($replacement in $identityReplacements) {
   if (-not $identitySource.Contains($replacement.From)) {
