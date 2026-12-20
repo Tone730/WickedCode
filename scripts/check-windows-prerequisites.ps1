@@ -22,8 +22,10 @@ if (-not $git) {
   Write-Check "OpenCode source" $false "The upstream submodule is missing. Clone with --recurse-submodules or run git submodule update --init --recursive."
   $failures++
 } else {
-  $actualCommit = (& $git.Source -C $UpstreamRoot rev-parse HEAD 2>$null | Select-Object -First 1)
-  if ($LASTEXITCODE -eq 0 -and $actualCommit -eq $ExpectedOpenCodeCommit) {
+  $gitOutput = & $git.Source -C $UpstreamRoot rev-parse HEAD 2>$null
+  $gitExitCode = $LASTEXITCODE
+  $actualCommit = ($gitOutput | Out-String).Trim()
+  if ($gitExitCode -eq 0 -and $actualCommit -eq $ExpectedOpenCodeCommit) {
     Write-Check "Pinned OpenCode source" $true $actualCommit
   } else {
     Write-Check "Pinned OpenCode source" $false "Expected $ExpectedOpenCodeCommit; found '$actualCommit'. Update submodules to the repository-pinned revision."
@@ -33,8 +35,10 @@ if (-not $git) {
 
 $bun = Get-Command bun -ErrorAction SilentlyContinue
 if ($bun) {
-  $bunVersion = (& $bun.Source --version 2>$null | Select-Object -First 1)
-  if ($LASTEXITCODE -eq 0) {
+  $bunOutput = & $bun.Source --version 2>$null
+  $bunExitCode = $LASTEXITCODE
+  $bunVersion = ($bunOutput | Out-String).Trim()
+  if ($bunExitCode -eq 0 -and $bunVersion) {
     Write-Check "Bun runtime" $true $bunVersion
   } else {
     Write-Check "Bun runtime" $false "Bun was found but could not report its version."
