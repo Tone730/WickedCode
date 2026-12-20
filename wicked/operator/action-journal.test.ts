@@ -52,12 +52,13 @@ describe("bounded redacted Operator action journal", () => {
     ];
     const privateKey = "-----BEGIN PRIVATE KEY-----\n" + "private-material" + "\n-----END PRIVATE KEY-----";
     const saved = journal.append(event({
-      summary: secrets.join(" ") + " " + privateKey + " https://user:password@example.invalid/path",
+      summary: secrets.join(" ") + " " + privateKey + " https://user:password@example.invalid/path?access_token=query-secret&mode=read",
     }));
     const serialized = JSON.stringify(saved);
     for (const secret of secrets) expect(serialized).not.toContain(secret);
     expect(serialized).not.toContain("private-material");
     expect(serialized).not.toContain("user:password");
+    expect(serialized).not.toContain("query-secret");
     expect(serialized).toContain("[REDACTED_PRIVATE_KEY]");
     expect(serialized).toContain("[REDACTED]");
   });
