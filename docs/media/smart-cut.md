@@ -24,7 +24,7 @@ The Media Studio panel also exposes the silence-gap merge threshold (default 0.0
 
 ## Local FFmpeg detector command
 
-The runtime exposes `createSilenceDetectionArgs(inputPath, options)` to build a shell-free FFmpeg argument vector for silence scanning. Defaults are -35 dB and 0.35 seconds. The helper validates the path and thresholds but does not spawn a process itself. The `wicked_smart_cut_detect` agent tool optionally obtains duration with the existing FFprobe metadata plan/parser, then executes this argument vector through the existing approved Operator route, collects the FFmpeg output, and returns silence intervals and keep-segments. Other integrations should pass the array directly to a process API with shell execution disabled. Never concatenate untrusted paths into shell commands.
+The runtime exposes `createSmartCutAnalysisPlan(inputPath, options)` to build a shell-free FFmpeg argument vector for silence scanning. Defaults are -35 dB and 0.35 seconds. The planner validates the source path and detector thresholds, returns the executable, argv, purpose, and expected stderr output stream, but does not spawn a process itself. The `wicked_smart_cut_detect` agent tool optionally obtains duration with the existing FFprobe metadata plan/parser, then executes this argument vector through the approved Operator route, collects FFmpeg output, and returns silence intervals and keep-segments. Other integrations should pass the array directly to a process API with shell execution disabled. Never concatenate untrusted paths into shell commands.
 
 
 ## Transcript-based filler-word suggestions
