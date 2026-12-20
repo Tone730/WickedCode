@@ -45,3 +45,10 @@ The Recent Renders panel includes **Check exported files**. It checks completed 
 ## Timeline source-file audit
 
 The saved-project controls include **Check source files** for the currently open timeline. The audit checks each unique source path against the selected workspace, groups checks by parent directory, and reports available, missing, and inaccessible/not-checked files. It is read-only: it does not rewrite timeline paths, move files, or alter saved projects. Reopen the project in the workspace where its media was stored before treating missing-file results as definitive. The audit reports missing paths so they can be relinked manually in the timeline; automatic relinking is not yet performed.
+
+
+## Relinking a missing timeline source
+
+Each timeline clip now has a **Relink source** action. It opens the workspace media browser and waits for the user to choose a replacement file. The replacement is applied only to that clip; other clips that reference the same missing path are not changed automatically. Clip identity, track assignment, timeline position, source offset, duration, fades, transitions, gain, and automation remain intact.
+
+Relinking changes the timeline project data only. It does not move, copy, rename, transcode, or delete media files. The selected replacement must already exist in the active Operator workspace. The user can repeat the operation for other clips that need recovery. The source-audit and relinking controls do not infer matches or silently rewrite paths.
