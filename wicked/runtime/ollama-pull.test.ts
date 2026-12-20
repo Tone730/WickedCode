@@ -46,6 +46,19 @@ describe("Ollama model pull adapter", () => {
     })).rejects.toThrow("before reporting success")
   })
 
+  test("bounds unterminated event buffers and cancels the stream on malformed input", async () => {
+    let cancelled = false;
+    const oversized = new ReadableStream<Uint8Array>({
+      start(controller) { controller.enqueue(new Uint8Array(70 * 1024).fill(65)); },
+      cancel() { cancelled = true; },
+    });
+    await expect(pullOllamaModel({
+      model: "valid:model",
+      fetcher: async () => new Response(oversized, { status: 200 }),
+    })).rejects.toThrow("64 KiB");
+    expect(cancelled).toBe(true);
+  });
+
   test("honors pre-aborted requests without contacting Ollama", async () => {
     const controller = new AbortController()
     controller.abort()

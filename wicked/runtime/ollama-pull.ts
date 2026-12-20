@@ -14,6 +14,9 @@ export interface OllamaPullResult {
 
 export type OllamaFetch = (url: string, init: RequestInit) => Promise<Response>
 
+/** Maximum single JSONL event size accepted from the local runtime. */
+export const MAX_OLLAMA_PULL_EVENT_BYTES = 64 * 1024
+
 function parseProgress(value: unknown): Omit<OllamaPullProgress, "progress"> {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new Error("Ollama returned an invalid pull event.")
@@ -92,7 +95,11 @@ export async function pullOllamaModel(options: {
       for (const line of lines) consume(line)
     }
     buffer += decoder.decode()
+    if (buffer.length > MAX_OLLAMA_PULL_EVENT_BYTES) throw new Error("Ollama pull event exceeded the 64 KiB safety limit.")
     if (buffer.trim()) consume(buffer)
+  } catch (error) {
+    await reader.cancel(error).catch(() => undefined)
+    throw error
   } finally {
     reader.releaseLock()
   }
