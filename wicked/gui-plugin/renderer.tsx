@@ -183,6 +183,7 @@ export function ModelHubPage(props: {
     createBinaryAuditAgentBrief(input: { fileName: string; format?: string; architecture?: string; target?: "application" | "firmware" | "library" | "unknown"; entryPoint?: string; imports?: string[] }): Promise<string>;
     queueBinaryAuditAgentBrief(input: { fileName: string; format?: string; architecture?: string; target?: "application" | "firmware" | "library" | "unknown"; entryPoint?: string; imports?: string[] }): Promise<{ queued: boolean }>;
     createBinaryAuditReport(input: { plan: { fileName: string; format?: string; architecture?: string; target?: "application" | "firmware" | "library" | "unknown"; entryPoint?: string }; findings: { id: string; title: string; severity: "info" | "low" | "moderate" | "high" | "critical"; confidence: "low" | "medium" | "high"; status: "needs-review" | "confirmed" | "false-positive"; reviewRationale?: string; address?: string; description: string; evidence: string[]; impact?: string; recommendation?: string }[] }): Promise<string>;
+    parseBinaryAuditAgentResult(input: { source: string; plan: { fileName: string; format?: string; architecture?: string; target?: "application" | "firmware" | "library" | "unknown"; entryPoint?: string } }): Promise<{ findings: { id: string; title: string; severity: "info" | "low" | "moderate" | "high" | "critical"; confidence: "low" | "medium" | "high"; status: "needs-review" | "false-positive"; reviewRationale?: string; address?: string; description: string; evidence: string[]; impact?: string; recommendation?: string }[]; report: string }>;
     setIdaProMcp(input: { enabled: boolean; port: number; endpointPath: "/mcp" | "/sse" }): Promise<UnrealMcpResult & { endpointPath: "/mcp" | "/sse" }>;
     getElevenLabsMcp(input: Record<string, never>): Promise<ElevenLabsMcpResult>;
     getComfyUiStatus(input: Record<string, never>): Promise<ComfyUiDashboard>;
@@ -272,6 +273,7 @@ export function ModelHubPage(props: {
   const [binaryAuditAgentBrief, setBinaryAuditAgentBrief] = createSignal("");
   const [binaryAuditBusy, setBinaryAuditBusy] = createSignal(false);
   const [binaryAuditFindingsJson, setBinaryAuditFindingsJson] = createSignal("[]");
+  const [binaryAuditAgentResultJson, setBinaryAuditAgentResultJson] = createSignal("");
   const [binaryAuditFindingFilter, setBinaryAuditFindingFilter] = createSignal<"all" | "needs-review" | "confirmed" | "false-positive">("all");
   const parsedBinaryAuditFindings = createMemo<BinaryAuditFindingDraft[]>(() => {
     try {
@@ -2260,6 +2262,33 @@ export function ModelHubPage(props: {
     }
   };
 
+  const importBinaryAuditAgentResult = async () => {
+    const plan = binaryAuditPlan();
+    if (!plan || !binaryAuditAgentResultJson().trim() || binaryAuditBusy()) return;
+    setBinaryAuditBusy(true);
+    try {
+      const result = await getRouter().parseBinaryAuditAgentResult({
+        source: binaryAuditAgentResultJson(),
+        plan: { fileName: plan.fileName, target: plan.target as "application" | "firmware" | "library" | "unknown", ...(binaryAuditFormat().trim() ? { format: binaryAuditFormat().trim() } : {}), ...(binaryAuditArchitecture().trim() ? { architecture: binaryAuditArchitecture().trim() } : {}), ...(binaryAuditEntryPoint().trim() ? { entryPoint: binaryAuditEntryPoint().trim() } : {}) },
+      });
+      const existing = JSON.parse(binaryAuditFindingsJson());
+      if (!Array.isArray(existing)) throw new Error("Existing findings must be a JSON array.");
+      const used = new Set(existing.map((item) => item && typeof item.id === "string" ? item.id : "").filter(Boolean));
+      const additions = result.findings.map((finding) => {
+        let id = finding.id;
+        let suffix = 2;
+        while (used.has(id)) id = finding.id + "-" + suffix++;
+        used.add(id);
+        return { ...finding, id };
+      });
+      setBinaryAuditFindingsJson(JSON.stringify([...existing, ...additions], null, 2));
+      setBinaryAuditReport(result.report);
+      setMcpMessage(additions.length + " agent finding(s) imported. All agent claims marked confirmed were downgraded to needs-review; review evidence before disposition.");
+    } catch (cause) {
+      setMcpMessage(cause instanceof Error ? cause.message : "Could not import agent findings.");
+    } finally { setBinaryAuditBusy(false); }
+  };
+
   const buildBinaryAuditReport = async () => {
     const plan = binaryAuditPlan();
     if (!plan || binaryAuditBusy()) return;
@@ -3794,6 +3823,12 @@ export function ModelHubPage(props: {
                 </select>
                 <textarea aria-label="Scanner output" rows={8} value={binaryScannerJson()} onInput={(event) => setBinaryScannerJson(event.currentTarget.value)} placeholder={binaryScannerKind() === "binwalk" ? "Paste Binwalk DECIMAL / HEXADECIMAL / DESCRIPTION output" : "Paste scanner JSON output"} />
                 <ctx.ui.Button variant="neutral" busy={binaryAuditBusy()} disabled={!binaryScannerJson().trim()} onClick={() => void importBinaryScannerResults()}>Import scanner findings</ctx.ui.Button>
+              </details>
+              <details class="wicked-hub-game-mcp-card">
+                <summary><strong>Import agent findings</strong><span>Validate JSON · require evidence</span></summary>
+                <p>Paste the findings JSON returned by the audit agent (an object with a findings array). Imported findings are assigned needs-review even if the agent labels them confirmed. Duplicate IDs are adjusted automatically.</p>
+                <textarea aria-label="Agent audit result JSON" rows={8} value={binaryAuditAgentResultJson()} onInput={(event) => setBinaryAuditAgentResultJson(event.currentTarget.value)} placeholder={'{"findings":[{"id":"F-001","title":"Potential issue","severity":"high","confidence":"medium","status":"confirmed","description":"Observed behavior...","evidence":["0x401000: decompiler excerpt"]}]}'}/>
+                <ctx.ui.Button variant="neutral" busy={binaryAuditBusy()} disabled={!binaryAuditAgentResultJson().trim() || binaryAuditBusy()} onClick={() => void importBinaryAuditAgentResult()}>Validate and import agent findings</ctx.ui.Button>
               </details>
               <textarea aria-label="Binary audit findings JSON" rows={10} value={binaryAuditFindingsJson()} onInput={(event) => setBinaryAuditFindingsJson(event.currentTarget.value)} />
               <p>Finding review: {binaryAuditFindingCounts().needsReview} needs review · {binaryAuditFindingCounts().confirmed} confirmed · {binaryAuditFindingCounts().falsePositive} false positives · {binaryAuditFindingCounts().total} total. Status changes update the evidence JSON; save the case to retain them.</p>
