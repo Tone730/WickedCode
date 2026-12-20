@@ -65,3 +65,39 @@ export function createSmartCutSegments(
   if (durationSeconds - cursor >= minimumClip) kept.push({ startSeconds: Number(cursor.toFixed(6)), endSeconds: Number(durationSeconds.toFixed(6)), durationSeconds: Number((durationSeconds - cursor).toFixed(6)) });
   return kept;
 }
+
+export type SmartCutAnalysisPlan = {
+  executable: "ffmpeg";
+  args: string[];
+  purpose: string;
+  output: "stderr";
+};
+
+/** Builds a shell-free FFmpeg silence-analysis command. It reads the source and writes no media output. */
+export function createSmartCutAnalysisPlan(
+  sourcePath: string,
+  options: { noiseThresholdDb?: number; minimumSilenceSeconds?: number } = {},
+): SmartCutAnalysisPlan {
+  const source = sourcePath.trim();
+  if (!source || source.length > 4_096 || source.includes("\\0")) {
+    throw new Error("Smart Cut requires a valid source path.");
+  }
+  const threshold = options.noiseThresholdDb ?? -35;
+  const minimumSilence = options.minimumSilenceSeconds ?? 0.35;
+  if (!Number.isFinite(threshold) || threshold < -90 || threshold > -10) {
+    throw new Error("Silence noise threshold must be between -90 and -10 dB.");
+  }
+  if (!Number.isFinite(minimumSilence) || minimumSilence < 0.1 || minimumSilence > 10) {
+    throw new Error("Minimum silence duration must be between 0.1 and 10 seconds.");
+  }
+  return {
+    executable: "ffmpeg",
+    args: [
+      "-hide_banner", "-nostats", "-i", source,
+      "-af", "silencedetect=noise=" + threshold + "dB:d=" + minimumSilence,
+      "-f", "null", "-",
+    ],
+    purpose: "Analyze audio silence boundaries without modifying the source media.",
+    output: "stderr",
+  };
+}
