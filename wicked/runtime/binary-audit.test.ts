@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createBinaryAuditAgentBrief, createBinaryAuditPlan, createBinaryAuditReport } from "./binary-audit";
+import { createBinaryAuditAgentBrief, createBinaryAuditPlan, createBinaryAuditReport, parseBinaryAuditAgentResult } from "./binary-audit";
 
 describe("binary audit planning", () => {
   test("creates a traceable application audit checklist", () => {
@@ -116,5 +116,39 @@ describe("binary audit agent brief", () => {
     expect(brief).toContain("identify the actual IDA Pro or Ghidra tools available");
     expect(brief).toContain("Treat scanner matches and suspicious names as leads");
     expect(brief).toContain("No findings does not establish that the binary is safe");
+  });
+});
+
+describe("binary audit agent result parsing", () => {
+  const plan = { fileName: "sample.exe", format: "PE", architecture: "x64", target: "application" as const };
+  test("turns agent findings into a report while downgrading confirmed claims to review", () => {
+    const result = parseBinaryAuditAgentResult(JSON.stringify({ findings: [{
+      id: "AG-1", title: "Potential unsafe copy", severity: "high", confidence: "high", status: "confirmed",
+      address: "0x401000", description: "Copy length may exceed destination capacity.",
+      evidence: ["0x401000: decompiler excerpt", "xref 0x402000"],
+      impact: "Potential memory corruption.", recommendation: "Validate the copy length.",
+    }] }), plan);
+    expect(result.findings).toHaveLength(1);
+    expect(result.findings[0].status).toBe("needs-review");
+    expect(result.report).toContain("**Needs review:** 1");
+    expect(result.report).not.toContain("**Confirmed:** 1");
+  });
+  test("retains an explicit false-positive disposition and validates required evidence", () => {
+    const result = parseBinaryAuditAgentResult(JSON.stringify({ findings: [{
+      id: "AG-2", title: "Not applicable", severity: "low", confidence: "medium", status: "false-positive",
+      description: "The match is not reachable in this binary.", evidence: ["manual xref review"],
+    }] }), plan);
+    expect(result.findings[0].status).toBe("false-positive");
+    expect(() => parseBinaryAuditAgentResult(JSON.stringify({ findings: [{
+      id: "AG-3", title: "Missing evidence", severity: "low", confidence: "low",
+      description: "Unsupported claim", evidence: [],
+    }] }), plan)).toThrow("evidence");
+  });
+  test("rejects malformed, oversized, empty, and structurally invalid agent output", () => {
+    expect(() => parseBinaryAuditAgentResult("", plan)).toThrow("non-empty JSON");
+    expect(() => parseBinaryAuditAgentResult("{", plan)).toThrow("valid JSON");
+    expect(() => parseBinaryAuditAgentResult(JSON.stringify({ result: [] }), plan)).toThrow("findings array");
+    expect(() => parseBinaryAuditAgentResult("x".repeat(256001), plan)).toThrow("256 KB");
+    expect(() => parseBinaryAuditAgentResult(JSON.stringify({ findings: [{ id: "x" }] }), plan)).toThrow();
   });
 });
