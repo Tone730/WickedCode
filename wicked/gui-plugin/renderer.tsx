@@ -3748,6 +3748,7 @@ export function ModelHubPage(props: {
             <strong>{item.title}</strong>
             <Show when={item.previewUrl}><img src={item.previewUrl} alt={item.title} loading="lazy" style={{ "max-width": "140px", "max-height": "100px", "object-fit": "contain" }} /></Show>
             <Show when={item.mediaUrl}><p><a href={item.mediaUrl} target="_blank" rel="noreferrer">Open media</a></p></Show>
+            <ctx.ui.Button variant="neutral" disabled={!item.mediaUrl} onClick={() => addKlipyMediaToTimeline(item)}>Add to Media Studio timeline</ctx.ui.Button>
             <ctx.ui.Button variant="neutral" onClick={() => void removeKlipyFavorite(item.id)}>Remove favorite</ctx.ui.Button>
           </div>}</For>
         </div>
