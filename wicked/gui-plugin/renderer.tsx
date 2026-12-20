@@ -1153,6 +1153,18 @@ export function ModelHubPage(props: {
     setMediaTimelineMessage("Added a separate transcript-based montage track. Existing tracks and source media remain unchanged.");
   };
 
+  const importMediaIntoWorkspace = async () => {
+    try {
+      const attached = await operator.attachFiles({ signal: ctx.signal });
+      const media = attached.filter((item) => /\\.(?:mp4|mov|mkv|webm|avi|m4v|mp3|wav|m4a|aac|flac|ogg|opus|gif|png|jpe?g|webp)$/i.test(item.name));
+      await browseMediaWorkspace(".wicked/attachments");
+      setMediaBrowseMessage(media.length
+        ? "Imported " + media.length + " media file(s) into .wicked/attachments. Choose one below to use it in the timeline."
+        : "No supported media files were imported. Choose video, audio, image, or GIF files in the file picker.");
+    } catch (cause) {
+      setMediaBrowseMessage(cause instanceof Error ? cause.message : "Could not import media into the workspace.");
+    }
+  };
   const browseMediaWorkspace = async (path = mediaBrowsePath()) => {
     try {
       const entries = await operator.listWorkspaceFiles({ path: path || "." }, { signal: ctx.signal });
@@ -3445,6 +3457,7 @@ export function ModelHubPage(props: {
             <summary><strong>Workspace media browser</strong><span>Local assets · no upload</span></summary>
             <p>Browse media already inside the selected Operator workspace. Choose a video or image for the visual source, or an audio file for the voiceover source. Files stay in place; this only fills the timeline source fields.</p>
             <div class="wicked-media-options">
+              <button type="button" onClick={() => void importMediaIntoWorkspace()}>Import media from computer</button>
               <button type="button" onClick={() => void browseMediaWorkspace("")}>Browse workspace root</button>
               <button type="button" onClick={() => void browseMediaParent()} disabled={!mediaBrowsePath()}>Up one folder</button>
               <button type="button" onClick={() => void browseMediaWorkspace()} disabled={!mediaWorkspaceEntries().length}>Refresh folder</button>
