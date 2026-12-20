@@ -49,3 +49,38 @@ describe("capability-aware agent routing", () => {
     expect(result.diagnostics[0]).toContain("positive safe integer")
   })
 })
+
+
+describe("ordered fallback rotation", () => {
+  test("skips unavailable and incompatible candidates until a compatible fallback is found", () => {
+    const second = { provider: "ollama", modelId: "coder-2" };
+    const third = { provider: "ollama", modelId: "coder-3" };
+    const expanded: AgentModelAssignments = {
+      coder: { primary, fallback, fallbacks: [second, third] },
+    };
+    const result = resolveCompatibleAgentModel("coder", expanded, { requiresTools: true }, (model) => {
+      if (model.modelId === primary.modelId || model.modelId === fallback.modelId) {
+        return { ...capable, toolCalling: false };
+      }
+      if (model.modelId === second.modelId) return { ...capable, available: false };
+      return capable;
+    });
+    expect(result).toMatchObject({ selected: third, selectedFrom: "fallback", reason: "fallback-ready" });
+    expect(result.diagnostics.some((item) => item.includes("Fallback 1"))).toBe(true);
+    expect(result.diagnostics.some((item) => item.includes("Fallback 2"))).toBe(true);
+  });
+
+  test("reports all failed fallback candidates in priority order", () => {
+    const expanded: AgentModelAssignments = {
+      coder: { primary, fallbacks: [
+        { provider: "ollama", modelId: "offline" },
+        { provider: "ollama", modelId: "no-tools" },
+      ] },
+    };
+    const result = resolveCompatibleAgentModel("coder", expanded, { requiresTools: true }, (model) =>
+      model.modelId === "offline" ? undefined : { ...capable, toolCalling: false });
+    expect(result.reason).toBe("no-compatible-model");
+    expect(result.diagnostics.some((item) => item.includes("Fallback 1"))).toBe(true);
+    expect(result.diagnostics.some((item) => item.includes("Fallback 2"))).toBe(true);
+  });
+});
