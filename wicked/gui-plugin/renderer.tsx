@@ -454,6 +454,10 @@ export function ModelHubPage(props: {
   const [mediaOutput, setMediaOutput] = createSignal("exports/short-form");
   const [mediaScript, setMediaScript] = createSignal("");
   const [mediaSource, setMediaSource] = createSignal("assets/source.mp4");
+  const [mediaBrowsePath, setMediaBrowsePath] = createSignal("");
+  const [mediaWorkspaceEntries, setMediaWorkspaceEntries] = createSignal<string[]>([]);
+  const [mediaWorkspaceSelection, setMediaWorkspaceSelection] = createSignal("");
+  const [mediaBrowseMessage, setMediaBrowseMessage] = createSignal("");
   const [mediaVoicePath, setMediaVoicePath] = createSignal("stems/voiceover.wav");
   const [mediaMusicPath, setMediaMusicPath] = createSignal("stems/music.wav");
   const [mediaCaptionsPath, setMediaCaptionsPath] = createSignal("captions/subtitles.srt");
@@ -1147,6 +1151,41 @@ export function ModelHubPage(props: {
     setMediaPlayhead(0);
     setMediaSelectedClipIds([]);
     setMediaTimelineMessage("Added a separate transcript-based montage track. Existing tracks and source media remain unchanged.");
+  };
+
+  const browseMediaWorkspace = async (path = mediaBrowsePath()) => {
+    try {
+      const entries = await operator.listWorkspaceFiles({ path: path || "." }, { signal: ctx.signal });
+      const supported = /\\.(?:mp4|mov|mkv|webm|avi|m4v|mp3|wav|m4a|aac|flac|ogg|opus|gif|png|jpe?g|webp)$/i;
+      setMediaBrowsePath(path);
+      setMediaWorkspaceEntries(entries.filter((entry) => entry.startsWith("[DIR] ") || supported.test(entry)).slice(0, 500));
+      setMediaWorkspaceSelection("");
+      setMediaBrowseMessage("Showing supported media and folders in " + (path || "workspace root") + ".");
+    } catch (cause) {
+      setMediaBrowseMessage(cause instanceof Error ? cause.message : "Could not browse workspace media.");
+    }
+  };
+  const selectMediaWorkspaceEntry = async (entry: string) => {
+    if (!entry) return;
+    if (entry.startsWith("[DIR] ")) {
+      const directory = entry.slice(6);
+      await browseMediaWorkspace(mediaBrowsePath() ? mediaBrowsePath() + "/" + directory : directory);
+      return;
+    }
+    const path = mediaBrowsePath() ? mediaBrowsePath() + "/" + entry : entry;
+    if (/\\.(?:mp3|wav|m4a|aac|flac|ogg|opus)$/i.test(entry)) {
+      setMediaVoicePath(path);
+      setMediaIncludeVoice(true);
+      setMediaBrowseMessage("Selected audio source: " + path);
+    } else {
+      setMediaSource(path);
+      setMediaBrowseMessage("Selected visual media source: " + path);
+    }
+  };
+  const browseMediaParent = async () => {
+    const parts = mediaBrowsePath().split("/").filter(Boolean);
+    parts.pop();
+    await browseMediaWorkspace(parts.join("/"));
   };
 
   const applySmartCutSegments = () => {
@@ -3379,6 +3418,25 @@ export function ModelHubPage(props: {
       </ctx.ui.SettingsSection>
       <ctx.ui.SettingsSection title="Media Studio · short-form production" footer="This workspace builds a reviewable project plan only. It does not call ElevenLabs, render files, upload, or publish. Generated assets and FFmpeg renders remain separate approval-gated actions.">
         <div class="wicked-media-studio">
+          <details class="wicked-media-preview-panel">
+            <summary><strong>Workspace media browser</strong><span>Local assets · no upload</span></summary>
+            <p>Browse media already inside the selected Operator workspace. Choose a video or image for the visual source, or an audio file for the voiceover source. Files stay in place; this only fills the timeline source fields.</p>
+            <div class="wicked-media-options">
+              <button type="button" onClick={() => void browseMediaWorkspace("")}>Browse workspace root</button>
+              <button type="button" onClick={() => void browseMediaParent()} disabled={!mediaBrowsePath()}>Up one folder</button>
+              <button type="button" onClick={() => void browseMediaWorkspace()} disabled={!mediaWorkspaceEntries().length}>Refresh folder</button>
+            </div>
+            <p>Current folder: {mediaBrowsePath() || "workspace root"}</p>
+            <label>Media files and folders
+              <select value={mediaWorkspaceSelection()} onChange={(event) => { setMediaWorkspaceSelection(event.currentTarget.value); void selectMediaWorkspaceEntry(event.currentTarget.value); }}>
+                <option value="">Choose a file or folder</option>
+                <For each={mediaWorkspaceEntries()}>{(entry) => <option value={entry}>{entry}</option>}</For>
+              </select>
+            </label>
+            <Show when={mediaBrowseMessage()}><p class="wicked-media-notice">{mediaBrowseMessage()}</p></Show>
+            <p>Visual source: <code>{mediaSource()}</code></p>
+            <p>Voiceover source: <code>{mediaVoicePath()}</code></p>
+          </details>
           <details class="wicked-media-preview-panel">
             <summary><strong>Smart Cut · silence-based edit suggestions</strong><span>OpenRoll-inspired workflow</span></summary>
             <p>Paste FFmpeg <code>silencedetect</code> output for the source. This proposes keep-ranges with adjustable speech padding; it does not run FFmpeg or alter source files.</p>
