@@ -19,7 +19,7 @@ The default output is `final.mp4` in the selected workspace root so the destinat
 - The preview remains visible before execution.
 - A denied command, declined approval, cancellation, missing FFmpeg installation, invalid media source, or non-zero FFmpeg exit is reported as a failure.
 - FFmpeg must be installed and discoverable by Wicked Operator.
-- This first execution path runs the timeline's generated render plan as one FFmpeg invocation. It does not yet run a separate automated FFprobe quality gate or produce a render queue.
+- This execution path runs the timeline's generated render plan as one FFmpeg invocation. It does not yet provide a multi-job render queue.
 - Use workspace-relative source and output paths. Operator confines the working directory to the selected workspace.
 
 
@@ -28,3 +28,10 @@ The default output is `final.mp4` in the selected workspace root so the destinat
 After FFmpeg exits successfully, Media Studio submits the generated read-only FFprobe inspection plan through Wicked Operator. Operator may show a second approval prompt because this is a separate process invocation.
 
 The FFprobe JSON is parsed by the shared media quality-report parser and assessed against the timeline duration (with a tolerance of the greater of two seconds or five percent) and whether the timeline contains audio clips. Missing video, invalid duration, duration mismatch, or missing required audio are reported as quality failures; non-blocking metadata issues remain warnings. A failed or declined inspection does not undo the completed render, and the UI clearly reports that inspection did not complete.
+
+
+## Persistent render history
+
+Media Studio stores the latest 100 render attempts in its global plugin store. Each entry records the workspace-relative output path, timestamp, timeline duration, render outcome, quality-inspection outcome, and a short diagnostic summary. Failed FFmpeg attempts and successful renders whose FFprobe inspection was declined, failed, or unavailable are recorded distinctly.
+
+The Recent Renders panel displays these records across app sessions. Use **Clear render history** to remove the saved entries. Clearing history does not delete exported media files. The history is a lightweight local record, not a backup of the rendered output or source assets.
