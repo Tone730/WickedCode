@@ -1324,7 +1324,7 @@ export function ModelHubPage(props: {
     if (element instanceof HTMLAudioElement && clip.gain !== undefined) element.volume = Math.min(1, clip.gain);
     if (mediaPreviewPlaying()) void element.play().catch(() => {});
   };
-  const [mediaRenderOutput, setMediaRenderOutput] = createSignal("exports/short-form/final.mp4");
+  const [mediaRenderOutput, setMediaRenderOutput] = createSignal("final.mp4");
   const [mediaRenderBusy, setMediaRenderBusy] = createSignal(false);
   const [mediaRenderMessage, setMediaRenderMessage] = createSignal("");
   const executeMediaRender = async () => {
