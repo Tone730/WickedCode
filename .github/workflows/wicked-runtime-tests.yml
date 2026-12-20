@@ -40,6 +40,9 @@ jobs:
         uses: oven-sh/setup-bun@v2
         with:
           bun-version: "1.4.4"
+      - name: Verify pinned Electron desktop host
+        shell: pwsh
+        run: ./scripts/check-desktop-host.ps1
       - name: Execute Windows installation preflight
         shell: pwsh
         run: |
@@ -50,7 +53,7 @@ jobs:
       - name: Parse Windows installer and uninstaller
         shell: pwsh
         run: |
-          $files = @("scripts/install-windows.ps1", "scripts/uninstall-windows.ps1", "scripts/check-windows-prerequisites.ps1", "wicked/operator/windows-uia-snapshot.ps1", "wicked/operator/windows-uia-action.ps1")
+          $files = @("scripts/install-windows.ps1", "scripts/uninstall-windows.ps1", "scripts/check-windows-prerequisites.ps1", "wicked/operator/windows-uia-snapshot.ps1", "wicked/operator/windows-uia-action.ps1", "scripts/check-desktop-host.ps1")
           foreach ($file in $files) {
             $tokens = $null
             $errors = $null
