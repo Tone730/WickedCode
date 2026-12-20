@@ -1325,6 +1325,29 @@ export function ModelHubPage(props: {
     if (mediaPreviewPlaying()) void element.play().catch(() => {});
   };
   const [mediaRenderOutput, setMediaRenderOutput] = createSignal("exports/short-form/final.mp4");
+  const [mediaRenderBusy, setMediaRenderBusy] = createSignal(false);
+  const [mediaRenderMessage, setMediaRenderMessage] = createSignal("");
+  const executeMediaRender = async () => {
+    const preview = mediaRenderPreview();
+    if (!preview.plan || mediaRenderBusy()) return;
+    setMediaRenderBusy(true);
+    setMediaRenderMessage("Submitting the local FFmpeg render to Wicked Operator. Review and approve the command if prompted.");
+    try {
+      const result = await operator.runCommand({
+        executable: "ffmpeg",
+        args: [...preview.plan.args],
+        cwd: ".",
+        purpose: "Render the reviewed Media Studio timeline to " + mediaRenderOutput().trim(),
+      }, { signal: ctx.signal });
+      if (result.status !== "completed" || result.exitCode !== 0) {
+        setMediaRenderMessage(result.reason || result.stderr || ("FFmpeg did not complete (status: " + result.status + ", exit: " + String(result.exitCode ?? "unknown") + ")."));
+      } else {
+        setMediaRenderMessage("Render completed successfully. Output: " + mediaRenderOutput().trim());
+      }
+    } catch (cause) {
+      setMediaRenderMessage(cause instanceof Error ? cause.message : "The local FFmpeg render failed.");
+    } finally { setMediaRenderBusy(false); }
+  };
   const mediaRenderPreview = createMemo(() => {
     try { return { plan: createMediaTimelineRenderPlan(Number(mediaDuration()), mediaTracks(), mediaRenderOutput()) }; }
     catch (cause) { return { error: cause instanceof Error ? cause.message : "Render plan is not ready." }; }
@@ -3737,7 +3760,8 @@ export function ModelHubPage(props: {
                 <div class="wicked-media-output-heading"><strong>Render command preview</strong><span>FFmpeg · local export</span></div>
                 <label>MP4 output path<input value={mediaRenderOutput()} onInput={(event) => setMediaRenderOutput(event.currentTarget.value)} /></label>
                 <Show when={mediaRenderPreview().error}><p class="wicked-media-validation" role="alert">{mediaRenderPreview().error}</p></Show>
-                <Show when={mediaRenderPreview().plan}><pre class="wicked-hub-runtime-log">{mediaRenderPreview().plan?.args.map((arg) => JSON.stringify(arg)).join(" ")}</pre><p class="wicked-media-notice">Command preview only. Review the source paths and output, then explicitly approve execution through Wicked Operator. This screen does not launch FFmpeg.</p></Show>
+                <Show when={mediaRenderPreview().plan}><pre class="wicked-hub-runtime-log">{mediaRenderPreview().plan?.args.map((arg) => JSON.stringify(arg)).join(" ")}</pre><p class="wicked-media-notice">Review the source paths and output. Running this submits the shell-free argument list to Wicked Operator; host approval may be required.</p><button type="button" class="wicked-button" disabled={mediaRenderBusy()} onClick={() => void executeMediaRender()}>{mediaRenderBusy() ? "Rendering…" : "Render timeline locally"}</button></Show>
+                <Show when={mediaRenderMessage()}><p class="wicked-media-notice" role="status">{mediaRenderMessage()}</p></Show>
               <Show when={mediaQualityCheckPreview().plan}><p class="wicked-media-notice">After rendering, inspect the output with this read-only FFprobe command:</p><pre class="wicked-hub-runtime-log">{mediaQualityCheckPreview().plan?.args.map((arg) => JSON.stringify(arg)).join(" ")}</pre></Show>
               <div class="wicked-media-waveform-tools">
                 <div class="wicked-media-output-heading"><strong>Audio waveform extraction</strong><span>FFmpeg · PNG</span></div>
