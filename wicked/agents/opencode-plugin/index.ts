@@ -402,6 +402,7 @@ export default definePlugin({
       };
     };
     let idaMcpRegistration: { dispose(): Promise<void> } | undefined;
+    let queuedBinaryAuditBrief: string | undefined;
     const configureIdaMcp = async (enabled: boolean, port: number, endpointPath: "/mcp" | "/sse" = "/mcp") => {
       const endpointUrl = createLoopbackMcpEndpoint(port, endpointPath);
       await idaMcpRegistration?.dispose();
@@ -1161,6 +1162,10 @@ export default definePlugin({
       },
       createBinaryAuditPlan: async (input: unknown) => createBinaryAuditPlan(input as Parameters<typeof createBinaryAuditPlan>[0]),
       createBinaryAuditAgentBrief: async (input: unknown) => createBinaryAuditAgentBrief(input as Parameters<typeof createBinaryAuditAgentBrief>[0]),
+      queueBinaryAuditAgentBrief: async (input: unknown) => {
+        queuedBinaryAuditBrief = createBinaryAuditAgentBrief(input as Parameters<typeof createBinaryAuditAgentBrief>[0]);
+        return { queued: true };
+      },
       createBinaryAuditReport: async (input: unknown) => createBinaryAuditReport(input as Parameters<typeof createBinaryAuditReport>[0]),
       setKlipyAppKey: async (input: unknown) => {
         const appKey = (input as { appKey: string }).appKey.trim();
@@ -1762,6 +1767,13 @@ export default definePlugin({
     });
 
     await ctx.session.hook("experimental.model.resolve", async (event) => {
+      if (queuedAuditBrief && !event.system.some((part) => part.type === "text" && part.metadata?.wickedBinaryAuditBrief === true)) {
+        event.system.push({
+          type: "text",
+          text: queuedAuditBrief,
+          metadata: { wickedBinaryAuditBrief: true },
+        });
+      }
       const customProfile = customAgentRegistry.get(event.agent);
       const assignments = assignmentState.read();
       const shouldCheckCustomModel = customProfile && !customProfile.disabled &&
@@ -1892,6 +1904,8 @@ export default definePlugin({
     });
 
     await ctx.session.hook("context", async (event) => {
+      const queuedAuditBrief = queuedBinaryAuditBrief;
+      queuedBinaryAuditBrief = undefined;
       // OpenCode supplies the active directory and canonical project root for this plugin scope.
       // Workspace instruction files are re-read for each request so edits take effect immediately.
       let projectInstructions;
