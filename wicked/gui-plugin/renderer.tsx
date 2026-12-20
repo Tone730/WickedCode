@@ -5,7 +5,7 @@ import { GAME_MCP_CATALOG } from "../runtime/game-mcp-catalog";
 import { DEVELOPER_TOOL_CATALOG } from "../runtime/tool-catalog";
 import { readProviderModels, type ModelOption } from "./inventory";
 import { AgentRouterRpc } from "./rpc-contract";
-import { createMediaProjectPlan, createMediaTimeline, moveMediaTimelineTrack, setMediaTimelineClipAutomation, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, rippleDeleteMediaTimelineClip, slipMediaTimelineClip, snapMediaTimelineClipStart, moveMediaTimelineSelection, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, exportMediaTimelineProject, importMediaTimelineProject, type MediaTimelineTrack, type MediaTrackKind } from "../runtime/media-project";
+import { createMediaProjectPlan, createMediaTimeline, moveMediaTimelineTrack, setMediaTimelineClipAutomation, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, rippleDeleteMediaTimelineClip, slipMediaTimelineClip, snapMediaTimelineClipStart, moveMediaTimelineSelection, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, parseMediaQualityReport, exportMediaTimelineProject, importMediaTimelineProject, type MediaTimelineTrack, type MediaTrackKind } from "../runtime/media-project";
 import { createAudioWaveformPlan } from "../runtime/media-pipeline";
 import { listCaptionStylePresets } from "../runtime/caption-style-presets";
 import { parseSilenceDetectionLog, createSmartCutSegments, createSmartCutMontageClips } from "../runtime/smart-cut";
@@ -1339,6 +1339,7 @@ export function ModelHubPage(props: {
   const [mediaRenderOutput, setMediaRenderOutput] = createSignal("final.mp4");
   const [mediaRenderBusy, setMediaRenderBusy] = createSignal(false);
   const [mediaRenderMessage, setMediaRenderMessage] = createSignal("");
+  const [mediaQualityMessage, setMediaQualityMessage] = createSignal("");
   const executeMediaRender = async () => {
     const preview = mediaRenderPreview();
     if (!preview.plan || mediaRenderBusy()) return;
@@ -1355,6 +1356,31 @@ export function ModelHubPage(props: {
         setMediaRenderMessage(result.reason || result.stderr || ("FFmpeg did not complete (status: " + result.status + ", exit: " + String(result.exitCode ?? "unknown") + ")."));
       } else {
         setMediaRenderMessage("Render completed successfully. Output: " + mediaRenderOutput().trim());
+        setMediaQualityMessage("Inspecting the rendered file with FFprobe. A separate read-only command approval may appear.");
+        const qualityPlan = createMediaQualityCheckPlan(mediaRenderOutput().trim());
+        const inspection = await operator.runCommand({
+          executable: qualityPlan.executable,
+          args: [...qualityPlan.args],
+          cwd: ".",
+          purpose: qualityPlan.purpose,
+        }, { signal: ctx.signal });
+        if (inspection.status !== "completed" || inspection.exitCode !== 0 || !inspection.stdout) {
+          setMediaQualityMessage("Render finished, but the automatic quality inspection did not complete: " +
+            (inspection.reason || inspection.stderr || ("status " + inspection.status + ", exit " + String(inspection.exitCode ?? "unknown"))));
+        } else {
+          const report = parseMediaQualityReport(inspection.stdout);
+          const findings: string[] = [];
+          if (report.videoStreams < 1) findings.push("No video stream was found.");
+          if (report.durationSeconds === null || report.durationSeconds <= 0) findings.push("The output duration is missing or invalid.");
+          const expectedDuration = Number(mediaDuration());
+          if (report.durationSeconds !== null && Number.isFinite(expectedDuration) && expectedDuration > 0 &&
+              Math.abs(report.durationSeconds - expectedDuration) > Math.max(2, expectedDuration * 0.05)) {
+            findings.push("Output duration differs from the timeline by more than 5% or 2 seconds.");
+          }
+          setMediaQualityMessage((findings.length ? "Quality check needs attention: " + findings.join(" ") : "Quality check passed basic container, duration, and video-stream checks.") +
+            " Container: " + (report.container ?? "unknown") + "; duration: " + String(report.durationSeconds ?? "unknown") +
+            "s; video: " + report.videoStreams + "; audio: " + report.audioStreams + "; subtitles: " + report.subtitleStreams + ".");
+        }
       }
     } catch (cause) {
       setMediaRenderMessage(cause instanceof Error ? cause.message : "The local FFmpeg render failed.");
@@ -3775,6 +3801,7 @@ export function ModelHubPage(props: {
                 <Show when={mediaRenderPreview().error}><p class="wicked-media-validation" role="alert">{mediaRenderPreview().error}</p></Show>
                 <Show when={mediaRenderPreview().plan}><pre class="wicked-hub-runtime-log">{mediaRenderPreview().plan?.args.map((arg) => JSON.stringify(arg)).join(" ")}</pre><p class="wicked-media-notice">Review the source paths and output. Running this submits the shell-free argument list to Wicked Operator; host approval may be required.</p><button type="button" class="wicked-button" disabled={mediaRenderBusy()} onClick={() => void executeMediaRender()}>{mediaRenderBusy() ? "Rendering…" : "Render timeline locally"}</button></Show>
                 <Show when={mediaRenderMessage()}><p class="wicked-media-notice" role="status">{mediaRenderMessage()}</p></Show>
+                <Show when={mediaQualityMessage()}><p class="wicked-media-notice" role="status">{mediaQualityMessage()}</p></Show>
               <Show when={mediaQualityCheckPreview().plan}><p class="wicked-media-notice">After rendering, inspect the output with this read-only FFprobe command:</p><pre class="wicked-hub-runtime-log">{mediaQualityCheckPreview().plan?.args.map((arg) => JSON.stringify(arg)).join(" ")}</pre></Show>
               <div class="wicked-media-waveform-tools">
                 <div class="wicked-media-output-heading"><strong>Audio waveform extraction</strong><span>FFmpeg · PNG</span></div>
