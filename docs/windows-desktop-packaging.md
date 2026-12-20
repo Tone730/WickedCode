@@ -20,7 +20,7 @@ Wicked-owned product metadata lives in `wicked/desktop/`; upstream submodule fil
 | --- | --- |
 | Pinned Electron host | Verified |
 | Wicked product identity and installer config | Implemented |
-| Windows x64/ARM64 build orchestration | Implemented; full installer build not yet verified in CI |
+| Windows x64 build orchestration | Implemented; full installer build now runs in Windows CI and publishes a 14-day artifact |
 | Wicked-branded icon | Pending; inherited upstream icon is a temporary placeholder |
 | Wicked server/GUI plugin bundled into desktop installer | Pending |
 | Agent profiles and plugin runtime dependencies bundled | Pending |
@@ -32,6 +32,8 @@ Wicked-owned product metadata lives in `wicked/desktop/`; upstream submodule fil
 The existing `scripts/install-windows.ps1` remains a plugin-overlay installer for an existing OpenCode installation. The desktop installer does not yet bundle that overlay. Do not advertise this intermediate build as the complete all-in-one product.
 
 ## Build
+
+A Windows x64 installer is also built by the `windows-desktop-exe` job on pushes to `develop`/`main` that touch the project or through manual workflow dispatch. The resulting `.exe` is uploaded as the `wicked-code-windows-x64-installer` Actions artifact for 14 days. This is a CI build artifact, not a signed public release.
 
 On Windows with Bun installed and the submodule initialized:
 

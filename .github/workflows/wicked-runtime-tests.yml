@@ -65,6 +65,36 @@ jobs:
           }
           Write-Host "Windows installer and UI Automation helper scripts parse successfully."
 
+  windows-desktop-exe:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out repository and pinned upstream
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
+      - name: Build Wicked Code Windows x64 installer
+        shell: pwsh
+        run: ./scripts/build-windows-desktop.ps1 -Architecture x64
+      - name: Verify installer artifact
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem -Path "dist/desktop/WickedCode-Setup-*-x64.exe" -File
+          if (-not $installer) { throw "No Wicked Code Windows x64 installer was produced." }
+          if ($installer.Length -lt 50MB) { throw "Installer is unexpectedly small: $($installer.Length) bytes" }
+          Get-FileHash -Algorithm SHA256 $installer.FullName | Format-List
+      - name: Upload Wicked Code Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: wicked-code-windows-x64-installer
+          path: dist/desktop/WickedCode-Setup-*-x64.exe
+          if-no-files-found: error
+          retention-days: 14
+
   runtime-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 30
