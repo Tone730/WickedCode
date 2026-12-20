@@ -746,6 +746,16 @@ export const AgentRouterRpc = {
       input: ElevenLabsMcpToggle,
       output: ElevenLabsMcpResult,
     },
+    parseBinaryAuditAgentResult: {
+      input: { type: "object", additionalProperties: false, properties: {
+        source: { type: "string", minLength: 1, maxLength: 256000 },
+        plan: { type: "object", additionalProperties: false, properties: { fileName: { type: "string", minLength: 1, maxLength: 260 }, format: { type: "string", maxLength: 80 }, architecture: { type: "string", maxLength: 80 }, target: { type: "string", enum: ["application", "firmware", "library", "unknown"] }, entryPoint: { type: "string", maxLength: 80 } }, required: ["fileName"] },
+      }, required: ["source", "plan"] },
+      output: { type: "object", additionalProperties: false, properties: {
+        findings: { type: "array", maxItems: 100, items: { type: "object", additionalProperties: true } },
+        report: { type: "string", maxLength: 200000 },
+      }, required: ["findings", "report"] },
+    },
     createBinaryAuditReport: {
       input: { type: "object", additionalProperties: false, properties: {
         plan: { type: "object", additionalProperties: false, properties: { fileName: { type: "string", minLength: 1, maxLength: 260 }, format: { type: "string", maxLength: 80 }, architecture: { type: "string", maxLength: 80 }, target: { type: "string", enum: ["application", "firmware", "library", "unknown"] }, entryPoint: { type: "string", maxLength: 80 } }, required: ["fileName"] },
