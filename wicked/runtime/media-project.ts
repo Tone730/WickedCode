@@ -262,6 +262,26 @@ export function createMediaTimeline(durationSeconds: number, tracks: readonly Me
 }
 
 
+/** Replaces exactly one clip's source while preserving its identity, timing, and edit properties. */
+export function replaceMediaTimelineClipSource(
+  durationSeconds: number,
+  tracks: readonly MediaTimelineTrack[],
+  trackId: string,
+  clipId: string,
+  source: string,
+): MediaTimelineTrack[] {
+  const nextSource = cleanPath(source, "Replacement media source");
+  const timeline = createMediaTimeline(durationSeconds, tracks);
+  const targetTrack = timeline.tracks.find((track) => track.id === trackId);
+  if (!targetTrack) throw new Error("Timeline track was not found.");
+  if (!targetTrack.clips.some((clip) => clip.id === clipId)) throw new Error("Timeline clip was not found.");
+  return timeline.tracks.map((track) => track.id !== trackId ? track : {
+    ...track,
+    clips: track.clips.map((clip) => clip.id === clipId ? { ...clip, source: nextSource } : clip),
+  });
+}
+
+
 export type MediaTimelineRenderStep = {
   id: "render-multitrack-timeline";
   executable: "ffmpeg";
