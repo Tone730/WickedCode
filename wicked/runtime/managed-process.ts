@@ -5,8 +5,12 @@ export interface ManagedProcessStopOptions {
   forceTimeoutMs?: number;
 }
 
+export function isManagedProcessAlive(child: ChildProcess): boolean {
+  return child.exitCode === null && child.signalCode === null;
+}
+
 function waitForExit(child: ChildProcess, timeoutMs: number): Promise<boolean> {
-  if (child.exitCode !== null) return Promise.resolve(true);
+  if (!isManagedProcessAlive(child)) return Promise.resolve(true);
   return new Promise((resolve) => {
     let settled = false;
     const finish = (exited: boolean) => {
@@ -14,12 +18,12 @@ function waitForExit(child: ChildProcess, timeoutMs: number): Promise<boolean> {
       settled = true;
       clearTimeout(timer);
       child.removeListener("exit", onExit);
-      resolve(exited || child.exitCode !== null);
+      resolve(exited || !isManagedProcessAlive(child));
     };
     const onExit = () => finish(true);
     const timer = setTimeout(() => finish(false), timeoutMs);
     child.once("exit", onExit);
-    if (child.exitCode !== null) finish(true);
+    if (!isManagedProcessAlive(child)) finish(true);
   });
 }
 
@@ -37,7 +41,7 @@ export async function terminateManagedProcess(
       !Number.isFinite(forceTimeoutMs) || forceTimeoutMs < 0) {
     throw new RangeError("Process termination timeouts must be non-negative finite numbers.");
   }
-  if (child.exitCode !== null) return;
+  if (!isManagedProcessAlive(child)) return;
 
   if (!child.killed) child.kill();
   if (await waitForExit(child, gracefulTimeoutMs)) return;

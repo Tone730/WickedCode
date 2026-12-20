@@ -31,7 +31,7 @@ import { assertTaskWorkspace, getTaskWorkspaceRoot } from "../operator/task-work
 import { createOperatorTaskProvider } from "../operator/operator-task-provider";
 import type { OperatorTaskIpcHandlers, OperatorTaskCaller } from "../operator/operator-task-host";
 import { awaitWithAbort } from "../operator/abortable";
-import { terminateManagedProcess } from "../runtime/managed-process";
+import { isManagedProcessAlive, terminateManagedProcess } from "../runtime/managed-process";
 
 let llamaServerProcess: ChildProcess | undefined;
 let llamaServerState = { running: false, port: 8080, modelId: "", executable: "", log: "" };
@@ -1105,7 +1105,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
     },
     getLlamaServerState: async () => ({ ...llamaServerState }),
     startLlamaServer: async (input, caller) => {
-      if (llamaServerProcess && llamaServerProcess.exitCode === null) {
+      if (llamaServerProcess && isManagedProcessAlive(llamaServerProcess)) {
         throw new Error("A Wicked-managed llama.cpp server is already running. Stop it before starting another.");
       }
       const { modelId, port, contextSize, gpuLayers } = input;
@@ -1169,7 +1169,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       });
       const deadline = Date.now() + 45_000;
       let ready = false;
-      while (Date.now() < deadline && !caller.signal.aborted && child.exitCode === null) {
+      while (Date.now() < deadline && !caller.signal.aborted && isManagedProcessAlive(child)) {
         const response = await fetch(healthUrl, { signal: AbortSignal.timeout(1200) }).catch(() => undefined);
         if (response?.ok) { ready = true; break; }
         await new Promise((resolvePromise) => setTimeout(resolvePromise, 500));
@@ -1186,7 +1186,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
     },
     stopLlamaServer: async () => {
       const child = llamaServerProcess;
-      if (child && child.exitCode === null) {
+      if (child && isManagedProcessAlive(child)) {
         // A successful kill() only means the signal was sent; it does not mean
         // the process exited. Keep the handle until exit is actually observed.
         await terminateManagedProcess(child, { gracefulTimeoutMs: 5000, forceTimeoutMs: 5000 });
@@ -1205,7 +1205,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
     // aborts any foreground-hotkey wait or UIA helper still running.
     revokeWindowsUiaPermission();
     await taskProvider.close();
-    if (llamaServerProcess && llamaServerProcess.exitCode === null) {
+    if (llamaServerProcess && isManagedProcessAlive(llamaServerProcess)) {
       try {
         await terminateManagedProcess(llamaServerProcess, { gracefulTimeoutMs: 3000, forceTimeoutMs: 3000 });
       } catch (error) {
@@ -1214,7 +1214,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
         });
       }
     }
-    if (llamaServerProcess?.exitCode !== null) llamaServerProcess = undefined;
+    if (llamaServerProcess && !isManagedProcessAlive(llamaServerProcess)) llamaServerProcess = undefined;
     provider.dispose();
   };
 };

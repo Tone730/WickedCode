@@ -1,16 +1,18 @@
 import { EventEmitter } from "node:events";
 import { describe, expect, test } from "bun:test";
 import type { ChildProcess } from "node:child_process";
-import { terminateManagedProcess } from "./managed-process";
+import { isManagedProcessAlive, terminateManagedProcess } from "./managed-process";
 
 function fakeChild(options: { killed?: boolean; exitsOn?: "graceful" | "force" | "never" } = {}) {
   const child = new EventEmitter() as EventEmitter & {
     exitCode: number | null;
+    signalCode: NodeJS.Signals | null;
     killed: boolean;
     kill: (signal?: NodeJS.Signals) => boolean;
     removeListener: EventEmitter["removeListener"];
   };
   child.exitCode = null;
+  child.signalCode = null;
   child.killed = options.killed ?? false;
   child.kill = (signal?: NodeJS.Signals) => {
     child.killed = true;
@@ -18,8 +20,9 @@ function fakeChild(options: { killed?: boolean; exitsOn?: "graceful" | "force" |
       : options.exitsOn === "force" ? signal === "SIGKILL"
       : signal !== "SIGKILL";
     if (shouldExit) queueMicrotask(() => {
-      child.exitCode = 0;
-      child.emit("exit", 0, null);
+      child.exitCode = signal === "SIGKILL" ? null : 0;
+      child.signalCode = signal === "SIGKILL" ? "SIGKILL" : null;
+      child.emit("exit", child.exitCode, child.signalCode);
     });
     return true;
   };
@@ -44,6 +47,13 @@ describe("managed child process shutdown", () => {
     await expect(terminateManagedProcess(child, { gracefulTimeoutMs: 1, forceTimeoutMs: 1 }))
       .rejects.toThrow("handle remains active");
     expect(child.exitCode).toBeNull();
+  });
+
+  test("recognizes a process that already exited from a signal", async () => {
+    const child = fakeChild({ exitsOn: "never" });
+    (child as unknown as { signalCode: NodeJS.Signals | null }).signalCode = "SIGTERM";
+    expect(isManagedProcessAlive(child)).toBe(false);
+    await expect(terminateManagedProcess(child, { gracefulTimeoutMs: 1, forceTimeoutMs: 1 })).resolves.toBeUndefined();
   });
 
   test("rejects invalid timeouts", async () => {
