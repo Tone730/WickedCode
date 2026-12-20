@@ -88,3 +88,29 @@ describe("probeHardware", () => {
     expect(report.snapshot.availableBackends).toEqual(["cpu"])
   })
 })
+
+
+describe("additional local inference server probes", () => {
+  test("detects vLLM, Jan and KoboldCpp independently on loopback", async () => {
+    const urls: string[] = [];
+    const report = await probeHardware({
+      platform: "linux",
+      totalMemoryBytes: 16 * 1024 ** 3,
+      runner: () => missing(),
+      fetcher: async (url) => {
+        urls.push(url);
+        return new Response("{}", {
+          status: [
+            "http://127.0.0.1:8000/v1/models",
+            "http://127.0.0.1:1337/v1/models",
+            "http://127.0.0.1:5001/v1/models",
+          ].includes(url) ? 200 : 503,
+        });
+      },
+    });
+    expect(report.snapshot.localServers).toEqual(["vllm", "jan", "koboldcpp"]);
+    expect(urls).toContain("http://127.0.0.1:8000/v1/models");
+    expect(urls).toContain("http://127.0.0.1:1337/v1/models");
+    expect(urls).toContain("http://127.0.0.1:5001/v1/models");
+  });
+});
