@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { moveMediaTimelineTrack, validateMediaAutomationKeyframes, evaluateMediaAutomation, setMediaTimelineClipAutomation, parseMediaQualityReport, assessMediaQuality, createMediaProjectPlan, createMediaTimeline, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, snapMediaTimelineClipStart, moveMediaTimelineSelection, rippleDeleteMediaTimelineClip, slipMediaTimelineClip, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, assessMediaPresetQuality, parseAndAssessMediaPresetQuality, exportMediaTimelineProject, importMediaTimelineProject } from "./media-project";
+import { moveMediaTimelineTrack, replaceMediaTimelineClipSource, validateMediaAutomationKeyframes, evaluateMediaAutomation, setMediaTimelineClipAutomation, parseMediaQualityReport, assessMediaQuality, createMediaProjectPlan, createMediaTimeline, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, snapMediaTimelineClipStart, moveMediaTimelineSelection, rippleDeleteMediaTimelineClip, slipMediaTimelineClip, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, assessMediaPresetQuality, parseAndAssessMediaPresetQuality, exportMediaTimelineProject, importMediaTimelineProject } from "./media-project";
 
 describe("timeline source slip", () => {
   const tracks = [{ id: "video-1", kind: "video" as const, clips: [
@@ -553,5 +553,33 @@ describe("portable media timeline projects", () => {
     const bundle = exportMediaTimelineProject(20, tracks);
     expect(bundle).toContain("media/intro.mp4");
     expect(bundle).not.toContain("base64");
+  });
+});
+
+
+describe("timeline source relinking", () => {
+  const tracks = [
+    { id: "video-1", kind: "video" as const, clips: [
+      { id: "v1", source: "missing/old.mp4", startSeconds: 4, sourceOffsetSeconds: 2, durationSeconds: 3, fadeInSeconds: 0.5, opacityKeyframes: [{ timeSeconds: 0, value: 0.5 }, { timeSeconds: 3, value: 1 }] },
+      { id: "v2", source: "missing/old.mp4", startSeconds: 8, sourceOffsetSeconds: 0, durationSeconds: 2 },
+    ] },
+    { id: "audio-1", kind: "audio" as const, clips: [
+      { id: "a1", source: "voice.wav", startSeconds: 0, sourceOffsetSeconds: 0, durationSeconds: 5 },
+    ] },
+  ];
+  test("relinks only the selected clip and preserves all its edit properties", () => {
+    const next = replaceMediaTimelineClipSource(12, tracks, "video-1", "v1", "assets/recovered.mp4");
+    expect(next[0].clips[0]).toMatchObject({
+      id: "v1", source: "assets/recovered.mp4", startSeconds: 4, sourceOffsetSeconds: 2,
+      durationSeconds: 3, fadeInSeconds: 0.5, opacityKeyframes: tracks[0].clips[0].opacityKeyframes,
+    });
+    expect(next[0].clips[1].source).toBe("missing/old.mp4");
+    expect(next[1]).toEqual(tracks[1]);
+    expect(tracks[0].clips[0].source).toBe("missing/old.mp4");
+  });
+  test("rejects empty sources and unknown tracks or clips", () => {
+    expect(() => replaceMediaTimelineClipSource(12, tracks, "video-1", "v1", "  ")).toThrow("non-empty");
+    expect(() => replaceMediaTimelineClipSource(12, tracks, "missing", "v1", "new.mp4")).toThrow("track was not found");
+    expect(() => replaceMediaTimelineClipSource(12, tracks, "video-1", "missing", "new.mp4")).toThrow("clip was not found");
   });
 });
