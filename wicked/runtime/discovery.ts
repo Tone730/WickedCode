@@ -1,4 +1,4 @@
-export type LocalRuntime = "ollama" | "lmstudio" | "llamacpp";
+export type LocalRuntime = "ollama" | "lmstudio" | "llamacpp" | "vllm" | "jan" | "koboldcpp";
 
 export interface DiscoveredLocalModel {
   id: string;
@@ -28,6 +28,9 @@ const ENDPOINTS: Record<LocalRuntime, string> = {
   ollama: "http://127.0.0.1:11434/api/tags",
   lmstudio: "http://127.0.0.1:1234/api/v1/models",
   llamacpp: "http://127.0.0.1:8080/v1/models",
+  vllm: "http://127.0.0.1:8000/v1/models",
+  jan: "http://127.0.0.1:1337/v1/models",
+  koboldcpp: "http://127.0.0.1:5001/v1/models",
 };
 
 function record(value: unknown): Record<string, unknown> | undefined {
@@ -125,10 +128,36 @@ function parseLlamaCpp(payload: unknown): DiscoveredLocalModel[] {
   });
 }
 
+function parseOpenAiCompatible(runtime: Exclude<LocalRuntime, "ollama" | "lmstudio">, payload: unknown): DiscoveredLocalModel[] {
+  const root = record(payload);
+  if (!root || !Array.isArray(root.data)) return [];
+  return root.data.flatMap((entry) => {
+    const item = record(entry);
+    const id = text(item?.id);
+    if (!item || !id) return [];
+    const meta = record(item.meta);
+    const contextLength = number(meta?.n_ctx) ?? number(item.context_length) ?? number(item.max_model_len);
+    return [{
+      id,
+      runtime,
+      displayName: id,
+      ...(contextLength !== undefined ? { contextLength } : {}),
+      // OpenAI-compatible model inventory proves availability, not tool/vision support.
+      loaded: true,
+      capabilities: [],
+      rawMetadata: {
+        object: item.object,
+        owned_by: item.owned_by,
+        ...(meta ?? {}),
+      },
+    }];
+  });
+}
+
 export function parseRuntimeModels(runtime: LocalRuntime, payload: unknown): DiscoveredLocalModel[] {
   if (runtime === "ollama") return parseOllama(payload);
   if (runtime === "lmstudio") return parseLmStudio(payload);
-  return parseLlamaCpp(payload);
+  return parseOpenAiCompatible(runtime, payload);
 }
 
 /**
@@ -168,5 +197,8 @@ export async function discoverLocalModels(
     discoverRuntimeModels("ollama", options),
     discoverRuntimeModels("lmstudio", options),
     discoverRuntimeModels("llamacpp", options),
+    discoverRuntimeModels("vllm", options),
+    discoverRuntimeModels("jan", options),
+    discoverRuntimeModels("koboldcpp", options),
   ]);
 }
