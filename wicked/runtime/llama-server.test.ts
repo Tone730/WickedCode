@@ -15,8 +15,8 @@ describe("llama.cpp server launch configuration", () => {
       .toContain("A resolved absolute GGUF model path is required.");
     expect(validateLlamaServerOptions({ ...valid, modelPath: "C:/models/qwen.gguf" })).toEqual([]);
     expect(validateLlamaServerOptions({ ...valid, modelPath: "/opt/models/qwen.gguf" })).toEqual([]);
-    expect(validateLlamaServerOptions({ ...valid, modelPath: "\\\\\\\\server\\\\models\\\\qwen.gguf" })).toEqual([]);
-    expect(validateLlamaServerOptions({ ...valid, modelPath: "C:/models/\\0qwen.gguf" }))
+    expect(validateLlamaServerOptions({ ...valid, modelPath: "\\\\server\\models\\qwen.gguf" })).toEqual([]);
+    expect(validateLlamaServerOptions({ ...valid, modelPath: "C:/models/\0qwen.gguf" }))
       .toContain("A resolved absolute GGUF model path is required.");
   });
 
