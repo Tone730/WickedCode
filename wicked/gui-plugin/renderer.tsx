@@ -1363,7 +1363,9 @@ export function ModelHubPage(props: {
         purpose: "Render the reviewed Media Studio timeline to " + outputPath,
       }, { signal: ctx.signal });
       if (result.status !== "completed" || result.exitCode !== 0) {
-        setMediaRenderMessage(result.reason || result.stderr || ("FFmpeg did not complete (status: " + result.status + ", exit: " + String(result.exitCode ?? "unknown") + ")."));
+        const summary = result.reason || result.stderr || ("FFmpeg did not complete (status: " + result.status + ", exit: " + String(result.exitCode ?? "unknown") + ").");
+        setMediaRenderMessage(summary);
+        saveMediaRenderRecord({ outputPath, state: "failed", quality: "not-inspected", summary });
         return;
       }
       renderCompleted = true;
@@ -1387,8 +1389,10 @@ export function ModelHubPage(props: {
         purpose: qualityPlan.purpose,
       }, { signal: ctx.signal });
       if (inspection.status !== "completed" || inspection.exitCode !== 0 || !inspection.stdout) {
-        setMediaQualityMessage("Render completed; quality inspection did not complete: " +
-          (inspection.reason || inspection.stderr || ("status " + inspection.status + ", exit " + String(inspection.exitCode ?? "unknown"))));
+        const summary = "Quality inspection did not complete: " +
+          (inspection.reason || inspection.stderr || ("status " + inspection.status + ", exit " + String(inspection.exitCode ?? "unknown")));
+        setMediaQualityMessage("Render completed; " + summary);
+        saveMediaRenderRecord({ outputPath, state: "completed", quality: "not-inspected", summary });
         return;
       }
       const report = parseMediaQualityReport(inspection.stdout);
@@ -3832,6 +3836,7 @@ export function ModelHubPage(props: {
                 <Show when={mediaRenderRecords().length > 0}>
                   <section class="wicked-media-render-history" aria-label="Recent render history">
                     <div class="wicked-media-output-heading"><strong>Recent renders</strong><span>{mediaRenderRecords().length} saved locally in Wicked Code</span></div>
+                    <div class="wicked-media-options"><button type="button" onClick={() => mediaRenderHistoryStore.set({ records: [] })}>Clear render history</button></div>
                     <For each={mediaRenderRecords()}>{(record) => <article class="wicked-media-history-row">
                       <strong>{record.outputPath}</strong>
                       <span>{new Date(record.createdAt).toLocaleString()} · {record.durationSeconds}s · {record.quality === "passed" ? "Quality passed" : record.quality === "failed" ? "Quality failed" : "Not inspected"}</span>
