@@ -1186,7 +1186,7 @@ export function ModelHubPage(props: {
       return;
     }
     const path = mediaBrowsePath() ? mediaBrowsePath() + "/" + entry : entry;
-    if (/\\.(?:mp3|wav|m4a|aac|flac|ogg|opus)$/i.test(entry)) {
+    if (/\.(?:mp3|wav|m4a|aac|flac|ogg|opus)$/i.test(entry)) {
       setMediaVoicePath(path);
       setMediaIncludeVoice(true);
       setMediaBrowseMessage("Selected audio source: " + path);
