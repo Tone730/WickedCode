@@ -5,7 +5,7 @@ import { GAME_MCP_CATALOG } from "../runtime/game-mcp-catalog";
 import { DEVELOPER_TOOL_CATALOG } from "../runtime/tool-catalog";
 import { readProviderModels, type ModelOption } from "./inventory";
 import { AgentRouterRpc } from "./rpc-contract";
-import { createMediaProjectPlan, createMediaTimeline, moveMediaTimelineTrack, setMediaTimelineClipAutomation, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, rippleDeleteMediaTimelineClip, slipMediaTimelineClip, snapMediaTimelineClipStart, moveMediaTimelineSelection, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, parseMediaQualityReport, assessMediaQuality, exportMediaTimelineProject, importMediaTimelineProject, type MediaTimelineTrack, type MediaTrackKind } from "../runtime/media-project";
+import { createMediaProjectPlan, createMediaTimeline, replaceMediaTimelineClipSource, moveMediaTimelineTrack, setMediaTimelineClipAutomation, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, rippleDeleteMediaTimelineClip, slipMediaTimelineClip, snapMediaTimelineClipStart, moveMediaTimelineSelection, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, parseMediaQualityReport, assessMediaQuality, exportMediaTimelineProject, importMediaTimelineProject, type MediaTimelineTrack, type MediaTrackKind } from "../runtime/media-project";
 import { createAudioWaveformPlan } from "../runtime/media-pipeline";
 import { listCaptionStylePresets } from "../runtime/caption-style-presets";
 import { parseSilenceDetectionLog, createSmartCutSegments, createSmartCutMontageClips } from "../runtime/smart-cut";
@@ -458,6 +458,7 @@ export function ModelHubPage(props: {
   const [mediaBrowsePath, setMediaBrowsePath] = createSignal("");
   const [mediaWorkspaceEntries, setMediaWorkspaceEntries] = createSignal<string[]>([]);
   const [mediaWorkspaceSelection, setMediaWorkspaceSelection] = createSignal("");
+  const [pendingMediaRelink, setPendingMediaRelink] = createSignal<{ trackId: string; clipId: string }>();
   const [mediaBrowseMessage, setMediaBrowseMessage] = createSignal("");
   const [mediaVoicePath, setMediaVoicePath] = createSignal("stems/voiceover.wav");
   const [mediaMusicPath, setMediaMusicPath] = createSignal("stems/music.wav");
@@ -773,7 +774,7 @@ export function ModelHubPage(props: {
         return { source, parent: parts.join("/") || ".", fileName };
       });
       const directories = [...new Set(paths.map((path) => path.parent))];
-      const listings = new Map<string, string[] | null>();
+      const listings = new Map<string, readonly string[] | null>();
       await Promise.all(directories.map(async (directory) => {
         try {
           listings.set(directory, await operator.listWorkspaceFiles({ path: directory }, { signal: ctx.signal }));
@@ -1397,7 +1398,7 @@ export function ModelHubPage(props: {
         return { parent: parts.join("/") || ".", fileName };
       });
       const directories = [...new Set(paths.map((path) => path.parent))];
-      const directoryEntries = new Map<string, string[] | null>();
+      const directoryEntries = new Map<string, readonly string[] | null>();
       await Promise.all(directories.map(async (directory) => {
         try {
           const entries = await operator.listWorkspaceFiles({ path: directory }, { signal: ctx.signal });
@@ -3892,6 +3893,7 @@ export function ModelHubPage(props: {
                 <Show when={track.clips.length === 0}><p class="wicked-media-notice">No clips on this track yet.</p></Show>
                 <For each={track.clips}>{(clip) => <div class="wicked-media-clip"><label class="wicked-media-clip-select"><input type="checkbox" checked={mediaSelectedClipIds().includes(clip.id)} onChange={(event) => toggleMediaClipSelection(clip.id, event.currentTarget.checked)} /> Select for group editing</label>
                   <label>Source path<input value={clip.source} onInput={(event) => updateMediaClip(track.id, clip.id, "source", event.currentTarget.value)} /></label>
+                  <button type="button" onClick={() => { setPendingMediaRelink({ trackId: track.id, clipId: clip.id }); void browseMediaWorkspace(mediaBrowsePath()); setMediaBrowseMessage("Choose a replacement file in the Workspace media browser, then select it. Only this clip will be relinked."); }}>Relink source…</button>
                   <label>Timeline start (s)<input type="number" min="0" step="0.1" value={clip.startSeconds} onChange={(event) => updateMediaClip(track.id, clip.id, "startSeconds", event.currentTarget.value)} /></label>
                   <div class="wicked-media-options" aria-label={"Nudge " + clip.id + " on timeline"}><button type="button" onClick={() => updateMediaClip(track.id, clip.id, "startSeconds", String(clip.startSeconds - 1))}>−1s</button><button type="button" onClick={() => updateMediaClip(track.id, clip.id, "startSeconds", String(clip.startSeconds - 0.1))}>−0.1s</button><button type="button" onClick={() => updateMediaClip(track.id, clip.id, "startSeconds", String(clip.startSeconds + 0.1))}>+0.1s</button><button type="button" onClick={() => updateMediaClip(track.id, clip.id, "startSeconds", String(clip.startSeconds + 1))}>+1s</button><button type="button" onClick={() => updateMediaClip(track.id, clip.id, "startSeconds", String(mediaPlayhead()))}>Align start to playhead</button><button type="button" onClick={() => updateMediaClip(track.id, clip.id, "startSeconds", String(mediaPlayhead() - clip.durationSeconds))}>Align end to playhead</button></div>
                   <label>Source offset (s)<input type="number" min="0" step="0.1" value={clip.sourceOffsetSeconds} onInput={(event) => updateMediaClip(track.id, clip.id, "sourceOffsetSeconds", event.currentTarget.value)} /></label>
