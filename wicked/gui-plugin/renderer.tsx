@@ -252,6 +252,7 @@ export function ModelHubPage(props: {
   const [klipyHasMore, setKlipyHasMore] = createSignal(false);
   const [klipyItems, setKlipyItems] = createSignal<{ id: string; title: string; slug?: string; previewUrl?: string; mediaUrl?: string; kind: "gifs" | "stickers" | "memes" | "clips" }[]>([]);
   const [klipyFavorites, setKlipyFavorites] = createSignal<{ id: string; title: string; slug?: string; previewUrl?: string; mediaUrl?: string; kind: "gifs" | "stickers" | "memes" | "clips"; savedAt: number }[]>([]);
+  const [klipyTimelineDuration, setKlipyTimelineDuration] = createSignal("3");
   const [virusTotalApiKey, setVirusTotalApiKey] = createSignal("");
   const [virusTotalConfigured, setVirusTotalConfigured] = createSignal(false);
   const [malwareBazaarApiKey, setMalwareBazaarApiKey] = createSignal("");
@@ -1962,6 +1963,42 @@ export function ModelHubPage(props: {
     try { setKlipyFavorites((await getRouter().listKlipyFavorites({})).items); }
     catch (cause) { setMcpMessage(cause instanceof Error ? cause.message : "Could not load KLIPY favorites."); }
   };
+  const addKlipyMediaToTimeline = (item: { id: string; title: string; mediaUrl?: string; kind: "gifs" | "stickers" | "memes" | "clips" }) => {
+    try {
+      if (!item.mediaUrl) throw new Error("This KLIPY result has no downloadable media URL.");
+      const sourceUrl = new URL(item.mediaUrl);
+      if (sourceUrl.protocol !== "https:" || sourceUrl.username || sourceUrl.password || sourceUrl.href.length > 2048) {
+        throw new Error("Only secure HTTPS KLIPY media URLs can be added.");
+      }
+      const clipDuration = Number(klipyTimelineDuration());
+      if (!Number.isFinite(clipDuration) || clipDuration < 0.25 || clipDuration > 180) {
+        throw new Error("Set the timeline reference duration between 0.25 and 180 seconds.");
+      }
+      const startSeconds = Number(mediaPlayhead());
+      const endSeconds = startSeconds + clipDuration;
+      if (endSeconds > 180) throw new Error("Move the playhead earlier or shorten the media reference; timelines are limited to 180 seconds.");
+      const trackId = "klipy-assets";
+      const existing = mediaTracks();
+      const target = existing.find((track) => track.id === trackId);
+      if (!target && existing.length >= 16) throw new Error("The timeline already has the maximum of 16 tracks.");
+      const clipId = "klipy-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
+      const clip = { id: clipId, source: sourceUrl.toString(), startSeconds, sourceOffsetSeconds: 0, durationSeconds: clipDuration };
+      const nextTracks = target
+        ? existing.map((track) => track.id === trackId ? { ...track, clips: [...track.clips, clip] } : track)
+        : [...existing, { id: trackId, kind: "video" as const, clips: [clip] }];
+      const nextDuration = Math.max(Number(mediaDuration()), endSeconds, 1);
+      const validated = createMediaTimeline(nextDuration, nextTracks);
+      setMediaTracks(validated.tracks);
+      setMediaDuration(String(nextDuration));
+      setMediaSelectedClipIds([clipId]);
+      setMediaPlayhead(startSeconds);
+      setMediaTimelineMessage("Added KLIPY " + item.kind + " as an HTTPS timeline reference. Confirm usage rights/attribution and download a local copy if your render workflow requires local files.");
+      setMcpMessage("Added " + item.title + " to the Media Studio timeline.");
+    } catch (cause) {
+      setMcpMessage(cause instanceof Error ? cause.message : "Could not add KLIPY media to the timeline.");
+    }
+  };
+
   const saveKlipyFavorite = async (item: { id: string; title: string; slug?: string; previewUrl?: string; mediaUrl?: string; kind: "gifs" | "stickers" | "memes" | "clips" }) => {
     try { setKlipyFavorites((await getRouter().saveKlipyFavorite({ item })).items); setMcpMessage("Saved to your local KLIPY favorites."); }
     catch (cause) { setMcpMessage(cause instanceof Error ? cause.message : "Could not save KLIPY favorite."); }
@@ -3689,6 +3726,7 @@ export function ModelHubPage(props: {
           <select aria-label="KLIPY media type" value={klipyKind()} onChange={(event) => setKlipyKind(event.currentTarget.value as "gifs" | "stickers" | "memes" | "clips")}><option value="gifs">GIFs</option><option value="stickers">Stickers</option><option value="memes">Memes</option><option value="clips">Clips</option></select>
           <input aria-label="Search KLIPY" placeholder="Search reactions, moods, topics…" value={klipyQuery()} onInput={(event) => setKlipyQuery(event.currentTarget.value)} onKeyDown={(event) => { if (event.key === "Enter") void searchKlipy(); }} />
           <ctx.ui.Button variant="submit" busy={klipyBusy()} disabled={!klipyConfigured() || klipyBusy() || !klipyQuery().trim()} onClick={() => void searchKlipy()}>Search KLIPY</ctx.ui.Button>
+          <label><span>Timeline reference duration (seconds)</span><input type="number" min="0.25" max="180" step="0.25" value={klipyTimelineDuration()} onInput={(event) => setKlipyTimelineDuration(event.currentTarget.value)} /></label>
         </div>
         <Show when={klipyItems().length > 0}>
           <p class="wicked-hub-runtime-status">Media search provided by <a href="https://klipy.com" target="_blank" rel="noreferrer">KLIPY</a>.</p>
@@ -3697,6 +3735,7 @@ export function ModelHubPage(props: {
               <Show when={item.previewUrl}><img src={item.previewUrl} alt={item.title} loading="lazy" style={{ "max-width": "180px", "max-height": "130px", "object-fit": "contain" }} /></Show>
               <strong>{item.title}</strong>
               <ctx.ui.Button variant="neutral" onClick={() => void saveKlipyFavorite(item)}>Save favorite</ctx.ui.Button>
+              <ctx.ui.Button variant="neutral" disabled={!item.mediaUrl} onClick={() => addKlipyMediaToTimeline(item)}>Add to Media Studio timeline</ctx.ui.Button>
               <Show when={item.mediaUrl}><p><a href={item.mediaUrl} target="_blank" rel="noreferrer">Open media</a></p></Show>
             </div>}</For>
           </div>
