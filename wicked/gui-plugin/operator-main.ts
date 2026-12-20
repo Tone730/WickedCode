@@ -31,6 +31,7 @@ import { assertTaskWorkspace, getTaskWorkspaceRoot } from "../operator/task-work
 import { createOperatorTaskProvider } from "../operator/operator-task-provider";
 import type { OperatorTaskIpcHandlers, OperatorTaskCaller } from "../operator/operator-task-host";
 import { awaitWithAbort } from "../operator/abortable";
+import { terminateManagedProcess } from "../runtime/managed-process";
 
 let llamaServerProcess: ChildProcess | undefined;
 let llamaServerState = { running: false, port: 8080, modelId: "", executable: "", log: "" };
@@ -1185,15 +1186,12 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
     },
     stopLlamaServer: async () => {
       const child = llamaServerProcess;
-      if (child && child.exitCode === null && !child.killed) {
-        child.kill();
-        await new Promise<void>((resolvePromise) => {
-          if (child.exitCode !== null) return resolvePromise();
-          const timer = setTimeout(() => { child.kill(); resolvePromise(); }, 5000);
-          child.once("exit", () => { clearTimeout(timer); resolvePromise(); });
-        });
+      if (child && child.exitCode === null) {
+        // A successful kill() only means the signal was sent; it does not mean
+        // the process exited. Keep the handle until exit is actually observed.
+        await terminateManagedProcess(child, { gracefulTimeoutMs: 5000, forceTimeoutMs: 5000 });
       }
-      llamaServerProcess = undefined;
+      if (llamaServerProcess === child) llamaServerProcess = undefined;
       llamaServerState = { ...llamaServerState, running: false, log: (llamaServerState.log + "\nStopped by Wicked Operator.").slice(-48_000) };
       provider.changed();
       ctx.log.write("info", "Wicked local llama.cpp server stopped", { port: llamaServerState.port });
@@ -1207,8 +1205,16 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
     // aborts any foreground-hotkey wait or UIA helper still running.
     revokeWindowsUiaPermission();
     await taskProvider.close();
-    llamaServerProcess?.kill();
-    llamaServerProcess = undefined;
+    if (llamaServerProcess && llamaServerProcess.exitCode === null) {
+      try {
+        await terminateManagedProcess(llamaServerProcess, { gracefulTimeoutMs: 3000, forceTimeoutMs: 3000 });
+      } catch (error) {
+        ctx.log.write("error", "Unable to confirm llama-server process exit during shutdown", {
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
+    if (llamaServerProcess?.exitCode !== null) llamaServerProcess = undefined;
     provider.dispose();
   };
 };
