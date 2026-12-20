@@ -1767,13 +1767,6 @@ export default definePlugin({
     });
 
     await ctx.session.hook("experimental.model.resolve", async (event) => {
-      if (queuedAuditBrief && !event.system.some((part) => part.type === "text" && part.metadata?.wickedBinaryAuditBrief === true)) {
-        event.system.push({
-          type: "text",
-          text: queuedAuditBrief,
-          metadata: { wickedBinaryAuditBrief: true },
-        });
-      }
       const customProfile = customAgentRegistry.get(event.agent);
       const assignments = assignmentState.read();
       const shouldCheckCustomModel = customProfile && !customProfile.disabled &&
@@ -1906,6 +1899,13 @@ export default definePlugin({
     await ctx.session.hook("context", async (event) => {
       const queuedAuditBrief = queuedBinaryAuditBrief;
       queuedBinaryAuditBrief = undefined;
+      if (queuedAuditBrief && !event.system.some((part) => part.type === "text" && part.metadata?.wickedBinaryAuditBrief === true)) {
+        event.system.push({
+          type: "text",
+          text: queuedAuditBrief,
+          metadata: { wickedBinaryAuditBrief: true },
+        });
+      }
       // OpenCode supplies the active directory and canonical project root for this plugin scope.
       // Workspace instruction files are re-read for each request so edits take effect immediately.
       let projectInstructions;
