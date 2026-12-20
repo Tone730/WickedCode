@@ -32,7 +32,7 @@ const DEFAULT_MAX_TEXT = 500;
 function safeText(value: unknown, maxLength: number): string | undefined {
   if (typeof value !== "string") return undefined;
   const redacted = value
-    .replace(/-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----[\\s\\S]*?-----END (?:[A-Z0-9]+ )*PRIVATE KEY-----/g, "[REDACTED_PRIVATE_KEY]")
+    .replace(/-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----[\s\S]*?-----END (?:[A-Z0-9]+ )*PRIVATE KEY-----/g, "[REDACTED_PRIVATE_KEY]")
     .replace(/\b(?:sk|rk|pk)-[A-Za-z0-9_-]{12,}\b/g, "[REDACTED_TOKEN]")
     .replace(/\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}\b/g, "[REDACTED_TOKEN]")
     .replace(/\bwhsec_[A-Za-z0-9_-]{16,}\b/g, "[REDACTED_TOKEN]")
