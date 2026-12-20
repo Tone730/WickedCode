@@ -28,8 +28,9 @@ This directory contains Wicked Code-owned runtime planning and model-management 
 - `file-intake.ts`: extension/MIME-based universal attachment classification; unknown binaries remain opaque, archives are quarantined, and extraction/size/path rules are explicit.
 - `model-hub.ts`: provider-neutral Model Hub rows and filters for catalog families and discovered installs; unknown task/capability/readiness metadata remains unknown.
 - `install-state.ts`: provider-neutral install state machine, progress tracking, retry handling, and strict descriptor validation.
-- `download.ts`: streamed HTTPS artifact downloader with exact-host validation, redirect rejection, cancellation, size/SHA-256 verification, opaque filenames, and no-overwrite publication.
-- `ollama-pull.ts`: native fixed-loopback Ollama `/api/pull` adapter with streamed status/progress parsing and cancellation.
+- `download.ts`: streamed HTTPS artifact downloader with exact-host validation, redirect rejection, cancellation (including explicit response-reader cancellation on failures), size/SHA-256 verification, opaque filenames, and no-overwrite publication. Interrupted transfers currently restart rather than resume.
+- `ollama-pull.ts`: native fixed-loopback Ollama `/api/pull` adapter with streamed status/progress parsing, bounded event buffering, and cancellation.
+- `llama-server.ts`: validates absolute GGUF model paths and bounded launch settings, then builds loopback-only llama-server argv and a fixed health URL. It is a launch-configuration foundation only; it does not spawn, supervise, restart, or stop a process yet.
 - `install-store.ts`: atomic, hashed-filename persistence for install records; IDs never become filesystem paths.
 - `../agents/model-assignment.ts`: per-role primary/fallback model routing for specialized agents.
 - `../agents/capability-routing.ts`: runtime capability checks for tool calling, vision, availability, and minimum context before choosing primary or fallback.

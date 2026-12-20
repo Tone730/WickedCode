@@ -22,14 +22,14 @@ Wicked-owned product metadata lives in `wicked/desktop/`; upstream submodule fil
 | Wicked product identity and installer config | Implemented |
 | Windows x64 build orchestration | Implemented; full installer build now runs in Windows CI and publishes a 14-day artifact |
 | Wicked-branded icon | Pending; inherited upstream icon is a temporary placeholder |
-| Wicked server/GUI plugin bundled into desktop installer | Pending |
-| Agent profiles and plugin runtime dependencies bundled | Pending |
-| First-run local model/runtime setup | Pending |
+| Wicked server/GUI plugin bundled into desktop installer | Implemented; Windows CI builds and uploads integrated installer |
+| Agent profiles and plugin runtime dependencies bundled | Implemented; managed plugin refresh and non-destructive profile seeding |
+| First-run local model/runtime setup | Pending; local runtime discovery and Model Hub foundations exist, but guided setup is not complete |
 | Wicked update feed and signed update manifests | Pending |
-| Clean-machine install, upgrade, repair, rollback, uninstall tests | Pending |
+| Clean-machine install, upgrade, repair, rollback, uninstall tests | Pending; requires graphical Windows smoke testing |
 | AMD/NVIDIA hardware acceleration validation | Pending on physical hardware |
 
-The existing `scripts/install-windows.ps1` remains a plugin-overlay installer for an existing OpenCode installation. The desktop installer does not yet bundle that overlay. The app shell identity is Wicked Code, but the server plugin and its specialist agent profiles still need a managed install lifecycle. Do not advertise this intermediate build as the complete all-in-one product.
+The existing `scripts/install-windows.ps1` remains a plugin-overlay installer for an existing OpenCode installation. The desktop installer does not yet bundle that overlay. The app shell identity is Wicked Code and the installer now includes the server plugin, GUI extension, runtime dependency, and specialist agent profiles. The current build is an integrated desktop installer, but it is not yet a complete standalone local-inference product: guided first-run model setup, local runtime process management, signed updates, and clean-machine graphical validation remain outstanding. Do not advertise it as a fully self-contained inference bundle.
 
 ## Build
 
