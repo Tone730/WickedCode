@@ -1232,7 +1232,19 @@ export function ModelHubPage(props: {
       return;
     }
     const path = mediaBrowsePath() ? mediaBrowsePath() + "/" + entry : entry;
-    if (/\.(?:mp3|wav|m4a|aac|flac|ogg|opus)$/i.test(entry)) {
+    const relinkTarget = pendingMediaRelink();
+    if (relinkTarget) {
+      try {
+        setMediaTracks((tracks) => replaceMediaTimelineClipSource(Number(mediaDuration()), tracks, relinkTarget.trackId, relinkTarget.clipId, path));
+        setPendingMediaRelink(undefined);
+        setMediaBrowseMessage("Relinked " + relinkTarget.clipId + " to " + path + ". Other clips and edit settings were preserved.");
+        setMediaTimelineMessage("Media source relinked for one selected clip.");
+      } catch (cause) {
+        setMediaBrowseMessage(cause instanceof Error ? cause.message : "Could not relink the selected clip.");
+      }
+      return;
+    }
+    if (/\\.(?:mp3|wav|m4a|aac|flac|ogg|opus)$/i.test(entry)) {
       setMediaVoicePath(path);
       setMediaIncludeVoice(true);
       setMediaBrowseMessage("Selected audio source: " + path);
