@@ -58,8 +58,8 @@ describe("bounded redacted Operator action journal", () => {
     for (const secret of secrets) expect(serialized).not.toContain(secret);
     expect(serialized).not.toContain("private-material");
     expect(serialized).not.toContain("user:password");
-    expect(serialized).toContain("[REDACTED_TOKEN]");
     expect(serialized).toContain("[REDACTED_PRIVATE_KEY]");
+    expect(serialized).toContain("[REDACTED]");
   });
 
   test("redacts secret paths when the secret name is the first path segment", () => {
