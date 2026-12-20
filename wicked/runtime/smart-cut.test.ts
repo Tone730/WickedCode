@@ -1,5 +1,25 @@
 import { describe, expect, test } from "bun:test";
-import { createSmartCutSegments, parseSilenceDetectionLog } from "./smart-cut";
+import { createSmartCutAnalysisPlan, createSmartCutSegments, parseSilenceDetectionLog } from "./smart-cut";
+
+describe("FFmpeg Smart Cut analysis plan", () => {
+  test("passes source paths as one argument and captures silence detection on stderr", () => {
+    const plan = createSmartCutAnalysisPlan("C:/My Videos/voice take.mp4", {
+      noiseThresholdDb: -32, minimumSilenceSeconds: 0.5,
+    });
+    expect(plan.executable).toBe("ffmpeg");
+    expect(plan.output).toBe("stderr");
+    expect(plan.args).toEqual([
+      "-hide_banner", "-nostats", "-i", "C:/My Videos/voice take.mp4",
+      "-af", "silencedetect=noise=-32dB:d=0.5", "-f", "null", "-",
+    ]);
+  });
+  test("rejects invalid paths and out-of-range detector settings", () => {
+    expect(() => createSmartCutAnalysisPlan("")).toThrow("valid source path");
+    expect(() => createSmartCutAnalysisPlan("bad\\0path")).toThrow("valid source path");
+    expect(() => createSmartCutAnalysisPlan("clip.mp4", { noiseThresholdDb: -100 })).toThrow("-90 and -10");
+    expect(() => createSmartCutAnalysisPlan("clip.mp4", { minimumSilenceSeconds: 0 })).toThrow("0.1 and 10");
+  });
+});
 
 describe("local smart-cut suggestions", () => {
   test("parses FFmpeg silence start/end pairs and trailing silence", () => {
