@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createSmartCutAnalysisPlan, createSmartCutSegments, parseSilenceDetectionLog } from "./smart-cut";
+import { createSmartCutAnalysisPlan, createSmartCutMontageClips, createSmartCutSegments, parseSilenceDetectionLog } from "./smart-cut";
 
 describe("FFmpeg Smart Cut analysis plan", () => {
   test("passes source paths as one argument and captures silence detection on stderr", () => {
@@ -18,6 +18,30 @@ describe("FFmpeg Smart Cut analysis plan", () => {
     expect(() => createSmartCutAnalysisPlan("bad\\0path")).toThrow("valid source path");
     expect(() => createSmartCutAnalysisPlan("clip.mp4", { noiseThresholdDb: -100 })).toThrow("-90 and -10");
     expect(() => createSmartCutAnalysisPlan("clip.mp4", { minimumSilenceSeconds: 0 })).toThrow("0.1 and 10");
+  });
+});
+
+describe("Smart Cut montage clips", () => {
+  test("compresses keep-ranges while retaining original source offsets", () => {
+    expect(createSmartCutMontageClips("interview.mp4", [
+      { startSeconds: 2, endSeconds: 4, durationSeconds: 2 },
+      { startSeconds: 8, endSeconds: 11, durationSeconds: 3 },
+    ], "smart-cut")).toEqual([
+      { id: "smart-cut-0", source: "interview.mp4", startSeconds: 0, sourceOffsetSeconds: 2, durationSeconds: 2 },
+      { id: "smart-cut-1", source: "interview.mp4", startSeconds: 2, sourceOffsetSeconds: 8, durationSeconds: 3 },
+    ]);
+  });
+  test("rejects unordered, inconsistent, and excessive segment data", () => {
+    expect(() => createSmartCutMontageClips("clip.mp4", [
+      { startSeconds: 4, endSeconds: 5, durationSeconds: 1 },
+      { startSeconds: 2, endSeconds: 3, durationSeconds: 1 },
+    ], "cut")).toThrow("ordered");
+    expect(() => createSmartCutMontageClips("clip.mp4", [
+      { startSeconds: 2, endSeconds: 5, durationSeconds: 1 },
+    ], "cut")).toThrow("internally consistent");
+    expect(() => createSmartCutMontageClips("clip.mp4", [
+      { startSeconds: 0, endSeconds: 1, durationSeconds: 1 },
+    ], "../cut")).toThrow("ID prefix");
   });
 });
 
