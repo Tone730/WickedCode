@@ -1379,7 +1379,7 @@ export function ModelHubPage(props: {
           setMediaQualityMessage((assessment.passed ? "Quality check passed." : "Quality check failed.") +
             (issueText ? " " + issueText : "") +
             " Container: " + (report.container ?? "unknown") + "; duration: " + String(report.durationSeconds ?? "unknown") +
-            "s; video: " + report.videoStreams + "; audio: " + report.audioStreams + "; subtitles: " + report.subtitleStreams.
+            "s; video: " + report.videoStreams + "; audio: " + report.audioStreams + "; subtitles: " + report.subtitleStreams + ".");
         }
       }
     } catch (cause) {
