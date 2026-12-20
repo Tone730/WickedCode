@@ -47,9 +47,16 @@ function safeText(value: unknown, maxLength: number): string | undefined {
     .replace(/https?:\/\/[^\s/@:]+:[^\s/@]+@/gi, "https://[REDACTED]@")
     .replace(/([?&](?:access_token|refresh_token|client_secret|api_key|apikey|token|password|secret)=)[^&#\\s]*/gi, "$1[REDACTED]")
     .replace(SECRET_VALUE, "[REDACTED]")
-    .replace(/(^|[\\/])([^\\/\\s]+)/g, (whole, separator: string, segment: string) =>
-      SECRET_SEGMENT.test(segment.replace(/\[REDACTED(?:_[A-Z]+)?\]/g, "")) ? separator + "[REDACTED]" : whole,
-    )
+    .replace(/\S+/g, (token) => {
+      // Treat filesystem paths as tokens; never split ordinary prose or URL schemes.
+      if (/^https?:\/\//i.test(token) || !/[\\/]/.test(token)) return token;
+      return token.split(/([\\/])/).map((segment) =>
+        segment && segment !== "/" && segment !== "\\\\" &&
+        SECRET_SEGMENT.test(segment.replace(/\[REDACTED(?:_[A-Z]+)?\]/g, ""))
+          ? "[REDACTED]"
+          : segment,
+      ).join("");
+    })
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, " ")
     .trim();
   return redacted ? redacted.slice(0, maxLength) : undefined;
