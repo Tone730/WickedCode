@@ -8,7 +8,7 @@ import { AgentRouterRpc } from "./rpc-contract";
 import { createMediaProjectPlan, createMediaTimeline, moveMediaTimelineTrack, setMediaTimelineClipAutomation, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, rippleDeleteMediaTimelineClip, slipMediaTimelineClip, snapMediaTimelineClipStart, moveMediaTimelineSelection, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, exportMediaTimelineProject, importMediaTimelineProject, type MediaTimelineTrack, type MediaTrackKind } from "../runtime/media-project";
 import { createAudioWaveformPlan } from "../runtime/media-pipeline";
 import { listCaptionStylePresets } from "../runtime/caption-style-presets";
-import { parseSilenceDetectionLog, createSmartCutSegments } from "../runtime/smart-cut";
+import { parseSilenceDetectionLog, createSmartCutSegments, createSmartCutMontageClips } from "../runtime/smart-cut";
 import { createFillerWordCutPlan, editTranscriptWords, listTranscriptSpeakers, renameTranscriptSpeaker, mergeTranscriptSpeakers, formatTranscriptAsAss, formatTranscriptAsSrt, formatTranscriptAsWebVtt, parseWhisperWordTimestamps, searchTranscriptWords, formatTranscriptAsPlainText, formatTranscriptAsCsv, formatTranscriptAsJson, parseTranscriptJson, type FillerCutPlan } from "../runtime/filler-word-cuts";
 import { parseTranscriptSpeakerProfileLibrary, upsertTranscriptSpeakerProfile, removeTranscriptSpeakerProfile, formatTranscriptSpeakerProfileLibrary } from "../runtime/transcript-speaker-profiles";
 import { OperatorIpc } from "./operator-ipc";
@@ -1150,22 +1150,26 @@ export function ModelHubPage(props: {
   };
 
   const applySmartCutSegments = () => {
-    const source = mediaSource().trim();
-    if (!source || !smartCutSegments().length) return;
-    const stamp = Date.now();
-    const clips = smartCutSegments().map((segment, index) => ({
-      id: "smart-cut-" + stamp + "-" + index,
-      source,
-      startSeconds: Number(smartCutSegments().slice(0, index).reduce((sum, item) => sum + item.durationSeconds, 0).toFixed(6)),
-      sourceOffsetSeconds: segment.startSeconds,
-      durationSeconds: segment.durationSeconds,
-    }));
-    const nextTracks = [...mediaTracks(), { id: "smart-cut-track-" + stamp, kind: "video" as const, clips }];
-    setMediaTracks(nextTracks);
-    setMediaDuration(String(Math.max(Number(mediaDuration()), Number(clips.reduce((sum, clip) => sum + clip.durationSeconds, 0).toFixed(3)))));
-    setMediaPlayhead(0);
-    setMediaSelectedClipIds([]);
-    setMediaTimelineMessage("Added a separate Smart Cut montage track. Original source media and existing tracks were left untouched; review alignment before rendering.");
+    try {
+      const source = mediaSource().trim();
+      if (!source || !smartCutSegments().length) throw new Error("Choose a source and analyze silence before adding a montage.");
+      if (mediaTracks().length >= 16) throw new Error("The timeline already has the maximum of 16 tracks.");
+      const stamp = Date.now().toString(36);
+      const clips = createSmartCutMontageClips(source, smartCutSegments(), "smart-cut-" + stamp);
+      const trackId = "smart-cut-track-" + stamp;
+      const montageDuration = clips.reduce((sum, clip) => sum + clip.durationSeconds, 0);
+      const validated = createMediaTimeline(Math.max(Number(mediaDuration()), montageDuration, 1), [
+        ...mediaTracks(),
+        { id: trackId, kind: "video", clips },
+      ]);
+      setMediaTracks(validated.tracks);
+      setMediaDuration(String(validated.durationSeconds));
+      setMediaPlayhead(0);
+      setMediaSelectedClipIds(clips.map((clip) => clip.id));
+      setMediaTimelineMessage("Added a validated Smart Cut montage track. Source offsets are preserved; the montage uses compressed timeline positions. Existing tracks and source files remain unchanged.");
+    } catch (cause) {
+      setSmartCutError(cause instanceof Error ? cause.message : "Could not add Smart Cut montage.");
+    }
   };
 
   const importMediaTimelineFile = async (file?: File) => {
