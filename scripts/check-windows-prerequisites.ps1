@@ -55,9 +55,8 @@ foreach ($tool in @("ffmpeg", "ffprobe", "llama-server")) {
 }
 
 if ($failures -gt 0) {
-  Write-Host "Preflight failed with $failures blocking issue(s). No files were installed." -ForegroundColor Red
-  exit 1
+  throw "Preflight failed with $failures blocking issue(s). No files were installed. Resolve the checks above and rerun."
 }
 
 Write-Host "Preflight passed. This installs the Wicked Code plugin into an existing OpenCode configuration; it does not install the OpenCode desktop application or optional media/model runtimes." -ForegroundColor Green
-exit 0
+return $true
