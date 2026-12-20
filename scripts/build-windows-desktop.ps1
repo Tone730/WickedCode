@@ -77,7 +77,7 @@ $configureSource = Get-Content -LiteralPath $configurePath -Raw
 $configureReplacements = @(
   @{
     From = 'import { mkdirSync, rmSync } from "node:fs"'
-    To = 'import { cpSync, existsSync, mkdirSync, rmSync } from "node:fs"'
+    To = 'import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, rmSync } from "node:fs"'
   },
   @{
     From = 'const testOnboarding = process.env.OPENCODE_TEST_ONBOARDING === "1"'
@@ -89,7 +89,7 @@ function installWickedCodePayload() {
   const pluginSource = path.join(source, "plugins", "wicked-code")
   const agentsSource = path.join(source, "agents")
   const configRoot =
-    process.env.OPENCODE_CONFIG_DIR ??
+    process.env.OPENCODE_CONFIG_DIR ||
     path.join(process.env.XDG_CONFIG_HOME || path.join(homedir(), ".config"), "opencode")
 
   if (!existsSync(path.join(pluginSource, "dist", "server.js")))
@@ -104,7 +104,12 @@ function installWickedCodePayload() {
   mkdirSync(path.dirname(pluginDestination), { recursive: true })
   mkdirSync(path.dirname(agentsDestination), { recursive: true })
   cpSync(pluginSource, pluginDestination, { recursive: true, force: true, dereference: true })
-  cpSync(agentsSource, agentsDestination, { recursive: true, force: true, dereference: true })
+  // Seed new specialist profiles without overwriting profiles the user has customized.
+  for (const entry of readdirSync(agentsSource, { withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.endsWith(".md")) continue
+    const destination = path.join(agentsDestination, entry.name)
+    if (!existsSync(destination)) copyFileSync(path.join(agentsSource, entry.name), destination)
+  }
 }
 '@
   },
@@ -184,7 +189,8 @@ try {
 
   Write-Host "Wicked Code desktop installer created:"
   Write-Host "  $destination"
-  Write-Host "This build packages the branded Electron host. The Wicked plugin overlay is still installed separately; this is not yet the all-in-one release."
+  Write-Host "This build packages the branded Electron host with the Wicked Code server plugin, GUI extension, runtime dependency, and specialist agent profiles."
+  Write-Host "A graphical Windows smoke test is still required before public release."
 } finally {
   Remove-Item Env:OPENCODE_CHANNEL -ErrorAction SilentlyContinue
   Remove-Item Env:OPENCODE_TARGET -ErrorAction SilentlyContinue
