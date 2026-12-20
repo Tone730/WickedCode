@@ -1,0 +1,23 @@
+# Media Studio local render execution
+
+Media Studio now has an execution path for the reviewed timeline render plan.
+
+## How it works
+
+1. Build and validate the timeline in Media Studio.
+2. Review the generated FFmpeg argument preview, source paths, and output path.
+3. Select **Render timeline locally**.
+4. Wicked Code submits the executable and argument array to Wicked Operator. It does not construct a shell command or interpolate arguments into a shell.
+5. Operator resolves the executable, applies the existing command policy, and requests native host approval when required.
+6. Media Studio displays the command result and exit status.
+
+The default output is `final.mp4` in the selected workspace root so the destination directory already exists. If you choose a nested output path, create its parent directory in the workspace first.
+
+## Scope and limitations
+
+- Rendering is local; no upload, publication, or external sharing occurs.
+- The preview remains visible before execution.
+- A denied command, declined approval, cancellation, missing FFmpeg installation, invalid media source, or non-zero FFmpeg exit is reported as a failure.
+- FFmpeg must be installed and discoverable by Wicked Operator.
+- This first execution path runs the timeline's generated render plan as one FFmpeg invocation. It does not yet run a separate automated FFprobe quality gate or produce a render queue.
+- Use workspace-relative source and output paths. Operator confines the working directory to the selected workspace.
