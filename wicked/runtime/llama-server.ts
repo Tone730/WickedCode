@@ -11,7 +11,7 @@ export function validateLlamaServerOptions(input: LlamaServerOptions): string[] 
   const absoluteModelPath = modelPath.startsWith("/") ||
     /^[A-Za-z]:[\\/]/.test(modelPath) ||
     /^\\\\[^\\/]+[\\/][^\\/]+/.test(modelPath);
-  if (!modelPath || modelPath.trim() !== modelPath || modelPath.includes("\\0") || !absoluteModelPath) {
+  if (!modelPath || modelPath.trim() !== modelPath || modelPath.includes("\0") || !absoluteModelPath) {
     errors.push("A resolved absolute GGUF model path is required.");
   }
   if (!Number.isInteger(input.port) || input.port < 1024 || input.port > 65535) errors.push("llama.cpp port must be between 1024 and 65535.");
