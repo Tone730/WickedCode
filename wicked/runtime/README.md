@@ -15,6 +15,7 @@ This directory contains Wicked Code-owned runtime planning and model-management 
 - `comfyui-models.ts`: extracts bounded model selectors from ComfyUI `/object_info` metadata (checkpoints, LoRAs, VAEs, ControlNets, upscalers, embeddings, CLIP, and UNet). It only reads advertised combo choices; it does not download, install, or load models.
 - `comfyui-workflow-library.ts`: validates and serializes versioned workflow preset bundles for cross-installation sharing. Imports enforce API-format workflow validation, unique safe IDs, a 50-preset cap, 5 MB per workflow, and a 20 MB bundle limit; merge operations skip ID collisions rather than overwriting local presets.
 
+- `provider-health.ts`: in-memory provider cooldown bookkeeping for retryable rate-limit, server, network, and timeout failures. It honors bounded `Retry-After` values, applies exponential cooldowns, preserves configured candidate order, and resets on success. The request adapter must report real outcomes; this helper does not silently retry requests or claim live failure detection by itself.
 - `profile.ts`: deterministic planning from explicit hardware and backend probe results.
 - `probe.ts`: host/GPU and local Ollama/LM Studio discovery. Detected accelerator tooling is only a candidate until inference initialization succeeds.
 - `memory.ts`: estimates model weights, KV cache, runtime overhead, and CPU/GPU memory split from supplied metadata.
