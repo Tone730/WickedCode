@@ -10,6 +10,16 @@ describe("llama.cpp server launch configuration", () => {
     ]);
   });
 
+  test("requires a resolved absolute model path across Windows and POSIX formats", () => {
+    expect(validateLlamaServerOptions({ ...valid, modelPath: "models/qwen.gguf" }))
+      .toContain("A resolved absolute GGUF model path is required.");
+    expect(validateLlamaServerOptions({ ...valid, modelPath: "C:/models/qwen.gguf" })).toEqual([]);
+    expect(validateLlamaServerOptions({ ...valid, modelPath: "/opt/models/qwen.gguf" })).toEqual([]);
+    expect(validateLlamaServerOptions({ ...valid, modelPath: "\\\\\\\\server\\\\models\\\\qwen.gguf" })).toEqual([]);
+    expect(validateLlamaServerOptions({ ...valid, modelPath: "C:/models/\\0qwen.gguf" }))
+      .toContain("A resolved absolute GGUF model path is required.");
+  });
+
   test("rejects unsafe ports and out-of-range memory controls", () => {
     expect(validateLlamaServerOptions({ ...valid, port: 80 })).toContain("llama.cpp port must be between 1024 and 65535.");
     expect(validateLlamaServerOptions({ ...valid, contextSize: 100000 })).toContain("Context size must be between 512 and 32768 tokens.");

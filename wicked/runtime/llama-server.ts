@@ -7,7 +7,13 @@ export interface LlamaServerOptions {
 
 export function validateLlamaServerOptions(input: LlamaServerOptions): string[] {
   const errors: string[] = [];
-  if (!input.modelPath || input.modelPath.trim() !== input.modelPath) errors.push("A resolved GGUF model path is required.");
+  const modelPath = typeof input.modelPath === "string" ? input.modelPath : "";
+  const absoluteModelPath = modelPath.startsWith("/") ||
+    /^[A-Za-z]:[\\/]/.test(modelPath) ||
+    /^\\\\[^\\/]+[\\/][^\\/]+/.test(modelPath);
+  if (!modelPath || modelPath.trim() !== modelPath || modelPath.includes("\\0") || !absoluteModelPath) {
+    errors.push("A resolved absolute GGUF model path is required.");
+  }
   if (!Number.isInteger(input.port) || input.port < 1024 || input.port > 65535) errors.push("llama.cpp port must be between 1024 and 65535.");
   if (!Number.isInteger(input.contextSize) || input.contextSize < 512 || input.contextSize > 32768) errors.push("Context size must be between 512 and 32768 tokens.");
   if (!Number.isInteger(input.gpuLayers) || input.gpuLayers < 0 || input.gpuLayers > 999) errors.push("GPU layers must be between 0 and 999.");
