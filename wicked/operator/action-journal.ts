@@ -47,7 +47,7 @@ function safeText(value: unknown, maxLength: number): string | undefined {
     .replace(/https?:\/\/[^\s/@:]+:[^\s/@]+@/gi, "https://[REDACTED]@")
     .replace(/([?&](?:access_token|refresh_token|client_secret|api_key|apikey|token|password|secret)=)[^&#\\s]*/gi, "$1[REDACTED]")
     .replace(SECRET_VALUE, "[REDACTED]")
-    .replace(/(^|[\\/])([^\\/]+)/g, (whole, separator: string, segment: string) =>
+    .replace(/(^|[\\/])([^\\/\\s]+)/g, (whole, separator: string, segment: string) =>
       SECRET_SEGMENT.test(segment.replace(/\[REDACTED(?:_[A-Z]+)?\]/g, "")) ? separator + "[REDACTED]" : whole,
     )
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, " ")
