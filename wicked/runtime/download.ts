@@ -138,10 +138,14 @@ export async function downloadModelArtifact(options: DownloadOptions): Promise<D
           progress: expectedBytes ? Math.min(100, Math.floor((bytesReceived / expectedBytes) * 100)) : null,
         })
       }
-    } finally {
+    } catch (error) {
+      await reader.cancel(error).catch(() => undefined)
       reader.releaseLock()
       reader = undefined
+      throw error
     }
+    reader.releaseLock()
+    reader = undefined
 
     if (descriptor.expectedBytes !== undefined && bytesReceived !== descriptor.expectedBytes) {
       throw new Error("Downloaded artifact size does not match the expected size.")
