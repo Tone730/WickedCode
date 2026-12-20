@@ -1347,7 +1347,7 @@ export function ModelHubPage(props: {
     try {
       const records = mediaRenderRecords();
       const paths = records.map((record) => {
-        const parts = record.outputPath.replace(/\\\\/g, "/").split("/").filter(Boolean);
+        const parts = record.outputPath.replace(/\\/g, "/").split("/").filter(Boolean);
         const fileName = parts.pop() ?? "";
         return { parent: parts.join("/") || ".", fileName };
       });
