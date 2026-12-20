@@ -2274,7 +2274,7 @@ export function ModelHubPage(props: {
       });
       setBinaryAuditPlan(plan);
       const brief = await getRouter().createBinaryAuditAgentBrief({
-        fileName,
+        fileName: item.plan.fileName,
         ...(binaryAuditFormat().trim() ? { format: binaryAuditFormat().trim() } : {}),
         ...(binaryAuditArchitecture().trim() ? { architecture: binaryAuditArchitecture().trim() } : {}),
         target: binaryAuditTarget(),
