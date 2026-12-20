@@ -126,3 +126,35 @@ describe("additional OpenAI-compatible local runtimes", () => {
     expect(results.every((result) => !result.available && result.models.length === 0)).toBe(true);
   });
 });
+
+describe("LocalAI discovery", () => {
+  test("requires the LocalAI readiness endpoint before reading its model inventory", async () => {
+    const urls: string[] = [];
+    const result = await discoverRuntimeModels("localai", {
+      fetcher: async (url) => {
+        urls.push(url);
+        if (url.endsWith("/readyz")) return new Response("ready", { status: 200 });
+        return new Response(JSON.stringify({ object: "list", data: [{ id: "qwen-local" }] }), { status: 200 });
+      },
+    });
+    expect(urls).toEqual(["http://127.0.0.1:8080/readyz", "http://127.0.0.1:8080/v1/models"]);
+    expect(result).toMatchObject({ runtime: "localai", available: true, models: [{ id: "qwen-local", runtime: "localai", capabilities: [] }] });
+  });
+
+  test("does not misidentify another OpenAI-compatible server without LocalAI readiness", async () => {
+    const result = await discoverRuntimeModels("localai", {
+      fetcher: async () => new Response("not found", { status: 404 }),
+    });
+    expect(result.available).toBe(false);
+    expect(result.models).toEqual([]);
+  });
+
+  test("validates custom LocalAI ports and keeps requests on loopback", async () => {
+    const urls: string[] = [];
+    await discoverRuntimeModels("localai", {
+      localaiPort: 9091,
+      fetcher: async (url) => { urls.push(url); return new Response(url.endsWith("/readyz") ? "ready" : JSON.stringify({ data: [] }), { status: 200 }); },
+    });
+    expect(urls).toEqual(["http://127.0.0.1:9091/readyz", "http://127.0.0.1:9091/v1/models"]);
+  });
+});

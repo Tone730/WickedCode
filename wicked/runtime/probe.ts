@@ -206,13 +206,14 @@ export async function probeHardware(
     }
   }
 
-  const [ollama, lmstudio, llamacpp, vllm, jan, koboldcpp] = await Promise.all([
+  const [ollama, lmstudio, llamacpp, vllm, jan, koboldcpp, localai] = await Promise.all([
     checkEndpoint("http://127.0.0.1:11434/api/tags", fetcher),
     checkEndpoint("http://127.0.0.1:1234/v1/models", fetcher),
     checkEndpoint("http://127.0.0.1:8080/v1/models", fetcher),
     checkEndpoint("http://127.0.0.1:8000/v1/models", fetcher),
     checkEndpoint("http://127.0.0.1:1337/v1/models", fetcher),
     checkEndpoint("http://127.0.0.1:5001/v1/models", fetcher),
+    checkEndpoint("http://127.0.0.1:8080/readyz", fetcher),
   ])
   diagnostics.push({ probe: "Ollama API", ok: ollama, detail: ollama ? "Responding" : "Not detected" })
   diagnostics.push({ probe: "LM Studio API", ok: lmstudio, detail: lmstudio ? "Responding" : "Not detected" })
@@ -220,6 +221,7 @@ export async function probeHardware(
   diagnostics.push({ probe: "vLLM API", ok: vllm, detail: vllm ? "Responding" : "Not detected" })
   diagnostics.push({ probe: "Jan API", ok: jan, detail: jan ? "Responding" : "Not detected" })
   diagnostics.push({ probe: "KoboldCpp API", ok: koboldcpp, detail: koboldcpp ? "Responding" : "Not detected" })
+  diagnostics.push({ probe: "LocalAI readiness API", ok: localai, detail: localai ? "Responding" : "Not detected" })
 
   const servers: NonNullable<HardwareSnapshot["localServers"]> = []
   if (ollama) servers.push("ollama")
@@ -228,6 +230,7 @@ export async function probeHardware(
   if (vllm) servers.push("vllm")
   if (jan) servers.push("jan")
   if (koboldcpp) servers.push("koboldcpp")
+  if (localai) servers.push("localai")
 
   return {
     snapshot: {

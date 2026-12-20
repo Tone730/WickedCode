@@ -1,4 +1,4 @@
-export type LocalRuntime = "ollama" | "lmstudio" | "llamacpp" | "vllm" | "jan" | "koboldcpp";
+export type LocalRuntime = "ollama" | "lmstudio" | "llamacpp" | "vllm" | "jan" | "koboldcpp" | "localai";
 
 export interface DiscoveredLocalModel {
   id: string;
@@ -31,6 +31,7 @@ const ENDPOINTS: Record<LocalRuntime, string> = {
   vllm: "http://127.0.0.1:8000/v1/models",
   jan: "http://127.0.0.1:1337/v1/models",
   koboldcpp: "http://127.0.0.1:5001/v1/models",
+  localai: "http://127.0.0.1:8080/v1/models",
 };
 
 function record(value: unknown): Record<string, unknown> | undefined {
@@ -166,7 +167,7 @@ export function parseRuntimeModels(runtime: LocalRuntime, payload: unknown): Dis
  */
 export async function discoverRuntimeModels(
   runtime: LocalRuntime,
-  options: { fetcher?: LocalFetch; timeoutMs?: number; llamacppPort?: number } = {},
+  options: { fetcher?: LocalFetch; timeoutMs?: number; llamacppPort?: number; localaiPort?: number } = {},
 ): Promise<RuntimeDiscoveryResult> {
   const fetcher = options.fetcher ?? fetch;
   const timeoutMs = options.timeoutMs ?? 2500;
@@ -174,6 +175,15 @@ export async function discoverRuntimeModels(
     const endpoint = runtime === "llamacpp" && Number.isInteger(options.llamacppPort) && (options.llamacppPort ?? 0) >= 1024 && (options.llamacppPort ?? 0) <= 65535
       ? "http://127.0.0.1:" + options.llamacppPort + "/v1/models"
       : ENDPOINTS[runtime];
+    if (runtime === "localai") {
+      const port = Number.isInteger(options.localaiPort) && (options.localaiPort ?? 0) >= 1024 && (options.localaiPort ?? 0) <= 65535 ? options.localaiPort : 8080;
+      const ready = await fetcher("http://127.0.0.1:" + port + "/readyz", { signal: AbortSignal.timeout(timeoutMs) });
+      if (!ready.ok) return { runtime, available: false, models: [], error: `LocalAI readiness returned HTTP ${ready.status}` };
+      const response = await fetcher("http://127.0.0.1:" + port + "/v1/models", { signal: AbortSignal.timeout(timeoutMs) });
+      if (!response.ok) return { runtime, available: false, models: [], error: `LocalAI model inventory returned HTTP ${response.status}` };
+      const payload: unknown = await response.json();
+      return { runtime, available: true, models: parseRuntimeModels(runtime, payload) };
+    }
     const response = await fetcher(endpoint, { signal: AbortSignal.timeout(timeoutMs) });
     if (!response.ok) {
       return { runtime, available: false, models: [], error: `Runtime returned HTTP ${response.status}` };
@@ -200,5 +210,6 @@ export async function discoverLocalModels(
     discoverRuntimeModels("vllm", options),
     discoverRuntimeModels("jan", options),
     discoverRuntimeModels("koboldcpp", options),
+    discoverRuntimeModels("localai", options),
   ]);
 }

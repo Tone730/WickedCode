@@ -114,3 +114,20 @@ describe("additional local inference server probes", () => {
     expect(urls).toContain("http://127.0.0.1:5001/v1/models");
   });
 });
+
+describe("LocalAI runtime probe", () => {
+  test("uses the LocalAI readiness endpoint to distinguish it from llama.cpp on the shared default port", async () => {
+    const urls: string[] = [];
+    const report = await probeHardware({
+      platform: "linux",
+      totalMemoryBytes: 16 * 1024 ** 3,
+      runner: () => missing(),
+      fetcher: async (url) => {
+        urls.push(url);
+        return new Response("ready", { status: url === "http://127.0.0.1:8080/readyz" ? 200 : 503 });
+      },
+    });
+    expect(report.snapshot.localServers).toEqual(["localai"]);
+    expect(urls).toContain("http://127.0.0.1:8080/readyz");
+  });
+});
