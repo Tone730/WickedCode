@@ -11,7 +11,7 @@ Wicked-owned product metadata lives in `wicked/desktop/`; upstream submodule fil
 - `wicked/desktop/electron-builder.config.ts` overrides the application identity, product name, artifact name, and deep-link scheme.
 - OpenCode's update feed is explicitly removed from the Wicked build. Wicked must not silently update from another product's release channel.
 - Windows installers are per-user and allow an installation-directory choice.
-- `scripts/build-windows-desktop.ps1` builds the pinned desktop host for Windows x64 or ARM64 and copies the installer to `dist/desktop/`.
+- `scripts/build-windows-desktop.ps1` builds the pinned desktop host for Windows x64 or ARM64, applies a strict build-time override to the Electron app name and Windows AppUserModelID, and copies the installer to `dist/desktop/`. The upstream submodule remains pinned and unmodified in the repository.
 - Version is controlled by `wicked/desktop/version.json`.
 
 ## Remaining before an all-in-one release
@@ -29,7 +29,7 @@ Wicked-owned product metadata lives in `wicked/desktop/`; upstream submodule fil
 | Clean-machine install, upgrade, repair, rollback, uninstall tests | Pending |
 | AMD/NVIDIA hardware acceleration validation | Pending on physical hardware |
 
-The existing `scripts/install-windows.ps1` remains a plugin-overlay installer for an existing OpenCode installation. The desktop installer does not yet bundle that overlay. Do not advertise this intermediate build as the complete all-in-one product.
+The existing `scripts/install-windows.ps1` remains a plugin-overlay installer for an existing OpenCode installation. The desktop installer does not yet bundle that overlay. The app shell identity is Wicked Code, but the server plugin and its specialist agent profiles still need a managed install lifecycle. Do not advertise this intermediate build as the complete all-in-one product.
 
 ## Build
 

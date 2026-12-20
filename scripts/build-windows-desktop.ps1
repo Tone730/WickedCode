@@ -34,6 +34,36 @@ if ([string]::IsNullOrWhiteSpace([string]$manifest.version)) {
   throw "Wicked desktop version manifest is invalid."
 }
 
+# The upstream desktop host compiles its own app name and Windows AppUserModelID
+# from identity.ts. Override those values in the disposable CI/build checkout so
+# the installed application, taskbar identity, and Electron shell all say Wicked Code.
+$identityPath = Join-Path $desktopRoot "src\main\identity.ts"
+if (-not (Test-Path -LiteralPath $identityPath -PathType Leaf)) {
+  throw "Pinned desktop identity source is missing: $identityPath"
+}
+$identitySource = Get-Content -LiteralPath $identityPath -Raw
+$identityReplacements = @(
+  @{ From = 'local: "OpenCode Dev",'; To = 'local: "Wicked Code",'; },
+  @{ From = 'dev: "OpenCode Dev",'; To = 'dev: "Wicked Code",'; },
+  @{ From = 'beta: "OpenCode Beta",'; To = 'beta: "Wicked Code",'; },
+  @{ From = 'prod: "OpenCode",'; To = 'prod: "Wicked Code",'; },
+  @{ From = 'local: "ai.opencode.desktop.dev",'; To = 'local: "com.wickedcode.desktop",'; },
+  @{ From = 'dev: "ai.opencode.desktop.dev",'; To = 'dev: "com.wickedcode.desktop",'; },
+  @{ From = 'beta: "ai.opencode.desktop.beta",'; To = 'beta: "com.wickedcode.desktop",'; },
+  @{ From = 'prod: "ai.opencode.desktop",'; To = 'prod: "com.wickedcode.desktop",'; },
+  @{ From = 'const LOCAL_APP_USER_MODEL_ID = "ai.opencode.desktop.local"'; To = 'const LOCAL_APP_USER_MODEL_ID = "com.wickedcode.desktop.local"'; }
+)
+foreach ($replacement in $identityReplacements) {
+  if (-not $identitySource.Contains($replacement.From)) {
+    throw "Pinned desktop identity no longer matches the expected upstream source: $($replacement.From)"
+  }
+  $identitySource = $identitySource.Replace($replacement.From, $replacement.To)
+}
+if ($identitySource.Contains("ai.opencode.desktop") -or $identitySource.Contains("OpenCode Dev")) {
+  throw "Wicked desktop identity override was incomplete."
+}
+Set-Content -LiteralPath $identityPath -Value $identitySource -Encoding utf8
+
 function Invoke-Bun {
   param([string[]]$Arguments, [string]$WorkingDirectory)
   Push-Location $WorkingDirectory
