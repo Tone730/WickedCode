@@ -50,7 +50,7 @@ describe("bounded redacted Operator action journal", () => {
       "AIza" + "1234567890abcdefghijklmnopqrstuv",
       "AKIA" + "ABCDEFGHIJKLMNOP",
     ];
-    const privateKey = "-----BEGIN PRIVATE KEY-----\\n" + "private-material" + "\\n-----END PRIVATE KEY-----";
+    const privateKey = "-----BEGIN PRIVATE KEY-----\n" + "private-material" + "\n-----END PRIVATE KEY-----";
     const saved = journal.append(event({
       summary: secrets.join(" ") + " " + privateKey + " https://user:password@example.invalid/path",
     }));
