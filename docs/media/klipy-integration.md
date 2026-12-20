@@ -7,7 +7,8 @@ Wicked Code now includes a Model Hub search panel backed by a local plugin RPC.
 - Save up to 200 selected results in the local favorites library, reload them between searches, and remove entries. Favorites store metadata and validated HTTPS URLs only; they do not download media.
 - The documented GIF search route is `/api/v1/{app_key}/gifs/search`. The adapter generalizes the route for other media kinds, but those provider routes still require confirmation against a production KLIPY account before relying on them.
 - Returned preview and media URLs are accepted only when they use HTTPS and contain no embedded credentials.
-- Search is read-only: Wicked Code does not download, publish, or automatically insert selected media into a timeline.
+- Results with a validated HTTPS media URL can be added to a dedicated `klipy-assets` video track in Media Studio. The editor asks for the timeline reference duration (default 3 seconds) and places the clip at the current playhead; subsequent selections append to the same track. The clip is an external URL reference, not a downloaded local asset, and the editor does not publish or redistribute it.
+- Review KLIPY attribution/branding and the rights for each selected item before distribution. Some render setups may require downloading the media to the workspace first; the current timeline action does not download it automatically.
 - Before shipping a user-facing picker or distributing KLIPY media, implement and verify the attribution/branding required by KLIPY partner guidelines. The current panel is an integration preview, not a release-ready branded picker.
 - KLIPY Ads are not enabled by this integration. Ads are optional according to KLIPY's developer documentation.
 - Test keys are limited to 100 API calls per hour; request production access through the KLIPY Partner Panel before launch.
