@@ -32,8 +32,21 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
-      - name: Check out repository
+      - name: Check out repository and pinned upstream
         uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
+      - name: Execute Windows installation preflight
+        shell: pwsh
+        run: |
+          $result = & ./scripts/check-windows-prerequisites.ps1
+          if ($result -ne $true) {
+            throw "Windows installation preflight did not return success."
+          }
       - name: Parse Windows installer and uninstaller
         shell: pwsh
         run: |
