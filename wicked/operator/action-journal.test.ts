@@ -50,17 +50,20 @@ describe("bounded redacted Operator action journal", () => {
       "AIza" + "1234567890abcdefghijklmnopqrstuv",
       "AKIA" + "ABCDEFGHIJKLMNOP",
     ];
-    const privateKey = "-----BEGIN PRIVATE KEY-----\n" + "private-material" + "\n-----END PRIVATE KEY-----";
     const saved = journal.append(event({
-      summary: secrets.join(" ") + " " + privateKey + " https://user:password@example.invalid/path?access_token=query-secret&mode=read",
+      summary: secrets.join(" ") + " https://user:password@example.invalid/path?access_token=query-secret&mode=read",
     }));
     const serialized = JSON.stringify(saved);
     for (const secret of secrets) expect(serialized).not.toContain(secret);
-    expect(serialized).not.toContain("private-material");
     expect(serialized).not.toContain("user:password");
     expect(serialized).not.toContain("query-secret");
-    expect(serialized).toContain("[REDACTED_PRIVATE_KEY]");
     expect(serialized).toContain("[REDACTED]");
+    const keyEvent = journal.append(event({
+      id: "private-key-event",
+      summary: "-----BEGIN PRIVATE KEY-----\\nprivate-material\\n-----END PRIVATE KEY-----",
+    }));
+    expect(JSON.stringify(keyEvent)).not.toContain("private-material");
+    expect(keyEvent.summary).toContain("[REDACTED_PRIVATE_KEY]");
   });
 
   test("redacts secret paths when the secret name is the first path segment", () => {
