@@ -6,6 +6,11 @@ param(
 $ErrorActionPreference = "Stop"
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 
+& (Join-Path $PSScriptRoot "check-windows-prerequisites.ps1")
+if ($LASTEXITCODE -ne 0) {
+  throw "Wicked Code installation preflight failed. Resolve the blocking checks and rerun the installer."
+}
+
 if (-not $ConfigDirectory) {
   if ($env:OPENCODE_CONFIG_DIR) {
     $ConfigDirectory = $env:OPENCODE_CONFIG_DIR
