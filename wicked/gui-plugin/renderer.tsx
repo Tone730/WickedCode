@@ -1401,7 +1401,9 @@ export function ModelHubPage(props: {
       renderCompleted = true;
       setMediaRenderMessage("Render completed successfully. Output: " + outputPath);
     } catch (cause) {
-      setMediaRenderMessage(cause instanceof Error ? cause.message : "The local FFmpeg render failed.");
+      const summary = cause instanceof Error ? cause.message : "The local FFmpeg render failed.";
+      setMediaRenderMessage(summary);
+      saveMediaRenderRecord({ outputPath, state: "failed", quality: "not-inspected", summary });
       return;
     } finally {
       if (!renderCompleted) setMediaRenderBusy(false);
