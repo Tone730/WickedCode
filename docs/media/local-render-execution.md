@@ -40,3 +40,8 @@ The Recent Renders panel displays these records across app sessions. Use **Clear
 ## Export availability audit
 
 The Recent Renders panel includes **Check exported files**. It checks completed records against the selected workspace using Operator's workspace-confined directory listing, then labels each file as available, missing, or not checked. A directory access error is reported as not checked rather than incorrectly declaring the export missing. This is a metadata check only: it does not open, modify, delete, or recreate exports. The audit checks the output path relative to the currently selected workspace, so use the same workspace where the render was created.
+
+
+## Timeline source-file audit
+
+The saved-project controls include **Check source files** for the currently open timeline. The audit checks each unique source path against the selected workspace, groups checks by parent directory, and reports available, missing, and inaccessible/not-checked files. It is read-only: it does not rewrite timeline paths, move files, or alter saved projects. Reopen the project in the workspace where its media was stored before treating missing-file results as definitive. The audit reports missing paths so they can be relinked manually in the timeline; automatic relinking is not yet performed.
