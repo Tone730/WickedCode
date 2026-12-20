@@ -592,6 +592,8 @@ export function ModelHubPage(props: {
   const [savedMediaRevisions, setSavedMediaRevisions] = createSignal<SavedMediaTimelineRevision[]>([]);
   const [selectedMediaRevision, setSelectedMediaRevision] = createSignal("");
   const [mediaProjectLibraryBusy, setMediaProjectLibraryBusy] = createSignal(false);
+  const [mediaSourceAuditBusy, setMediaSourceAuditBusy] = createSignal(false);
+  const [mediaSourceAuditMessage, setMediaSourceAuditMessage] = createSignal("");
   const [mediaRecoveryProject, setMediaRecoveryProject] = createSignal<SavedMediaTimelineProject>();
   const [mediaRecoveryReady, setMediaRecoveryReady] = createSignal(false);
   const [mediaRecoveryDecisionMade, setMediaRecoveryDecisionMade] = createSignal(false);
@@ -756,6 +758,49 @@ export function ModelHubPage(props: {
       setMediaTimelineMessage(cause instanceof Error ? cause.message : "Could not delete timeline template.");
     } finally {
       setMediaProjectLibraryBusy(false);
+    }
+  };
+  const auditCurrentMediaProjectSources = async () => {
+    if (mediaSourceAuditBusy()) return;
+    setMediaSourceAuditBusy(true);
+    setMediaSourceAuditMessage("Checking timeline source files in the selected workspace…");
+    try {
+      const sources = [...new Set(mediaTracks().flatMap((track) => track.clips.map((clip) => clip.source)))];
+      const paths = sources.map((source) => {
+        const normalized = source.replace(/\\/g, "/");
+        const parts = normalized.split("/").filter(Boolean);
+        const fileName = parts.pop() ?? "";
+        return { source, parent: parts.join("/") || ".", fileName };
+      });
+      const directories = [...new Set(paths.map((path) => path.parent))];
+      const listings = new Map<string, string[] | null>();
+      await Promise.all(directories.map(async (directory) => {
+        try {
+          listings.set(directory, await operator.listWorkspaceFiles({ path: directory }, { signal: ctx.signal }));
+        } catch {
+          listings.set(directory, null);
+        }
+      }));
+      const available: string[] = [];
+      const missing: string[] = [];
+      const unknown: string[] = [];
+      for (const path of paths) {
+        const entries = listings.get(path.parent);
+        if (!path.fileName || entries === null || entries === undefined) unknown.push(path.source);
+        else if (entries.includes(path.fileName)) available.push(path.source);
+        else missing.push(path.source);
+      }
+      const preview = (items: string[]) => items.slice(0, 4).join(", ") + (items.length > 4 ? " …" : "");
+      const details = [
+        available.length + " available",
+        missing.length + " missing" + (missing.length ? ": " + preview(missing) : ""),
+        unknown.length + " not checked" + (unknown.length ? ": " + preview(unknown) : ""),
+      ].join(" · ");
+      setMediaSourceAuditMessage("Source audit: " + details + ". No project paths or files were changed.");
+    } catch (cause) {
+      setMediaSourceAuditMessage(cause instanceof Error ? cause.message : "Could not audit timeline sources.");
+    } finally {
+      setMediaSourceAuditBusy(false);
     }
   };
   const refreshSavedMediaProjects = async () => {
@@ -3785,6 +3830,8 @@ export function ModelHubPage(props: {
                   <For each={savedMediaProjects()}>{(project) => <option value={project.id}>{project.name} · {new Date(project.updatedAt).toLocaleString()}</option>}</For>
                 </select>
                 <button type="button" onClick={() => void refreshSavedMediaProjects()} disabled={mediaProjectLibraryBusy()}>Refresh</button>
+                <button type="button" onClick={() => void auditCurrentMediaProjectSources()} disabled={mediaSourceAuditBusy()}>{mediaSourceAuditBusy() ? "Checking sources…" : "Check source files"}</button>
+                <Show when={mediaSourceAuditMessage()}><p class="wicked-media-notice" role="status">{mediaSourceAuditMessage()}</p></Show>
                 <button type="button" onClick={() => void openSavedMediaProject()} disabled={!selectedSavedMediaProject() || mediaProjectLibraryBusy()}>Open saved</button>
                 <button type="button" onClick={() => void duplicateSavedMediaProject()} disabled={!selectedSavedMediaProject() || mediaProjectLibraryBusy()}>Duplicate project</button>
                 <button type="button" onClick={() => void refreshMediaProjectRevisions()} disabled={!selectedSavedMediaProject() || mediaProjectLibraryBusy()}>Load history</button>
