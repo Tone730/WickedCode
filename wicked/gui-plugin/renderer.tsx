@@ -3600,7 +3600,7 @@ export function ModelHubPage(props: {
       </ctx.ui.SettingsSection>
       <ctx.ui.SettingsSection title="Media Studio · short-form production" footer="This workspace builds a reviewable project plan only. It does not call ElevenLabs, render files, upload, or publish. Generated assets and FFmpeg renders remain separate approval-gated actions.">
         <div class="wicked-media-studio">
-          <details class="wicked-media-preview-panel">
+          <details class="wicked-media-preview-panel" open>
             <summary><strong>Workspace media browser</strong><span>Local assets · no upload</span></summary>
             <p>Browse media already inside the selected Operator workspace. Choose a video or image for the visual source, or an audio file for the voiceover source. Files stay in place; this only fills the timeline source fields.</p>
             <div class="wicked-media-options">
