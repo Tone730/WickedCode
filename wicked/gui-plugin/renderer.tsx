@@ -3620,6 +3620,7 @@ export function ModelHubPage(props: {
               <button type="button" onClick={() => void browseMediaWorkspace("")}>Browse workspace root</button>
               <button type="button" onClick={() => void browseMediaParent()} disabled={!mediaBrowsePath()}>Up one folder</button>
               <button type="button" onClick={() => void browseMediaWorkspace()} disabled={!mediaWorkspaceEntries().length}>Refresh folder</button>
+              <Show when={pendingMediaRelink()}><button type="button" onClick={() => { setPendingMediaRelink(undefined); setMediaBrowseMessage("Source relinking cancelled; the timeline was not changed."); }}>Cancel relink</button></Show>
             </div>
             <p>Current folder: {mediaBrowsePath() || "workspace root"}</p>
             <label>Media files and folders
