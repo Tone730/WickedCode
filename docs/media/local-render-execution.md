@@ -21,3 +21,10 @@ The default output is `final.mp4` in the selected workspace root so the destinat
 - FFmpeg must be installed and discoverable by Wicked Operator.
 - This first execution path runs the timeline's generated render plan as one FFmpeg invocation. It does not yet run a separate automated FFprobe quality gate or produce a render queue.
 - Use workspace-relative source and output paths. Operator confines the working directory to the selected workspace.
+
+
+## Automatic post-render inspection
+
+After FFmpeg exits successfully, Media Studio submits the generated read-only FFprobe inspection plan through Wicked Operator. Operator may show a second approval prompt because this is a separate process invocation.
+
+The FFprobe JSON is parsed by the shared media quality-report parser and assessed against the timeline duration (with a tolerance of the greater of two seconds or five percent) and whether the timeline contains audio clips. Missing video, invalid duration, duration mismatch, or missing required audio are reported as quality failures; non-blocking metadata issues remain warnings. A failed or declined inspection does not undo the completed render, and the UI clearly reports that inspection did not complete.
