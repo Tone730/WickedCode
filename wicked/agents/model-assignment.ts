@@ -67,8 +67,8 @@ export function validateAgentAssignments(assignments: AgentModelAssignments): st
       if (!Array.isArray(assignment.fallbacks) || assignment.fallbacks.length > 8) {
         errors.push(`${role}: fallbacks must be an array containing at most 8 model references.`)
       } else {
-        const seen = new Set<string>([`${assignment.primary.provider}\\u0000${assignment.primary.modelId}`])
-        if (assignment.fallback) seen.add(`${assignment.fallback.provider}\\u0000${assignment.fallback.modelId}`)
+        const seen = new Set<string>([`${assignment.primary?.provider ?? ""}\\u0000${assignment.primary?.modelId ?? ""}`])
+        if (assignment.fallback && typeof assignment.fallback === "object") seen.add(`${assignment.fallback.provider ?? ""}\\u0000${assignment.fallback.modelId ?? ""}`)
         assignment.fallbacks.forEach((reference, index) => {
           errors.push(...validateModelReference(reference).map(error => `${role} fallback ${index + 1}: ${error}`))
           if (reference && typeof reference.provider === "string" && typeof reference.modelId === "string") {
