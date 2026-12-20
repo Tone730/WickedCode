@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createBinaryAuditPlan, createBinaryAuditReport } from "./binary-audit";
+import { createBinaryAuditAgentBrief, createBinaryAuditPlan, createBinaryAuditReport } from "./binary-audit";
 
 describe("binary audit planning", () => {
   test("creates a traceable application audit checklist", () => {
@@ -95,5 +95,26 @@ describe("binary audit report generation", () => {
   });
   test("warns when no findings have been recorded", () => {
     expect(createBinaryAuditReport({ plan, findings: [] })).toContain("not evidence that the binary is free");
+  });
+});
+
+
+describe("binary audit agent brief", () => {
+  test("creates a tool-discovery-first read-only audit task with traceable evidence", () => {
+    const brief = createBinaryAuditAgentBrief({ fileName: "sample.exe", format: "PE", architecture: "x64", target: "application", entryPoint: "0x140001000" });
+    expect(brief).toContain("Inspect the currently connected MCP tool catalog");
+    expect(brief).toContain("If neither server is connected, stop and report the missing prerequisite");
+    expect(brief).toContain("Do not execute the binary");
+    expect(brief).toContain("Trace initialization and entry flow");
+    expect(brief).toContain("exact address");
+    expect(brief).toContain("Do not invent addresses, tool outputs, or runtime behavior");
+    expect(brief).toContain("0x140001000");
+  });
+
+  test("does not imply tools were available or results were collected", () => {
+    const brief = createBinaryAuditAgentBrief({ fileName: "firmware.bin", target: "firmware" });
+    expect(brief).toContain("identify the actual IDA Pro or Ghidra tools available");
+    expect(brief).toContain("Treat scanner matches and suspicious names as leads");
+    expect(brief).toContain("No findings does not establish that the binary is safe");
   });
 });
