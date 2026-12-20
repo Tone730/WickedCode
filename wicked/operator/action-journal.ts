@@ -49,7 +49,8 @@ function safeText(value: unknown, maxLength: number): string | undefined {
     .replace(SECRET_VALUE, "[REDACTED]")
     .replace(/\S+/g, (token) => {
       // Treat filesystem paths as tokens; never split ordinary prose or URL schemes.
-      if (/^https?:\/\//i.test(token) || !/[\\/]/.test(token)) return token;
+      if (/^https?:\/\//i.test(token)) return token;
+      if (!/[\\/]/.test(token) && !SECRET_SEGMENT.test(token.replace(/\[REDACTED(?:_[A-Z]+)?\]/g, ""))) return token;
       return token.split(/([\\/])/).map((segment) =>
         segment && segment !== "/" && segment !== "\\\\" &&
         SECRET_SEGMENT.test(segment.replace(/\[REDACTED(?:_[A-Z]+)?\]/g, ""))
