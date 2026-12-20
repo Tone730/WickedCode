@@ -2,7 +2,7 @@ import type { DiscoveredLocalModel, LocalRuntime } from "./discovery";
 import { LOCAL_MODEL_CATALOG, type LocalModelPreset, type ModelFamily, type ModelTask } from "./model-catalog";
 import type { ModelRecommendation } from "./recommendations";
 
-export type HubProvider = LocalRuntime | "llamacpp" | "openrouter";
+export type HubProvider = LocalRuntime | "openrouter";
 export type HubInstallFilter = "all" | "installed" | "not-installed";
 export type HubReadiness = ModelRecommendation["readiness"];
 
