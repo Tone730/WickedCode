@@ -813,6 +813,14 @@ export const AgentRouterRpc = {
       input: { type: "object", additionalProperties: false, properties: { source: { type: "string", minLength: 2, maxLength: 8000000 } }, required: ["source"] },
       output: { type: "object", additionalProperties: true, required: ["auditCases"] },
     },
+    queueBinaryAuditAgentBrief: {
+      input: { type: "object", additionalProperties: false, properties: {
+        fileName: { type: "string", minLength: 1, maxLength: 260 }, format: { type: "string", maxLength: 80 }, architecture: { type: "string", maxLength: 80 },
+        target: { type: "string", enum: ["application", "firmware", "library", "unknown"] }, entryPoint: { type: "string", maxLength: 80 },
+        imports: { type: "array", maxItems: 200, items: { type: "string", maxLength: 256 } },
+      }, required: ["fileName"] },
+      output: { type: "object", additionalProperties: false, properties: { queued: { type: "boolean" } }, required: ["queued"] },
+    },
     createBinaryAuditAgentBrief: {
       input: { type: "object", additionalProperties: false, properties: {
         fileName: { type: "string", minLength: 1, maxLength: 260 }, format: { type: "string", maxLength: 80 }, architecture: { type: "string", maxLength: 80 },
