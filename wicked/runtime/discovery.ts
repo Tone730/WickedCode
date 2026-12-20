@@ -201,7 +201,7 @@ export async function discoverRuntimeModels(
 }
 
 export async function discoverLocalModels(
-  options: { fetcher?: LocalFetch; timeoutMs?: number; llamacppPort?: number } = {},
+  options: { fetcher?: LocalFetch; timeoutMs?: number; llamacppPort?: number; localaiPort?: number } = {},
 ): Promise<RuntimeDiscoveryResult[]> {
   return Promise.all([
     discoverRuntimeModels("ollama", options),

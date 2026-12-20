@@ -47,7 +47,7 @@ The application must detect available hardware and recommend settings rather tha
 - `wicked/runtime/model-catalog.ts` — source-neutral local model-family catalog for coding, reasoning, and general tasks.
 - `wicked/runtime/recommendations.ts` — combines the hardware planner, model catalog, and artifact metadata to assess local model readiness.
 - `wicked/runtime/recommendations.test.ts` — tests unknown-by-default recommendations and concrete artifact assessment.
-- `wicked/runtime/discovery.ts` — discovers installed Ollama and LM Studio models through fixed loopback API endpoints; normalizes model IDs, file sizes, quantization, context metadata, and loaded state.
+- `wicked/runtime/discovery.ts` — discovers installed Ollama, LM Studio, llama.cpp, vLLM, Jan, KoboldCpp, and LocalAI models through fixed loopback API endpoints; normalizes model IDs, file sizes, quantization, context metadata, and loaded state.
 - `wicked/runtime/discovery.test.ts` — covers both response formats, malformed entries, offline servers, and loopback-only endpoint selection.
 - `wicked/runtime/install-state.ts` — validates trusted HTTPS model descriptors and tracks queued, downloading, verifying, installed, failed, and cancelled states with progress and retry rules.
 - `wicked/runtime/install-state.test.ts` — tests host allowlisting, progress, retries, and complete-artifact verification.

@@ -60,7 +60,7 @@ Existing foundations:
 - [x] Hardware probing and backend candidate detection.
 - [x] Hardware-aware inference profiles and conservative low-memory planning.
 - [x] Model-family catalog and artifact metadata assessment.
-- [x] Read-only local discovery for Ollama and LM Studio.
+- [x] Read-only local discovery for Ollama, LM Studio, llama.cpp, vLLM, Jan, KoboldCpp, and LocalAI; LocalAI readiness is checked separately and supports a custom loopback port.
 - [x] Provider-neutral install state, progress, retries, cancellation, and trusted HTTPS descriptors.
 - [x] Streamed model downloads with size/SHA-256 verification, partial cleanup, and safe publication.
 - [x] Ollama native pull progress/cancellation and persistent install records.

@@ -69,7 +69,7 @@ const RuntimeModel = {
   additionalProperties: false,
   properties: {
     id: { type: "string" },
-    runtime: { type: "string", enum: ["ollama", "lmstudio", "llamacpp"] },
+    runtime: { type: "string", enum: ["ollama", "lmstudio", "llamacpp", "vllm", "jan", "koboldcpp", "localai"] },
     displayName: { type: "string" },
     sizeBytes: { type: "number", minimum: 0 },
     quantization: { type: "string" },
@@ -549,7 +549,7 @@ export const AgentRouterRpc = {
       output: DeveloperToolSetupPlan,
     },
     getLocalModels: {
-      input: { type: "object", additionalProperties: false, properties: { llamacppPort: { type: "integer", minimum: 1024, maximum: 65535 } } },
+      input: { type: "object", additionalProperties: false, properties: { llamacppPort: { type: "integer", minimum: 1024, maximum: 65535 }, localaiPort: { type: "integer", minimum: 1024, maximum: 65535 } } },
       output: LocalRuntimes,
     },
     pullOllama: {

@@ -141,7 +141,7 @@ export function ModelHubPage(props: {
     detectDeveloperTools(input: Record<string, never>): Promise<{ tools: ToolStatus[] }>;
     getDeveloperToolSetupPlan(input: { toolId: string }): Promise<ToolSetupPlan>;
     setAssignments(input: { assignments: Record<string, Assignment> }): Promise<{ saved: boolean }>;
-    getLocalModels(input: { llamacppPort?: number }): Promise<{ runtimes: LocalRuntime[] }>;
+    getLocalModels(input: { llamacppPort?: number; localaiPort?: number }): Promise<{ runtimes: LocalRuntime[] }>;
     connectLlamaCppProvider(input: { port: number; modelId: string; contextLength: number }): Promise<{ providerId: string; modelId: string; toolsSupported: boolean }>;
     disconnectLlamaCppProvider(input: Record<string, never>): Promise<{ disconnected: boolean }>;
     verifyLlamaCppToolCalling(input: Record<string, never>): Promise<{ supported: boolean; reason: string }>;
@@ -222,6 +222,7 @@ export function ModelHubPage(props: {
   const [installedModels, setInstalledModels] = createSignal<InstalledModel[]>([]);
   const [selectedGguf, setSelectedGguf] = createSignal("");
   const [llamaPort, setLlamaPort] = createSignal("8080");
+  const [localAiPort, setLocalAiPort] = createSignal("8080");
   const [llamaContext, setLlamaContext] = createSignal("4096");
   const [llamaGpuLayers, setLlamaGpuLayers] = createSignal("99");
   const [llamaServerState, setLlamaServerState] = createSignal<LlamaServerState>({ running: false, port: 8080, modelId: "", executable: "", log: "" });
@@ -2814,10 +2815,10 @@ export function ModelHubPage(props: {
     [command.executable, ...command.args.map((arg) => /\\s/.test(arg) ? JSON.stringify(arg) : arg)].join(" ");
 
 
-  const refreshLocalRuntimes = async (llamacppPort?: number) => {
+  const refreshLocalRuntimes = async (llamacppPort?: number, localaiPort?: number) => {
     setLocalLoading(true);
     try {
-      const result = await getRouter().getLocalModels(llamacppPort ? { llamacppPort } : {});
+      const result = await getRouter().getLocalModels({ ...(llamacppPort ? { llamacppPort } : {}), ...(localaiPort ? { localaiPort } : {}) });
       setLocalRuntimes(result.runtimes);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not discover local inference runtimes.");
@@ -3233,7 +3234,8 @@ export function ModelHubPage(props: {
             <input value={pullModel()} onInput={(event) => setPullModel(event.currentTarget.value)} placeholder="e.g. qwen2.5-coder:7b" />
           </label>
           <ctx.ui.Button variant="neutral" busy={pulling()} disabled={!pullModel().trim() || pulling()} onClick={() => void installOllamaModel()}>Pull with Ollama</ctx.ui.Button>
-          <ctx.ui.Button variant="neutral" busy={localLoading()} onClick={() => void refreshLocalRuntimes()}>Refresh runtimes</ctx.ui.Button>
+          <label><span>LocalAI loopback port</span><input type="number" min="1024" max="65535" value={localAiPort()} onInput={(event) => setLocalAiPort(event.currentTarget.value)} /></label>
+          <ctx.ui.Button variant="neutral" busy={localLoading()} onClick={() => void refreshLocalRuntimes(undefined, Number(localAiPort()))}>Refresh runtimes</ctx.ui.Button>
           <ctx.ui.Button variant="ghost" disabled={!pulling()} onClick={cancelOllamaPull}>Cancel pull</ctx.ui.Button>
         </div>
         <Show when={pullStatus()}><p class="wicked-hub-runtime-status">{pullStatus()}</p></Show>
@@ -3241,7 +3243,7 @@ export function ModelHubPage(props: {
           <For each={localRuntimes()}>
             {(runtime) => (
               <div class="wicked-hub-runtime">
-                <div class="wicked-hub-role-heading"><strong>{runtime.runtime === "ollama" ? "Ollama" : runtime.runtime === "lmstudio" ? "LM Studio" : "llama.cpp server"}</strong><span>{runtime.available ? "Available" : "Not detected"}</span></div>
+                <div class="wicked-hub-role-heading"><strong>{runtime.runtime === "ollama" ? "Ollama" : runtime.runtime === "lmstudio" ? "LM Studio" : runtime.runtime === "llamacpp" ? "llama.cpp server" : runtime.runtime === "localai" ? "LocalAI" : runtime.runtime === "vllm" ? "vLLM" : runtime.runtime === "jan" ? "Jan" : "KoboldCpp"}</strong><span>{runtime.available ? "Available" : "Not detected"}</span></div>
                 <Show when={runtime.error}><p>{runtime.error}</p></Show>
                 <Show when={runtime.models.length > 0} fallback={<p>{runtime.available ? "No local models found." : "Start the local runtime, then refresh."}</p>}>
                   <For each={runtime.models}>

@@ -158,3 +158,21 @@ describe("LocalAI discovery", () => {
     expect(urls).toEqual(["http://127.0.0.1:9091/readyz", "http://127.0.0.1:9091/v1/models"]);
   });
 });
+
+describe("discoverLocalModels port forwarding", () => {
+  test("passes the custom LocalAI port into its loopback readiness and model checks", async () => {
+    const urls: string[] = [];
+    const runtimes = await discoverLocalModels({
+      localaiPort: 9091,
+      fetcher: async (url) => {
+        urls.push(url);
+        if (url === "http://127.0.0.1:9091/readyz") return new Response("ready", { status: 200 });
+        if (url === "http://127.0.0.1:9091/v1/models") return new Response(JSON.stringify({ data: [{ id: "localai-test" }] }), { status: 200 });
+        return new Response("offline", { status: 503 });
+      },
+    });
+    expect(urls).toContain("http://127.0.0.1:9091/readyz");
+    expect(urls).toContain("http://127.0.0.1:9091/v1/models");
+    expect(runtimes.find((runtime) => runtime.runtime === "localai")).toMatchObject({ available: true, models: [{ id: "localai-test" }] });
+  });
+});
