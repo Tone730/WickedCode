@@ -6,9 +6,9 @@ param(
 $ErrorActionPreference = "Stop"
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 
-& (Join-Path $PSScriptRoot "check-windows-prerequisites.ps1")
-if ($LASTEXITCODE -ne 0) {
-  throw "Wicked Code installation preflight failed. Resolve the blocking checks and rerun the installer."
+$preflightPassed = & (Join-Path $PSScriptRoot "check-windows-prerequisites.ps1")
+if ($preflightPassed -ne $true) {
+  throw "Wicked Code installation preflight did not return a successful result. No installation was started."
 }
 
 if (-not $ConfigDirectory) {
