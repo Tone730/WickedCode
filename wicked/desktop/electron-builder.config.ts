@@ -6,6 +6,19 @@ const version = process.env.OPENCODE_VERSION ?? "0.1.0"
 
 export default {
   ...upstream,
+  extraResources: [
+    ...(upstream.extraResources ?? []),
+    {
+      from: path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../plugin"),
+      to: "wicked-code/plugins/wicked-code",
+      filter: ["package.json", "README.md", "dist/**/*", "node_modules/effect/**/*"],
+    },
+    {
+      from: path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../plugin/agents"),
+      to: "wicked-code/agents",
+      filter: ["*.md"],
+    },
+  ],
   appId: "com.wickedcode.desktop",
   productName: "Wicked Code",
   artifactName: "WickedCode-${version}-${arch}.${ext}",

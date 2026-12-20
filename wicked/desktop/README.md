@@ -16,7 +16,7 @@ For Windows ARM64:
 .\scripts\build-windows-desktop.ps1 -Architecture arm64
 ```
 
-The script installs the pinned upstream dependencies, builds the desktop renderer/main/preload bundles, then invokes electron-builder with the Wicked-owned configuration. The resulting installer is copied to `dist/desktop/`.
+The script installs the pinned upstream and Wicked plugin dependencies, builds the server and GUI plugin bundles, applies a guarded bootstrap patch to the disposable upstream checkout, builds the desktop renderer/main/preload bundles, then invokes electron-builder with the Wicked-owned configuration. The resulting installer is copied to `dist/desktop/`.
 
 ## Branding and release safeguards
 
@@ -32,4 +32,4 @@ The inherited upstream Windows icon is still used as a temporary placeholder. Re
 
 ## Important integration status
 
-This creates a branded desktop host installer, not the final all-in-one Wicked Code product. The Wicked server/GUI plugin and agent profiles are still installed by the existing plugin installer. The next integration step is to package those files and their runtime dependencies into the desktop install lifecycle, with safe upgrade/uninstall behavior and without overwriting the user's OpenCode configuration.
+This creates a branded desktop host installer, not the final all-in-one Wicked Code product. The installer now embeds the Wicked server plugin, GUI extension, pinned Effect runtime, and specialist agent profiles as desktop resources. On first launch and subsequent launches, the packaged desktop copies only the two Wicked-owned directories into the active OpenCode config root (`OPENCODE_CONFIG_DIR`, then `XDG_CONFIG_HOME`, then `~/.config/opencode`). The user's `opencode.json`, provider credentials, permissions, unrelated plugins, and unrelated agents are not replaced. Plugin/agent data is intentionally retained when the desktop app is uninstalled so user configuration and project data are not silently deleted. This is the first integrated payload stage; clean Windows install/upgrade/uninstall and in-app plugin discovery still require a graphical Windows smoke test.

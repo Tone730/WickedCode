@@ -67,6 +67,64 @@ if ($identitySource.Contains("ai.opencode.desktop") -or $identitySource.Contains
 }
 Set-Content -LiteralPath $identityPath -Value $identitySource -Encoding utf8
 
+# Bundle bootstrap: the packaged desktop installs only Wicked-owned files into
+# the user's active OpenCode config root before the sidecar server starts.
+$configurePath = Join-Path $desktopRoot "src\main\lifecycle\configure.ts"
+if (-not (Test-Path -LiteralPath $configurePath -PathType Leaf)) {
+  throw "Pinned desktop configure source is missing: $configurePath"
+}
+$configureSource = Get-Content -LiteralPath $configurePath -Raw
+$configureReplacements = @(
+  @{
+    From = 'import { mkdirSync, rmSync } from "node:fs"'
+    To = 'import { cpSync, existsSync, mkdirSync, rmSync } from "node:fs"'
+  },
+  @{
+    From = 'const testOnboarding = process.env.OPENCODE_TEST_ONBOARDING === "1"'
+    To = @'
+const testOnboarding = process.env.OPENCODE_TEST_ONBOARDING === "1"
+
+function installWickedCodePayload() {
+  const source = path.join(process.resourcesPath, "wicked-code")
+  const pluginSource = path.join(source, "plugins", "wicked-code")
+  const agentsSource = path.join(source, "agents")
+  const configRoot =
+    process.env.OPENCODE_CONFIG_DIR ??
+    path.join(process.env.XDG_CONFIG_HOME || path.join(homedir(), ".config"), "opencode")
+
+  if (!existsSync(path.join(pluginSource, "dist", "server.js")))
+    throw new Error("Wicked Code server plugin payload is missing from the desktop installation")
+  if (!existsSync(path.join(pluginSource, "node_modules", "effect", "package.json")))
+    throw new Error("Wicked Code plugin runtime dependency is missing from the desktop installation")
+  if (!existsSync(path.join(agentsSource, "reviewer.md")))
+    throw new Error("Wicked Code specialist agent payload is missing from the desktop installation")
+
+  const pluginDestination = path.join(configRoot, "plugins", "wicked-code")
+  const agentsDestination = path.join(configRoot, "agents", "wicked-code")
+  mkdirSync(path.dirname(pluginDestination), { recursive: true })
+  mkdirSync(path.dirname(agentsDestination), { recursive: true })
+  cpSync(pluginSource, pluginDestination, { recursive: true, force: true, dereference: true })
+  cpSync(agentsSource, agentsDestination, { recursive: true, force: true, dereference: true })
+}
+'@
+  },
+  @{
+    From = '  process.env.OPENCODE_DISABLE_EMBEDDED_WEB_UI = "true"'
+    To = @'
+  process.env.OPENCODE_DISABLE_EMBEDDED_WEB_UI = "true"
+  // Preserve the user's OpenCode config; install only the Wicked-owned plugin and agent directories.
+  if (app.isPackaged) installWickedCodePayload()
+'@
+  }
+)
+foreach ($replacement in $configureReplacements) {
+  if (-not $configureSource.Contains($replacement.From)) {
+    throw "Pinned desktop configure source no longer matches the expected upstream source: $($replacement.From)"
+  }
+  $configureSource = $configureSource.Replace($replacement.From, $replacement.To.TrimEnd())
+}
+Set-Content -LiteralPath $configurePath -Value $configureSource -Encoding utf8
+
 function Invoke-Bun {
   param([string[]]$Arguments, [string]$WorkingDirectory)
   Push-Location $WorkingDirectory
@@ -87,6 +145,16 @@ $env:CSC_IDENTITY_AUTO_DISCOVERY = "false"
 
 try {
   Invoke-Bun -Arguments @("install", "--frozen-lockfile") -WorkingDirectory $upstreamRoot
+  Invoke-Bun -Arguments @("install") -WorkingDirectory (Join-Path $repoRoot "wicked\plugin")
+  Invoke-Bun -Arguments @("run", "..\..\wicked\plugin\build.ts") -WorkingDirectory $upstreamRoot
+  foreach ($required in @(
+    (Join-Path $repoRoot "wicked\plugin\dist\server.js"),
+    (Join-Path $repoRoot "wicked\plugin\dist\gui-experimental.js"),
+    (Join-Path $repoRoot "wicked\plugin\node_modules\effect\package.json"),
+    (Join-Path $repoRoot "wicked\plugin\agents\reviewer.md")
+  )) {
+    if (-not (Test-Path -LiteralPath $required -PathType Leaf)) { throw "Wicked desktop payload input is missing: $required" }
+  }
   Invoke-Bun -Arguments @("run", "build") -WorkingDirectory $desktopRoot
 
   Push-Location $desktopRoot
