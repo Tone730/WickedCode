@@ -64,15 +64,22 @@ export function resolveCompatibleAgentModel(
   }
 
   const diagnostics = [...primaryIssues]
-  if (assignment.fallback) {
-    const fallbackIssues = incompatibilities("Fallback", getCapabilities(assignment.fallback), requirements)
+  const candidates = [assignment.fallback, ...(assignment.fallbacks ?? [])]
+    .filter((item): item is ModelReference => Boolean(item))
+  const seen = new Set([`${assignment.primary.provider}\\u0000${assignment.primary.modelId}`])
+  let fallbackIndex = 0
+  for (const candidate of candidates) {
+    const key = `${candidate.provider}\\u0000${candidate.modelId}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    fallbackIndex++
+    const fallbackIssues = incompatibilities(`Fallback ${fallbackIndex}`, getCapabilities(candidate), requirements)
     if (fallbackIssues.length === 0) {
-      return { role, selected: assignment.fallback, selectedFrom: "fallback", reason: "fallback-ready", diagnostics }
+      return { role, selected: candidate, selectedFrom: "fallback", reason: "fallback-ready", diagnostics }
     }
     diagnostics.push(...fallbackIssues)
-  } else {
-    diagnostics.push("No fallback model is configured.")
   }
+  if (fallbackIndex === 0) diagnostics.push("No fallback model is configured.")
 
   return { role, reason: "no-compatible-model", diagnostics }
 }
