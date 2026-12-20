@@ -90,6 +90,55 @@ function reportText(value: unknown, field: string, max: number, required = false
   return value.trim();
 }
 
+export interface ParsedBinaryAuditAgentResult {
+  findings: BinaryAuditFinding[];
+  report: string;
+}
+
+/**
+ * Validates JSON returned by an analysis agent and creates a review-ready report.
+ * Agent claims are never promoted to confirmed: only an explicit false-positive
+ * disposition is retained; all other entries require human review.
+ */
+export function parseBinaryAuditAgentResult(source: string, plan: BinaryAuditInput): ParsedBinaryAuditAgentResult {
+  if (typeof source !== "string" || !source.trim() || source.length > 256_000) {
+    throw new Error("Agent result must be non-empty JSON no larger than 256 KB.");
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(source);
+  } catch {
+    throw new Error("Agent result must be valid JSON.");
+  }
+  if (!parsed || typeof parsed !== "object" || !Array.isArray((parsed as { findings?: unknown }).findings)) {
+    throw new Error("Agent result must contain a findings array.");
+  }
+  const rawFindings = (parsed as { findings: unknown[] }).findings;
+  if (rawFindings.length > 100) throw new Error("Agent result may contain at most 100 findings.");
+  const findings = rawFindings.map((raw, index): BinaryAuditFinding => {
+    if (!raw || typeof raw !== "object") throw new Error("Agent finding " + (index + 1) + " is invalid.");
+    const item = raw as Record<string, unknown>;
+    if (item.status !== undefined && !["needs-review", "confirmed", "false-positive"].includes(String(item.status))) {
+      throw new Error("Agent finding status is invalid.");
+    }
+    return {
+      id: item.id as string,
+      title: item.title as string,
+      severity: item.severity as BinaryFindingSeverity,
+      confidence: item.confidence as BinaryFindingConfidence,
+      status: item.status === "false-positive" ? "false-positive" : "needs-review",
+      ...(item.reviewRationale !== undefined ? { reviewRationale: item.reviewRationale as string } : {}),
+      ...(item.address !== undefined ? { address: item.address as string } : {}),
+      description: item.description as string,
+      evidence: item.evidence as string[],
+      ...(item.impact !== undefined ? { impact: item.impact as string } : {}),
+      ...(item.recommendation !== undefined ? { recommendation: item.recommendation as string } : {}),
+    };
+  });
+  const report = createBinaryAuditReport({ plan, findings });
+  return { findings, report };
+}
+
 export function createBinaryAuditReport(input: BinaryAuditReportInput): string {
   if (!input || !Array.isArray(input.findings) || input.findings.length > 100) {
     throw new Error("A report must contain at most 100 findings.");
