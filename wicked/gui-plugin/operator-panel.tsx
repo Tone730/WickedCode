@@ -62,6 +62,8 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [attachments, setAttachments] = createSignal<Array<{ name: string; relativePath: string; kind: string; extraction: string; sizeBytes: number; warnings: string[] }>>([]);
   const [actionHistory, setActionHistory] = createSignal<Array<{ id: string; timestamp: string; kind: string; status: string; title: string; summary?: string; workspace?: string; tool?: string; target?: string; durationMs?: number; risk?: string; approval?: string }>>([]);
   const [historyExport, setHistoryExport] = createSignal("");
+  const [historySearch, setHistorySearch] = createSignal("");
+  const [historyKind, setHistoryKind] = createSignal("all");
   const [taskTemplates, setTaskTemplates] = createSignal<Array<{ id: string; name: string; description: string; stepCount: number; updatedAt: string }>>([]);
   const [selectedTaskTemplate, setSelectedTaskTemplate] = createSignal("");
   const [taskTemplateId, setTaskTemplateId] = createSignal("");
@@ -804,8 +806,20 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
           <Button variant="ghost" busy={busy()} disabled={busy() || actionHistory().length === 0} onClick={() => void clearHistory()}>Clear history</Button>
         </div>
         <Show when={historyExport()}><pre class="wicked-operator-output">{historyExport()}</pre></Show>
+        <div class="wicked-operator-llama-actions">
+          <input aria-label="Search action history" value={historySearch()} onInput={(event) => setHistorySearch(event.currentTarget.value)} placeholder="Search actions, tools, paths…" />
+          <select aria-label="Filter action history by type" value={historyKind()} onChange={(event) => setHistoryKind(event.currentTarget.value)}>
+            <option value="all">All action types</option>
+            <option value="command">Commands</option>
+            <option value="desktop">Desktop</option>
+            <option value="file">Files</option>
+            <option value="workflow">Workflows</option>
+            <option value="approval">Approvals</option>
+            <option value="system">System</option>
+          </select>
+        </div>
         <Show when={actionHistory().length > 0} fallback={<p class="wicked-operator-note">No recorded actions yet.</p>}>
-          <For each={actionHistory().slice(0, 20)}>{(event) => (
+          <For each={actionHistory().filter((event) => (historyKind() === "all" || event.kind === historyKind()) && (!historySearch().trim() || [event.title, event.summary, event.tool, event.target, event.workspace, event.status, event.kind].some((value) => value?.toLowerCase().includes(historySearch().trim().toLowerCase()))).slice(0, 20)}>{(event) => (
             <div>
               <span>{event.title} · {event.status}</span>
               <small>{event.timestamp} · {event.kind}{event.tool ? " · " + event.tool : ""}{event.target ? " · " + event.target : ""}</small>
