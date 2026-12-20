@@ -56,6 +56,16 @@ function capabilityState(capabilities: string[], names: string[]): "yes" | "no" 
   return capabilities.length ? "no" : "unknown";
 }
 
+const RUNTIME_NAMES: Record<LocalRuntime, string> = {
+  ollama: "Ollama",
+  lmstudio: "LM Studio",
+  llamacpp: "llama.cpp",
+  vllm: "vLLM",
+  jan: "Jan",
+  koboldcpp: "KoboldCpp",
+  localai: "LocalAI",
+};
+
 function installedRow(model: DiscoveredLocalModel): ModelHubRow {
   // Runtime capability metadata does not establish the model's training/task specialization.
   const tasks: ModelTask[] = [];
@@ -63,7 +73,7 @@ function installedRow(model: DiscoveredLocalModel): ModelHubRow {
     key: `installed:${model.runtime}:${model.id}`,
     kind: "installed",
     title: model.displayName,
-    subtitle: model.runtime === "ollama" ? "Installed in Ollama" : "Installed in LM Studio",
+    subtitle: `Installed in ${RUNTIME_NAMES[model.runtime]}`,
     family: model.family,
     tasks,
     providers: [model.runtime],

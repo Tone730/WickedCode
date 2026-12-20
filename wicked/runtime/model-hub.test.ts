@@ -25,6 +25,17 @@ describe("Model Hub view model", () => {
     expect(rows.some((row) => row.kind === "catalog" && row.key === "catalog:qwen3-coder-family")).toBe(true);
   });
 
+  test("labels every discovered runtime accurately", () => {
+    const runtimes: DiscoveredLocalModel["runtime"][] = [
+      "ollama", "lmstudio", "llamacpp", "vllm", "jan", "koboldcpp", "localai",
+    ];
+    const expected = ["Ollama", "LM Studio", "llama.cpp", "vLLM", "Jan", "KoboldCpp", "LocalAI"];
+    const rows = buildModelHub({ discovered: runtimes.map((runtime) => ({ ...installed, runtime })) });
+    for (const [index, runtime] of runtimes.entries()) {
+      expect(rows.find((row) => row.providers.includes(runtime))?.subtitle).toBe(`Installed in ${expected[index]}`);
+    }
+  });
+
   test("filters by provider, install state, task, and search text", () => {
     expect(buildModelHub({ discovered: [installed], filters: { provider: "ollama", install: "installed" } }))
       .toHaveLength(1);
