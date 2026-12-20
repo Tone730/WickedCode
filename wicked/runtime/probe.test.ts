@@ -113,6 +113,45 @@ describe("additional local inference server probes", () => {
     expect(urls).toContain("http://127.0.0.1:1337/v1/models");
     expect(urls).toContain("http://127.0.0.1:5001/v1/models");
   });
+
+  test("probes configured llama.cpp and LocalAI ports independently", async () => {
+    const urls: string[] = [];
+    const report = await probeHardware({
+      platform: "linux",
+      totalMemoryBytes: 16 * 1024 ** 3,
+      llamacppPort: 8081,
+      localaiPort: 9090,
+      runner: () => missing(),
+      fetcher: async (url) => {
+        urls.push(url);
+        return new Response("ok", {
+          status: url === "http://127.0.0.1:8081/v1/models" || url === "http://127.0.0.1:9090/readyz" ? 200 : 503,
+        });
+      },
+    });
+    expect(report.snapshot.localServers).toContain("llamacpp");
+    expect(report.snapshot.localServers).toContain("localai");
+    expect(urls).toContain("http://127.0.0.1:8081/v1/models");
+    expect(urls).toContain("http://127.0.0.1:9090/readyz");
+  });
+
+  test("ignores invalid custom ports and falls back to safe defaults", async () => {
+    const urls: string[] = [];
+    await probeHardware({
+      platform: "linux",
+      llamacppPort: 80,
+      localaiPort: 70000,
+      runner: () => missing(),
+      fetcher: async (url) => {
+        urls.push(url);
+        return new Response("no", { status: 503 });
+      },
+    });
+    expect(urls).toContain("http://127.0.0.1:8080/v1/models");
+    expect(urls).not.toContain("http://127.0.0.1:80/v1/models");
+    expect(urls).not.toContain("http://127.0.0.1:70000/readyz");
+  });
+
 });
 
 describe("LocalAI runtime probe", () => {

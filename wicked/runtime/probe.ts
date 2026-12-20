@@ -111,6 +111,10 @@ export async function probeHardware(
     cpuModel?: string
     runner?: CommandRunner
     fetcher?: EndpointFetch
+    /** Configured llama.cpp loopback API port. Defaults to 8080. */
+    llamacppPort?: number
+    /** Configured LocalAI loopback API port. Defaults to 8080. */
+    localaiPort?: number
   } = {},
 ): Promise<HardwareProbeReport> {
   const platform = options.platform ?? process.platform
@@ -206,15 +210,31 @@ export async function probeHardware(
     }
   }
 
-  const [ollama, lmstudio, llamacpp, vllm, jan, koboldcpp, localai] = await Promise.all([
+  const validPort = (value: number | undefined, fallback: number) =>
+    Number.isInteger(value) && (value ?? 0) >= 1024 && (value ?? 0) <= 65535 ? value! : fallback
+  const llamacppPort = validPort(options.llamacppPort, 8080)
+  const localaiPort = validPort(options.localaiPort, 8080)
+  const [ollama, lmstudio, vllm, jan, koboldcpp] = await Promise.all([
     checkEndpoint("http://127.0.0.1:11434/api/tags", fetcher),
     checkEndpoint("http://127.0.0.1:1234/v1/models", fetcher),
-    checkEndpoint("http://127.0.0.1:8080/v1/models", fetcher),
     checkEndpoint("http://127.0.0.1:8000/v1/models", fetcher),
     checkEndpoint("http://127.0.0.1:1337/v1/models", fetcher),
     checkEndpoint("http://127.0.0.1:5001/v1/models", fetcher),
-    checkEndpoint("http://127.0.0.1:8080/readyz", fetcher),
   ])
+  let llamacpp = false
+  let localai = false
+  if (llamacppPort === localaiPort) {
+    // LocalAI and llama.cpp both expose /v1/models on port 8080 by default.
+    // Prefer LocalAI's dedicated readiness endpoint to avoid reporting one
+    // LocalAI process as two separate runtimes.
+    localai = await checkEndpoint("http://127.0.0.1:" + localaiPort + "/readyz", fetcher)
+    if (!localai) llamacpp = await checkEndpoint("http://127.0.0.1:" + llamacppPort + "/v1/models", fetcher)
+  } else {
+    ;[llamacpp, localai] = await Promise.all([
+      checkEndpoint("http://127.0.0.1:" + llamacppPort + "/v1/models", fetcher),
+      checkEndpoint("http://127.0.0.1:" + localaiPort + "/readyz", fetcher),
+    ])
+  }
   diagnostics.push({ probe: "Ollama API", ok: ollama, detail: ollama ? "Responding" : "Not detected" })
   diagnostics.push({ probe: "LM Studio API", ok: lmstudio, detail: lmstudio ? "Responding" : "Not detected" })
   diagnostics.push({ probe: "llama.cpp server API", ok: llamacpp, detail: llamacpp ? "Responding" : "Not detected" })
