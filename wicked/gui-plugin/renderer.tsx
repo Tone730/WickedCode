@@ -113,6 +113,7 @@ export function ModelHubPage(props: {
   const transcriptSpeakerProfilesStore = ctx.stores.transcriptSpeakerProfiles;
   const comfyUiWorkflowLibraryStore = ctx.stores.comfyUiWorkflowLibrary;
   const comfyUiModelResourceProfilesStore = ctx.stores.comfyUiModelResourceProfiles;
+  const mediaRenderHistoryStore = ctx.stores.mediaRenderHistory;
   const operator = ctx.main(OperatorIpc);
   const getRouter = () => ctx.client.rpc(AgentRouterRpc) as unknown as {
     getOperatorPolicyMode(input: Record<string, never>): Promise<{ mode: OperatorPolicyMode }>;
@@ -1336,6 +1337,12 @@ export function ModelHubPage(props: {
     if (element instanceof HTMLAudioElement && clip.gain !== undefined) element.volume = Math.min(1, clip.gain);
     if (mediaPreviewPlaying()) void element.play().catch(() => {});
   };
+  const mediaRenderRecords = () => mediaRenderHistoryStore.value?.records ?? [];
+  const saveMediaRenderRecord = (record: { outputPath: string; state: "completed" | "failed"; quality: "passed" | "failed" | "not-inspected"; summary: string }) => {
+    const duration = Math.max(0, Number(mediaDuration()) || 0);
+    const records = [{ id: "render-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8), ...record, createdAt: Date.now(), durationSeconds: duration }, ...mediaRenderRecords()].slice(0, 100);
+    mediaRenderHistoryStore.set({ records });
+  };
   const [mediaRenderOutput, setMediaRenderOutput] = createSignal("final.mp4");
   const [mediaRenderBusy, setMediaRenderBusy] = createSignal(false);
   const [mediaRenderMessage, setMediaRenderMessage] = createSignal("");
@@ -1392,13 +1399,16 @@ export function ModelHubPage(props: {
         requireAudio: mediaTracks().some((track) => track.kind === "audio" && track.clips.length > 0),
       });
       const issueText = assessment.issues.map((issue) => issue.severity.toUpperCase() + ": " + issue.message).join(" ");
-      setMediaQualityMessage((assessment.passed ? "Quality check passed." : "Quality check failed.") +
+      const summary = (assessment.passed ? "Quality check passed." : "Quality check failed.") +
         (issueText ? " " + issueText : "") +
         " Container: " + (report.container ?? "unknown") + "; duration: " + String(report.durationSeconds ?? "unknown") +
-        "s; video: " + report.videoStreams + "; audio: " + report.audioStreams + "; subtitles: " + report.subtitleStreams + ".");
+        "s; video: " + report.videoStreams + "; audio: " + report.audioStreams + "; subtitles: " + report.subtitleStreams + ".";
+      setMediaQualityMessage(summary);
+      saveMediaRenderRecord({ outputPath, state: "completed", quality: assessment.passed ? "passed" : "failed", summary });
     } catch (cause) {
-      setMediaQualityMessage("Render completed; quality inspection failed: " +
-        (cause instanceof Error ? cause.message : "FFprobe could not inspect the output."));
+      const summary = "Quality inspection failed: " + (cause instanceof Error ? cause.message : "FFprobe could not inspect the output.");
+      setMediaQualityMessage("Render completed; " + summary);
+      saveMediaRenderRecord({ outputPath, state: "completed", quality: "not-inspected", summary });
     } finally {
       setMediaRenderBusy(false);
     }
@@ -3819,6 +3829,16 @@ export function ModelHubPage(props: {
                 <Show when={mediaRenderPreview().plan}><pre class="wicked-hub-runtime-log">{mediaRenderPreview().plan?.args.map((arg) => JSON.stringify(arg)).join(" ")}</pre><p class="wicked-media-notice">Review the source paths and output. Running this submits the shell-free argument list to Wicked Operator; host approval may be required.</p><button type="button" class="wicked-button" disabled={mediaRenderBusy()} onClick={() => void executeMediaRender()}>{mediaRenderBusy() ? "Rendering…" : "Render timeline locally"}</button></Show>
                 <Show when={mediaRenderMessage()}><p class="wicked-media-notice" role="status">{mediaRenderMessage()}</p></Show>
                 <Show when={mediaQualityMessage()}><p class="wicked-media-notice" role="status">{mediaQualityMessage()}</p></Show>
+                <Show when={mediaRenderRecords().length > 0}>
+                  <section class="wicked-media-render-history" aria-label="Recent render history">
+                    <div class="wicked-media-output-heading"><strong>Recent renders</strong><span>{mediaRenderRecords().length} saved locally in Wicked Code</span></div>
+                    <For each={mediaRenderRecords()}>{(record) => <article class="wicked-media-history-row">
+                      <strong>{record.outputPath}</strong>
+                      <span>{new Date(record.createdAt).toLocaleString()} · {record.durationSeconds}s · {record.quality === "passed" ? "Quality passed" : record.quality === "failed" ? "Quality failed" : "Not inspected"}</span>
+                      <p>{record.summary}</p>
+                    </article>}</For>
+                  </section>
+                </Show>
               <Show when={mediaQualityCheckPreview().plan}><p class="wicked-media-notice">After rendering, inspect the output with this read-only FFprobe command:</p><pre class="wicked-hub-runtime-log">{mediaQualityCheckPreview().plan?.args.map((arg) => JSON.stringify(arg)).join(" ")}</pre></Show>
               <div class="wicked-media-waveform-tools">
                 <div class="wicked-media-output-heading"><strong>Audio waveform extraction</strong><span>FFmpeg · PNG</span></div>
