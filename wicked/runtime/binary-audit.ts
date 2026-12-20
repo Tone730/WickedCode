@@ -152,3 +152,57 @@ export function createBinaryAuditReport(input: BinaryAuditReportInput): string {
   lines.push("## Limitations", "", "This report reflects the supplied static-analysis observations only. Confirmed status is an analyst assertion, not independently verified by this report generator. Record exact addresses, cross-references, tool versions, and reproduction details where applicable.", "");
   return lines.join("\n");
 }
+
+/**
+ * Creates an agent-ready static-analysis brief. It deliberately asks the agent
+ * to discover the MCP tools actually exposed by the connected server instead
+ * of assuming a particular IDA/Ghidra plugin version or tool naming scheme.
+ */
+export function createBinaryAuditAgentBrief(input: BinaryAuditInput): string {
+  const plan = createBinaryAuditPlan(input);
+  const lines = [
+    "# Wicked Code Binary Audit Task",
+    "",
+    "## Scope",
+    "",
+    "- Binary: " + plan.fileName,
+    "- Target: " + plan.target,
+    ...(input.format ? ["- Format: " + input.format] : []),
+    ...(input.architecture ? ["- Architecture: " + input.architecture] : []),
+    ...(input.entryPoint ? ["- Entry point: " + input.entryPoint] : []),
+    "",
+    "Perform an authorized, read-only static analysis. Do not execute the binary, modify it, patch it, or attempt exploitation. Do not assume a tool exists because it appears in a suggested list.",
+    "",
+    "## MCP discovery and operating procedure",
+    "",
+    "1. Inspect the currently connected MCP tool catalog and identify the actual IDA Pro or Ghidra tools available in this session. If neither server is connected, stop and report the missing prerequisite; do not fabricate results.",
+    "2. Prefer read-only metadata, strings, imports, function listing, disassembly, decompilation, cross-reference, and call-graph tools. Check each tool's schema before calling it.",
+    "3. Establish binary identity, architecture, image base, segments, entry points, and tool/server version. Record exact addresses and the basis for each observation.",
+    "4. Trace relevant data and control flow from externally reachable inputs to sensitive operations. Inspect callers and callees and look for alternative explanations.",
+    "5. Treat scanner matches and suspicious names as leads, not vulnerabilities. Do not label a defect confirmed without direct supporting evidence.",
+    "6. Do not invoke write-capable reverse-engineering tools (rename, patch, comment, type mutation, save database) unless the user separately requests that specific change.",
+    "",
+    "## Audit work packages",
+    "",
+  ];
+  for (const task of plan.tasks) {
+    lines.push("### " + task.title, "", task.purpose, "", "**Evidence to collect**");
+    for (const evidence of task.evidence) lines.push("- " + evidence);
+    lines.push("");
+  }
+  lines.push(
+    "## Required output",
+    "",
+    "Return a concise executive summary and a findings array. For every finding include: unique ID, title, severity (info/low/moderate/high/critical), confidence (low/medium/high), status (needs-review/confirmed/false-positive), exact address where available, description, one or more concrete evidence references, impact, recommendation, and review rationale.",
+    "",
+    "Evidence references must identify the exact address, function, cross-reference, tool result, or short code/disassembly excerpt. Separate observed facts from interpretation. If evidence is incomplete, mark needs-review and state what additional evidence is required. Do not invent addresses, tool outputs, or runtime behavior.",
+    "",
+    "## Report limitations",
+    "",
+    "No findings does not establish that the binary is safe. Confirmed is an analyst disposition and must be justified by evidence. Include the analysis limitations and any inaccessible or unresolved functions.",
+    "",
+    plan.authorizationNote,
+  );
+  return lines.join("\n");
+}
+
