@@ -91,3 +91,38 @@ describe("local model discovery", () => {
     expect(parseRuntimeModels("ollama", { models: [null, {}, { name: 42 }] })).toEqual([]);
   });
 });
+
+
+describe("additional OpenAI-compatible local runtimes", () => {
+  test.each([
+    ["vllm", "http://127.0.0.1:8000/v1/models"],
+    ["jan", "http://127.0.0.1:1337/v1/models"],
+    ["koboldcpp", "http://127.0.0.1:5001/v1/models"],
+  ] as const)("discovers %s through its fixed loopback endpoint", async (runtime, expectedUrl) => {
+    let requested = "";
+    const result = await discoverRuntimeModels(runtime, {
+      fetcher: async (url) => {
+        requested = url;
+        return new Response(JSON.stringify({
+          object: "list",
+          data: [{ id: "local-coder", object: "model", owned_by: runtime, meta: { n_ctx: 8192 } }],
+        }), { status: 200 });
+      },
+    });
+    expect(requested).toBe(expectedUrl);
+    expect(result).toMatchObject({
+      runtime,
+      available: true,
+      models: [{ id: "local-coder", runtime, loaded: true, contextLength: 8192, capabilities: [] }],
+    });
+  });
+
+  test("reports a failed additional runtime independently", async () => {
+    const results = await Promise.all([
+      discoverRuntimeModels("vllm", { fetcher: async () => new Response("offline", { status: 503 }) }),
+      discoverRuntimeModels("jan", { fetcher: async () => new Response("offline", { status: 503 }) }),
+      discoverRuntimeModels("koboldcpp", { fetcher: async () => new Response("offline", { status: 503 }) }),
+    ]);
+    expect(results.every((result) => !result.available && result.models.length === 0)).toBe(true);
+  });
+});
