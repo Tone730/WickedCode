@@ -48,7 +48,7 @@ import { WickedExecutionLedger } from "../../runtime/execution-ledger";
 import { createCustomAgentRegistry } from "../../runtime/custom-agent-registry";
 import { resolveCustomAgentModel, resolveCustomAgentPermissionEffect } from "../../runtime/custom-agent";
 import { inspectComfyUiWorkflow, inspectComfyUiWorkflowReadiness, parseComfyUiWorkflow } from "../../runtime/comfyui-workflow";
-import { createBinaryAuditPlan, createBinaryAuditReport } from "../../runtime/binary-audit";
+import { createBinaryAuditAgentBrief, createBinaryAuditPlan, createBinaryAuditReport } from "../../runtime/binary-audit";
 import { createBinaryAuditCaseLibrary } from "../../runtime/binary-audit-cases";
 import { importBinaryScannerJson } from "../../runtime/binary-scanner-import";
 import { correlateBinaryScannerEvidence, scannerEvidenceFromFindings } from "../../runtime/binary-scanner-correlation";
@@ -1160,6 +1160,7 @@ export default definePlugin({
         return { auditCases: await createBinaryAuditCaseLibrary(ctx.storage).importArchive(value.source) };
       },
       createBinaryAuditPlan: async (input: unknown) => createBinaryAuditPlan(input as Parameters<typeof createBinaryAuditPlan>[0]),
+      createBinaryAuditAgentBrief: async (input: unknown) => createBinaryAuditAgentBrief(input as Parameters<typeof createBinaryAuditAgentBrief>[0]),
       createBinaryAuditReport: async (input: unknown) => createBinaryAuditReport(input as Parameters<typeof createBinaryAuditReport>[0]),
       setKlipyAppKey: async (input: unknown) => {
         const appKey = (input as { appKey: string }).appKey.trim();
