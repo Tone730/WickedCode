@@ -48,7 +48,7 @@ import { WickedExecutionLedger } from "../../runtime/execution-ledger";
 import { createCustomAgentRegistry } from "../../runtime/custom-agent-registry";
 import { resolveCustomAgentModel, resolveCustomAgentPermissionEffect } from "../../runtime/custom-agent";
 import { inspectComfyUiWorkflow, inspectComfyUiWorkflowReadiness, parseComfyUiWorkflow } from "../../runtime/comfyui-workflow";
-import { createBinaryAuditAgentBrief, createBinaryAuditPlan, createBinaryAuditReport } from "../../runtime/binary-audit";
+import { createBinaryAuditAgentBrief, createBinaryAuditPlan, createBinaryAuditReport, parseBinaryAuditAgentResult } from "../../runtime/binary-audit";
 import { createBinaryAuditCaseLibrary } from "../../runtime/binary-audit-cases";
 import { importBinaryScannerJson } from "../../runtime/binary-scanner-import";
 import { correlateBinaryScannerEvidence, scannerEvidenceFromFindings } from "../../runtime/binary-scanner-correlation";
@@ -1167,6 +1167,7 @@ export default definePlugin({
         return { queued: true };
       },
       createBinaryAuditReport: async (input: unknown) => createBinaryAuditReport(input as Parameters<typeof createBinaryAuditReport>[0]),
+      parseBinaryAuditAgentResult: async (input: unknown) => parseBinaryAuditAgentResult((input as { source: string }).source, (input as { plan: Parameters<typeof parseBinaryAuditAgentResult>[1] }).plan),
       setKlipyAppKey: async (input: unknown) => {
         const appKey = (input as { appKey: string }).appKey.trim();
         if (appKey.length > 256 || /[/?#]/.test(appKey)) throw new Error("KLIPY app key is invalid.");
