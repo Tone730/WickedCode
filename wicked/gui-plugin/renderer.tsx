@@ -1338,6 +1338,36 @@ export function ModelHubPage(props: {
     if (mediaPreviewPlaying()) void element.play().catch(() => {});
   };
   const mediaRenderRecords = () => mediaRenderHistoryStore.value?.records ?? [];
+  const [mediaRenderAuditBusy, setMediaRenderAuditBusy] = createSignal(false);
+  const [mediaRenderAuditMessage, setMediaRenderAuditMessage] = createSignal("");
+  const auditMediaRenderFiles = async () => {
+    if (mediaRenderAuditBusy() || mediaRenderRecords().length === 0) return;
+    setMediaRenderAuditBusy(true);
+    setMediaRenderAuditMessage("Checking whether recent export files still exist in the selected workspace…");
+    try {
+      const audited = await Promise.all(mediaRenderRecords().map(async (record) => {
+        const parts = record.outputPath.replace(/\\\\/g, "/").split("/").filter(Boolean);
+        const fileName = parts.pop() ?? "";
+        const parent = parts.join("/");
+        if (!fileName || record.state !== "completed") return { ...record, availability: "unknown" as const };
+        try {
+          const entries = await operator.listWorkspaceFiles({ path: parent || "." }, { signal: ctx.signal });
+          return { ...record, availability: entries.includes(fileName) ? "available" as const : "missing" as const };
+        } catch {
+          return { ...record, availability: "unknown" as const };
+        }
+      }));
+      mediaRenderHistoryStore.set({ records: audited });
+      const available = audited.filter((record) => record.availability === "available").length;
+      const missing = audited.filter((record) => record.availability === "missing").length;
+      const unknown = audited.length - available - missing;
+      setMediaRenderAuditMessage("Export audit complete: " + available + " available, " + missing + " missing, " + unknown + " not checked.");
+    } catch (cause) {
+      setMediaRenderAuditMessage(cause instanceof Error ? cause.message : "Could not audit recent exports.");
+    } finally {
+      setMediaRenderAuditBusy(false);
+    }
+  };
   const saveMediaRenderRecord = (record: { outputPath: string; state: "completed" | "failed"; quality: "passed" | "failed" | "not-inspected"; summary: string }) => {
     const duration = Math.max(0, Number(mediaDuration()) || 0);
     const records = [{ id: "render-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8), ...record, createdAt: Date.now(), durationSeconds: duration }, ...mediaRenderRecords()].slice(0, 100);
@@ -3836,10 +3866,11 @@ export function ModelHubPage(props: {
                 <Show when={mediaRenderRecords().length > 0}>
                   <section class="wicked-media-render-history" aria-label="Recent render history">
                     <div class="wicked-media-output-heading"><strong>Recent renders</strong><span>{mediaRenderRecords().length} saved locally in Wicked Code</span></div>
-                    <div class="wicked-media-options"><button type="button" onClick={() => mediaRenderHistoryStore.set({ records: [] })}>Clear render history</button></div>
+                    <div class="wicked-media-options"><button type="button" disabled={mediaRenderAuditBusy()} onClick={() => void auditMediaRenderFiles()}>{mediaRenderAuditBusy() ? "Checking exports…" : "Check exported files"}</button><button type="button" onClick={() => mediaRenderHistoryStore.set({ records: [] })}>Clear render history</button></div>
+                    <Show when={mediaRenderAuditMessage()}><p class="wicked-media-notice" role="status">{mediaRenderAuditMessage()}</p></Show>
                     <For each={mediaRenderRecords()}>{(record) => <article class="wicked-media-history-row">
                       <strong>{record.outputPath}</strong>
-                      <span>{new Date(record.createdAt).toLocaleString()} · {record.durationSeconds}s · {record.quality === "passed" ? "Quality passed" : record.quality === "failed" ? "Quality failed" : "Not inspected"}</span>
+                      <span>{new Date(record.createdAt).toLocaleString()} · {record.durationSeconds}s · {record.quality === "passed" ? "Quality passed" : record.quality === "failed" ? "Quality failed" : "Not inspected"} · {record.availability === "available" ? "File available" : record.availability === "missing" ? "File missing" : "File not checked"}</span>
                       <p>{record.summary}</p>
                     </article>}</For>
                   </section>
