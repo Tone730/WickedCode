@@ -59,10 +59,9 @@ import { lookupNvdCve, lookupThreatIntel } from "../../runtime/threat-intel";
 import { createMediaTimelineProjectLibrary, createMediaTimelineRecoveryStore, createMediaTimelineRevisionHistory, createMediaTimelineTemplateLibrary, exportMediaTimelineTemplate, importMediaTimelineTemplate } from "../../runtime/media-project-library";
 import { searchKlipyMedia } from "../../runtime/klipy";
 import { createKlipyFavoritesLibrary } from "../../runtime/klipy-favorites";
-import { createSilenceDetectionArgs } from "../../runtime/silence-detection";
 import { createFasterWhisperCommand } from "../../runtime/faster-whisper";
 import { parseWhisperWordTimestamps } from "../../runtime/filler-word-cuts";
-import { createSmartCutSegments, parseSilenceDetectionLog } from "../../runtime/smart-cut";
+import { createSmartCutAnalysisPlan, createSmartCutSegments, parseSilenceDetectionLog } from "../../runtime/smart-cut";
 
 
 // Reproduce the upstream tagged tool failure shape without importing an unexported schema subpath.
@@ -1382,10 +1381,10 @@ export default definePlugin({
             if (typeof durationSeconds !== "number" || !Number.isFinite(durationSeconds) || durationSeconds <= 0 || durationSeconds > 24 * 60 * 60) {
               throw new Error("Media duration must be positive and no longer than 24 hours.");
             }
-            const args = createSilenceDetectionArgs(mediaPath, {
-              noiseDb: input.noiseDb,
+            const args = createSmartCutAnalysisPlan(mediaPath, {
+              noiseThresholdDb: input.noiseDb,
               minimumSilenceSeconds: input.minimumSilenceSeconds,
-            });
+            }).args;
             const result = await runApproved("ffmpeg", args, "Analyze media audio for Smart Cut silence intervals; source media remains unchanged.");
             const log = typeof result.content === "string"
               ? result.content
