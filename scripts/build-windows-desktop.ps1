@@ -53,7 +53,8 @@ $identityReplacements = @(
   @{ From = 'prod: "ai.opencode.desktop",'; To = 'prod: "com.wickedcode.desktop",'; },
   @{ From = 'const LOCAL_APP_USER_MODEL_ID = "ai.opencode.desktop.local"'; To = 'const LOCAL_APP_USER_MODEL_ID = "com.wickedcode.desktop.local"'; },
   @{ From = 'packaged ? appNames[channel] : "OpenCode Dev"'; To = 'packaged ? appNames[channel] : "Wicked Code"'; },
-  @{ From = 'packaged ? appIDs[channel] : "ai.opencode.desktop.dev"'; To = 'packaged ? appIDs[channel] : "com.wickedcode.desktop"'; }
+  @{ From = 'packaged ? appIDs[channel] : "ai.opencode.desktop.dev"'; To = 'packaged ? appIDs[channel] : "com.wickedcode.desktop"'; },
+  @{ From = 'OpenCode Dev shortcut'; To = 'Wicked Code shortcut'; }
 )
 foreach ($replacement in $identityReplacements) {
   if (-not $identitySource.Contains($replacement.From)) {
