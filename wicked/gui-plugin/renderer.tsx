@@ -1352,13 +1352,13 @@ export function ModelHubPage(props: {
         return { parent: parts.join("/") || ".", fileName };
       });
       const directories = [...new Set(paths.map((path) => path.parent))];
-      const directoryEntries = new Map<string, string[]>();
+      const directoryEntries = new Map<string, string[] | null>();
       await Promise.all(directories.map(async (directory) => {
         try {
           const entries = await operator.listWorkspaceFiles({ path: directory }, { signal: ctx.signal });
           directoryEntries.set(directory, entries);
         } catch {
-          directoryEntries.set(directory, []);
+          directoryEntries.set(directory, null);
         }
       }));
       const audited = records.map((record, index) => {
@@ -1366,9 +1366,7 @@ export function ModelHubPage(props: {
         if (!path.fileName || record.state !== "completed") return { ...record, availability: "unknown" as const };
         const entries = directoryEntries.get(path.parent);
         if (!entries) return { ...record, availability: "unknown" as const };
-        // An empty listing can mean either an empty directory or an access error;
-        // preserve "unknown" rather than falsely reporting a missing export.
-        if (entries.length === 0) return { ...record, availability: "unknown" as const };
+        if (entries === null) return { ...record, availability: "unknown" as const };
         return { ...record, availability: entries.includes(path.fileName) ? "available" as const : "missing" as const };
       });
       mediaRenderHistoryStore.set({ records: audited });
