@@ -1,0 +1,71 @@
+import { describe, expect, test } from "bun:test";
+import { ProviderHealthRegistry } from "./provider-health";
+
+describe("provider health cooldowns", () => {
+  test("cools down a provider on rate limits and honours Retry-After seconds", () => {
+    let now = 10_000;
+    const health = new ProviderHealthRegistry({ now: () => now, baseCooldownMs: 1_000 });
+    const result = health.recordFailure("openrouter", { kind: "http", status: 429, retryAfter: "12" });
+    expect(result.cooldownUntil).toBe(22_000);
+    expect(health.isAvailable("openrouter")).toBe(false);
+    now = 22_000;
+    expect(health.isAvailable("openrouter")).toBe(true);
+  });
+
+  test("parses an HTTP-date Retry-After header", () => {
+    const now = Date.parse("2026-12-20T12:00:00.000Z");
+    const health = new ProviderHealthRegistry({ now: () => now, baseCooldownMs: 100 });
+    const result = health.recordFailure("provider-a", {
+      kind: "http", status: 503, retryAfter: "Sun, 20 Dec 2026 12:00:05 GMT",
+    });
+    expect(result.cooldownUntil).toBe(now + 5_000);
+  });
+
+  test("uses bounded exponential cooldowns for repeated transient failures", () => {
+    let now = 0;
+    const health = new ProviderHealthRegistry({
+      now: () => now, baseCooldownMs: 1_000, maxCooldownMs: 4_000,
+    });
+    expect(health.recordFailure("provider-a", { kind: "timeout" }).cooldownUntil).toBe(1_000);
+    now = 1_000;
+    expect(health.recordFailure("provider-a", { kind: "network", code: "ECONNRESET" }).cooldownUntil).toBe(3_000);
+    now = 3_000;
+    expect(health.recordFailure("provider-a", { kind: "timeout" }).cooldownUntil).toBe(7_000);
+  });
+
+  test("does not cool down on non-retryable client errors", () => {
+    const health = new ProviderHealthRegistry({ now: () => 100 });
+    const result = health.recordFailure("provider-a", { kind: "http", status: 400 });
+    expect(result.available).toBe(true);
+    expect(result.cooldownUntil).toBe(100);
+  });
+
+  test("keeps candidate priority while excluding cooling providers", () => {
+    const health = new ProviderHealthRegistry({ now: () => 1_000 });
+    health.recordFailure("provider-b", { kind: "http", status: 429 });
+    const candidates = [
+      { provider: "provider-a", model: "first" },
+      { provider: "provider-b", model: "second" },
+      { provider: "provider-c", model: "third" },
+    ];
+    expect(health.availableCandidates(candidates).map((item) => item.model))
+      .toEqual(["first", "third"]);
+  });
+
+  test("resets failure history after a successful request", () => {
+    const health = new ProviderHealthRegistry({ now: () => 0 });
+    health.recordFailure("provider-a", { kind: "timeout" });
+    expect(health.recordSuccess("provider-a")).toMatchObject({
+      consecutiveFailures: 0, cooldownUntil: 0, available: true,
+    });
+    expect(health.get("provider-a").consecutiveFailures).toBe(0);
+  });
+
+  test("caps Retry-After and rejects unsafe provider identifiers", () => {
+    const health = new ProviderHealthRegistry({ now: () => 0, maxRetryAfterMs: 60_000 });
+    expect(health.recordFailure("provider-a", {
+      kind: "http", status: 429, retryAfter: "99999",
+    }).cooldownUntil).toBe(60_000);
+    expect(() => health.get("../provider")).toThrow("safe");
+  });
+});
