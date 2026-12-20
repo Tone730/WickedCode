@@ -12,7 +12,9 @@ export interface ModelReference {
 }
 export interface AgentModelAssignment {
   primary: ModelReference
+  /** Ordered fallback candidates. Legacy `fallback` remains supported and is tried first. */
   fallback?: ModelReference
+  fallbacks?: ModelReference[]
   temperature?: number
   maxOutputTokens?: number
 }
@@ -61,6 +63,22 @@ export function validateAgentAssignments(assignments: AgentModelAssignments): st
     if (assignment.fallback !== undefined) {
       errors.push(...validateModelReference(assignment.fallback).map(error => `${role} fallback: ${error}`))
     }
+    if (assignment.fallbacks !== undefined) {
+      if (!Array.isArray(assignment.fallbacks) || assignment.fallbacks.length > 8) {
+        errors.push(`${role}: fallbacks must be an array containing at most 8 model references.`)
+      } else {
+        const seen = new Set<string>([`${assignment.primary.provider}\\u0000${assignment.primary.modelId}`])
+        if (assignment.fallback) seen.add(`${assignment.fallback.provider}\\u0000${assignment.fallback.modelId}`)
+        assignment.fallbacks.forEach((reference, index) => {
+          errors.push(...validateModelReference(reference).map(error => `${role} fallback ${index + 1}: ${error}`))
+          if (reference && typeof reference.provider === "string" && typeof reference.modelId === "string") {
+            const key = `${reference.provider}\\u0000${reference.modelId}`
+            if (seen.has(key)) errors.push(`${role}: duplicate fallback model ${reference.provider}/${reference.modelId}.`)
+            seen.add(key)
+          }
+        })
+      }
+    }
     if (assignment.temperature !== undefined && (typeof assignment.temperature !== "number" || !Number.isFinite(assignment.temperature) || assignment.temperature < 0 || assignment.temperature > 2)) {
       errors.push(`${role}: temperature must be between 0 and 2.`)
     }
@@ -75,6 +93,6 @@ export function resolveAgentModel(role: AgentRole, assignments: AgentModelAssign
   const assignment = assignments[role]
   if (!assignment) return undefined
   if (isAvailable(assignment.primary)) return assignment.primary
-  if (assignment.fallback && isAvailable(assignment.fallback)) return assignment.fallback
-  return undefined
+  const candidates = [assignment.fallback, ...(assignment.fallbacks ?? [])].filter((item): item is ModelReference => Boolean(item))
+  return candidates.find(isAvailable)
 }
