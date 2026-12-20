@@ -5,7 +5,7 @@ import { GAME_MCP_CATALOG } from "../runtime/game-mcp-catalog";
 import { DEVELOPER_TOOL_CATALOG } from "../runtime/tool-catalog";
 import { readProviderModels, type ModelOption } from "./inventory";
 import { AgentRouterRpc } from "./rpc-contract";
-import { createMediaProjectPlan, createMediaTimeline, moveMediaTimelineTrack, setMediaTimelineClipAutomation, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, rippleDeleteMediaTimelineClip, slipMediaTimelineClip, snapMediaTimelineClipStart, moveMediaTimelineSelection, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, parseMediaQualityReport, exportMediaTimelineProject, importMediaTimelineProject, type MediaTimelineTrack, type MediaTrackKind } from "../runtime/media-project";
+import { createMediaProjectPlan, createMediaTimeline, moveMediaTimelineTrack, setMediaTimelineClipAutomation, getMediaTimelinePreviewAtTime, splitMediaTimelineClip, rippleDeleteMediaTimelineClip, slipMediaTimelineClip, snapMediaTimelineClipStart, moveMediaTimelineSelection, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, parseMediaQualityReport, assessMediaQuality, exportMediaTimelineProject, importMediaTimelineProject, type MediaTimelineTrack, type MediaTrackKind } from "../runtime/media-project";
 import { createAudioWaveformPlan } from "../runtime/media-pipeline";
 import { listCaptionStylePresets } from "../runtime/caption-style-presets";
 import { parseSilenceDetectionLog, createSmartCutSegments, createSmartCutMontageClips } from "../runtime/smart-cut";
@@ -1369,17 +1369,17 @@ export function ModelHubPage(props: {
             (inspection.reason || inspection.stderr || ("status " + inspection.status + ", exit " + String(inspection.exitCode ?? "unknown"))));
         } else {
           const report = parseMediaQualityReport(inspection.stdout);
-          const findings: string[] = [];
-          if (report.videoStreams < 1) findings.push("No video stream was found.");
-          if (report.durationSeconds === null || report.durationSeconds <= 0) findings.push("The output duration is missing or invalid.");
           const expectedDuration = Number(mediaDuration());
-          if (report.durationSeconds !== null && Number.isFinite(expectedDuration) && expectedDuration > 0 &&
-              Math.abs(report.durationSeconds - expectedDuration) > Math.max(2, expectedDuration * 0.05)) {
-            findings.push("Output duration differs from the timeline by more than 5% or 2 seconds.");
-          }
-          setMediaQualityMessage((findings.length ? "Quality check needs attention: " + findings.join(" ") : "Quality check passed basic container, duration, and video-stream checks.") +
+          const assessment = assessMediaQuality(report, {
+            expectedDurationSeconds: Number.isFinite(expectedDuration) && expectedDuration > 0 ? expectedDuration : undefined,
+            durationToleranceSeconds: Number.isFinite(expectedDuration) && expectedDuration > 0 ? Math.max(2, expectedDuration * 0.05) : undefined,
+            requireAudio: mediaTracks().some((track) => track.kind === "audio" && track.clips.length > 0),
+          });
+          const issueText = assessment.issues.map((issue) => issue.severity.toUpperCase() + ": " + issue.message).join(" ");
+          setMediaQualityMessage((assessment.passed ? "Quality check passed." : "Quality check failed.") +
+            (issueText ? " " + issueText : "") +
             " Container: " + (report.container ?? "unknown") + "; duration: " + String(report.durationSeconds ?? "unknown") +
-            "s; video: " + report.videoStreams + "; audio: " + report.audioStreams + "; subtitles: " + report.subtitleStreams + ".");
+            "s; video: " + report.videoStreams + "; audio: " + report.audioStreams + "; subtitles: " + report.subtitleStreams.
         }
       }
     } catch (cause) {
