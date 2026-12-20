@@ -609,6 +609,16 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     }
   };
 
+  const visibleActionHistory = () => {
+    const query = historySearch().trim().toLowerCase();
+    return actionHistory().filter((event) => {
+      const matchesKind = historyKind() === "all" || event.kind === historyKind();
+      const matchesSearch = !query || [event.title, event.summary, event.tool, event.target, event.workspace, event.status, event.kind]
+        .some((value) => value?.toLowerCase().includes(query));
+      return matchesKind && matchesSearch;
+    });
+  };
+
   return (
     <SettingsSection title="Wicked Operator" footer="Read-only inspection can run directly. Builds, edits, installs, and network operations show a native approval prompt. Commands run without a shell and are limited to the selected workspace.">
       <div class="wicked-operator-workspace">
@@ -819,8 +829,8 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
           </select>
         </div>
         <Show when={actionHistory().length > 0} fallback={<p class="wicked-operator-note">No recorded actions yet.</p>}>
-          <Show when={actionHistory().filter((event) => (historyKind() === "all" || event.kind === historyKind()) && (!historySearch().trim() || [event.title, event.summary, event.tool, event.target, event.workspace, event.status, event.kind].some((value) => value?.toLowerCase().includes(historySearch().trim().toLowerCase()))).length === 0}><p class="wicked-operator-note">No actions match these filters.</p></Show>
-          <For each={actionHistory().filter((event) => (historyKind() === "all" || event.kind === historyKind()) && (!historySearch().trim() || [event.title, event.summary, event.tool, event.target, event.workspace, event.status, event.kind].some((value) => value?.toLowerCase().includes(historySearch().trim().toLowerCase()))).slice(0, 20)}>{(event) => (
+          <Show when={visibleActionHistory().length === 0}><p class="wicked-operator-note">No actions match these filters.</p></Show>
+          <For each={visibleActionHistory().slice(0, 20)}>{(event) => (
             <div>
               <span>{event.title} · {event.status}</span>
               <small>{event.timestamp} · {event.kind}{event.tool ? " · " + event.tool : ""}{event.target ? " · " + event.target : ""}</small>
