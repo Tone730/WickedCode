@@ -31,7 +31,12 @@ Run the matrix on separate machines where possible. A machine with both AMD and 
    ```powershell
    git -C upstream/opencode rev-parse HEAD
    ```
-4. Run the installer:
+4. Run the prerequisite check and resolve every blocking failure:
+   ```powershell
+   ./scripts/check-windows-prerequisites.ps1
+   ```
+   The check also reports optional FFmpeg, FFprobe, and llama-server tools. Their absence does not block plugin installation, but the related local workflows will not be available.
+5. Run the installer:
    ```powershell
    ./scripts/install-windows.ps1
    ```
