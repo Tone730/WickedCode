@@ -104,6 +104,24 @@ describe("model artifact downloader", () => {
     expect(await readFile(first.path)).toEqual(bytes)
   })
 
+
+  test("cancels the response stream when a progress consumer fails", async () => {
+    const directory = await storage()
+    let cancelled = false
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) { controller.enqueue(bytes) },
+      cancel() { cancelled = true },
+    })
+    await expect(downloadModelArtifact({
+      storageDirectory: directory,
+      descriptor,
+      fetcher: async () => new Response(body, { status: 200 }),
+      onProgress: () => { throw new Error("progress consumer failed") },
+    })).rejects.toThrow("progress consumer failed")
+    expect(cancelled).toBe(true)
+    expect(await readdir(directory)).toEqual([])
+  })
+
   test("honors cancellation before opening a network request", async () => {
     const directory = await storage()
     const controller = new AbortController()

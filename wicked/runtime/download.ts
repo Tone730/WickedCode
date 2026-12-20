@@ -96,6 +96,7 @@ export async function downloadModelArtifact(options: DownloadOptions): Promise<D
 
   const fetcher = options.fetcher ?? fetch
   let handle: Awaited<ReturnType<typeof open>> | undefined
+  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined
   let published = false
   try {
     const response = await fetchTrustedArtifact(descriptor, fetcher, options.signal)
@@ -110,7 +111,7 @@ export async function downloadModelArtifact(options: DownloadOptions): Promise<D
 
     handle = await open(temporary, "wx", 0o600)
     const hash = createHash("sha256")
-    const reader = response.body.getReader()
+    reader = response.body.getReader()
     let bytesReceived = 0
     try {
       while (true) {
@@ -139,6 +140,7 @@ export async function downloadModelArtifact(options: DownloadOptions): Promise<D
       }
     } finally {
       reader.releaseLock()
+      reader = undefined
     }
 
     if (descriptor.expectedBytes !== undefined && bytesReceived !== descriptor.expectedBytes) {
@@ -166,6 +168,13 @@ export async function downloadModelArtifact(options: DownloadOptions): Promise<D
     options.onProgress?.({ bytesReceived, expectedBytes: bytesReceived, progress: 100 })
     return { path: destination, bytesReceived, sha256 }
   } catch (error) {
+    // Stop the source immediately on callback, stream, write, or verification failures.
+    // Fetch cancellation alone is not sufficient for injected/custom stream sources.
+    if (reader) {
+      await reader.cancel(error).catch(() => undefined)
+      reader.releaseLock()
+      reader = undefined
+    }
     if (handle) {
       await handle.close().catch(() => undefined)
       handle = undefined
