@@ -57,3 +57,8 @@ Example finding:
 ```
 
 The report generator checks field sizes, enumerated values, unique IDs, and evidence references. It does not validate the analyst's conclusions against IDA or execute the binary. A `confirmed` status is an analyst assertion, and an empty report explicitly warns that no findings is not proof of safety.
+## Agent-driven audit brief
+
+After building a binary audit plan, the panel also creates a copyable agent task brief. It instructs the active agent to inspect the MCP tools actually advertised by the connected server, check their schemas, and prefer read-only metadata, import/string, function, disassembly, decompilation, cross-reference, and call-graph operations. The brief does not assume that a specific community or official server exposes a fixed tool list.
+
+The task requires exact addresses and concrete evidence references, separates observations from interpretations, and leaves unsupported leads in `needs-review`. It tells the agent to stop if no IDA Pro or Ghidra MCP server is available. This is a handoff brief for the coding agent; it is not itself proof that a binary has been analyzed. Write-capable database operations are excluded unless separately requested by the user.
