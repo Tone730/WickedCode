@@ -25,7 +25,7 @@ export interface HardwareSnapshot {
 
 export interface InferencePlan {
   backend: ComputeBackend
-  server?: "ollama" | "lmstudio" | "llamacpp" | "vllm" | "jan" | "koboldcpp"
+  server?: "ollama" | "lmstudio" | "llamacpp" | "vllm" | "jan" | "koboldcpp" | "localai"
   gpuOffloadRecommended: boolean
   gpuMemoryBudgetGiB: number
   hostMemoryBudgetGiB: number

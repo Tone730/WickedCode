@@ -48,7 +48,7 @@ type LocalRuntimeModel = {
   capabilities: string[];
 };
 type LocalRuntime = {
-  runtime: "ollama" | "lmstudio" | "llamacpp" | "vllm" | "jan" | "koboldcpp";
+  runtime: "ollama" | "lmstudio" | "llamacpp" | "vllm" | "jan" | "koboldcpp" | "localai";
   available: boolean;
   error?: string;
   models: LocalRuntimeModel[];
