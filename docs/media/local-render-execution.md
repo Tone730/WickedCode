@@ -35,3 +35,8 @@ The FFprobe JSON is parsed by the shared media quality-report parser and assesse
 Media Studio stores the latest 100 render attempts in its global plugin store. Each entry records the workspace-relative output path, timestamp, timeline duration, render outcome, quality-inspection outcome, and a short diagnostic summary. Failed FFmpeg attempts and successful renders whose FFprobe inspection was declined, failed, or unavailable are recorded distinctly.
 
 The Recent Renders panel displays these records across app sessions. Use **Clear render history** to remove the saved entries. Clearing history does not delete exported media files. The history is a lightweight local record, not a backup of the rendered output or source assets.
+
+
+## Export availability audit
+
+The Recent Renders panel includes **Check exported files**. It checks completed records against the selected workspace using Operator's workspace-confined directory listing, then labels each file as available, missing, or not checked. A directory access error is reported as not checked rather than incorrectly declaring the export missing. This is a metadata check only: it does not open, modify, delete, or recreate exports. The audit checks the output path relative to the currently selected workspace, so use the same workspace where the render was created.
