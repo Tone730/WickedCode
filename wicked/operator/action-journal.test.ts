@@ -60,7 +60,7 @@ describe("bounded redacted Operator action journal", () => {
     expect(serialized).toContain("[REDACTED]");
     const keyEvent = journal.append(event({
       id: "private-key-event",
-      summary: "-----BEGIN PRIVATE KEY-----\\nprivate-material\\n-----END PRIVATE KEY-----",
+      summary: "-----BEGIN PRIVATE KEY-----\nprivate-material\n-----END PRIVATE KEY-----",
     }));
     expect(JSON.stringify(keyEvent)).not.toContain("private-material");
     expect(keyEvent.summary).toContain("[REDACTED_PRIVATE_KEY]");
