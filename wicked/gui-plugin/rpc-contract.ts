@@ -702,7 +702,7 @@ export const AgentRouterRpc = {
                     name: { type: "string" }, memoryGiB: { type: "number", minimum: 0 },
                   }, required: ["vendor"] },
                   availableBackends: { type: "array", items: { type: "string", enum: ["cuda", "rocm", "vulkan", "metal", "cpu"] } },
-                  localServers: { type: "array", items: { type: "string", enum: ["ollama", "lmstudio", "llamacpp"] } },
+                  localServers: { type: "array", items: { type: "string", enum: ["ollama", "lmstudio", "llamacpp", "vllm", "jan", "koboldcpp", "localai"] } },
                 }, required: ["platform", "systemMemoryGiB", "availableBackends"],
               },
               backendCandidates: { type: "array", items: { type: "string", enum: ["cuda", "rocm", "vulkan", "metal", "cpu"] } },
