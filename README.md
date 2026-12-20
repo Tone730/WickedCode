@@ -67,6 +67,7 @@ The application must detect available hardware and recommend settings rather tha
 - `wicked/agents/model-assignment.test.ts` — tests role-specific routing, fallback selection, broad OpenCode provider IDs, and validation.
 - `wicked/plugin/` — installable server + `gui-experimental` bundle package, reproducible Bun build, and eight custom agent profiles.
 - `wicked/agents/opencode-plugin/agent-roles.ts` — exact default mapping for the pinned OpenCode built-ins plus the bundled Wicked profiles; custom mappings can extend or override it.
+- `scripts/check-windows-prerequisites.ps1` — verifies Git, the exact pinned OpenCode submodule revision, and Bun before installation; reports optional FFmpeg/FFprobe/llama-server dependencies without treating them as install blockers.
 - `scripts/install-windows.ps1` / `scripts/uninstall-windows.ps1` — install and remove the plugin and profiles in the user's OpenCode config directory without rewriting existing settings.
 - `.github/workflows/wicked-runtime-tests.yml` — runs Wicked unit tests, GUI SDK typecheck, plugin build/staging/host evaluation, and a Windows PowerShell syntax job on relevant pushes and pull requests.
 - `wicked/runtime/README.md` — runtime and model-management integration contract.
