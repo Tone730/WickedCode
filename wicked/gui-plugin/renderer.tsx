@@ -1343,48 +1343,65 @@ export function ModelHubPage(props: {
   const executeMediaRender = async () => {
     const preview = mediaRenderPreview();
     if (!preview.plan || mediaRenderBusy()) return;
+    const outputPath = mediaRenderOutput().trim();
     setMediaRenderBusy(true);
     setMediaRenderMessage("Submitting the local FFmpeg render to Wicked Operator. Review and approve the command if prompted.");
+    setMediaQualityMessage("");
+    let renderCompleted = false;
     try {
       const result = await operator.runCommand({
         executable: "ffmpeg",
         args: [...preview.plan.args],
         cwd: ".",
-        purpose: "Render the reviewed Media Studio timeline to " + mediaRenderOutput().trim(),
+        purpose: "Render the reviewed Media Studio timeline to " + outputPath,
       }, { signal: ctx.signal });
       if (result.status !== "completed" || result.exitCode !== 0) {
         setMediaRenderMessage(result.reason || result.stderr || ("FFmpeg did not complete (status: " + result.status + ", exit: " + String(result.exitCode ?? "unknown") + ")."));
-      } else {
-        setMediaRenderMessage("Render completed successfully. Output: " + mediaRenderOutput().trim());
-        setMediaQualityMessage("Inspecting the rendered file with FFprobe. A separate read-only command approval may appear.");
-        const qualityPlan = createMediaQualityCheckPlan(mediaRenderOutput().trim());
-        const inspection = await operator.runCommand({
-          executable: qualityPlan.executable,
-          args: [...qualityPlan.args],
-          cwd: ".",
-          purpose: qualityPlan.purpose,
-        }, { signal: ctx.signal });
-        if (inspection.status !== "completed" || inspection.exitCode !== 0 || !inspection.stdout) {
-          setMediaQualityMessage("Render finished, but the automatic quality inspection did not complete: " +
-            (inspection.reason || inspection.stderr || ("status " + inspection.status + ", exit " + String(inspection.exitCode ?? "unknown"))));
-        } else {
-          const report = parseMediaQualityReport(inspection.stdout);
-          const expectedDuration = Number(mediaDuration());
-          const assessment = assessMediaQuality(report, {
-            expectedDurationSeconds: Number.isFinite(expectedDuration) && expectedDuration > 0 ? expectedDuration : undefined,
-            durationToleranceSeconds: Number.isFinite(expectedDuration) && expectedDuration > 0 ? Math.max(2, expectedDuration * 0.05) : undefined,
-            requireAudio: mediaTracks().some((track) => track.kind === "audio" && track.clips.length > 0),
-          });
-          const issueText = assessment.issues.map((issue) => issue.severity.toUpperCase() + ": " + issue.message).join(" ");
-          setMediaQualityMessage((assessment.passed ? "Quality check passed." : "Quality check failed.") +
-            (issueText ? " " + issueText : "") +
-            " Container: " + (report.container ?? "unknown") + "; duration: " + String(report.durationSeconds ?? "unknown") +
-            "s; video: " + report.videoStreams + "; audio: " + report.audioStreams + "; subtitles: " + report.subtitleStreams + ".");
-        }
+        return;
       }
+      renderCompleted = true;
+      setMediaRenderMessage("Render completed successfully. Output: " + outputPath);
     } catch (cause) {
       setMediaRenderMessage(cause instanceof Error ? cause.message : "The local FFmpeg render failed.");
-    } finally { setMediaRenderBusy(false); }
+      return;
+    } finally {
+      if (!renderCompleted) setMediaRenderBusy(false);
+    }
+
+    // Inspection is a separate, read-only operation. Its failure must never relabel a
+    // completed export as a failed render.
+    setMediaQualityMessage("Inspecting the rendered file with FFprobe. A separate read-only command approval may appear.");
+    try {
+      const qualityPlan = createMediaQualityCheckPlan(outputPath);
+      const inspection = await operator.runCommand({
+        executable: qualityPlan.executable,
+        args: [...qualityPlan.args],
+        cwd: ".",
+        purpose: qualityPlan.purpose,
+      }, { signal: ctx.signal });
+      if (inspection.status !== "completed" || inspection.exitCode !== 0 || !inspection.stdout) {
+        setMediaQualityMessage("Render completed; quality inspection did not complete: " +
+          (inspection.reason || inspection.stderr || ("status " + inspection.status + ", exit " + String(inspection.exitCode ?? "unknown"))));
+        return;
+      }
+      const report = parseMediaQualityReport(inspection.stdout);
+      const expectedDuration = Number(mediaDuration());
+      const assessment = assessMediaQuality(report, {
+        expectedDurationSeconds: Number.isFinite(expectedDuration) && expectedDuration > 0 ? expectedDuration : undefined,
+        durationToleranceSeconds: Number.isFinite(expectedDuration) && expectedDuration > 0 ? Math.max(2, expectedDuration * 0.05) : undefined,
+        requireAudio: mediaTracks().some((track) => track.kind === "audio" && track.clips.length > 0),
+      });
+      const issueText = assessment.issues.map((issue) => issue.severity.toUpperCase() + ": " + issue.message).join(" ");
+      setMediaQualityMessage((assessment.passed ? "Quality check passed." : "Quality check failed.") +
+        (issueText ? " " + issueText : "") +
+        " Container: " + (report.container ?? "unknown") + "; duration: " + String(report.durationSeconds ?? "unknown") +
+        "s; video: " + report.videoStreams + "; audio: " + report.audioStreams + "; subtitles: " + report.subtitleStreams + ".");
+    } catch (cause) {
+      setMediaQualityMessage("Render completed; quality inspection failed: " +
+        (cause instanceof Error ? cause.message : "FFprobe could not inspect the output."));
+    } finally {
+      setMediaRenderBusy(false);
+    }
   };
   const mediaRenderPreview = createMemo(() => {
     try { return { plan: createMediaTimelineRenderPlan(Number(mediaDuration()), mediaTracks(), mediaRenderOutput()) }; }
