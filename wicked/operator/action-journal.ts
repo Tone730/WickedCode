@@ -45,7 +45,7 @@ function safeText(value: unknown, maxLength: number): string | undefined {
     .replace(/\b(?:npm_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16})\b/g, "[REDACTED_TOKEN]")
     .replace(/\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g, "[REDACTED_JWT]")
     .replace(/https?:\/\/[^\s/@:]+:[^\s/@]+@/gi, "https://[REDACTED]@")
-    .replace(/([?&](?:access_token|refresh_token|client_secret|api_key|apikey|token|password|secret)=)[^&#\\s]*/gi, "$1[REDACTED]")
+    .replace(/([?&](?:access_token|refresh_token|client_secret|api_key|apikey|token|password|secret)=)[^&#\s]*/gi, "$1[REDACTED]")
     .replace(SECRET_VALUE, "[REDACTED]")
     .replace(/\S+/g, (token) => {
       // Treat filesystem paths as tokens; never split ordinary prose or URL schemes.
