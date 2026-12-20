@@ -1156,7 +1156,7 @@ export function ModelHubPage(props: {
   const importMediaIntoWorkspace = async () => {
     try {
       const attached = await operator.attachFiles({ signal: ctx.signal });
-      const media = attached.filter((item) => /\\.(?:mp4|mov|mkv|webm|avi|m4v|mp3|wav|m4a|aac|flac|ogg|opus|gif|png|jpe?g|webp)$/i.test(item.name));
+      const media = attached.filter((item) => /\.(?:mp4|mov|mkv|webm|avi|m4v|mp3|wav|m4a|aac|flac|ogg|opus|gif|png|jpe?g|webp)$/i.test(item.name));
       await browseMediaWorkspace(".wicked/attachments");
       setMediaBrowseMessage(media.length
         ? "Imported " + media.length + " media file(s) into .wicked/attachments. Choose one below to use it in the timeline."
@@ -1168,7 +1168,7 @@ export function ModelHubPage(props: {
   const browseMediaWorkspace = async (path = mediaBrowsePath()) => {
     try {
       const entries = await operator.listWorkspaceFiles({ path: path || "." }, { signal: ctx.signal });
-      const supported = /\\.(?:mp4|mov|mkv|webm|avi|m4v|mp3|wav|m4a|aac|flac|ogg|opus|gif|png|jpe?g|webp)$/i;
+      const supported = /\.(?:mp4|mov|mkv|webm|avi|m4v|mp3|wav|m4a|aac|flac|ogg|opus|gif|png|jpe?g|webp)$/i;
       setMediaBrowsePath(path);
       setMediaWorkspaceEntries(entries.filter((entry) => entry.startsWith("[DIR] ") || supported.test(entry)).slice(0, 500));
       setMediaWorkspaceSelection("");
