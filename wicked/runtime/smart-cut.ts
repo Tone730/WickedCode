@@ -101,3 +101,46 @@ export function createSmartCutAnalysisPlan(
     output: "stderr",
   };
 }
+
+export type SmartCutMontageClip = {
+  id: string;
+  source: string;
+  startSeconds: number;
+  sourceOffsetSeconds: number;
+  durationSeconds: number;
+};
+
+/** Converts reviewed keep-ranges into a compact montage while retaining original source offsets. */
+export function createSmartCutMontageClips(
+  source: string,
+  segments: readonly SmartCutSegment[],
+  idPrefix: string,
+): SmartCutMontageClip[] {
+  const cleanSource = source.trim();
+  if (!cleanSource || cleanSource.length > 4_096 || cleanSource.includes("\\0")) {
+    throw new Error("Smart Cut montage requires a valid source reference.");
+  }
+  if (!/^[a-zA-Z0-9_-]{1,32}$/.test(idPrefix)) throw new Error("Smart Cut montage ID prefix is invalid.");
+  if (!segments.length || segments.length > 100) throw new Error("Smart Cut montage requires 1 to 100 keep segments.");
+  let timelineCursor = 0;
+  let previousEnd = -1;
+  return segments.map((segment, index) => {
+    if (!Number.isFinite(segment.startSeconds) || !Number.isFinite(segment.endSeconds) ||
+        !Number.isFinite(segment.durationSeconds) || segment.startSeconds < 0 ||
+        segment.endSeconds <= segment.startSeconds || segment.durationSeconds <= 0 ||
+        Math.abs((segment.endSeconds - segment.startSeconds) - segment.durationSeconds) > 0.00001 ||
+        segment.startSeconds < previousEnd) {
+      throw new Error("Smart Cut montage segments must be ordered, positive, and internally consistent.");
+    }
+    previousEnd = segment.endSeconds;
+    const clip = {
+      id: idPrefix + "-" + index,
+      source: cleanSource,
+      startSeconds: Number(timelineCursor.toFixed(6)),
+      sourceOffsetSeconds: Number(segment.startSeconds.toFixed(6)),
+      durationSeconds: Number(segment.durationSeconds.toFixed(6)),
+    };
+    timelineCursor += segment.durationSeconds;
+    return clip;
+  });
+}
