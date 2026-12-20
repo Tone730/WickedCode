@@ -180,6 +180,7 @@ export function ModelHubPage(props: {
     exportBinaryAuditArchive(input: { ids?: string[] }): Promise<{ source: string }>;
     importBinaryAuditArchive(input: { source: string }): Promise<{ auditCases: { id: string; name: string; updatedAt: number }[] }>;
     createBinaryAuditPlan(input: { fileName: string; format?: string; architecture?: string; target?: "application" | "firmware" | "library" | "unknown"; entryPoint?: string; imports?: string[] }): Promise<{ fileName: string; target: string; summary: string; tasks: { id: string; title: string; purpose: string; evidence: string[]; recommendedTools: string[] }[]; reportSections: string[]; authorizationNote: string }>;
+    createBinaryAuditAgentBrief(input: { fileName: string; format?: string; architecture?: string; target?: "application" | "firmware" | "library" | "unknown"; entryPoint?: string; imports?: string[] }): Promise<string>;
     createBinaryAuditReport(input: { plan: { fileName: string; format?: string; architecture?: string; target?: "application" | "firmware" | "library" | "unknown"; entryPoint?: string }; findings: { id: string; title: string; severity: "info" | "low" | "moderate" | "high" | "critical"; confidence: "low" | "medium" | "high"; status: "needs-review" | "confirmed" | "false-positive"; reviewRationale?: string; address?: string; description: string; evidence: string[]; impact?: string; recommendation?: string }[] }): Promise<string>;
     setIdaProMcp(input: { enabled: boolean; port: number; endpointPath: "/mcp" | "/sse" }): Promise<UnrealMcpResult & { endpointPath: "/mcp" | "/sse" }>;
     getElevenLabsMcp(input: Record<string, never>): Promise<ElevenLabsMcpResult>;
@@ -267,6 +268,7 @@ export function ModelHubPage(props: {
   const [binaryAuditEntryPoint, setBinaryAuditEntryPoint] = createSignal("");
   const [binaryAuditImports, setBinaryAuditImports] = createSignal("");
   const [binaryAuditPlan, setBinaryAuditPlan] = createSignal<Awaited<ReturnType<ReturnType<typeof getRouter>["createBinaryAuditPlan"]>> | undefined>();
+  const [binaryAuditAgentBrief, setBinaryAuditAgentBrief] = createSignal("");
   const [binaryAuditBusy, setBinaryAuditBusy] = createSignal(false);
   const [binaryAuditFindingsJson, setBinaryAuditFindingsJson] = createSignal("[]");
   const [binaryAuditFindingFilter, setBinaryAuditFindingFilter] = createSignal<"all" | "needs-review" | "confirmed" | "false-positive">("all");
@@ -2188,6 +2190,15 @@ export function ModelHubPage(props: {
         ...(item.plan.imports ? { imports: item.plan.imports } : {}),
       });
       setBinaryAuditPlan(plan);
+      const brief = await getRouter().createBinaryAuditAgentBrief({
+        fileName,
+        ...(binaryAuditFormat().trim() ? { format: binaryAuditFormat().trim() } : {}),
+        ...(binaryAuditArchitecture().trim() ? { architecture: binaryAuditArchitecture().trim() } : {}),
+        target: binaryAuditTarget(),
+        ...(binaryAuditEntryPoint().trim() ? { entryPoint: binaryAuditEntryPoint().trim() } : {}),
+        imports: binaryAuditImports().split(",").map((value) => value.trim()).filter(Boolean).slice(0, 200),
+      });
+      setBinaryAuditAgentBrief(brief);
     } catch (cause) {
       setMcpMessage(cause instanceof Error ? cause.message : "Could not reopen Binary Audit case.");
     } finally { setBinaryAuditBusy(false); }
@@ -3741,6 +3752,12 @@ export function ModelHubPage(props: {
         <Show when={binaryAuditPlan()}>
           <div class="wicked-hub-game-mcp-catalog">
             <strong>{binaryAuditPlan()?.summary}</strong>
+            <details class="wicked-hub-game-mcp-card">
+              <summary><strong>Agent-ready audit task</strong><span>Use with connected IDA / Ghidra MCP</span></summary>
+              <p>This brief directs the active coding agent to discover tools actually exposed by the connected MCP server, collect address-backed evidence, and distinguish observations from hypotheses. It does not claim an analysis has already run.</p>
+              <textarea aria-label="Agent-ready binary audit task brief" rows={18} readOnly value={binaryAuditAgentBrief()} />
+              <div class="wicked-hub-tool-actions"><ctx.ui.Button variant="neutral" disabled={!binaryAuditAgentBrief()} onClick={() => void navigator.clipboard?.writeText(binaryAuditAgentBrief())}>Copy agent task</ctx.ui.Button></div>
+            </details>
             <For each={binaryAuditPlan()?.tasks ?? []}>{(task) => <details class="wicked-hub-game-mcp-card"><summary><strong>{task.title}</strong><span>{task.id}</span></summary><p>{task.purpose}</p><strong>Evidence to collect</strong><ul><For each={task.evidence}>{(item) => <li>{item}</li>}</For></ul><strong>Suggested IDA MCP tools</strong><ul><For each={task.recommendedTools}>{(tool) => <li><code>{tool}</code></li>}</For></ul></details>}</For>
             <strong>Report sections</strong>
             <ol><For each={binaryAuditPlan()?.reportSections ?? []}>{(item) => <li>{item}</li>}</For></ol>
