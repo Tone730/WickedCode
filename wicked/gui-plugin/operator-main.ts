@@ -1175,9 +1175,27 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
         await new Promise((resolvePromise) => setTimeout(resolvePromise, 500));
       }
       if (!ready) {
-        child.kill();
-        llamaServerState = { ...llamaServerState, running: false, log: (llamaServerState.log + "\nServer did not become healthy within 45 seconds.").slice(-48_000) };
-        throw new Error(caller.signal.aborted ? "Start request was cancelled." : "llama-server did not become healthy. Check the server log and GPU backend build.");
+        const reason = caller.signal.aborted
+          ? "Start request was cancelled."
+          : "llama-server did not become healthy within 45 seconds. Check the server log and GPU backend build.";
+        let cleanupFailure: string | undefined;
+        try {
+          await terminateManagedProcess(child, { gracefulTimeoutMs: 3000, forceTimeoutMs: 5000 });
+        } catch (error) {
+          cleanupFailure = error instanceof Error ? error.message : String(error);
+        }
+        if (llamaServerProcess === child && !isManagedProcessAlive(child)) llamaServerProcess = undefined;
+        llamaServerState = {
+          ...llamaServerState,
+          running: false,
+          log: (llamaServerState.log + "\n" + reason +
+            (cleanupFailure ? "\nProcess cleanup warning: " + cleanupFailure : "\nFailed startup process exited cleanly.")).slice(-48_000),
+        };
+        provider.changed();
+        if (cleanupFailure) {
+          throw new Error(reason + " Wicked Code could not confirm process shutdown: " + cleanupFailure);
+        }
+        throw new Error(reason);
       }
       llamaServerState = { ...llamaServerState, running: true };
       provider.changed();
