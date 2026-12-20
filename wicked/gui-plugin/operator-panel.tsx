@@ -819,6 +819,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
           </select>
         </div>
         <Show when={actionHistory().length > 0} fallback={<p class="wicked-operator-note">No recorded actions yet.</p>}>
+          <Show when={actionHistory().filter((event) => (historyKind() === "all" || event.kind === historyKind()) && (!historySearch().trim() || [event.title, event.summary, event.tool, event.target, event.workspace, event.status, event.kind].some((value) => value?.toLowerCase().includes(historySearch().trim().toLowerCase()))).length === 0}><p class="wicked-operator-note">No actions match these filters.</p></Show>
           <For each={actionHistory().filter((event) => (historyKind() === "all" || event.kind === historyKind()) && (!historySearch().trim() || [event.title, event.summary, event.tool, event.target, event.workspace, event.status, event.kind].some((value) => value?.toLowerCase().includes(historySearch().trim().toLowerCase()))).slice(0, 20)}>{(event) => (
             <div>
               <span>{event.title} · {event.status}</span>
