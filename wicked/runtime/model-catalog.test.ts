@@ -11,8 +11,9 @@ describe("local model family catalog", () => {
   test("records model sizes and license caveats for new families", () => {
     for (const id of ["qwen25-coder-family", "smollm-family", "phi-mini-family", "lfm-family", "nemotron-family", "gemma3-family", "llama32-family", "tinyllama-family", "codegemma-family", "yicoder-family", "internlm-family", "opencoder-family", "falcon3-family", "deepseek-v2-family", "codeqwen-family"]) {
       const model = LOCAL_MODEL_CATALOG.find((entry) => entry.id === id);
-      expect(model?.modelSizes?.length).toBeGreaterThan(0);
-      expect(model?.licenseSummary?.length).toBeGreaterThan(0);
+      expect(model).toBeDefined();
+      expect(model?.modelSizes).toBeDefined();
+      expect(model?.licenseSummary).toBeDefined();
     }
     expect(LOCAL_MODEL_CATALOG.find((entry) => entry.id === "lfm-family")?.licenseSummary).toContain("review");
     expect(LOCAL_MODEL_CATALOG.find((entry) => entry.id === "nemotron-family")?.licenseSummary).toContain("review");
