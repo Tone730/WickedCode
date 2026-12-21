@@ -1,0 +1,74 @@
+[CmdletBinding()]
+param(
+  [Parameter(Mandatory = $true)]
+  [string]$DestinationRoot
+)
+
+$ErrorActionPreference = "Stop"
+$ProgressPreference = "SilentlyContinue"
+
+$runtimeUrl = "https://github.com/ggml-org/llama.cpp/releases/download/b13559/llama-b13559-bin-win-cpu-x64.zip"
+$runtimeSha256 = "12006875947be52fd210d0b764162e86838ad7624d6e837f9978f5da8a8c8344"
+$modelUrl = "https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/main/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf"
+$modelSha256 = "cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046"
+$modelBytes = [int64]1117320768
+
+$DestinationRoot = [System.IO.Path]::GetFullPath($DestinationRoot)
+$runtimeDirectory = Join-Path $DestinationRoot "runtime\win-x64"
+$modelDirectory = Join-Path $DestinationRoot "models"
+$licenseDirectory = Join-Path $DestinationRoot "licenses"
+New-Item -ItemType Directory -Path $runtimeDirectory, $modelDirectory, $licenseDirectory -Force | Out-Null
+
+function Get-Sha256([string]$Path) {
+  return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
+}
+
+function Get-VerifiedDownload([string]$Url, [string]$Destination, [string]$ExpectedHash, [Nullable[int64]]$ExpectedBytes = $null) {
+  if (Test-Path -LiteralPath $Destination -PathType Leaf) {
+    $existing = Get-Sha256 $Destination
+    $lengthOk = $null -eq $ExpectedBytes -or (Get-Item -LiteralPath $Destination).Length -eq $ExpectedBytes
+    if ($existing -eq $ExpectedHash -and $lengthOk) { return }
+    Remove-Item -LiteralPath $Destination -Force
+  }
+  $temporary = $Destination + ".download-" + [guid]::NewGuid().ToString("N")
+  try {
+    Invoke-WebRequest -Uri $Url -OutFile $temporary -MaximumRedirection 10 -TimeoutSec 1800
+    $actualHash = Get-Sha256 $temporary
+    if ($actualHash -ne $ExpectedHash) { throw "SHA-256 mismatch for $Url. Expected $ExpectedHash; received $actualHash." }
+    if ($null -ne $ExpectedBytes -and (Get-Item -LiteralPath $temporary).Length -ne $ExpectedBytes) {
+      throw "Unexpected file size for $Url."
+    }
+    Move-Item -LiteralPath $temporary -Destination $Destination -Force
+  } finally {
+    if (Test-Path -LiteralPath $temporary) { Remove-Item -LiteralPath $temporary -Force }
+  }
+}
+
+$runtimeArchive = Join-Path $env:TEMP "wicked-llama-b13559-cpu-x64.zip"
+Get-VerifiedDownload $runtimeUrl $runtimeArchive $runtimeSha256
+$runtimeReady = Join-Path $runtimeDirectory "llama-server.exe"
+if (-not (Test-Path -LiteralPath $runtimeReady -PathType Leaf)) {
+  $extractDirectory = Join-Path $env:TEMP ("wicked-llama-" + [guid]::NewGuid().ToString("N"))
+  try {
+    Expand-Archive -LiteralPath $runtimeArchive -DestinationPath $extractDirectory -Force
+    $server = Get-ChildItem -LiteralPath $extractDirectory -Filter "llama-server.exe" -File -Recurse | Select-Object -First 1
+    if (-not $server) { throw "The pinned llama.cpp archive did not contain llama-server.exe." }
+    Copy-Item -Path (Join-Path $server.DirectoryName "*") -Destination $runtimeDirectory -Recurse -Force
+  } finally {
+    if (Test-Path -LiteralPath $extractDirectory) { Remove-Item -LiteralPath $extractDirectory -Recurse -Force }
+  }
+}
+if (-not (Test-Path -LiteralPath $runtimeReady -PathType Leaf)) { throw "Bundled llama-server.exe is missing after extraction." }
+
+$modelName = "qwen2.5-coder-1.5b-instruct-q4_k_m.gguf"
+$modelPath = Join-Path $modelDirectory $modelName
+Get-VerifiedDownload $modelUrl $modelPath $modelSha256 $modelBytes
+
+$licensePath = Join-Path $licenseDirectory "Apache-2.0.txt"
+if (-not (Test-Path -LiteralPath $licensePath -PathType Leaf)) {
+  throw "Apache-2.0 license text must be checked into wicked/offline-payload/licenses before packaging."
+}
+Write-Host "Verified offline payload:"
+Write-Host "  llama.cpp b13559 CPU x64 runtime"
+Write-Host "  Qwen2.5-Coder 1.5B Instruct Q4_K_M ($modelBytes bytes)"
+Write-Host "  SHA-256 checksums verified"

@@ -149,6 +149,8 @@ $env:OPENCODE_VERSION = [string]$manifest.version
 $env:CSC_IDENTITY_AUTO_DISCOVERY = "false"
 
 try {
+  & (Join-Path $PSScriptRoot "prepare-offline-models.ps1") -DestinationRoot (Join-Path $repoRoot "wicked\\offline-payload")
+  if ($LASTEXITCODE -ne 0) { throw "Offline model/runtime staging failed." }
   Invoke-Bun -Arguments @("install", "--frozen-lockfile") -WorkingDirectory $upstreamRoot
   Invoke-Bun -Arguments @("install") -WorkingDirectory (Join-Path $repoRoot "wicked\plugin")
   Invoke-Bun -Arguments @("run", "..\..\wicked\plugin\build.ts") -WorkingDirectory $upstreamRoot

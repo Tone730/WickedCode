@@ -9,6 +9,21 @@ export default {
   extraResources: [
     ...(upstream.extraResources ?? []),
     {
+      from: path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../offline-payload/runtime/win-x64"),
+      to: "wicked-code/runtime/win-x64",
+      filter: ["**/*"],
+    },
+    {
+      from: path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../offline-payload/models"),
+      to: "wicked-code/models",
+      filter: ["*.gguf"],
+    },
+    {
+      from: path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../offline-payload/licenses"),
+      to: "wicked-code/licenses",
+      filter: ["*.txt"],
+    },
+    {
       from: path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../plugin"),
       to: "wicked-code/plugins/wicked-code",
       filter: ["package.json", "README.md", "dist/**/*", "node_modules/effect/**/*"],

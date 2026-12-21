@@ -51,6 +51,22 @@ function configuredTaskPlanDirectory(): string {
   return join(configuredOpenCodeConfigDirectory(), "wicked-code", "task-plans");
 }
 
+async function resolveBundledLlamaServer(workspaceRoot: string): Promise<string> {
+  if (process.platform === "win32" && process.arch === "x64") {
+    const runtimeRoot = join(configuredOpenCodeConfigDirectory(), "wicked-code", "runtime", "win-x64");
+    const candidate = join(runtimeRoot, "llama-server.exe");
+    try {
+      const realRoot = await realpath(runtimeRoot);
+      const executable = await realpath(candidate);
+      const info = await stat(executable);
+      if (within(realRoot, executable) && info.isFile() && info.size > 0) return executable;
+    } catch {
+      // A portable installation without the offline payload may use an explicitly installed runtime.
+    }
+  }
+  return await resolveTool("llama-server", workspaceRoot);
+}
+
 function configuredModelDirectory(): string {
   const custom = process.env.WICKED_MODEL_DIR?.trim();
   return custom ? resolve(custom) : join(configuredOpenCodeConfigDirectory(), "models");
@@ -1124,7 +1140,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       const existing = await fetch(healthUrl, { signal: AbortSignal.timeout(600) }).catch(() => undefined);
       if (existing) throw new Error("Port " + port + " already has a local service. Choose another port or stop that service.");
       const workspaceRoot = workspace.value ? await realpath(workspace.value) : root;
-      const executable = await resolveTool("llama-server", workspaceRoot);
+      const executable = await resolveBundledLlamaServer(workspaceRoot);
       if (within(root, executable)) throw new Error("llama-server executable cannot be loaded from the model directory.");
       const parent = ctx.windows.focused();
       const detail = [
