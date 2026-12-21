@@ -1315,6 +1315,67 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       ctx.log.write("info", "Wicked local llama.cpp server stopped", { port: llamaServerState.port });
       return { ...llamaServerState };
     },
+
+    getBackgroundTeacherPreferences: async () => JSON.stringify(await teacherPreferencesStore.load()),
+    saveBackgroundTeacherPreferences: async (input) => {
+      let raw: unknown;
+      try { raw = JSON.parse(input.serialized) as unknown; }
+      catch { throw new Error("Background teacher settings must be valid JSON."); }
+      const saved = await teacherPreferencesStore.save(raw);
+      await rebuildTeacherService(saved);
+      return JSON.stringify(saved);
+    },
+    getBackgroundTeacherStatus: async () => {
+      const preferences = await teacherPreferencesStore.load();
+      const status = backgroundTeacherService?.getStatus() ?? {
+        enabled: preferences.enabled,
+        configured: preferences.teachers.some((teacher) => teacher.enabled) && Boolean(preferences.evaluatorModelId),
+        running: false,
+        paused: preferences.paused,
+        completed: 0,
+        rejected: 0,
+        lastRunAt: 0,
+        inference: { running: false, modelId: "", gpuLayers: 0 },
+        teachers: [],
+        lastResourceDecisions: [],
+      };
+      return JSON.stringify(status);
+    },
+    startBackgroundTeachers: async () => {
+      const current = await teacherPreferencesStore.load();
+      const saved = await teacherPreferencesStore.save({ ...current, enabled: true, paused: false });
+      await rebuildTeacherService(saved);
+      return JSON.stringify(backgroundTeacherService?.getStatus() ?? { enabled: true, running: false });
+    },
+    pauseBackgroundTeachers: async () => {
+      const current = await teacherPreferencesStore.load();
+      const saved = await teacherPreferencesStore.save({ ...current, paused: true });
+      if (backgroundTeacherService) backgroundTeacherService.pause();
+      notifyTeacherStatus();
+      return JSON.stringify(backgroundTeacherService?.getStatus() ?? { enabled: saved.enabled, running: false, paused: true });
+    },
+    resumeBackgroundTeachers: async () => {
+      const current = await teacherPreferencesStore.load();
+      const saved = await teacherPreferencesStore.save({ ...current, paused: false, enabled: true });
+      if (backgroundTeacherService) backgroundTeacherService.resume();
+      else await rebuildTeacherService(saved);
+      notifyTeacherStatus();
+      return JSON.stringify(backgroundTeacherService?.getStatus() ?? { enabled: true, running: false, paused: false });
+    },
+    stopBackgroundTeachers: async () => {
+      const current = await teacherPreferencesStore.load();
+      await teacherPreferencesStore.save({ ...current, enabled: false, paused: false });
+      if (backgroundTeacherService) {
+        await backgroundTeacherService.close();
+        backgroundTeacherService = undefined;
+      }
+      notifyTeacherStatus();
+      return JSON.stringify({
+        enabled: false, configured: current.teachers.some((teacher) => teacher.enabled) && Boolean(current.evaluatorModelId),
+        running: false, paused: false, completed: 0, rejected: 0, lastRunAt: 0,
+        inference: { running: false, modelId: "", gpuLayers: 0 }, teachers: [], lastResourceDecisions: [],
+      });
+    },
   });
 
   return async () => {
