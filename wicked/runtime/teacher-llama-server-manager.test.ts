@@ -57,14 +57,19 @@ describe("teacher llama-server manager", () => {
     const modelDirectory = await fixture();
     let running = false;
     const layers: number[] = [];
+    const executables: string[] = [];
+    const gpuExecutable = join(modelDirectory, "llama-server-vulkan.exe");
+    const cpuExecutable = join(modelDirectory, "llama-server-cpu.exe");
     const manager = createTeacherLlamaServerManager({
-      executable: join(modelDirectory, "llama-server.exe"),
+      executable: gpuExecutable,
+      cpuExecutable,
       modelDirectory,
       port: 8090,
       contextSize: 2048,
       gpuLayers: 24,
       fetchImpl: async () => new Response("", { status: running ? 200 : 503 }),
-      async launch({ args }) {
+      async launch({ executable, args }) {
+        executables.push(executable);
         const selected = Number(args[args.indexOf("-ngl") + 1]);
         layers.push(selected);
         if (selected > 0) throw new Error("Vulkan allocation failed");
@@ -74,6 +79,7 @@ describe("teacher llama-server manager", () => {
     });
     await manager.activateModel("code.gguf");
     expect(layers).toEqual([24, 0]);
+    expect(executables).toEqual([gpuExecutable, cpuExecutable]);
     expect(manager.getStatus()).toMatchObject({ running: true, modelId: "code.gguf", gpuLayers: 0 });
     expect(manager.getStatus().lastError).toContain("CPU fallback");
     await manager.close();
