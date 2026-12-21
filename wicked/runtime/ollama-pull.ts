@@ -92,7 +92,12 @@ export async function pullOllamaModel(options: {
       buffer += decoder.decode(value, { stream: true })
       const lines = buffer.split("\n")
       buffer = lines.pop() ?? ""
-      for (const line of lines) consume(line)
+      // Reject an oversized unterminated event immediately instead of waiting for EOF.
+      if (new TextEncoder().encode(buffer).byteLength > MAX_OLLAMA_PULL_EVENT_BYTES) throw new Error("Ollama pull event exceeded the 64 KiB safety limit.")
+      for (const line of lines) {
+        if (new TextEncoder().encode(line).byteLength > MAX_OLLAMA_PULL_EVENT_BYTES) throw new Error("Ollama pull event exceeded the 64 KiB safety limit.")
+        consume(line)
+      }
     }
     buffer += decoder.decode()
     if (buffer.length > MAX_OLLAMA_PULL_EVENT_BYTES) throw new Error("Ollama pull event exceeded the 64 KiB safety limit.")
