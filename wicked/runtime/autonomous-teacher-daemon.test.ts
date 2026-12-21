@@ -122,6 +122,23 @@ describe("AutonomousTeacherDaemon", () => {
     expect(taught).toEqual(["qwen-teacher:code-only", "deepseek-teacher:reason-only"]);
   });
 
+  test("defers teachers blocked by host resource or quiet-hours gates without consuming their budget", async () => {
+    const taught: string[] = [];
+    const daemon = new AutonomousTeacherDaemon({
+      teachers, topics, maxLessonsPerCycle: 2,
+      shouldRunTeacher: async (teacher) => teacher.id !== "qwen-teacher",
+      runtime: { async teach(id) { taught.push(id); return "Approved synthetic lesson."; } },
+      evaluator: { async evaluate() { return { approved: true, score: 0.95, checksPassed: true, rationale: "Passes." }; } },
+      knowledge: { async save() {} },
+    });
+    await daemon.runCycle();
+    expect(taught).toEqual(["deepseek-teacher"]);
+    expect(daemon.getStatus().teachers).toMatchObject([
+      { id: "qwen-teacher", lessonsToday: 0 },
+      { id: "deepseek-teacher", lessonsToday: 1 },
+    ]);
+  });
+
   test("rejects empty or invalid topic role constraints", () => {
     expect(() => new AutonomousTeacherDaemon({
       teachers, topics: [{ ...topics[0], roles: [] }],
