@@ -14,6 +14,11 @@ $vulkanRuntimeSha256 = "4d21c498e36e6ae685ad5a42deffb3b1824957e4fce7b522069fa341
 $modelUrl = "https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/main/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf"
 $modelSha256 = "cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046"
 $modelBytes = [int64]1117320768
+$smollmUrl = "https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct-GGUF/resolve/2d4a76a30b4af41ecd395c35725ac11688d4cfe4/smollm2-1.7b-instruct-q4_k_m.gguf"
+$smollmSha256 = "decd2598bc2c8ed08c19adc3c8fdd461ee19ed5708679d1c54ef54a5a30d4f33"
+$smollmBytes = [int64]1055609536
+$smallQwenUrl = "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/12145bd1d629190a4d44254073650877954d02c9/qwen2.5-0.5b-instruct-q4_0.gguf"
+$smallQwenSha256 = "7671c0c304e6ce5a7fc577bcb12aba01e2c155cc2efd29b2213c95b18edaf6ed"
 
 $DestinationRoot = [System.IO.Path]::GetFullPath($DestinationRoot)
 $runtimeDirectory = Join-Path $DestinationRoot "runtime\win-x64"
@@ -82,6 +87,12 @@ if (-not (Test-Path -LiteralPath $vulkanReady -PathType Leaf)) { throw "Bundled 
 $modelName = "qwen2.5-coder-1.5b-instruct-q4_k_m.gguf"
 $modelPath = Join-Path $modelDirectory $modelName
 Get-VerifiedDownload $modelUrl $modelPath $modelSha256 $modelBytes
+$smollmName = "smollm2-1.7b-instruct-q4_k_m.gguf"
+$smollmPath = Join-Path $modelDirectory $smollmName
+Get-VerifiedDownload $smollmUrl $smollmPath $smollmSha256 $smollmBytes
+$smallQwenName = "qwen2.5-0.5b-instruct-q4_0.gguf"
+$smallQwenPath = Join-Path $modelDirectory $smallQwenName
+Get-VerifiedDownload $smallQwenUrl $smallQwenPath $smallQwenSha256
 
 $licensePath = Join-Path $licenseDirectory "Apache-2.0.txt"
 if (-not (Test-Path -LiteralPath $licensePath -PathType Leaf)) {
