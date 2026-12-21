@@ -46,7 +46,7 @@ describe("cross-harness shared learning", () => {
   test("screens evidence references and malformed evaluation decisions", () => {
     expect(() => validateSharedLearningContribution({
       ...contribution,
-      evidence: [{ kind: "source", reference: "C:\\\\Users\\\\private\\\\project.ts", verified: true }],
+      evidence: [{ kind: "source", reference: "C:\\Users\\private\\project.ts", verified: true }],
     })).toThrow("removed");
     expect(() => evaluateSharedLearningContribution(contribution, {
       decision: "approved",
