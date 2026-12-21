@@ -37,6 +37,26 @@ describe("background teacher preference store", () => {
     expect(value.intervalMinutes).toBe(60);
   });
 
+  test("can save an unconfigured disabled draft before any models are installed", async () => {
+    const root = await fixture();
+    const store = createBackgroundTeacherPreferencesStore(join(root, "state", "teachers.json"));
+    const value = await store.save({
+      enabled: false, paused: false, teachers: [], evaluatorModelId: "",
+      intervalMinutes: 60, maxLessonsPerCycle: 2,
+    });
+    expect(value.enabled).toBe(false);
+    expect(value.evaluatorModelId).toBe("");
+  });
+
+  test("does not allow enabling autonomous teaching without a teacher and separate evaluator", async () => {
+    const root = await fixture();
+    const store = createBackgroundTeacherPreferencesStore(join(root, "state", "teachers.json"));
+    await expect(store.save({
+      enabled: true, paused: false, teachers: [], evaluatorModelId: "",
+      intervalMinutes: 60, maxLessonsPerCycle: 2,
+    })).rejects.toThrow("evaluator");
+  });
+
   test("persists and restores validated preferences atomically", async () => {
     const root = await fixture();
     const path = join(root, "state", "teachers.json");
