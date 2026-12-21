@@ -155,6 +155,16 @@ jobs:
           cp ../../wicked/runtime/comfyui-extensions.ts packages/gui-plugins/src/runtime/comfyui-extensions.ts
           cp ../../wicked/runtime/llama-server.ts packages/gui-plugins/src/runtime/llama-server.ts
           cp ../../wicked/runtime/managed-process.ts packages/gui-plugins/src/runtime/managed-process.ts
+          cp ../../wicked/runtime/autonomous-teacher-daemon.ts packages/gui-plugins/src/runtime/autonomous-teacher-daemon.ts
+          cp ../../wicked/runtime/background-teacher-curriculum.ts packages/gui-plugins/src/runtime/background-teacher-curriculum.ts
+          cp ../../wicked/runtime/background-teacher-host.ts packages/gui-plugins/src/runtime/background-teacher-host.ts
+          cp ../../wicked/runtime/background-teacher-preferences.ts packages/gui-plugins/src/runtime/background-teacher-preferences.ts
+          cp ../../wicked/runtime/background-teacher-preferences-store.ts packages/gui-plugins/src/runtime/background-teacher-preferences-store.ts
+          cp ../../wicked/runtime/background-teacher-desktop-service.ts packages/gui-plugins/src/runtime/background-teacher-desktop-service.ts
+          cp ../../wicked/runtime/managed-teacher-inference.ts packages/gui-plugins/src/runtime/managed-teacher-inference.ts
+          cp ../../wicked/runtime/serialized-local-model-fetch.ts packages/gui-plugins/src/runtime/serialized-local-model-fetch.ts
+          cp ../../wicked/runtime/teacher-llama-server-manager.ts packages/gui-plugins/src/runtime/teacher-llama-server-manager.ts
+          cp ../../wicked/runtime/teacher-resource-scheduler.ts packages/gui-plugins/src/runtime/teacher-resource-scheduler.ts
           cp ../../wicked/runtime/install-state.ts packages/gui-plugins/src/runtime/install-state.ts
           cp ../../wicked/runtime/probe.ts packages/gui-plugins/src/runtime/probe.ts
           cp ../../wicked/runtime/profile.ts packages/gui-plugins/src/runtime/profile.ts
