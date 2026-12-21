@@ -83,6 +83,7 @@ export interface AutonomousTeacherDaemonOptions {
   onStatus?: (status: AutonomousTeacherStatus) => void;
   /** Host gate for quiet hours, memory pressure, thermal limits, and foreground priority. */
   shouldRunTeacher?: (teacher: BackgroundTeacherModel) => boolean | Promise<boolean>;
+  initiallyPaused?: boolean;
 }
 
 export interface AutonomousTeacherStatus {
@@ -163,6 +164,7 @@ export class AutonomousTeacherDaemon {
       }
       topicIds.add(topic.id);
     }
+    this.paused = options.initiallyPaused ?? false;
     this.now = options.now ?? Date.now;
     this.intervalMs = Math.max(5_000, options.intervalMs ?? 15 * 60_000);
     this.dailyLimit = Math.max(1, options.maxLessonsPerTeacherPerDay ?? 24);
@@ -263,7 +265,6 @@ export class AutonomousTeacherDaemon {
 
   async start(): Promise<void> {
     if (this.loop) return this.loop;
-    this.paused = false;
     this.controller = new AbortController();
     const signal = this.controller.signal;
     this.loop = (async () => {
