@@ -1,0 +1,20 @@
+Wicked Code Offline Model and Runtime Notices
+
+Bundled model
+- Name: Qwen2.5-Coder-1.5B-Instruct, GGUF Q4_K_M
+- Publisher: Qwen / Alibaba Cloud
+- Source: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF
+- File: qwen2.5-coder-1.5b-instruct-q4_k_m.gguf
+- SHA-256: cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046
+- License: Apache License 2.0; see Apache-2.0.txt
+- The model weights are third-party materials and are not authored by Wicked Code.
+
+Bundled inference runtime
+- Project: llama.cpp
+- Publisher: ggml-org
+- Release: b13559
+- Source: https://github.com/ggml-org/llama.cpp
+- Windows x64 CPU archive SHA-256: 12006875947be52fd210d0b764162e86838ad7624d6e837f9978f5da8a8c8344
+- License: MIT; see MIT.txt
+
+The installer build downloads the exact artifacts above and verifies their SHA-256 hashes before packaging. Model and runtime licenses remain separate from the Wicked Code application license.
