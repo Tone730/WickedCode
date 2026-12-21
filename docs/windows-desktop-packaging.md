@@ -32,7 +32,7 @@ Wicked-owned product metadata lives in `wicked/desktop/`; upstream submodule fil
 The existing `scripts/install-windows.ps1` remains a plugin-overlay installer for an existing OpenCode installation. The desktop installer does not yet bundle that overlay. The app shell identity is Wicked Code and the installer includes the server plugin, GUI extension, runtime dependency, specialist agent profiles, pinned llama.cpp CPU/Vulkan runtimes, and three offline Apache-2.0 GGUF models:
 - Qwen2.5-Coder 1.5B Instruct Q4_K_M (~1.12 GB) for coding.
 - SmolLM2 1.7B Instruct Q4_K_M (~1.06 GB) as a compact general model and separate evaluator candidate.
-- Qwen2.5 0.5B Instruct Q4_0 (~429 MB) as a lightweight local model.
+- Qwen2.5 0.5B Instruct Q4_K_M (~491 MB) as a lightweight local model.
 
 The first-run bootstrap verifies required payload files and copies every bundled GGUF into the user's model directory without overwriting existing files. The build script verifies SHA-256 for each downloaded artifact and smoke-tests all three models through the local CPU server. The current installer is self-contained for these three local inference models, but it is not yet a fully release-ready product: clean-machine graphical install/upgrade/repair/uninstall validation, physical AMD/NVIDIA GPU validation, signing, and a Wicked-owned update service remain outstanding.
 
