@@ -100,8 +100,26 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [llamaPort, setLlamaPort] = createSignal("8080");
   const [llamaContext, setLlamaContext] = createSignal("8192");
   const [llamaGpuLayers, setLlamaGpuLayers] = createSignal("0");
+  const [teacherPreferences, setTeacherPreferences] = createSignal<{
+    enabled: boolean; paused: boolean;
+    teachers: Array<{ id: string; role: "code" | "reasoning" | "vision" | "general"; modelId: string; enabled: boolean; dailyBudget: number; memoryMiB: number }>;
+    evaluatorModelId: string; intervalMinutes: number; maxLessonsPerCycle: number;
+    quietHours?: { start: string; end: string };
+  }>({ enabled: false, paused: false, teachers: [], evaluatorModelId: "", intervalMinutes: 60, maxLessonsPerCycle: 2 });
+  const [teacherStatus, setTeacherStatus] = createSignal<{
+    enabled: boolean; configured: boolean; running: boolean; paused: boolean;
+    completed: number; rejected: number; lastRunAt: number; lastError?: string;
+    inference: { running: boolean; modelId: string; gpuLayers: number; lastError?: string };
+    teachers: Array<{ id: string; role: string; lessonsToday: number; dailyLimit: number }>;
+    lastResourceDecisions: Array<{ teacherId: string; mode: string; reason: string; estimatedMemoryMiB: number }>;
+  }>();
+  const [teacherModelToAdd, setTeacherModelToAdd] = createSignal("");
+  const [teacherRoleToAdd, setTeacherRoleToAdd] = createSignal<"code" | "reasoning" | "vision" | "general">("code");
+  const [teacherEvaluatorModel, setTeacherEvaluatorModel] = createSignal("");
+  const [teacherMessage, setTeacherMessage] = createSignal("");
 
-  onMount(() => { void refreshRobloxMcp(); void refreshUnrealMcp(); void refreshLlamaRuntime(); void refreshActionHistory(); void refreshScreenDisplays(); void refreshVisionSessions(); void refreshUiaControlState(); void refreshTaskTemplates(); void refreshSavedTaskPlans(); });
+
+  onMount(() => { void refreshRobloxMcp(); void refreshUnrealMcp(); void refreshLlamaRuntime().then(() => refreshBackgroundTeachers()); void refreshActionHistory(); void refreshScreenDisplays(); void refreshVisionSessions(); void refreshUiaControlState(); void refreshTaskTemplates(); void refreshSavedTaskPlans(); });
 
   const refreshRobloxMcp = async () => {
     try { setRobloxMcpEnabled((await router().getRobloxStudioMcp({})).enabled); }
@@ -154,6 +172,128 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not inspect local llama.cpp runtime.");
     }
+  };
+
+  const refreshBackgroundTeachers = async () => {
+    try {
+      const [preferencesJson, statusJson] = await Promise.all([
+        operator.getBackgroundTeacherPreferences({ signal: ctx.signal }),
+        operator.getBackgroundTeacherStatus({ signal: ctx.signal }),
+      ]);
+      const preferences = JSON.parse(preferencesJson) as ReturnType<typeof teacherPreferences>;
+      setTeacherPreferences(preferences);
+      setTeacherEvaluatorModel(preferences.evaluatorModelId || installedModels().find((model) =>
+        !preferences.teachers.some((teacher) => teacher.modelId === model.id),
+      )?.id || "");
+      setTeacherStatus(JSON.parse(statusJson));
+      setTeacherMessage("");
+    } catch (cause) {
+      setTeacherMessage(cause instanceof Error ? cause.message : "Could not load background teacher settings.");
+    }
+  };
+
+  const availableTeacherModels = () => installedModels().filter((model) =>
+    model.id !== teacherEvaluatorModel() &&
+    !teacherPreferences().teachers.some((teacher) => teacher.modelId === model.id),
+  );
+
+  const addBackgroundTeacher = () => {
+    const model = installedModels().find((item) => item.id === teacherModelToAdd());
+    if (!model) { setTeacherMessage("Choose an installed GGUF model first."); return; }
+    const id = model.id.replace(/\\.gguf$/i, "").replace(/[^a-z0-9._/-]/gi, "-");
+    const memoryMiB = Math.max(256, Math.min(262144, Math.ceil((model.sizeBytes / (1024 * 1024)) * 1.35 + 512)));
+    setTeacherPreferences((current) => ({
+      ...current,
+      teachers: [...current.teachers, {
+        id: id + (current.teachers.some((teacher) => teacher.id === id) ? "-" + (current.teachers.length + 1) : ""),
+        role: teacherRoleToAdd(), modelId: model.id, enabled: true, dailyBudget: 4, memoryMiB,
+      }],
+    }));
+    setTeacherModelToAdd("");
+    setTeacherMessage("Teacher added. Select a different evaluator model, then save settings.");
+  };
+
+  const removeBackgroundTeacher = (id: string) => setTeacherPreferences((current) => ({
+    ...current, teachers: current.teachers.filter((teacher) => teacher.id !== id),
+  }));
+
+  const updateTeacherBudget = (id: string, dailyBudget: number) => setTeacherPreferences((current) => ({
+    ...current,
+    teachers: current.teachers.map((teacher) => teacher.id === id ? { ...teacher, dailyBudget } : teacher),
+  }));
+
+  const toggleTeacherEnabled = (id: string, enabled: boolean) => setTeacherPreferences((current) => ({
+    ...current,
+    teachers: current.teachers.map((teacher) => teacher.id === id ? { ...teacher, enabled } : teacher),
+  }));
+
+  const saveBackgroundTeacherSettings = async (enabledOverride?: boolean) => {
+    setBusy(true);
+    setTeacherMessage("");
+    try {
+      const current = teacherPreferences();
+      const updated = {
+        ...current,
+        evaluatorModelId: teacherEvaluatorModel(),
+        ...(enabledOverride === undefined ? {} : { enabled: enabledOverride }),
+      };
+      const saved = JSON.parse(await operator.saveBackgroundTeacherPreferences(
+        { serialized: JSON.stringify(updated) }, { signal: ctx.signal },
+      )) as typeof current;
+      setTeacherPreferences(saved);
+      await refreshBackgroundTeachers();
+      setTeacherMessage("Background teacher settings saved.");
+    } catch (cause) {
+      setTeacherMessage(cause instanceof Error ? cause.message : "Could not save background teacher settings.");
+    } finally { setBusy(false); }
+  };
+
+  const startBackgroundTeachers = async () => {
+    if (!teacherEvaluatorModel() || !teacherPreferences().teachers.some((teacher) => teacher.enabled)) {
+      setTeacherMessage("Add an enabled teacher and choose a separate evaluator model first.");
+      return;
+    }
+    setBusy(true);
+    setTeacherMessage("");
+    try {
+      await saveBackgroundTeacherSettings(false);
+      const status = JSON.parse(await operator.startBackgroundTeachers({ signal: ctx.signal }));
+      setTeacherStatus(status);
+      await refreshBackgroundTeachers();
+      setTeacherMessage("Background teachers started. They work only while the device is idle and outside quiet hours.");
+    } catch (cause) {
+      setTeacherMessage(cause instanceof Error ? cause.message : "Could not start background teachers.");
+    } finally { setBusy(false); }
+  };
+
+  const pauseBackgroundTeachers = async () => {
+    setBusy(true);
+    try {
+      setTeacherStatus(JSON.parse(await operator.pauseBackgroundTeachers({ signal: ctx.signal })));
+      setTeacherMessage("Background teaching paused.");
+      await refreshBackgroundTeachers();
+    } catch (cause) { setTeacherMessage(cause instanceof Error ? cause.message : "Could not pause background teachers."); }
+    finally { setBusy(false); }
+  };
+
+  const resumeBackgroundTeachers = async () => {
+    setBusy(true);
+    try {
+      setTeacherStatus(JSON.parse(await operator.resumeBackgroundTeachers({ signal: ctx.signal })));
+      setTeacherMessage("Background teaching resumed.");
+      await refreshBackgroundTeachers();
+    } catch (cause) { setTeacherMessage(cause instanceof Error ? cause.message : "Could not resume background teachers."); }
+    finally { setBusy(false); }
+  };
+
+  const stopBackgroundTeachers = async () => {
+    setBusy(true);
+    try {
+      setTeacherStatus(JSON.parse(await operator.stopBackgroundTeachers({ signal: ctx.signal })));
+      setTeacherPreferences((current) => ({ ...current, enabled: false, paused: false }));
+      setTeacherMessage("Background teaching stopped and disabled.");
+    } catch (cause) { setTeacherMessage(cause instanceof Error ? cause.message : "Could not stop background teachers."); }
+    finally { setBusy(false); }
   };
 
   const startLlamaRuntime = async () => {
@@ -808,6 +948,89 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
           <For each={attachments()}>{(file) => <div><span>{file.name}</span><small>{file.kind} · {file.extraction} · {(file.sizeBytes / 1024 / 1024).toFixed(2)} MiB</small></div>}</For>
         </div>
       </Show>
+      <div class="wicked-operator-llama">
+        <div class="wicked-operator-llama-heading">
+          <div><strong>Autonomous background teachers</strong><p>{teacherStatus()?.running ? (teacherStatus()?.paused ? "Paused · local teacher daemon remains ready" : "Running · work is gated by device idle and resource availability") : "Stopped · opt-in only"}</p></div>
+          <Button variant="neutral" busy={busy()} onClick={() => void refreshBackgroundTeachers()}>Refresh status</Button>
+        </div>
+        <label><input type="checkbox" checked={teacherPreferences().enabled} onChange={(event) => setTeacherPreferences((current) => ({ ...current, enabled: event.currentTarget.checked }))} /> Enable autonomous teaching on app startup</label>
+        <p class="wicked-operator-note">Teachers use only synthetic curriculum topics. User chats, project files, terminal output, and credentials are not sent to teacher models. Approved lessons are stored locally after independent evaluation.</p>
+        <div class="wicked-operator-llama-actions">
+          <label><span>Specialist role</span>
+            <select value={teacherRoleToAdd()} onChange={(event) => setTeacherRoleToAdd(event.currentTarget.value as "code" | "reasoning" | "vision" | "general")}>
+              <option value="code">Coding</option>
+              <option value="reasoning">Reasoning</option>
+              <option value="vision">Vision</option>
+              <option value="general">General</option>
+            </select>
+          </label>
+          <label><span>Installed teacher model</span>
+            <select value={teacherModelToAdd()} onChange={(event) => setTeacherModelToAdd(event.currentTarget.value)}>
+              <option value="">Choose model…</option>
+              <For each={availableTeacherModels()}>{(model) => <option value={model.id}>{model.displayName} · {(model.sizeBytes / 1024 / 1024 / 1024).toFixed(2)} GiB</option>}</For>
+            </select>
+          </label>
+          <Button variant="neutral" busy={busy()} disabled={busy() || !teacherModelToAdd()} onClick={addBackgroundTeacher}>Add teacher</Button>
+        </div>
+        <Show when={teacherPreferences().teachers.length > 0} fallback={<p class="wicked-operator-note">Add at least one teacher model. The evaluator must be a different installed GGUF model.</p>}>
+          <For each={teacherPreferences().teachers}>{(teacher) => (
+            <div class="wicked-operator-attachments">
+              <div class="wicked-operator-llama-heading">
+                <div><strong>{teacher.id}</strong><p>{teacher.role} · {teacher.modelId} · estimated {teacher.memoryMiB} MiB</p></div>
+                <Button variant="ghost" busy={busy()} onClick={() => removeBackgroundTeacher(teacher.id)}>Remove</Button>
+              </div>
+              <label><input type="checkbox" checked={teacher.enabled} onChange={(event) => toggleTeacherEnabled(teacher.id, event.currentTarget.checked)} /> Enable this teacher</label>
+              <label><span>Independent daily lesson allowance (0–96)</span>
+                <input type="number" min="0" max="96" step="1" value={teacher.dailyBudget} onInput={(event) => updateTeacherBudget(teacher.id, Number(event.currentTarget.value))} />
+              </label>
+            </div>
+          )}</For>
+        </Show>
+        <label><span>Independent evaluator model</span>
+          <select value={teacherEvaluatorModel()} onChange={(event) => setTeacherEvaluatorModel(event.currentTarget.value)}>
+            <option value="">Choose a separate evaluator…</option>
+            <For each={installedModels().filter((model) => !teacherPreferences().teachers.some((teacher) => teacher.modelId === model.id))}>{(model) => <option value={model.id}>{model.displayName}</option>}</For>
+          </select>
+        </label>
+        <div class="wicked-operator-llama-options">
+          <label><span>Cycle interval (minutes)</span><input type="number" min="5" max="1440" step="1" value={teacherPreferences().intervalMinutes} onInput={(event) => setTeacherPreferences((current) => ({ ...current, intervalMinutes: Number(event.currentTarget.value) }))} /></label>
+          <label><span>Maximum lessons per cycle</span><input type="number" min="1" max="12" step="1" value={teacherPreferences().maxLessonsPerCycle} onInput={(event) => setTeacherPreferences((current) => ({ ...current, maxLessonsPerCycle: Number(event.currentTarget.value) }))} /></label>
+        </div>
+        <label><input type="checkbox" checked={Boolean(teacherPreferences().quietHours)} onChange={(event) => setTeacherPreferences((current) => ({
+          ...current, quietHours: event.currentTarget.checked ? (current.quietHours ?? { start: "23:00", end: "07:00" }) : undefined,
+        }))} /> Enable quiet hours</label>
+        <Show when={teacherPreferences().quietHours}>
+          <div class="wicked-operator-llama-options">
+            <label><span>Quiet hours start</span><input type="time" value={teacherPreferences().quietHours?.start ?? "23:00"} onInput={(event) => setTeacherPreferences((current) => ({ ...current, quietHours: { start: event.currentTarget.value, end: current.quietHours?.end ?? "07:00" } }))} /></label>
+            <label><span>Quiet hours end</span><input type="time" value={teacherPreferences().quietHours?.end ?? "07:00"} onInput={(event) => setTeacherPreferences((current) => ({ ...current, quietHours: { start: current.quietHours?.start ?? "23:00", end: event.currentTarget.value } }))} /></label>
+          </div>
+        </Show>
+        <div class="wicked-operator-llama-actions">
+          <Button variant="neutral" busy={busy()} onClick={() => void saveBackgroundTeacherSettings()}>Save settings</Button>
+          <Button variant="contrast" busy={busy()} disabled={busy() || !teacherPreferences().teachers.some((teacher) => teacher.enabled) || !teacherEvaluatorModel()} onClick={() => void startBackgroundTeachers()}>Start teaching</Button>
+          <Button variant="neutral" busy={busy()} disabled={busy() || !teacherStatus()?.running || Boolean(teacherStatus()?.paused)} onClick={() => void pauseBackgroundTeachers()}>Pause</Button>
+          <Button variant="neutral" busy={busy()} disabled={busy() || !teacherStatus()?.running || !teacherStatus()?.paused} onClick={() => void resumeBackgroundTeachers()}>Resume</Button>
+          <Button variant="ghost" busy={busy()} disabled={busy() || !teacherStatus()?.enabled} onClick={() => void stopBackgroundTeachers()}>Stop and disable</Button>
+        </div>
+        <Show when={teacherStatus()}>
+          <div class="wicked-operator-llama-actions">
+            <span>Accepted lessons: {teacherStatus()?.completed ?? 0}</span>
+            <span>Rejected lessons: {teacherStatus()?.rejected ?? 0}</span>
+            <span>Inference: {teacherStatus()?.inference.running ? teacherStatus()?.inference.modelId : "unloaded"}</span>
+          </div>
+          <For each={teacherStatus()?.teachers ?? []}>{(teacher) => (
+            <p class="wicked-operator-note">{teacher.id}: {teacher.lessonsToday}/{teacher.dailyLimit} lessons today</p>
+          )}</For>
+          <For each={teacherStatus()?.lastResourceDecisions ?? []}>{(decision) => (
+            <p class="wicked-operator-note">{decision.teacherId}: {decision.mode} · {decision.reason}</p>
+          )}</For>
+          <Show when={teacherStatus()?.lastError || teacherStatus()?.inference.lastError}>
+            <p class="wicked-operator-error">{teacherStatus()?.lastError || teacherStatus()?.inference.lastError}</p>
+          </Show>
+        </Show>
+        <Show when={teacherMessage()}><p class="wicked-operator-note">{teacherMessage()}</p></Show>
+        <p class="wicked-operator-note">Background inference waits until the device has been idle for two minutes, respects quiet hours, reserves system memory, and runs one resident model at a time. GPU startup automatically falls back to CPU if Vulkan initialization fails.</p>
+      </div>
       <div class="wicked-operator-attachments">
         <div><strong>Recent Operator actions</strong><p>Redacted activity history. Command output and file contents are not stored.</p></div>
         <div class="wicked-operator-llama-actions">

@@ -32,6 +32,8 @@ import { createOperatorTaskProvider } from "../operator/operator-task-provider";
 import type { OperatorTaskIpcHandlers, OperatorTaskCaller } from "../operator/operator-task-host";
 import { awaitWithAbort } from "../operator/abortable";
 import { isManagedProcessAlive, terminateManagedProcess } from "../runtime/managed-process";
+import { createBackgroundTeacherPreferencesStore } from "../runtime/background-teacher-preferences-store";
+import { createBackgroundTeacherDesktopService } from "../runtime/background-teacher-desktop-service";
 
 let llamaServerProcess: ChildProcess | undefined;
 let llamaServerState = { running: false, port: 8080, modelId: "", executable: "", log: "" };
@@ -251,7 +253,7 @@ async function resolveWindowsPowerShell(): Promise<string> {
 }
 
 export const operatorMain: Plugin.MainSetup = async (ctx) => {
-  const { dialog, desktopCapturer, screen, globalShortcut } = await import("electron");
+  const { dialog, desktopCapturer, screen, globalShortcut, powerMonitor } = await import("electron");
   const workspace = ctx.storage.store("operator-workspace", { schema: WorkspaceState, initial: "" });
   const audit = ctx.storage.store("operator-audit", { schema: AuditState, initial: [] });
   const actionHistory = ctx.storage.store("operator-action-history", { schema: Schema.Array(JournalEventState), initial: [] });
@@ -497,6 +499,60 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       return confirmation.response === 0 && !context.signal?.aborted;
     },
   }).api;
+
+  const teacherPreferencesPath = join(configuredOpenCodeConfigDirectory(), "wicked-code", "state", "background-teacher-preferences.json");
+  const teacherPreferencesStore = createBackgroundTeacherPreferencesStore(teacherPreferencesPath);
+  let backgroundTeacherService: ReturnType<typeof createBackgroundTeacherDesktopService> | undefined;
+  let backgroundTeacherStartupError: string | undefined;
+  let notifyTeacherStatus = () => {};
+  const createTeacherService = async (preferences: Awaited<ReturnType<typeof teacherPreferencesStore.load>>) => {
+    const modelDirectory = configuredModelDirectory();
+    await mkdir(modelDirectory, { recursive: true });
+    const modelRoot = await realpath(modelDirectory);
+    const modelIds = [...preferences.teachers.filter((teacher) => teacher.enabled).map((teacher) => teacher.modelId), preferences.evaluatorModelId];
+    for (const modelId of modelIds) {
+      if (typeof modelId !== "string" || basename(modelId) !== modelId || /[\\/]/.test(modelId) || !modelId.toLowerCase().endsWith(".gguf")) {
+        throw new Error("Background teacher settings must reference installed GGUF filenames only.");
+      }
+      const modelPath = await realpath(join(modelRoot, modelId));
+      if (!within(modelRoot, modelPath)) throw new Error("A configured teacher model escaped the local model directory.");
+      const info = await stat(modelPath);
+      if (!info.isFile() || info.size <= 0) throw new Error("Configured teacher model is missing or empty: " + modelId);
+    }
+    const executable = await resolveBundledLlamaServer(configuredOpenCodeConfigDirectory(), true);
+    return createBackgroundTeacherDesktopService({
+      preferences,
+      executable,
+      modelDirectory: modelRoot,
+      statePath: join(configuredOpenCodeConfigDirectory(), "wicked-code", "state", "background-teacher-daemon.json"),
+      knowledgePath: join(configuredOpenCodeConfigDirectory(), "wicked-code", "knowledge", "approved-lessons.jsonl"),
+      idleSeconds: () => powerMonitor.getSystemIdleTime(),
+      onStatus: () => notifyTeacherStatus(),
+    });
+  };
+  const rebuildTeacherService = async (preferences: Awaited<ReturnType<typeof teacherPreferencesStore.load>>) => {
+    if (backgroundTeacherService) {
+      await backgroundTeacherService.close();
+      backgroundTeacherService = undefined;
+    }
+    backgroundTeacherStartupError = undefined;
+    if (preferences.enabled) {
+      try {
+        backgroundTeacherService = await createTeacherService(preferences);
+        await backgroundTeacherService.start();
+      } catch (error) {
+        backgroundTeacherStartupError = error instanceof Error ? error.message.slice(0, 500) : String(error).slice(0, 500);
+        if (backgroundTeacherService) {
+          await backgroundTeacherService.close().catch(() => undefined);
+          backgroundTeacherService = undefined;
+        }
+        notifyTeacherStatus();
+        throw error;
+      }
+    }
+    notifyTeacherStatus();
+    return backgroundTeacherService;
+  };
 
   const provider = ctx.provide(OperatorIpc, {
     state,
@@ -1271,6 +1327,85 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       ctx.log.write("info", "Wicked local llama.cpp server stopped", { port: llamaServerState.port });
       return { ...llamaServerState };
     },
+
+    getBackgroundTeacherPreferences: async () => JSON.stringify(await teacherPreferencesStore.load()),
+    saveBackgroundTeacherPreferences: async (input) => {
+      let raw: unknown;
+      try { raw = JSON.parse(input.serialized) as unknown; }
+      catch { throw new Error("Background teacher settings must be valid JSON."); }
+      const saved = await teacherPreferencesStore.save(raw);
+      await rebuildTeacherService(saved);
+      return JSON.stringify(saved);
+    },
+    getBackgroundTeacherStatus: async () => {
+      const preferences = await teacherPreferencesStore.load();
+      const status = backgroundTeacherService?.getStatus() ?? {
+        enabled: preferences.enabled,
+        configured: preferences.teachers.some((teacher) => teacher.enabled) && Boolean(preferences.evaluatorModelId),
+        running: false,
+        paused: preferences.paused,
+        completed: 0,
+        rejected: 0,
+        lastRunAt: 0,
+        ...(backgroundTeacherStartupError ? { lastError: backgroundTeacherStartupError } : {}),
+        inference: { running: false, modelId: "", gpuLayers: 0 },
+        teachers: [],
+        lastResourceDecisions: [],
+      };
+      return JSON.stringify(status);
+    },
+    startBackgroundTeachers: async () => {
+      const current = await teacherPreferencesStore.load();
+      const saved = await teacherPreferencesStore.save({ ...current, enabled: true, paused: false });
+      await rebuildTeacherService(saved);
+      return JSON.stringify(backgroundTeacherService?.getStatus() ?? { enabled: true, running: false });
+    },
+    pauseBackgroundTeachers: async () => {
+      const current = await teacherPreferencesStore.load();
+      const saved = await teacherPreferencesStore.save({ ...current, paused: true });
+      if (backgroundTeacherService) backgroundTeacherService.pause();
+      notifyTeacherStatus();
+      return JSON.stringify(backgroundTeacherService?.getStatus() ?? { enabled: saved.enabled, running: false, paused: true });
+    },
+    resumeBackgroundTeachers: async () => {
+      const current = await teacherPreferencesStore.load();
+      const saved = await teacherPreferencesStore.save({ ...current, paused: false, enabled: true });
+      if (backgroundTeacherService) backgroundTeacherService.resume();
+      else await rebuildTeacherService(saved);
+      notifyTeacherStatus();
+      return JSON.stringify(backgroundTeacherService?.getStatus() ?? { enabled: true, running: false, paused: false });
+    },
+    stopBackgroundTeachers: async () => {
+      const current = await teacherPreferencesStore.load();
+      await teacherPreferencesStore.save({ ...current, enabled: false, paused: false });
+      backgroundTeacherStartupError = undefined;
+      if (backgroundTeacherService) {
+        await backgroundTeacherService.close();
+        backgroundTeacherService = undefined;
+      }
+      notifyTeacherStatus();
+      return JSON.stringify({
+        enabled: false, configured: current.teachers.some((teacher) => teacher.enabled) && Boolean(current.evaluatorModelId),
+        running: false, paused: false, completed: 0, rejected: 0, lastRunAt: 0,
+        inference: { running: false, modelId: "", gpuLayers: 0 }, teachers: [], lastResourceDecisions: [],
+      });
+    },
+  });
+
+  notifyTeacherStatus = () => provider.changed();
+  void (async () => {
+    const preferences = await teacherPreferencesStore.load();
+    if (preferences.enabled) {
+      await rebuildTeacherService(preferences);
+      ctx.log.write("info", "Opt-in background teachers restored from local settings", {
+        teacherCount: preferences.teachers.filter((teacher) => teacher.enabled).length,
+        paused: preferences.paused,
+      });
+    }
+  })().catch((error) => {
+    ctx.log.write("warn", "Background teacher startup was deferred", {
+      error: error instanceof Error ? error.message : String(error),
+    });
   });
 
   return async () => {
@@ -1279,6 +1414,11 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
     // aborts any foreground-hotkey wait or UIA helper still running.
     revokeWindowsUiaPermission();
     await taskProvider.close();
+    if (backgroundTeacherService) {
+      try { await backgroundTeacherService.close(); }
+      catch (error) { ctx.log.write("error", "Unable to stop background teacher service during shutdown", { error: error instanceof Error ? error.message : String(error) }); }
+      backgroundTeacherService = undefined;
+    }
     if (llamaServerProcess && isManagedProcessAlive(llamaServerProcess)) {
       try {
         await terminateManagedProcess(llamaServerProcess, { gracefulTimeoutMs: 3000, forceTimeoutMs: 3000 });

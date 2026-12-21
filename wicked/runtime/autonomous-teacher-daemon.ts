@@ -11,6 +11,8 @@ export interface BackgroundTeacherModel {
   id: string;
   role: "code" | "reasoning" | "vision" | "general";
   enabled: boolean;
+  /** Optional independent per-teacher daily lesson cap. */
+  dailyLimit?: number;
 }
 
 export interface BackgroundTeacherRuntime {
@@ -81,6 +83,7 @@ export interface AutonomousTeacherDaemonOptions {
   onStatus?: (status: AutonomousTeacherStatus) => void;
   /** Host gate for quiet hours, memory pressure, thermal limits, and foreground priority. */
   shouldRunTeacher?: (teacher: BackgroundTeacherModel) => boolean | Promise<boolean>;
+  initiallyPaused?: boolean;
 }
 
 export interface AutonomousTeacherStatus {
@@ -150,6 +153,7 @@ export class AutonomousTeacherDaemon {
     const ids = new Set<string>();
     for (const teacher of options.teachers) {
       if (!/^[a-z0-9][a-z0-9._/-]{0,127}$/i.test(teacher.id) || ids.has(teacher.id)) throw new Error("Teacher model IDs must be unique and valid.");
+      if (teacher.dailyLimit !== undefined && (!Number.isInteger(teacher.dailyLimit) || teacher.dailyLimit < 0 || teacher.dailyLimit > 96)) throw new Error("Teacher daily limits must be integers from 0 to 96.");
       ids.add(teacher.id);
     }
     const topicIds = new Set<string>();
@@ -160,6 +164,7 @@ export class AutonomousTeacherDaemon {
       }
       topicIds.add(topic.id);
     }
+    this.paused = options.initiallyPaused ?? false;
     this.now = options.now ?? Date.now;
     this.intervalMs = Math.max(5_000, options.intervalMs ?? 15 * 60_000);
     this.dailyLimit = Math.max(1, options.maxLessonsPerTeacherPerDay ?? 24);
@@ -190,7 +195,7 @@ export class AutonomousTeacherDaemon {
         id: teacher.id,
         role: teacher.role,
         lessonsToday: this.state.dailyLessonsByTeacher[teacher.id] ?? 0,
-        dailyLimit: this.dailyLimit,
+        dailyLimit: teacher.dailyLimit ?? this.dailyLimit,
       })),
     };
   }
@@ -212,7 +217,7 @@ export class AutonomousTeacherDaemon {
       if (this.options.shouldRunTeacher && !(await this.options.shouldRunTeacher(teacher))) continue;
       if (signal?.aborted) break;
       const used = this.state.dailyLessonsByTeacher[teacher.id] ?? 0;
-      if (used >= this.dailyLimit) continue;
+      if (used >= (teacher.dailyLimit ?? this.dailyLimit)) continue;
       const curriculum = this.options.topics.filter((item) => !item.roles?.length || item.roles.includes(teacher.role));
       if (curriculum.length === 0) continue;
       const cursor = this.state.cursorByTeacher[teacher.id] ?? 0;
@@ -260,7 +265,6 @@ export class AutonomousTeacherDaemon {
 
   async start(): Promise<void> {
     if (this.loop) return this.loop;
-    this.paused = false;
     this.controller = new AbortController();
     const signal = this.controller.signal;
     this.loop = (async () => {

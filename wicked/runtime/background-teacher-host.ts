@@ -40,6 +40,7 @@ export interface BackgroundTeacherHostOptions {
   onStatus?: AutonomousTeacherDaemonOptions["onStatus"];
   /** Host gate for quiet hours, memory pressure, thermal limits, and foreground priority. */
   shouldRunTeacher?: AutonomousTeacherDaemonOptions["shouldRunTeacher"];
+  paused?: boolean;
 }
 
 function assertLoopbackEndpoint(endpoint: LocalTeacherEndpoint, label: string): URL {
@@ -204,7 +205,7 @@ export function createLocalBackgroundTeacherHost(options: BackgroundTeacherHostO
   if (options.teachers.length === 0) throw new Error("At least one local background teacher is required.");
 
   return new AutonomousTeacherDaemon({
-    teachers: options.teachers.map(({ id, role, enabled }) => ({ id, role, enabled })),
+    teachers: options.teachers.map(({ id, role, enabled, dailyLimit }) => ({ id, role, enabled, dailyLimit })),
     topics: options.topics ?? DEFAULT_BACKGROUND_TEACHER_CURRICULUM,
     stateStore: createStateStore(options.statePath),
     knowledge: createKnowledgeSink(options.knowledgePath),
@@ -234,5 +235,6 @@ export function createLocalBackgroundTeacherHost(options: BackgroundTeacherHostO
     minQualityScore: options.minQualityScore,
     onStatus: options.onStatus,
     shouldRunTeacher: options.shouldRunTeacher,
+    initiallyPaused: options.paused,
   });
 }

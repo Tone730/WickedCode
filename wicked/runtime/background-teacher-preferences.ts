@@ -46,8 +46,10 @@ export function validateBackgroundTeacherPreferences(
   if (typeof value.enabled !== "boolean") errors.push("enabled must be a boolean.");
   if (typeof value.paused !== "boolean") errors.push("paused must be a boolean.");
   if (!Array.isArray(value.teachers)) errors.push("teachers must be an array.");
-  if (typeof value.evaluatorModelId !== "string" || !VALID_ID.test(value.evaluatorModelId)) {
-    errors.push("A valid local evaluator model ID is required.");
+  if (typeof value.evaluatorModelId !== "string" ||
+      (value.evaluatorModelId !== "" && !VALID_ID.test(value.evaluatorModelId)) ||
+      (value.enabled === true && !VALID_ID.test(value.evaluatorModelId))) {
+    errors.push("A valid local evaluator model ID is required when autonomous teaching is enabled.");
   }
   if (!Number.isInteger(value.intervalMinutes) || (value.intervalMinutes as number) < 5 || (value.intervalMinutes as number) > 1440) {
     errors.push("intervalMinutes must be an integer from 5 to 1440.");
@@ -82,7 +84,13 @@ export function validateBackgroundTeacherPreferences(
       errors.push("Teacher " + index + " memoryMiB must be an integer from 256 to 262144.");
     }
   }
-  if (typeof value.evaluatorModelId === "string" && modelIds.has(value.evaluatorModelId)) {
+  if (value.enabled === true && !teachers.some((teacher) =>
+    teacher && typeof teacher === "object" && !Array.isArray(teacher) &&
+    (teacher as Record<string, unknown>).enabled === true,
+  )) {
+    errors.push("Enable at least one teacher before enabling autonomous teaching.");
+  }
+  if (typeof value.evaluatorModelId === "string" && value.evaluatorModelId && modelIds.has(value.evaluatorModelId)) {
     errors.push("The evaluator model must be different from every teacher model.");
   }
   if (value.quietHours !== undefined) {

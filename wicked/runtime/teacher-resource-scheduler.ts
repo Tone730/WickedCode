@@ -37,7 +37,8 @@ export interface TeacherResourceDecision {
   estimatedMemoryMiB: number;
 }
 
-const thermalRank = { normal: 0, warm: 1, hot: 2, critical: 3, unknown: 3 } as const;
+// Unknown means no sensor is available; treat it as warm and retain the conservative memory/concurrency caps.
+const thermalRank = { normal: 0, warm: 1, hot: 2, critical: 3, unknown: 1 } as const;
 const defaultPolicy: Required<TeacherResourcePolicy> = {
   reserveRamMiB: 3072,
   reserveVramMiB: 1024,
