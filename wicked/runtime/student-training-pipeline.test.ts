@@ -125,7 +125,7 @@ describe("opt-in student adapter training", () => {
       enabled: true,
       examples: examples(),
       backend: { async train() { return candidate; } },
-      benchmark: { async evaluate(adapter) { return adapter ? improved : baseline; } },
+      benchmark: { async evaluate(adapter) { return adapter?.id === "student-v2" ? improved : baseline; } },
       adapters: {
         async getActive() { return previous; },
         async promote() { throw new Error("pointer write failed"); },
