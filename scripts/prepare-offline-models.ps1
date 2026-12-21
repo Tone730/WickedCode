@@ -111,6 +111,7 @@ try {
     try {
       $health = Invoke-WebRequest -Uri ("http://127.0.0.1:{0}/health" -f $smokePort) -TimeoutSec 2 -UseBasicParsing
       if ($health.StatusCode -eq 200) { $healthy = $true; break }
+      Start-Sleep -Seconds 1
     } catch {
       Start-Sleep -Seconds 1
     }
