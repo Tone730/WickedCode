@@ -305,16 +305,15 @@ export class AnonymousTeacherRouter {
       await this.ensureLoaded();
       const now = this.now();
       const day = new Date(now).toISOString().slice(0, 10);
-      const cacheKey = day + ":" + questionId;
+      const cacheKey = day + ":" + questionId + (excludeProviderId ? ":exclude:" + excludeProviderId : "");
       const cached = this.state.cache[cacheKey];
       if (cached) return { ...cached, cached: true };
       const question = BUILT_IN_TEACHER_CURRICULUM[questionId];
       if (!privacySafeSyntheticPrompt(question.prompt)) {
         throw new Error("Built-in curriculum failed the outbound privacy filter.");
       }
-      const attemptsSoFar = Object.values(this.state.dailyRequests).reduce((sum, count) => sum + count, 0);
       const todayCount = this.state.dailyRequests[day] ?? 0;
-      if (todayCount >= this.maxRequestsPerDay || attemptsSoFar > this.maxRequestsPerDay * 30) {
+      if (todayCount >= this.maxRequestsPerDay) {
         throw new Error("Anonymous teacher daily request budget reached.");
       }
 
@@ -441,7 +440,11 @@ export class AnonymousTeacherRouter {
       requestsToday: this.state.dailyRequests[day] ?? 0,
       providers: this.providers.map((provider) => ({
         id: provider.id,
-        available: (this.state.providerCooldownUntil[provider.id] ?? 0) <= this.now(),
+        available: (this.state.providerCooldownUntil[provider.id] ?? 0) <= this.now() && provider.models.some((model) => {
+          const key = provider.id + "/" + model;
+          return (this.state.modelCooldownUntil[key] ?? 0) <= this.now() &&
+            this.now() - (this.state.lastCallAt[key] ?? 0) >= provider.minIntervalMs;
+        }),
         cooldownUntil: this.state.providerCooldownUntil[provider.id] ?? 0,
         nextModelIndex: this.state.modelCursor[provider.id] ?? 0,
       })),
