@@ -98,12 +98,33 @@ function installWickedCodePayload() {
     throw new Error("Wicked Code plugin runtime dependency is missing from the desktop installation")
   if (!existsSync(path.join(agentsSource, "reviewer.md")))
     throw new Error("Wicked Code specialist agent payload is missing from the desktop installation")
+  const runtimeSource = path.join(source, "runtime", "win-x64")
+  const modelsSource = path.join(source, "models")
+  const licensesSource = path.join(source, "licenses")
+  const defaultModel = "qwen2.5-coder-1.5b-instruct-q4_k_m.gguf"
+  if (!existsSync(path.join(runtimeSource, "llama-server.exe")))
+    throw new Error("Bundled offline llama.cpp CPU runtime is missing from the desktop installation")
+  if (!existsSync(path.join(modelsSource, defaultModel)))
+    throw new Error("Bundled offline Qwen coding model is missing from the desktop installation")
+  if (!existsSync(path.join(licensesSource, "Apache-2.0.txt")) || !existsSync(path.join(licensesSource, "MIT.txt")))
+    throw new Error("Offline model/runtime license notices are missing from the desktop installation")
 
   const pluginDestination = path.join(configRoot, "plugins", "wicked-code")
   const agentsDestination = path.join(configRoot, "agents", "wicked-code")
+  const runtimeDestination = path.join(configRoot, "wicked-code", "runtime", "win-x64")
+  const modelsDestination = path.join(configRoot, "models")
+  const licensesDestination = path.join(configRoot, "wicked-code", "licenses")
   mkdirSync(path.dirname(pluginDestination), { recursive: true })
   mkdirSync(path.dirname(agentsDestination), { recursive: true })
+  mkdirSync(runtimeDestination, { recursive: true })
+  mkdirSync(modelsDestination, { recursive: true })
+  mkdirSync(licensesDestination, { recursive: true })
   cpSync(pluginSource, pluginDestination, { recursive: true, force: true, dereference: true })
+  cpSync(runtimeSource, runtimeDestination, { recursive: true, force: true, dereference: true })
+  cpSync(licensesSource, licensesDestination, { recursive: true, force: true, dereference: true })
+  // Seed the default offline model only when the user has not already installed it.
+  if (!existsSync(path.join(modelsDestination, defaultModel)))
+    copyFileSync(path.join(modelsSource, defaultModel), path.join(modelsDestination, defaultModel))
   // Seed new specialist profiles without overwriting profiles the user has customized.
   for (const entry of readdirSync(agentsSource, { withFileTypes: true })) {
     if (!entry.isFile() || !entry.name.endsWith(".md")) continue
