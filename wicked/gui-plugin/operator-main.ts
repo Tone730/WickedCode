@@ -1378,12 +1378,33 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
     },
   });
 
+  notifyTeacherStatus = () => provider.changed();
+  void (async () => {
+    const preferences = await teacherPreferencesStore.load();
+    if (preferences.enabled) {
+      await rebuildTeacherService(preferences);
+      ctx.log.write("info", "Opt-in background teachers restored from local settings", {
+        teacherCount: preferences.teachers.filter((teacher) => teacher.enabled).length,
+        paused: preferences.paused,
+      });
+    }
+  })().catch((error) => {
+    ctx.log.write("warn", "Background teacher startup was deferred", {
+      error: error instanceof Error ? error.message : String(error),
+    });
+  });
+
   return async () => {
     // Revoke desktop-control permission before tearing down IPC or child processes.
     // This also clears the expiry timer, invalidates in-flight generations, and
     // aborts any foreground-hotkey wait or UIA helper still running.
     revokeWindowsUiaPermission();
     await taskProvider.close();
+    if (backgroundTeacherService) {
+      try { await backgroundTeacherService.close(); }
+      catch (error) { ctx.log.write("error", "Unable to stop background teacher service during shutdown", { error: error instanceof Error ? error.message : String(error) }); }
+      backgroundTeacherService = undefined;
+    }
     if (llamaServerProcess && isManagedProcessAlive(llamaServerProcess)) {
       try {
         await terminateManagedProcess(llamaServerProcess, { gracefulTimeoutMs: 3000, forceTimeoutMs: 3000 });
