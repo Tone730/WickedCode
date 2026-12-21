@@ -21,7 +21,7 @@ A user opting into community learning is not consenting to publish their complet
 4. A deterministic approval gate. A contribution cannot be promoted merely because a model assigned it a high score: approval also requires passing checks and at least one verified evidence item.
 5. A portable knowledge-entry format and release-manifest validator with duplicate-ID and privacy checks.
 
-The test suite covers missing consent, common secret/contact leakage, independent review requirements, evidence requirements, and release validation.
+The test suite covers missing consent, common secret/contact leakage, independent review requirements, evidence requirements, and release validation. `wicked/runtime/shared-learning-store.ts` adds a namespaced local moderation queue with serialized writes, duplicate-ID protection, review-state transitions, explicit deletion/clear, defensive reads, and approved-only release generation. The queue is local and private to its namespace; it does not silently upload contributions.
 
 ## Intended end-to-end flow
 
@@ -65,4 +65,4 @@ The runtime module intentionally does not perform network requests or publish to
 
 ## Not implemented yet
 
-This is the shared data contract and local release gate, not a complete hosted service. Moderation UI, authenticated submission API, GitHub release automation, signed manifests, synchronization clients, analytics, and opt-in training pipelines remain separate deliverables. This separation prevents the local runtime from pretending that knowledge has been uploaded or globally synchronized when it has not.
+This is the shared data contract and local release gate, not a complete hosted service. Moderation UI, authenticated submission API, GitHub release automation, signed manifests, synchronization clients, analytics, and opt-in training pipelines remain separate deliverables. The current queue is an adapter over host-provided key-value storage; production hosting still needs authentication, encryption at rest, abuse throttling, reviewer authorization, and durable cross-process transactions. This separation prevents the local runtime from pretending that knowledge has been uploaded or globally synchronized when it has not.
