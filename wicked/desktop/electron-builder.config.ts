@@ -21,8 +21,12 @@ export default {
     {
       from: path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../offline-payload/models"),
       to: "wicked-code/models",
-      // Keep the single verified default model inside the NSIS payload; additional catalog models are installed through Model Hub.
-      filter: ["qwen2.5-coder-1.5b-instruct-q4_k_m.gguf"],
+      // Bundle three verified Apache-2.0 GGUFs so coding, lightweight reasoning, and evaluator roles work offline on first launch.
+      filter: [
+        "qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+        "smollm2-1.7b-instruct-q4_k_m.gguf",
+        "qwen2.5-0.5b-instruct-q4_0.gguf",
+      ],
     },
     {
       from: path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../offline-payload/licenses"),
