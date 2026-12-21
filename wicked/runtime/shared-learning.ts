@@ -164,7 +164,7 @@ export function validateSharedLearningContribution(
       verified: candidate.verified,
     };
   });
-  const inspection = inspectSharedLearningContent(item.title + "\n" + item.content);
+  const inspection = inspectSharedLearningContent([item.title, item.content, ...evidence.map((entry) => entry.reference)].join("\n"));
   if (!inspection.safeToQueue) {
     throw new Error("Contribution contains data that must be removed before community review: " + inspection.findings.join(", "));
   }
@@ -193,7 +193,9 @@ export function evaluateSharedLearningContribution(
   evaluation: SharedLearningEvaluation,
 ): SharedLearningEvaluation {
   const validated = validateSharedLearningContribution(contribution);
-  if (!Number.isFinite(evaluation.qualityScore) ||
+  if (!["approved", "rejected", "needs-review"].includes(evaluation.decision) ||
+      typeof evaluation.checksPassed !== "boolean" ||
+      !Number.isFinite(evaluation.qualityScore) ||
       evaluation.qualityScore < 0 || evaluation.qualityScore > 1 ||
       !Number.isFinite(evaluation.reviewedAt) ||
       !Array.isArray(evaluation.reasons) ||
@@ -271,7 +273,7 @@ export function validateSharedKnowledgeRelease(value: unknown): SharedKnowledgeR
           !nonEmptyText(proof.reference, 1_024)) throw new Error("Knowledge evidence contains invalid fields.");
       return { kind: proof.kind as SharedLearningEvidenceKind, reference: proof.reference };
     });
-    const inspection = inspectSharedLearningContent(entry.title + "\n" + entry.content);
+    const inspection = inspectSharedLearningContent([entry.title, entry.content, ...evidence.map((proof) => proof.reference)].join("\n"));
     if (!inspection.safeToQueue) throw new Error("Knowledge entry contains data that cannot be published.");
     return {
       version: 1 as const,
