@@ -26,10 +26,8 @@ describe("Wicked730-derived anonymous teacher routing", () => {
   test("moves the same question to the next model after a 429, then returns the successful answer", async () => {
     const seen: string[] = [];
     let saved: unknown;
-    const stateStore = { async load() { return saved; }, async save(state: AnonymousTeacherState) { saved = state; } };
     const router = new AnonymousTeacherRouter({
       providers,
-      stateStore,
       fetcher: async (url, init) => {
         const body = JSON.parse(String(init.body));
         seen.push(body.model);
@@ -44,8 +42,11 @@ describe("Wicked730-derived anonymous teacher routing", () => {
 
   test("honours a long Retry-After without blocking other providers", async () => {
     const seen: string[] = [];
+    let saved: unknown;
+    const stateStore = { async load() { return saved; }, async save(state: AnonymousTeacherState) { saved = state; } };
     const router = new AnonymousTeacherRouter({
       providers,
+      stateStore,
       fetcher: async (url, init) => {
         const body = JSON.parse(String(init.body));
         seen.push(body.model);
