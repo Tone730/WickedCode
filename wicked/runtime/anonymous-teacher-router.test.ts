@@ -106,32 +106,47 @@ describe("Wicked730-derived anonymous teacher routing", () => {
     expect(seen[0]).toBe("provider-b");
   });
 
-  test("enforces daily request budget and returns only text/model metadata", async () => {
-    let calls = 0;
+  test("gives each model an independent daily quota and exposes per-model usage", async () => {
+    const seen: string[] = [];
     const router = new AnonymousTeacherRouter({
-      providers: [providers[1]],
-      maxRequestsPerDay: 1,
-      fetcher: async () => { calls++; return response({ choices: [{ message: { content: "one" } }] }); },
+      providers: [{ ...providers[0], models: ["a1", "a2"] }],
+      maxRequestsPerModelPerDay: 1,
+      fetcher: async (_url, init) => {
+        const model = JSON.parse(String(init.body)).model;
+        seen.push(model);
+        return response({ choices: [{ message: { content: "answer from " + model } }] });
+      },
     });
     await router.ask("python-project-quality");
-    await expect(router.ask("model-license-audit")).rejects.toThrow("daily request budget");
-    expect(calls).toBe(1);
+    await router.ask("model-license-audit");
+    expect(seen).toEqual(["a1", "a2"]);
+    const modelStatus = router.getStatus().providers[0].models;
+    expect(modelStatus).toMatchObject([
+      { id: "a1", requestsToday: 1, dailyLimit: 1, limitReached: true },
+      { id: "a2", requestsToday: 1, dailyLimit: 1, limitReached: true },
+    ]);
   });
 
 
-  test("does not exceed the daily budget while failing over between models", async () => {
+  test("allows failover to other models after one model exhausts its own daily quota", async () => {
     const seen: string[] = [];
     const router = new AnonymousTeacherRouter({
-      providers: [providers[0]],
-      maxRequestsPerDay: 1,
+      providers: [{ ...providers[0], models: ["a1", "a2"] }],
+      maxRequestsPerModelPerDay: 1,
       fetcher: async (_url, init) => {
-        seen.push(JSON.parse(String(init.body)).model);
-        return response({ error: "busy" }, 429, { "retry-after": "60" });
+        const model = JSON.parse(String(init.body)).model;
+        seen.push(model);
+        if (model === "a1") return response({ error: "busy" }, 429, { "retry-after": "60" });
+        return response({ choices: [{ message: { content: "fallback answer" } }] });
       },
     });
-    await expect(router.ask("git-recovery")).rejects.toThrow("daily request budget");
-    expect(seen).toEqual(["a1"]);
-    expect(router.getStatus().requestsToday).toBe(1);
+    const answer = await router.ask("git-recovery");
+    expect(answer.requestedModel).toBe("a2");
+    expect(seen).toEqual(["a1", "a2"]);
+    expect(router.getStatus().providers[0].models).toMatchObject([
+      { id: "a1", requestsToday: 1, limitReached: true },
+      { id: "a2", requestsToday: 1, limitReached: true },
+    ]);
   });
 
   test("uses provider-specific model rotation and response model substitution metadata", async () => {
