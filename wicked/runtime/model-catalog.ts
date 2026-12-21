@@ -1,4 +1,4 @@
-export type ModelTask = "coding" | "reasoning" | "general" | "instruct";
+export type ModelTask = "coding" | "reasoning" | "general" | "instruct" | "vision";
 export type ModelFamily =
   | "qwen-coder"
   | "deepseek-distill"
@@ -11,7 +11,7 @@ export type ModelFamily =
   | "deepseek-coder"
   | "dolphin"
   | "abliterated-coder"
-  | "qwen25-coder" | "qwen35-small" | "smollm" | "phi-mini" | "minicpm" | "olmo" | "granite-instruct" | "ministral" | "lfm" | "nemotron" | "rwkv" | "mamba" | "jamba" | "gemma3" | "llama32" | "tinyllama" | "yicoder" | "internlm" | "opencoder" | "falcon3" | "deepseek-v2" | "codeqwen";
+  | "qwen25-coder" | "qwen35-small" | "smollm" | "phi-mini" | "minicpm" | "olmo" | "granite-instruct" | "ministral" | "lfm" | "nemotron" | "rwkv" | "mamba" | "jamba" | "gemma3" | "llama32" | "tinyllama" | "yicoder" | "internlm" | "opencoder" | "falcon3" | "deepseek-v2" | "codeqwen" | "qwen-vl";
 
 export interface LocalModelPreset {
   id: string;
@@ -30,6 +30,16 @@ export interface LocalModelPreset {
   licenseSummary?: string;
   /** Representative published sizes, not a promise that every format is available. */
   modelSizes?: string[];
+  /** Exact upstream model IDs; catalog entries are not proof that a model is installed. */
+  modelIds?: string[];
+  /** Native context advertised by the source model card, not a recommended desktop setting. */
+  contextLength?: number;
+  /** Conservative default context to start with in Wicked Code. */
+  recommendedContext?: number;
+  /** Approximate quantized artifact size in GB, not a memory guarantee. */
+  quantizedSizeGB?: number;
+  /** Hardware and deployment caveats shown alongside the preset. */
+  hardwareNotes?: string;
 }
 
 /**
@@ -800,6 +810,73 @@ export const LOCAL_MODEL_CATALOG: readonly LocalModelPreset[] = [
       "Keep as an optional download; verify current GGUF artifact, license metadata, and chat template."
     ]
   }
+  {
+    id: "wicked730-code-family",
+    name: "Wicked730 — Code & Tools",
+    family: "qwen-coder",
+    tasks: ["coding", "reasoning", "instruct"],
+    quantizations: ["Q3_K_M", "Q4_K_M", "Q5_K_M", "Q8_0"],
+    parametersBillions: 30.5,
+    modelSizes: ["30.5B total / ~3.3B active", "Q3_K_M ~14.8 GB", "Q4_K_M ~18.7 GB"],
+    quantizedSizeGB: 18.7,
+    contextLength: 262144,
+    recommendedContext: 32768,
+    modelIds: ["huihui_ai/qwen3-coder-abliterated:30b-a3b-instruct-q4_K_M"],
+    licenseSummary: "Apache-2.0 declared by the upstream abliterated model; retain Qwen and huihui attribution.",
+    sources: ["ollama", "llama.cpp"],
+    description: "Wicked730's coding/tool-use model: Qwen3-Coder 30B-A3B abliterated derivative with a dedicated Qwen tool-call template.",
+    hardwareNotes: "High-memory optional download. The Q4 GGUF is about 18.7 GB before runtime/KV cache; it is not a fit for the default 12 GB VRAM / 16 GB RAM target. Consider a smaller quant or remote host.",
+    notes: [
+      "Ollama model ID: huihui_ai/qwen3-coder-abliterated:30b-a3b-instruct-q4_K_M.",
+      "The standalone GGUF Q4_K_M is published by mradermacher at about 18.7 GB; pin an exact revision and SHA-256 before enabling direct GGUF installation.",
+      "Use the Qwen3-Coder renderer/parser or the matching chat template for reliable tool calls.",
+      "Wicked730 v0.0.6 is a persona/configuration and learning pipeline; its repository states that no model weights have been trained there yet."
+    ],
+  },
+  {
+    id: "wicked730-deep-family",
+    name: "Wicked730-Deep — Reasoning",
+    family: "deepseek-distill",
+    tasks: ["reasoning", "coding", "instruct"],
+    quantizations: ["Q4_K_M", "Q5_K_M", "Q8_0"],
+    parametersBillions: 32,
+    modelSizes: ["32B", "14B fallback"],
+    quantizedSizeGB: 20,
+    contextLength: 131072,
+    recommendedContext: 32768,
+    modelIds: ["huihui_ai/deepseek-r1-abliterated:32b", "huihui_ai/deepseek-r1-abliterated:14b"],
+    licenseSummary: "Derivative license needs verification against the exact DeepSeek-R1 distill and Qwen base terms before redistribution.",
+    sources: ["ollama"],
+    description: "Wicked730's reasoning specialist for research, planning, math, and architecture analysis.",
+    hardwareNotes: "The 32B quant is about 20 GB and is not suitable for the default desktop hardware. The repository lists a 14B fallback around 9 GB; test its actual memory use at 8K–32K context.",
+    notes: [
+      "The 32B Ollama tag is huihui_ai/deepseek-r1-abliterated:32b; the repository also lists a 14B fallback.",
+      "Tool calling is not asserted for this model; validate structured output before assigning it to tool-executing agents.",
+      "Keep this as an optional reasoning specialist, not the default coding model."
+    ],
+  },
+  {
+    id: "wicked730-vision-family",
+    name: "Wicked730-Vision — Images & Documents",
+    family: "qwen-vl",
+    tasks: ["vision", "general", "instruct"],
+    quantizations: ["Q4_K_M", "Q5_K_M", "Q8_0"],
+    parametersBillions: 7,
+    modelSizes: ["7B", "Q4 about 6 GB (repository estimate)"],
+    quantizedSizeGB: 6,
+    contextLength: 125000,
+    recommendedContext: 32768,
+    modelIds: ["huihui_ai/qwen2.5-vl-abliterated:7b"],
+    licenseSummary: "Apache-2.0 declared by the upstream abliterated model; retain Qwen and huihui attribution.",
+    sources: ["ollama", "llama.cpp"],
+    description: "Wicked730's visual specialist for screenshots, UI review, diagrams, and document/OCR workflows.",
+    hardwareNotes: "Best first Wicked730-family model to test on a 12 GB GPU. Start at 32K context and verify the selected runtime's multimodal support and memory use.",
+    notes: [
+      "Ollama model ID: huihui_ai/qwen2.5-vl-abliterated:7b.",
+      "The upstream card says the text portion was abliterated; the vision portion was not.",
+      "Confirm that the selected llama.cpp build supports the required multimodal projector and image input path before using a GGUF artifact."
+    ],
+  },
 ];
 
 export function findLocalModels(task?: ModelTask): LocalModelPreset[] {
