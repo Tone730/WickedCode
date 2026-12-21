@@ -84,6 +84,8 @@ export interface AutonomousTeacherDaemonOptions {
   /** Host gate for quiet hours, memory pressure, thermal limits, and foreground priority. */
   shouldRunTeacher?: (teacher: BackgroundTeacherModel) => boolean | Promise<boolean>;
   initiallyPaused?: boolean;
+  /** Recheck idle/resource gates sooner than the full curriculum interval after a deferred cycle. */
+  idleRetryMs?: number;
 }
 
 export interface AutonomousTeacherStatus {
@@ -140,10 +142,12 @@ export class AutonomousTeacherDaemon {
   private state: BackgroundTeacherState;
   private controller?: AbortController;
   private loop?: Promise<void>;
+  private wakeLoop?: () => void;
   private paused = false;
   private loaded = false;
   private readonly now: () => number;
   private readonly intervalMs: number;
+  private readonly idleRetryMs: number;
   private readonly dailyLimit: number;
   private readonly cycleLimit: number;
   private readonly minQuality: number;
@@ -167,6 +171,7 @@ export class AutonomousTeacherDaemon {
     this.paused = options.initiallyPaused ?? false;
     this.now = options.now ?? Date.now;
     this.intervalMs = Math.max(5_000, options.intervalMs ?? 15 * 60_000);
+    this.idleRetryMs = Math.max(1_000, Math.min(this.intervalMs, options.idleRetryMs ?? 60_000));
     this.dailyLimit = Math.max(1, options.maxLessonsPerTeacherPerDay ?? 24);
     this.cycleLimit = Math.max(1, options.maxLessonsPerCycle ?? 3);
     this.minQuality = Math.min(1, Math.max(0, options.minQualityScore ?? 0.8));
@@ -214,10 +219,19 @@ export class AutonomousTeacherDaemon {
 
     for (const teacher of teachers) {
       if (processed >= this.cycleLimit || signal?.aborted) break;
-      if (this.options.shouldRunTeacher && !(await this.options.shouldRunTeacher(teacher))) continue;
-      if (signal?.aborted) break;
       const used = this.state.dailyLessonsByTeacher[teacher.id] ?? 0;
       if (used >= (teacher.dailyLimit ?? this.dailyLimit)) continue;
+      if (this.options.shouldRunTeacher) {
+        try {
+          if (!(await this.options.shouldRunTeacher(teacher))) continue;
+        } catch (error) {
+          this.state.lastError = error instanceof Error ? error.message.slice(0, 500) : "Background teacher resource gate failed.";
+          await this.persist();
+          this.options.onStatus?.(this.status());
+          continue;
+        }
+      }
+      if (signal?.aborted) break;
       const curriculum = this.options.topics.filter((item) => !item.roles?.length || item.roles.includes(teacher.role));
       if (curriculum.length === 0) continue;
       const cursor = this.state.cursorByTeacher[teacher.id] ?? 0;
@@ -270,11 +284,32 @@ export class AutonomousTeacherDaemon {
     this.loop = (async () => {
       await this.ensureLoaded();
       while (!signal.aborted) {
-        if (!this.paused) await this.runCycle(signal);
+        let processed = 0;
+        if (!this.paused) {
+          try {
+            processed = await this.runCycle(signal);
+          } catch (error) {
+            this.state.lastError = error instanceof Error ? error.message.slice(0, 500) : "Background teacher cycle failed.";
+            await this.persist().catch(() => undefined);
+            this.options.onStatus?.(this.status());
+          }
+        }
         if (signal.aborted) break;
+        const delay = this.paused ? this.intervalMs : processed === 0 ? this.idleRetryMs : this.intervalMs;
         await new Promise<void>((resolve) => {
-          const timer = setTimeout(resolve, this.intervalMs);
-          signal.addEventListener("abort", () => { clearTimeout(timer); resolve(); }, { once: true });
+          let settled = false;
+          let timer: ReturnType<typeof setTimeout>;
+          const finish = () => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            signal.removeEventListener("abort", finish);
+            if (this.wakeLoop === finish) this.wakeLoop = undefined;
+            resolve();
+          };
+          timer = setTimeout(finish, delay);
+          this.wakeLoop = finish;
+          signal.addEventListener("abort", finish, { once: true });
         });
       }
     })().finally(() => {
@@ -286,8 +321,16 @@ export class AutonomousTeacherDaemon {
     return this.loop;
   }
 
-  pause(): void { this.paused = true; this.options.onStatus?.(this.status()); }
-  resume(): void { this.paused = false; this.options.onStatus?.(this.status()); }
+  pause(): void {
+    this.paused = true;
+    this.wakeLoop?.();
+    this.options.onStatus?.(this.status());
+  }
+  resume(): void {
+    this.paused = false;
+    this.wakeLoop?.();
+    this.options.onStatus?.(this.status());
+  }
   async stop(): Promise<void> {
     this.controller?.abort();
     await this.loop;

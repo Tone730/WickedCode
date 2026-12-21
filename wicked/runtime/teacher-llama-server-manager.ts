@@ -22,6 +22,8 @@ export interface TeacherServerLaunchRequest {
 
 export interface TeacherLlamaServerOptions {
   executable: string;
+  /** Separate CPU-only binary for reliable fallback when Vulkan cannot initialize. */
+  cpuExecutable?: string;
   modelDirectory: string;
   port: number;
   contextSize: number;
@@ -118,6 +120,9 @@ export function createTeacherLlamaServerManager(
   if (!isAbsolute(options.executable) || options.executable.includes("\0")) {
     throw new Error("A resolved absolute llama-server executable is required.");
   }
+  if (options.cpuExecutable && (!isAbsolute(options.cpuExecutable) || options.cpuExecutable.includes("\0"))) {
+    throw new Error("A resolved absolute CPU llama-server executable is required.");
+  }
   if (!Number.isInteger(options.port) || options.port < 1024 || options.port > 65535) {
     throw new Error("Teacher llama-server port must be between 1024 and 65535.");
   }
@@ -171,7 +176,8 @@ export function createTeacherLlamaServerManager(
 
   const startWithLayers = async (modelPath: string, root: string, gpuLayers: number, signal?: AbortSignal): Promise<TeacherServerHandle> => {
     const args = buildLlamaServerArgs({ modelPath, port: options.port, contextSize: options.contextSize, gpuLayers });
-    const child = await launch({ executable: options.executable, args, cwd: root, signal });
+    const executable = gpuLayers > 0 ? options.executable : options.cpuExecutable ?? options.executable;
+    const child = await launch({ executable, args, cwd: root, signal });
     const deadline = Date.now() + startupTimeoutMs;
     try {
       while (Date.now() < deadline) {

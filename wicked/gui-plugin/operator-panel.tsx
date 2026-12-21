@@ -227,7 +227,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     teachers: current.teachers.map((teacher) => teacher.id === id ? { ...teacher, enabled } : teacher),
   }));
 
-  const saveBackgroundTeacherSettings = async (enabledOverride?: boolean) => {
+  const saveBackgroundTeacherSettings = async (enabledOverride?: boolean): Promise<boolean> => {
     setBusy(true);
     setTeacherMessage("");
     try {
@@ -243,8 +243,10 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
       setTeacherPreferences(saved);
       await refreshBackgroundTeachers();
       setTeacherMessage("Background teacher settings saved.");
+      return true;
     } catch (cause) {
       setTeacherMessage(cause instanceof Error ? cause.message : "Could not save background teacher settings.");
+      return false;
     } finally { setBusy(false); }
   };
 
@@ -256,7 +258,8 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     setBusy(true);
     setTeacherMessage("");
     try {
-      await saveBackgroundTeacherSettings(false);
+      const saved = await saveBackgroundTeacherSettings(false);
+      if (!saved) return;
       const status = JSON.parse(await operator.startBackgroundTeachers({ signal: ctx.signal }));
       setTeacherStatus(status);
       await refreshBackgroundTeachers();
@@ -1007,7 +1010,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
         </Show>
         <div class="wicked-operator-llama-actions">
           <Button variant="neutral" busy={busy()} onClick={() => void saveBackgroundTeacherSettings()}>Save settings</Button>
-          <Button variant="contrast" busy={busy()} disabled={busy() || !teacherPreferences().teachers.some((teacher) => teacher.enabled) || !teacherEvaluatorModel()} onClick={() => void startBackgroundTeachers()}>Start teaching</Button>
+          <Button variant="contrast" busy={busy()} disabled={busy() || Boolean(teacherStatus()?.running) || !teacherPreferences().teachers.some((teacher) => teacher.enabled) || !teacherEvaluatorModel()} onClick={() => void startBackgroundTeachers()}>Start teaching</Button>
           <Button variant="neutral" busy={busy()} disabled={busy() || !teacherStatus()?.running || Boolean(teacherStatus()?.paused)} onClick={() => void pauseBackgroundTeachers()}>Pause</Button>
           <Button variant="neutral" busy={busy()} disabled={busy() || !teacherStatus()?.running || !teacherStatus()?.paused} onClick={() => void resumeBackgroundTeachers()}>Resume</Button>
           <Button variant="ghost" busy={busy()} disabled={busy() || !teacherStatus()?.enabled} onClick={() => void stopBackgroundTeachers()}>Stop and disable</Button>
