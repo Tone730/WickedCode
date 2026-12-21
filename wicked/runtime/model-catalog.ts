@@ -809,7 +809,7 @@ export const LOCAL_MODEL_CATALOG: readonly LocalModelPreset[] = [
     "notes": [
       "Keep as an optional download; verify current GGUF artifact, license metadata, and chat template."
     ]
-  }
+  },
   {
     id: "wicked730-code-family",
     name: "Wicked730 — Code & Tools",
