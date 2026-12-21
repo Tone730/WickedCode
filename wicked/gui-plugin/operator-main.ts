@@ -1182,7 +1182,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
         : await dialog.showMessageBox({ type: "warning", title: "Start local llama.cpp server?", message: "Wicked Code will run llama-server with the selected GGUF model.", detail, buttons: ["Start server", "Cancel"], defaultId: 1, cancelId: 1, noLink: true });
       if (confirmation.response !== 0) throw new Error("User declined to start llama.cpp.");
       if (caller.signal.aborted) throw new Error("Start request was cancelled.");
-      const launchAndWait = async (selectedExecutable: string, selectedArgs: string[]): Promise<ChildProcess> => {
+      const launchAndWait = async (selectedExecutable: string, selectedArgs: string[], initialLog = ""): Promise<ChildProcess> => {
         const child = spawn(selectedExecutable, selectedArgs, {
           cwd: root,
           env: envForTools(),
@@ -1191,7 +1191,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
           stdio: ["ignore", "pipe", "pipe"],
         });
         llamaServerProcess = child;
-        llamaServerState = { running: false, port, modelId, executable: selectedExecutable, log: "" };
+        llamaServerState = { running: false, port, modelId, executable: selectedExecutable, log: initialLog };
         child.stdout.on("data", appendLlamaLog);
         child.stderr.on("data", appendLlamaLog);
         child.on("error", (error) => {
@@ -1250,15 +1250,8 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
         executable = await resolveBundledLlamaServer(workspaceRoot, false);
         if (within(root, executable)) throw new Error("llama-server executable cannot be loaded from the model directory.");
         const cpuArgs = buildLlamaServerArgs({ modelPath, port, contextSize, gpuLayers: 0 });
-        llamaServerState = {
-          running: false,
-          port,
-          modelId,
-          executable,
-          log: "Vulkan startup failed; retrying with the bundled CPU runtime.\\nGPU attempt: " + gpuFailure,
-        };
-        provider.changed();
-        await launchAndWait(executable, cpuArgs);
+        const fallbackLog = "Vulkan startup failed; retrying with the bundled CPU runtime.\\nGPU attempt: " + gpuFailure;
+        await launchAndWait(executable, cpuArgs, fallbackLog);
       }
       llamaServerState = { ...llamaServerState, running: true };
       provider.changed();
