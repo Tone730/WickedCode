@@ -10,6 +10,8 @@ import type { AutonomousTeacherStatus } from "./autonomous-teacher-daemon";
 export interface BackgroundTeacherDesktopServiceOptions {
   preferences: BackgroundTeacherPreferences;
   executable: string;
+  cpuExecutable?: string;
+  gpuLayers?: number;
   modelDirectory: string;
   statePath: string;
   knowledgePath: string;
@@ -71,6 +73,10 @@ export function createBackgroundTeacherDesktopService(options: BackgroundTeacher
     if (!probePromise) {
       probePromise = hardwareProbe().then((report) => {
         gpuMemoryMiB = Math.max(0, Math.floor((report.gpuMemoryGiB ?? 0) * 1024 * 0.7));
+        lastProbeAt = Date.now();
+      }).catch(() => {
+        // Missing telemetry is not fatal; use CPU-only inference and conservative RAM gates.
+        gpuMemoryMiB = 0;
         lastProbeAt = Date.now();
       }).finally(() => { probePromise = undefined; });
     }
@@ -141,9 +147,12 @@ export function createBackgroundTeacherDesktopService(options: BackgroundTeacher
     for (const teacher of options.preferences.teachers) installed.add(teacher.modelId);
     if (installed.has(options.preferences.evaluatorModelId)) throw new Error("The evaluator must be different from every teacher model.");
     await refreshHardware();
-    const gpuLayers = gpuMemoryMiB >= 4096 ? 20 : 0;
+    if (options.gpuLayers === 0) gpuMemoryMiB = 0;
+    const requestedGpuLayers = options.gpuLayers ?? 20;
+    const gpuLayers = requestedGpuLayers > 0 && gpuMemoryMiB >= 4096 ? requestedGpuLayers : 0;
     inference = createManagedTeacherInference({
       executable: options.executable,
+      cpuExecutable: options.cpuExecutable,
       modelDirectory: options.modelDirectory,
       port,
       contextSize: options.contextSize ?? 2048,
