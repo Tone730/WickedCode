@@ -22,6 +22,8 @@ export interface BackgroundTeacherTopic {
   category: "coding-solution" | "debugging" | "tooling" | "documentation" | "workflow" | "model-evaluation" | "general";
   title: string;
   prompt: string;
+  /** When present, this topic is scheduled only for matching specialist teachers. */
+  roles?: BackgroundTeacherModel["role"][];
 }
 
 export interface BackgroundTeacherEvaluation {
@@ -150,7 +152,8 @@ export class AutonomousTeacherDaemon {
     }
     const topicIds = new Set<string>();
     for (const topic of options.topics) {
-      if (!/^[a-z0-9][a-z0-9-]{0,127}$/.test(topic.id) || topicIds.has(topic.id) || !topic.title.trim() || !topic.prompt.trim()) {
+      if (!/^[a-z0-9][a-z0-9-]{0,127}$/.test(topic.id) || topicIds.has(topic.id) || !topic.title.trim() || !topic.prompt.trim() ||
+          (topic.roles !== undefined && (!Array.isArray(topic.roles) || topic.roles.length === 0 || topic.roles.some((role) => !["code", "reasoning", "vision", "general"].includes(role)) || new Set(topic.roles).size !== topic.roles.length))) {
         throw new Error("Background teacher curriculum is invalid.");
       }
       topicIds.add(topic.id);
@@ -206,9 +209,11 @@ export class AutonomousTeacherDaemon {
       if (processed >= this.cycleLimit || signal?.aborted) break;
       const used = this.state.dailyLessonsByTeacher[teacher.id] ?? 0;
       if (used >= this.dailyLimit) continue;
+      const curriculum = this.options.topics.filter((item) => !item.roles?.length || item.roles.includes(teacher.role));
+      if (curriculum.length === 0) continue;
       const cursor = this.state.cursorByTeacher[teacher.id] ?? 0;
-      const topic = this.options.topics[cursor % this.options.topics.length];
-      this.state.cursorByTeacher[teacher.id] = (cursor + 1) % this.options.topics.length;
+      const topic = curriculum[cursor % curriculum.length];
+      this.state.cursorByTeacher[teacher.id] = (cursor + 1) % curriculum.length;
       this.state.dailyLessonsByTeacher[teacher.id] = used + 1;
       this.state.lastRunAt = this.now();
       await this.persist();
