@@ -120,7 +120,7 @@ export function createTeacherLlamaServerManager(
   if (!isAbsolute(options.executable) || options.executable.includes("\0")) {
     throw new Error("A resolved absolute llama-server executable is required.");
   }
-  if (options.cpuExecutable && (!isAbsolute(options.cpuExecutable) || options.cpuExecutable.includes("\\0"))) {
+  if (options.cpuExecutable && (!isAbsolute(options.cpuExecutable) || options.cpuExecutable.includes("\0"))) {
     throw new Error("A resolved absolute CPU llama-server executable is required.");
   }
   if (!Number.isInteger(options.port) || options.port < 1024 || options.port > 65535) {
