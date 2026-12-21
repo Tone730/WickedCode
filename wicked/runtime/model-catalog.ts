@@ -192,7 +192,7 @@ export const LOCAL_MODEL_CATALOG: readonly LocalModelPreset[] = [
       "Qwen/Qwen2.5-0.5B-Instruct-GGUF"
     ],
     "notes": [
-      "Wicked Code bundles the 1.5B Q4_K_M coding model and 0.5B Q4_0 lightweight model for offline use.",
+      "Wicked Code bundles the 1.5B Q4_K_M coding model and 0.5B Q4_K_M lightweight model for offline use.",
       "Larger Qwen2.5-Coder variants remain optional catalog downloads; pin exact file, revision, and checksum."
     ]
   },
