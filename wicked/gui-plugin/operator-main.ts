@@ -32,6 +32,8 @@ import { createOperatorTaskProvider } from "../operator/operator-task-provider";
 import type { OperatorTaskIpcHandlers, OperatorTaskCaller } from "../operator/operator-task-host";
 import { awaitWithAbort } from "../operator/abortable";
 import { isManagedProcessAlive, terminateManagedProcess } from "../runtime/managed-process";
+import { createBackgroundTeacherPreferencesStore } from "../runtime/background-teacher-preferences-store";
+import { createBackgroundTeacherDesktopService } from "../runtime/background-teacher-desktop-service";
 
 let llamaServerProcess: ChildProcess | undefined;
 let llamaServerState = { running: false, port: 8080, modelId: "", executable: "", log: "" };
@@ -251,7 +253,7 @@ async function resolveWindowsPowerShell(): Promise<string> {
 }
 
 export const operatorMain: Plugin.MainSetup = async (ctx) => {
-  const { dialog, desktopCapturer, screen, globalShortcut } = await import("electron");
+  const { dialog, desktopCapturer, screen, globalShortcut, powerMonitor } = await import("electron");
   const workspace = ctx.storage.store("operator-workspace", { schema: WorkspaceState, initial: "" });
   const audit = ctx.storage.store("operator-audit", { schema: AuditState, initial: [] });
   const actionHistory = ctx.storage.store("operator-action-history", { schema: Schema.Array(JournalEventState), initial: [] });
