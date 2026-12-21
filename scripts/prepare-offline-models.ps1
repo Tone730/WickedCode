@@ -108,7 +108,7 @@ function Test-OfflineModel([string]$ModelPath, [string]$DisplayName, [int]$Port)
   $stdoutLog = Join-Path $env:TEMP ("wicked-llama-smoke-" + $Port + ".stdout.log")
   $stderrLog = Join-Path $env:TEMP ("wicked-llama-smoke-" + $Port + ".stderr.log")
   $smokeArguments = @("-m", $ModelPath, "--host", "127.0.0.1", "--port", [string]$Port, "-c", "512", "-ngl", "0", "--jinja", "--parallel", "1")
-  $quotedArguments = $smokeArguments | ForEach-Object { '"' + $_.Replace('"', '\\"') + '"' }
+  $quotedArguments = $smokeArguments | ForEach-Object { '"' + $_.Replace('"', '\"') + '"' }
   $smokeProcess = $null
   try {
     $smokeProcess = Start-Process -FilePath $runtimeReady -ArgumentList ($quotedArguments -join " ") -PassThru -WindowStyle Hidden -RedirectStandardOutput $stdoutLog -RedirectStandardError $stderrLog
