@@ -113,7 +113,7 @@ export function inspectSharedLearningContent(content: string): SharedLearningCon
     ["openai-style-key", /\bsk-[A-Za-z0-9_-]{20,}\b/],
     ["aws-access-key", /\bAKIA[0-9A-Z]{16}\b/],
     ["slack-token", /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/],
-    ["credential-assignment", /\b(?:api[_-]?key|access[_-]?token|password|passwd|client[_-]?secret)\s*[:=]\s*["']?[^\s"'<>]{12,}/i],
+    ["credential-assignment", /\b(?:api[_-]?key|private[_-]?key|access[_-]?token|password|passwd|client[_-]?secret)\s*[:=]\s*["']?[^\s"'<>]{12,}/i],
     ["email-address", /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i],
     ["local-user-path", /(?:[A-Z]:\\Users\\|\/Users\/)[^\\/\s]+/i],
   ];
