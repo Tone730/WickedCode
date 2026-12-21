@@ -47,6 +47,28 @@ describe("AutonomousTeacherDaemon", () => {
     ]);
   });
 
+  test("applies independent per-teacher daily budgets instead of one shared limit", async () => {
+    const taught: string[] = [];
+    const daemon = new AutonomousTeacherDaemon({
+      teachers: [
+        { id: "qwen-teacher", role: "code", enabled: true, dailyLimit: 1 },
+        { id: "deepseek-teacher", role: "reasoning", enabled: true, dailyLimit: 2 },
+      ],
+      topics, maxLessonsPerCycle: 5,
+      runtime: { async teach(id) { taught.push(id); return "Independent synthetic lesson."; } },
+      evaluator: { async evaluate() { return { approved: true, score: 1, checksPassed: true, rationale: "Passes." }; } },
+      knowledge: { async save() {} },
+    });
+    await daemon.runCycle();
+    await daemon.runCycle();
+    await daemon.runCycle();
+    expect(taught).toEqual(["qwen-teacher", "deepseek-teacher", "deepseek-teacher"]);
+    expect(daemon.getStatus().teachers).toMatchObject([
+      { id: "qwen-teacher", lessonsToday: 1, dailyLimit: 1 },
+      { id: "deepseek-teacher", lessonsToday: 2, dailyLimit: 2 },
+    ]);
+  });
+
   test("rejects unsafe or unverified lessons and does not write them to knowledge", async () => {
     let writes = 0;
     const daemon = new AutonomousTeacherDaemon({
