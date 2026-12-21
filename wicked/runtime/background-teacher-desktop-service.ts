@@ -85,12 +85,12 @@ export function createBackgroundTeacherDesktopService(options: BackgroundTeacher
     await refreshHardware();
     const ramAvailable = availableRamMiB();
     const decisions = planBackgroundTeacherJobs(
-      options.preferences.teachers.map((item) => ({
-        id: item.id,
-        enabled: item.enabled,
-        memoryMiB: item.memoryMiB,
-        priority: rolePriority[item.role],
-      })),
+      [{
+        id: teacher.id,
+        enabled: teacher.enabled,
+        memoryMiB: options.preferences.teachers.find((item) => item.id === teacher.id)?.memoryMiB ?? 0,
+        priority: rolePriority[teacher.role],
+      }],
       {
         availableRamMiB: ramAvailable,
         availableVramMiB: gpuMemoryMiB,
@@ -109,7 +109,7 @@ export function createBackgroundTeacherDesktopService(options: BackgroundTeacher
     );
     lastResourceDecisions = decisions;
     const selected = decisions.find((item) => item.teacherId === teacher.id);
-    return selected?.mode !== "deferred";
+    return Boolean(selected && selected.mode !== "deferred");
   };
 
   const getStatus = (): BackgroundTeacherDesktopStatus => {
