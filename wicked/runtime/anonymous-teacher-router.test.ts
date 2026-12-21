@@ -25,8 +25,11 @@ describe("Wicked730-derived anonymous teacher routing", () => {
 
   test("moves the same question to the next model after a 429, then returns the successful answer", async () => {
     const seen: string[] = [];
+    let saved: unknown;
+    const stateStore = { async load() { return saved; }, async save(state: AnonymousTeacherState) { saved = state; } };
     const router = new AnonymousTeacherRouter({
       providers,
+      stateStore,
       fetcher: async (url, init) => {
         const body = JSON.parse(String(init.body));
         seen.push(body.model);
@@ -55,12 +58,9 @@ describe("Wicked730-derived anonymous teacher routing", () => {
     const result = await router.ask("git-recovery");
     expect(result.providerId).toBe("provider-b");
     expect(seen).toEqual(["a1", "a2", "a3", "b1"]);
-    expect(router.getStatus().providers.find((item) => item.id === "provider-a")?.available).toBe(true);
-    const stateStore = {
-      async load() { return undefined; },
-      async save(_state: AnonymousTeacherState) {},
-    };
-    expect(stateStore).toBeDefined();
+    const persisted = saved as AnonymousTeacherState;
+    expect(persisted.modelCooldownUntil["provider-a/a1"]).toBeGreaterThan(Date.now() + 5 * 60 * 60 * 1000);
+    expect(router.getStatus().providers.find((item) => item.id === "provider-a")?.available).toBe(false);
   });
 
   test("persists model cursor and per-model cooldowns between router instances", async () => {
@@ -88,7 +88,7 @@ describe("Wicked730-derived anonymous teacher routing", () => {
       now: () => Date.now() + 86_400_000,
     });
     await second.ask("windows-packaging");
-    expect(secondSeen[0]).toBe("a2");
+    expect(secondSeen[0]).toBe("a3");
   });
 
   test("excludes the answer provider from judge priority but can use it last", async () => {
