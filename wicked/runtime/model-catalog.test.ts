@@ -24,6 +24,29 @@ describe("local model family catalog", () => {
     expect(LOCAL_MODEL_CATALOG.find((entry) => entry.id === "nemotron-family")?.licenseSummary).toContain("review");
   });
 
+  test("includes the three Wicked730 family models with honest hardware and artifact metadata", () => {
+    const code = LOCAL_MODEL_CATALOG.find((model) => model.id === "wicked730-code-family");
+    const deep = LOCAL_MODEL_CATALOG.find((model) => model.id === "wicked730-deep-family");
+    const vision = LOCAL_MODEL_CATALOG.find((model) => model.id === "wicked730-vision-family");
+    expect(code?.modelIds?.[0]).toContain("qwen3-coder-abliterated");
+    expect(code?.quantizedSizeGB).toBeGreaterThan(18);
+    expect(code?.hardwareNotes).toContain("not a fit");
+    expect(deep?.modelIds?.[1]).toContain(":14b");
+    expect(deep?.licenseSummary).toContain("verification");
+    expect(vision?.tasks).toContain("vision");
+    expect(vision?.modelIds?.[0]).toContain("qwen2.5-vl-abliterated");
+  });
+
+  test("exposes vision capability and exact Wicked730 model IDs to Model Hub consumers", async () => {
+    const { buildModelHub } = await import("./model-hub");
+    const rows = buildModelHub();
+    const vision = rows.find((row) => row.key === "catalog:wicked730-vision-family");
+    const code = rows.find((row) => row.key === "catalog:wicked730-code-family");
+    expect(vision?.vision).toBe("yes");
+    expect(vision?.modelIds?.[0]).toContain("qwen2.5-vl-abliterated");
+    expect(code?.recommendedContext).toBe(32768);
+  });
+
   test("filters by task without claiming unverified artifact readiness", () => {
     const coding = findLocalModels("coding");
     expect(coding.length).toBeGreaterThan(5);
