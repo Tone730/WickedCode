@@ -519,10 +519,16 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       const info = await stat(modelPath);
       if (!info.isFile() || info.size <= 0) throw new Error("Configured teacher model is missing or empty: " + modelId);
     }
-    const executable = await resolveBundledLlamaServer(configuredOpenCodeConfigDirectory(), true);
+    const cpuExecutable = await resolveBundledLlamaServer(configuredOpenCodeConfigDirectory(), false);
+    const vulkanAvailable = hasBundledVulkanDevice();
+    const executable = vulkanAvailable
+      ? await resolveBundledLlamaServer(configuredOpenCodeConfigDirectory(), true)
+      : cpuExecutable;
     return createBackgroundTeacherDesktopService({
       preferences,
       executable,
+      cpuExecutable,
+      gpuLayers: vulkanAvailable ? 20 : 0,
       modelDirectory: modelRoot,
       statePath: join(configuredOpenCodeConfigDirectory(), "wicked-code", "state", "background-teacher-daemon.json"),
       knowledgePath: join(configuredOpenCodeConfigDirectory(), "wicked-code", "knowledge", "approved-lessons.jsonl"),
