@@ -126,7 +126,7 @@ export function createTeacherLlamaServerManager(
   };
 
   const modelPathFor = async (modelId: string): Promise<{ path: string; root: string }> => {
-    if (typeof modelId !== "string" || basename(modelId) !== modelId ||
+    if (typeof modelId !== "string" || basename(modelId) !== modelId || modelId.includes("/") || modelId.includes("\\") ||
         !modelId.toLowerCase().endsWith(".gguf") || modelId.includes("\0") ||
         modelId === "." || modelId === "..") {
       throw new Error("Teacher model must be an installed GGUF filename.");
