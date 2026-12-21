@@ -63,6 +63,13 @@ describe("background teacher resource scheduler", () => {
     expect(decisions.map((item) => item.mode)).toEqual(["cpu", "deferred"]);
   });
 
+  test("keeps conservative scheduling available when no thermal sensor is exposed", () => {
+    const decisions = planBackgroundTeacherJobs([
+      { id: "code", enabled: true, memoryMiB: 2048 },
+    ], { ...resources, thermal: "unknown" });
+    expect(decisions[0].mode).toBe("gpu");
+  });
+
   test("never schedules disabled teachers or teachers with invalid estimates", () => {
     const decisions = planBackgroundTeacherJobs([
       { id: "disabled", enabled: false, memoryMiB: 1000 },
