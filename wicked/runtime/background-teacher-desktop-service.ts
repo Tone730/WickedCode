@@ -147,6 +147,7 @@ export function createBackgroundTeacherDesktopService(options: BackgroundTeacher
     for (const teacher of options.preferences.teachers) installed.add(teacher.modelId);
     if (installed.has(options.preferences.evaluatorModelId)) throw new Error("The evaluator must be different from every teacher model.");
     await refreshHardware();
+    if (options.gpuLayers === 0) gpuMemoryMiB = 0;
     const gpuLayers = options.gpuLayers ?? (gpuMemoryMiB >= 4096 ? 20 : 0);
     inference = createManagedTeacherInference({
       executable: options.executable,
