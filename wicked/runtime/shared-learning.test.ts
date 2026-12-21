@@ -43,6 +43,20 @@ describe("cross-harness shared learning", () => {
     })).toThrow("removed");
   });
 
+  test("screens evidence references and malformed evaluation decisions", () => {
+    expect(() => validateSharedLearningContribution({
+      ...contribution,
+      evidence: [{ kind: "source", reference: "C:\\\\Users\\\\private\\\\project.ts", verified: true }],
+    })).toThrow("removed");
+    expect(() => evaluateSharedLearningContribution(contribution, {
+      decision: "approved",
+      qualityScore: 0.9,
+      checksPassed: "yes" as unknown as boolean,
+      reviewedAt: 200,
+      reasons: [],
+    })).toThrow("invalid fields");
+  });
+
   test("validates and defensively clones accepted contributions", () => {
     const accepted = validateSharedLearningContribution(contribution);
     expect(accepted).toEqual(contribution);
