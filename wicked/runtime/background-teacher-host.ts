@@ -38,6 +38,8 @@ export interface BackgroundTeacherHostOptions {
   fetchImpl?: typeof fetch;
   now?: () => number;
   onStatus?: AutonomousTeacherDaemonOptions["onStatus"];
+  /** Host gate for quiet hours, memory pressure, thermal limits, and foreground priority. */
+  shouldRunTeacher?: AutonomousTeacherDaemonOptions["shouldRunTeacher"];
 }
 
 function assertLoopbackEndpoint(endpoint: LocalTeacherEndpoint, label: string): URL {
@@ -231,5 +233,6 @@ export function createLocalBackgroundTeacherHost(options: BackgroundTeacherHostO
     maxLessonsPerCycle: options.maxLessonsPerCycle,
     minQualityScore: options.minQualityScore,
     onStatus: options.onStatus,
+    shouldRunTeacher: options.shouldRunTeacher,
   });
 }
