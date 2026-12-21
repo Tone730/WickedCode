@@ -187,8 +187,13 @@ export const LOCAL_MODEL_CATALOG: readonly LocalModelPreset[] = [
       "ollama"
     ],
     "description": "Dedicated code generation, completion, debugging, and code reasoning.",
+    "modelIds": [
+      "Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF",
+      "Qwen/Qwen2.5-0.5B-Instruct-GGUF"
+    ],
     "notes": [
-      "Qwen2.5-Coder 1.5B and 7B GGUF repositories exist; pin exact file, revision, and checksum."
+      "Wicked Code bundles the 1.5B Q4_K_M coding model and 0.5B Q4_0 lightweight model for offline use.",
+      "Larger Qwen2.5-Coder variants remain optional catalog downloads; pin exact file, revision, and checksum."
     ]
   },
   {
@@ -249,8 +254,12 @@ export const LOCAL_MODEL_CATALOG: readonly LocalModelPreset[] = [
       "ollama"
     ],
     "description": "Compact everyday assistant models with low memory requirements.",
+    "modelIds": [
+      "HuggingFaceTB/SmolLM2-1.7B-Instruct-GGUF"
+    ],
     "notes": [
-      "SmolLM2 1.7B and SmolLM3 3B are lightweight candidates; test tool calling per checkpoint."
+      "Wicked Code bundles SmolLM2 1.7B Q4_K_M as a lightweight offline general model and independent evaluator candidate.",
+      "SmolLM3 3B remains an optional catalog download; test tool calling per checkpoint."
     ]
   },
   {
