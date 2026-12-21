@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { DEFAULT_BACKGROUND_TEACHER_CURRICULUM } from "./background-teacher-curriculum";
 import { mkdir, open, readFile, rename, unlink } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import {
@@ -27,7 +28,7 @@ export interface BackgroundTeacherHostOptions {
   teachers: readonly ConfiguredBackgroundTeacher[];
   /** Must be a different model from every teacher so lesson review is independent. */
   evaluator: LocalTeacherEndpoint;
-  topics: readonly BackgroundTeacherTopic[];
+  topics?: readonly BackgroundTeacherTopic[];
   statePath: string;
   knowledgePath: string;
   intervalMs?: number;
@@ -202,7 +203,7 @@ export function createLocalBackgroundTeacherHost(options: BackgroundTeacherHostO
 
   return new AutonomousTeacherDaemon({
     teachers: options.teachers.map(({ id, role, enabled }) => ({ id, role, enabled })),
-    topics: options.topics,
+    topics: options.topics ?? DEFAULT_BACKGROUND_TEACHER_CURRICULUM,
     stateStore: createStateStore(options.statePath),
     knowledge: createKnowledgeSink(options.knowledgePath),
     runtime: {
