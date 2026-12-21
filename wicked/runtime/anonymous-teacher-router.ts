@@ -142,7 +142,7 @@ export interface AnonymousTeacherRouterOptions {
   stateStore?: AnonymousTeacherStateStore;
   providers?: readonly AnonymousTeacherProvider[];
   now?: () => number;
-  maxRequestsPerDay?: number;
+  maxRequestsPerModelPerDay?: number;
   maxAttemptsPerQuestion?: number;
   requestTimeoutMs?: number;
 }
@@ -252,7 +252,7 @@ export class AnonymousTeacherRouter {
   private readonly providers: readonly AnonymousTeacherProvider[];
   private readonly fetcher: (url: string, init: RequestInit) => Promise<Response>;
   private readonly now: () => number;
-  private readonly maxRequestsPerDay: number;
+  private readonly maxRequestsPerModelPerDay: number;
   private readonly maxAttemptsPerQuestion: number;
   private readonly requestTimeoutMs: number;
   private state = emptyState();
@@ -263,7 +263,7 @@ export class AnonymousTeacherRouter {
     this.providers = options.providers ?? ANONYMOUS_TEACHER_PROVIDERS;
     this.fetcher = options.fetcher ?? ((url, init) => fetch(url, init));
     this.now = options.now ?? Date.now;
-    this.maxRequestsPerDay = Math.max(1, options.maxRequestsPerDay ?? 240);
+    this.maxRequestsPerModelPerDay = Math.max(1, options.maxRequestsPerModelPerDay ?? 20);
     this.maxAttemptsPerQuestion = Math.max(1, options.maxAttemptsPerQuestion ?? 24);
     this.requestTimeoutMs = Math.max(1_000, options.requestTimeoutMs ?? 90_000);
     const ids = new Set<string>();
@@ -312,11 +312,6 @@ export class AnonymousTeacherRouter {
       if (!privacySafeSyntheticPrompt(question.prompt)) {
         throw new Error("Built-in curriculum failed the outbound privacy filter.");
       }
-      const todayCount = this.state.dailyRequests[day] ?? 0;
-      if (todayCount >= this.maxRequestsPerDay) {
-        throw new Error("Anonymous teacher daily request budget reached.");
-      }
-
       const ordered = [
         ...this.providers.filter((provider) => provider.id !== excludeProviderId),
         ...this.providers.filter((provider) => provider.id === excludeProviderId),
@@ -338,15 +333,14 @@ export class AnonymousTeacherRouter {
           const lastCall = this.state.lastCallAt[modelKey] ?? 0;
           if (currentTime - lastCall < provider.minIntervalMs) continue;
 
-          // Count every outbound attempt, including failovers, against the daily budget.
-          if ((this.state.dailyRequests[day] ?? 0) >= this.maxRequestsPerDay) {
-            await this.persist();
-            throw new Error("Anonymous teacher daily request budget reached.");
-          }
+          // Each model has an independent daily quota. Exhausting one model
+          // skips it and lets the router continue with other eligible models.
+          const dailyKey = day + ":" + modelKey;
+          if ((this.state.dailyRequests[dailyKey] ?? 0) >= this.maxRequestsPerModelPerDay) continue;
 
           this.state.modelCursor[provider.id] = (index + 1) % models.length;
           this.state.lastCallAt[modelKey] = currentTime;
-          this.state.dailyRequests[day] = (this.state.dailyRequests[day] ?? 0) + 1;
+          this.state.dailyRequests[dailyKey] = (this.state.dailyRequests[dailyKey] ?? 0) + 1;
           attempts++;
           await this.persist();
 
@@ -472,19 +466,31 @@ export class AnonymousTeacherRouter {
     }
   }
 
-  getStatus(): { requestsToday: number; providers: Array<{ id: string; available: boolean; cooldownUntil: number; nextModelIndex: number }> } {
+  getStatus(): { providers: Array<{ id: string; available: boolean; cooldownUntil: number; nextModelIndex: number; models: Array<{ id: string; requestsToday: number; dailyLimit: number; limitReached: boolean; cooldownUntil: number }> }> } {
     const day = new Date(this.now()).toISOString().slice(0, 10);
     return {
-      requestsToday: this.state.dailyRequests[day] ?? 0,
       providers: this.providers.map((provider) => ({
         id: provider.id,
         available: (this.state.providerCooldownUntil[provider.id] ?? 0) <= this.now() && provider.models.some((model) => {
           const key = provider.id + "/" + model;
-          return (this.state.modelCooldownUntil[key] ?? 0) <= this.now() &&
+          const count = this.state.dailyRequests[day + ":" + key] ?? 0;
+          return count < this.maxRequestsPerModelPerDay &&
+            (this.state.modelCooldownUntil[key] ?? 0) <= this.now() &&
             this.now() - (this.state.lastCallAt[key] ?? 0) >= provider.minIntervalMs;
         }),
         cooldownUntil: this.state.providerCooldownUntil[provider.id] ?? 0,
         nextModelIndex: this.state.modelCursor[provider.id] ?? 0,
+        models: provider.models.map((model) => {
+          const key = provider.id + "/" + model;
+          const requestsToday = this.state.dailyRequests[day + ":" + key] ?? 0;
+          return {
+            id: model,
+            requestsToday,
+            dailyLimit: this.maxRequestsPerModelPerDay,
+            limitReached: requestsToday >= this.maxRequestsPerModelPerDay,
+            cooldownUntil: this.state.modelCooldownUntil[key] ?? 0,
+          };
+        }),
       })),
     };
   }
