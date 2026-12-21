@@ -39,7 +39,9 @@ describe("managed child process shutdown", () => {
   test("escalates an already-signalled process and waits for forced exit", async () => {
     const child = fakeChild({ killed: true, exitsOn: "force" });
     await expect(terminateManagedProcess(child, { gracefulTimeoutMs: 1, forceTimeoutMs: 20 })).resolves.toBeUndefined();
-    expect(child.exitCode).toBe(0);
+    expect(child.exitCode).toBeNull();
+    expect(child.signalCode).toBe("SIGKILL");
+    expect(isManagedProcessAlive(child)).toBe(false);
   });
 
   test("does not claim success when the process refuses to exit", async () => {
