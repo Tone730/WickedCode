@@ -503,6 +503,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
   const teacherPreferencesPath = join(configuredOpenCodeConfigDirectory(), "wicked-code", "state", "background-teacher-preferences.json");
   const teacherPreferencesStore = createBackgroundTeacherPreferencesStore(teacherPreferencesPath);
   let backgroundTeacherService: ReturnType<typeof createBackgroundTeacherDesktopService> | undefined;
+  let backgroundTeacherStartupError: string | undefined;
   let notifyTeacherStatus = () => {};
   const createTeacherService = async (preferences: Awaited<ReturnType<typeof teacherPreferencesStore.load>>) => {
     const modelDirectory = configuredModelDirectory();
@@ -534,9 +535,20 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       await backgroundTeacherService.close();
       backgroundTeacherService = undefined;
     }
+    backgroundTeacherStartupError = undefined;
     if (preferences.enabled) {
-      backgroundTeacherService = await createTeacherService(preferences);
-      await backgroundTeacherService.start();
+      try {
+        backgroundTeacherService = await createTeacherService(preferences);
+        await backgroundTeacherService.start();
+      } catch (error) {
+        backgroundTeacherStartupError = error instanceof Error ? error.message.slice(0, 500) : String(error).slice(0, 500);
+        if (backgroundTeacherService) {
+          await backgroundTeacherService.close().catch(() => undefined);
+          backgroundTeacherService = undefined;
+        }
+        notifyTeacherStatus();
+        throw error;
+      }
     }
     notifyTeacherStatus();
     return backgroundTeacherService;
@@ -1335,6 +1347,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
         completed: 0,
         rejected: 0,
         lastRunAt: 0,
+        ...(backgroundTeacherStartupError ? { lastError: backgroundTeacherStartupError } : {}),
         inference: { running: false, modelId: "", gpuLayers: 0 },
         teachers: [],
         lastResourceDecisions: [],
@@ -1365,6 +1378,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
     stopBackgroundTeachers: async () => {
       const current = await teacherPreferencesStore.load();
       await teacherPreferencesStore.save({ ...current, enabled: false, paused: false });
+      backgroundTeacherStartupError = undefined;
       if (backgroundTeacherService) {
         await backgroundTeacherService.close();
         backgroundTeacherService = undefined;
