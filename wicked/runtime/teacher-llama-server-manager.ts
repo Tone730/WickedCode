@@ -69,6 +69,7 @@ async function launchChild(request: TeacherServerLaunchRequest): Promise<Teacher
   });
   await new Promise<void>((resolvePromise, reject) => {
     let settled = false;
+    let aborting = false;
     const cleanup = () => {
       request.signal?.removeEventListener("abort", onAbort);
       child.removeListener("spawn", onSpawn);
@@ -84,6 +85,8 @@ async function launchChild(request: TeacherServerLaunchRequest): Promise<Teacher
     const onSpawn = () => finish();
     const onError = (error: Error) => finish(error);
     const onAbort = () => {
+      if (aborting || settled) return;
+      aborting = true;
       void terminateManagedProcess(child, { gracefulTimeoutMs: 3000, forceTimeoutMs: 3000 })
         .then(() => finish(abortError()))
         .catch((error) => finish(new Error("Cancelled teacher server startup could not confirm process cleanup: " +
