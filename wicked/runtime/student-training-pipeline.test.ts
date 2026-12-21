@@ -48,14 +48,14 @@ describe("opt-in student adapter training", () => {
     const result = await runStudentTraining({
       enabled: true,
       examples: input,
-      minimumExamples: 15,
+      minimumExamples: 16,
       backend: { async train(dataset) { trainedCount = dataset.length; return candidate; } },
       benchmark: { async evaluate(adapter) { return adapter?.id === "student-v2" ? improved : baseline; } },
       adapters: { async getActive() { return previous; }, async promote() {}, async restore() {} },
     });
     expect(result.status).toBe("promoted");
-    expect(trainedCount).toBe(15);
-    if (result.status === "promoted") expect(result.rejected).toBe(5);
+    expect(trainedCount).toBe(16);
+    if (result.status === "promoted") expect(result.rejected).toBe(4);
   });
 
   test("requires explicit consent for user-contributed examples", async () => {
@@ -66,7 +66,7 @@ describe("opt-in student adapter training", () => {
       enabled: true,
       examples: input,
       backend: { async train(dataset) { count = dataset.length; return candidate; } },
-      benchmark: { async evaluate(adapter) { return adapter ? improved : baseline; } },
+      benchmark: { async evaluate(adapter) { return adapter?.id === "student-v2" ? improved : baseline; } },
       adapters: { async getActive() { return previous; }, async promote() {}, async restore() {} },
     });
     expect(result.status).toBe("promoted");
@@ -112,7 +112,7 @@ describe("opt-in student adapter training", () => {
       enabled: true,
       examples: examples(),
       backend: { async train() { return candidate; } },
-      benchmark: { async evaluate(adapter) { return adapter ? regressed : baseline; } },
+      benchmark: { async evaluate(adapter) { return adapter?.id === "student-v2" ? regressed : baseline; } },
       adapters: { async getActive() { return previous; }, async promote() { promoted = true; }, async restore() {} },
     });
     expect(result.status).toBe("rejected");
