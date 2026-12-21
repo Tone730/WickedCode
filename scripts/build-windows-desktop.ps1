@@ -227,7 +227,7 @@ try {
 
   Write-Host "Wicked Code desktop installer created:"
   Write-Host "  $destination"
-  Write-Host "This build packages the branded Electron host, Wicked Code plugin/agents, offline Qwen and SmolLM2 models, and llama.cpp CPU/Vulkan runtimes."
+  Write-Host "This build packages the branded Electron host, Wicked Code plugin/agents, the offline Qwen2.5-Coder model, and llama.cpp CPU/Vulkan runtimes. Additional catalog models remain available through the model hub."
   Write-Host "A graphical Windows smoke test is still required before public release."
 } finally {
   Remove-Item Env:OPENCODE_CHANNEL -ErrorAction SilentlyContinue
