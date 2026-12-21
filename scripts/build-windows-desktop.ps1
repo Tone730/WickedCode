@@ -23,6 +23,9 @@ if (-not (Test-Path -LiteralPath $builderConfig -PathType Leaf)) {
 $bun = Get-Command bun -ErrorAction SilentlyContinue
 if (-not $bun) { throw "Bun is required to build the pinned OpenCode desktop host." }
 
+if ($Architecture -ne "x64") {
+  throw "The offline inference payload is currently verified for Windows x64 only; ARM64 installer builds are disabled until a native runtime/model pack is validated."
+}
 if (-not $OutputDirectory) { $OutputDirectory = Join-Path $repoRoot "dist\desktop" }
 if (-not [System.IO.Path]::IsPathRooted($OutputDirectory)) {
   throw "OutputDirectory must be an absolute path."
@@ -170,8 +173,7 @@ $env:OPENCODE_VERSION = [string]$manifest.version
 $env:CSC_IDENTITY_AUTO_DISCOVERY = "false"
 
 try {
-  & (Join-Path $PSScriptRoot "prepare-offline-models.ps1") -DestinationRoot (Join-Path $repoRoot "wicked\\offline-payload")
-  if ($LASTEXITCODE -ne 0) { throw "Offline model/runtime staging failed." }
+  & (Join-Path $PSScriptRoot "prepare-offline-models.ps1") -DestinationRoot (Join-Path $repoRoot "wicked\offline-payload")
   Invoke-Bun -Arguments @("install", "--frozen-lockfile") -WorkingDirectory $upstreamRoot
   Invoke-Bun -Arguments @("install") -WorkingDirectory (Join-Path $repoRoot "wicked\plugin")
   Invoke-Bun -Arguments @("run", "..\..\wicked\plugin\build.ts") -WorkingDirectory $upstreamRoot

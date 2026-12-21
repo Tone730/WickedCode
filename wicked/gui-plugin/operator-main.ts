@@ -51,17 +51,22 @@ function configuredTaskPlanDirectory(): string {
   return join(configuredOpenCodeConfigDirectory(), "wicked-code", "task-plans");
 }
 
-async function resolveBundledLlamaServer(workspaceRoot: string): Promise<string> {
+async function resolveBundledLlamaServer(workspaceRoot: string, preferVulkan: boolean): Promise<string> {
   if (process.platform === "win32" && process.arch === "x64") {
-    const runtimeRoot = join(configuredOpenCodeConfigDirectory(), "wicked-code", "runtime", "win-x64");
-    const candidate = join(runtimeRoot, "llama-server.exe");
-    try {
-      const realRoot = await realpath(runtimeRoot);
-      const executable = await realpath(candidate);
-      const info = await stat(executable);
-      if (within(realRoot, executable) && info.isFile() && info.size > 0) return executable;
-    } catch {
-      // A portable installation without the offline payload may use an explicitly installed runtime.
+    const runtimeRoots = [
+      ...(preferVulkan ? [join(configuredOpenCodeConfigDirectory(), "wicked-code", "runtime", "win-x64-vulkan")] : []),
+      join(configuredOpenCodeConfigDirectory(), "wicked-code", "runtime", "win-x64"),
+    ];
+    for (const runtimeRoot of runtimeRoots) {
+      const candidate = join(runtimeRoot, "llama-server.exe");
+      try {
+        const realRoot = await realpath(runtimeRoot);
+        const executable = await realpath(candidate);
+        const info = await stat(executable);
+        if (within(realRoot, executable) && info.isFile() && info.size > 0) return executable;
+      } catch {
+        // Try the next bundled runtime or a separately installed runtime.
+      }
     }
   }
   return await resolveTool("llama-server", workspaceRoot);
@@ -1135,12 +1140,15 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       if (!modelInfo.isFile() || modelInfo.size <= 0) throw new Error("Selected model file is not a valid non-empty file.");
       const optionErrors = validateLlamaServerOptions({ modelPath, port, contextSize, gpuLayers });
       if (optionErrors.length) throw new Error(optionErrors.join(" "));
-      const serverArgs = buildLlamaServerArgs({ modelPath, port, contextSize, gpuLayers });
+      const hardware = await probeHardware();
+      const useVulkan = gpuLayers > 0 && hardware.backendCandidates.includes("vulkan");
+      const effectiveGpuLayers = useVulkan ? gpuLayers : 0;
+      const serverArgs = buildLlamaServerArgs({ modelPath, port, contextSize, gpuLayers: effectiveGpuLayers });
       const healthUrl = llamaServerHealthUrl(port);
       const existing = await fetch(healthUrl, { signal: AbortSignal.timeout(600) }).catch(() => undefined);
       if (existing) throw new Error("Port " + port + " already has a local service. Choose another port or stop that service.");
       const workspaceRoot = workspace.value ? await realpath(workspace.value) : root;
-      const executable = await resolveBundledLlamaServer(workspaceRoot);
+      const executable = await resolveBundledLlamaServer(workspaceRoot, useVulkan);
       if (within(root, executable)) throw new Error("llama-server executable cannot be loaded from the model directory.");
       const parent = ctx.windows.focused();
       const detail = [
@@ -1150,7 +1158,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
         "Bind address: 127.0.0.1",
         "Port: " + port,
         "Context: " + contextSize,
-        "GPU layers: " + gpuLayers + (gpuLayers === 0 ? " (CPU)" : ""),
+        "GPU layers: " + effectiveGpuLayers + (effectiveGpuLayers === 0 ? " (CPU fallback)" : " (Vulkan)"),
         "This starts a local inference server and does not expose it to the network.",
       ].join("\n");
       const confirmation = parent

@@ -9,15 +9,18 @@ $ProgressPreference = "SilentlyContinue"
 
 $runtimeUrl = "https://github.com/ggml-org/llama.cpp/releases/download/b13559/llama-b13559-bin-win-cpu-x64.zip"
 $runtimeSha256 = "12006875947be52fd210d0b764162e86838ad7624d6e837f9978f5da8a8c8344"
+$vulkanRuntimeUrl = "https://github.com/ggml-org/llama.cpp/releases/download/b13559/llama-b13559-bin-win-vulkan-x64.zip"
+$vulkanRuntimeSha256 = "4d21c498e36e6ae685ad5a42deffb3b1824957e4fce7b522069fa341ee137031"
 $modelUrl = "https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/main/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf"
 $modelSha256 = "cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046"
 $modelBytes = [int64]1117320768
 
 $DestinationRoot = [System.IO.Path]::GetFullPath($DestinationRoot)
 $runtimeDirectory = Join-Path $DestinationRoot "runtime\win-x64"
+$vulkanRuntimeDirectory = Join-Path $DestinationRoot "runtime\win-x64-vulkan"
 $modelDirectory = Join-Path $DestinationRoot "models"
 $licenseDirectory = Join-Path $DestinationRoot "licenses"
-New-Item -ItemType Directory -Path $runtimeDirectory, $modelDirectory, $licenseDirectory -Force | Out-Null
+New-Item -ItemType Directory -Path $runtimeDirectory, $vulkanRuntimeDirectory, $modelDirectory, $licenseDirectory -Force | Out-Null
 
 function Get-Sha256([string]$Path) {
   return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -60,6 +63,22 @@ if (-not (Test-Path -LiteralPath $runtimeReady -PathType Leaf)) {
 }
 if (-not (Test-Path -LiteralPath $runtimeReady -PathType Leaf)) { throw "Bundled llama-server.exe is missing after extraction." }
 
+$vulkanArchive = Join-Path $env:TEMP "wicked-llama-b13559-vulkan-x64.zip"
+Get-VerifiedDownload $vulkanRuntimeUrl $vulkanArchive $vulkanRuntimeSha256
+$vulkanReady = Join-Path $vulkanRuntimeDirectory "llama-server.exe"
+if (-not (Test-Path -LiteralPath $vulkanReady -PathType Leaf)) {
+  $vulkanExtract = Join-Path $env:TEMP ("wicked-llama-vulkan-" + [guid]::NewGuid().ToString("N"))
+  try {
+    Expand-Archive -LiteralPath $vulkanArchive -DestinationPath $vulkanExtract -Force
+    $vulkanServer = Get-ChildItem -LiteralPath $vulkanExtract -Filter "llama-server.exe" -File -Recurse | Select-Object -First 1
+    if (-not $vulkanServer) { throw "The pinned llama.cpp Vulkan archive did not contain llama-server.exe." }
+    Copy-Item -Path (Join-Path $vulkanServer.DirectoryName "*") -Destination $vulkanRuntimeDirectory -Recurse -Force
+  } finally {
+    if (Test-Path -LiteralPath $vulkanExtract) { Remove-Item -LiteralPath $vulkanExtract -Recurse -Force }
+  }
+}
+if (-not (Test-Path -LiteralPath $vulkanReady -PathType Leaf)) { throw "Bundled Vulkan llama-server.exe is missing after extraction." }
+
 $modelName = "qwen2.5-coder-1.5b-instruct-q4_k_m.gguf"
 $modelPath = Join-Path $modelDirectory $modelName
 Get-VerifiedDownload $modelUrl $modelPath $modelSha256 $modelBytes
@@ -69,6 +88,6 @@ if (-not (Test-Path -LiteralPath $licensePath -PathType Leaf)) {
   throw "Apache-2.0 license text must be checked into wicked/offline-payload/licenses before packaging."
 }
 Write-Host "Verified offline payload:"
-Write-Host "  llama.cpp b13559 CPU x64 runtime"
+Write-Host "  llama.cpp b13559 CPU and Vulkan x64 runtimes"
 Write-Host "  Qwen2.5-Coder 1.5B Instruct Q4_K_M ($modelBytes bytes)"
 Write-Host "  SHA-256 checksums verified"

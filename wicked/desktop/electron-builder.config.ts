@@ -14,6 +14,11 @@ export default {
       filter: ["**/*"],
     },
     {
+      from: path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../offline-payload/runtime/win-x64-vulkan"),
+      to: "wicked-code/runtime/win-x64-vulkan",
+      filter: ["**/*"],
+    },
+    {
       from: path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../offline-payload/models"),
       to: "wicked-code/models",
       filter: ["*.gguf"],
