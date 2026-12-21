@@ -91,9 +91,13 @@ function installWickedCodePayload() {
   const source = path.join(process.resourcesPath, "wicked-code")
   const pluginSource = path.join(source, "plugins", "wicked-code")
   const agentsSource = path.join(source, "agents")
-  const configRoot =
-    process.env.OPENCODE_CONFIG_DIR ||
-    path.join(process.env.XDG_CONFIG_HOME || path.join(homedir(), ".config"), "opencode")
+  const configRoot = process.env.OPENCODE_CONFIG_DIR
+    ? path.resolve(process.env.OPENCODE_CONFIG_DIR)
+    : process.env.XDG_CONFIG_HOME
+      ? path.resolve(process.env.XDG_CONFIG_HOME, "opencode")
+      : process.env.APPDATA
+        ? path.resolve(process.env.APPDATA, "opencode")
+        : path.resolve(homedir(), ".config", "opencode")
 
   if (!existsSync(path.join(pluginSource, "dist", "server.js")))
     throw new Error("Wicked Code server plugin payload is missing from the desktop installation")
@@ -223,7 +227,7 @@ try {
 
   Write-Host "Wicked Code desktop installer created:"
   Write-Host "  $destination"
-  Write-Host "This build packages the branded Electron host with the Wicked Code server plugin, GUI extension, runtime dependency, and specialist agent profiles."
+  Write-Host "This build packages the branded Electron host, Wicked Code plugin/agents, offline Qwen and SmolLM2 models, and llama.cpp CPU/Vulkan runtimes."
   Write-Host "A graphical Windows smoke test is still required before public release."
 } finally {
   Remove-Item Env:OPENCODE_CHANNEL -ErrorAction SilentlyContinue
