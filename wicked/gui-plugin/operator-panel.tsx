@@ -180,7 +180,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
         operator.getBackgroundTeacherPreferences({ signal: ctx.signal }),
         operator.getBackgroundTeacherStatus({ signal: ctx.signal }),
       ]);
-      const preferences = JSON.parse(preferencesJson) as typeof teacherPreferences extends () => infer T ? T : never;
+      const preferences = JSON.parse(preferencesJson) as ReturnType<typeof teacherPreferences>;
       setTeacherPreferences(preferences);
       setTeacherEvaluatorModel(preferences.evaluatorModelId || installedModels().find((model) =>
         !preferences.teachers.some((teacher) => teacher.modelId === model.id),
@@ -257,7 +257,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     setTeacherMessage("");
     try {
       await saveBackgroundTeacherSettings(false);
-      const status = JSON.parse(await operator.startBackgroundTeachers({}, { signal: ctx.signal }));
+      const status = JSON.parse(await operator.startBackgroundTeachers({ signal: ctx.signal }));
       setTeacherStatus(status);
       await refreshBackgroundTeachers();
       setTeacherMessage("Background teachers started. They work only while the device is idle and outside quiet hours.");
@@ -269,7 +269,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const pauseBackgroundTeachers = async () => {
     setBusy(true);
     try {
-      setTeacherStatus(JSON.parse(await operator.pauseBackgroundTeachers({}, { signal: ctx.signal })));
+      setTeacherStatus(JSON.parse(await operator.pauseBackgroundTeachers({ signal: ctx.signal })));
       setTeacherMessage("Background teaching paused.");
       await refreshBackgroundTeachers();
     } catch (cause) { setTeacherMessage(cause instanceof Error ? cause.message : "Could not pause background teachers."); }
@@ -279,7 +279,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const resumeBackgroundTeachers = async () => {
     setBusy(true);
     try {
-      setTeacherStatus(JSON.parse(await operator.resumeBackgroundTeachers({}, { signal: ctx.signal })));
+      setTeacherStatus(JSON.parse(await operator.resumeBackgroundTeachers({ signal: ctx.signal })));
       setTeacherMessage("Background teaching resumed.");
       await refreshBackgroundTeachers();
     } catch (cause) { setTeacherMessage(cause instanceof Error ? cause.message : "Could not resume background teachers."); }
@@ -289,7 +289,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const stopBackgroundTeachers = async () => {
     setBusy(true);
     try {
-      setTeacherStatus(JSON.parse(await operator.stopBackgroundTeachers({}, { signal: ctx.signal })));
+      setTeacherStatus(JSON.parse(await operator.stopBackgroundTeachers({ signal: ctx.signal })));
       setTeacherPreferences((current) => ({ ...current, enabled: false, paused: false }));
       setTeacherMessage("Background teaching stopped and disabled.");
     } catch (cause) { setTeacherMessage(cause instanceof Error ? cause.message : "Could not stop background teachers."); }
