@@ -338,6 +338,12 @@ export class AnonymousTeacherRouter {
           const lastCall = this.state.lastCallAt[modelKey] ?? 0;
           if (currentTime - lastCall < provider.minIntervalMs) continue;
 
+          // Count every outbound attempt, including failovers, against the daily budget.
+          if ((this.state.dailyRequests[day] ?? 0) >= this.maxRequestsPerDay) {
+            await this.persist();
+            throw new Error("Anonymous teacher daily request budget reached.");
+          }
+
           this.state.modelCursor[provider.id] = (index + 1) % models.length;
           this.state.lastCallAt[modelKey] = currentTime;
           this.state.dailyRequests[day] = (this.state.dailyRequests[day] ?? 0) + 1;
