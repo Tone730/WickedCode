@@ -2,6 +2,7 @@ import { freemem } from "node:os";
 import { createLocalBackgroundTeacherHost } from "./background-teacher-host";
 import { isWithinBackgroundTeacherQuietHours, type BackgroundTeacherPreferences } from "./background-teacher-preferences";
 import { createManagedTeacherInference } from "./managed-teacher-inference";
+import type { TeacherServerHandle, TeacherServerLaunchRequest } from "./teacher-llama-server-manager";
 import { probeHardware } from "./probe";
 import { planBackgroundTeacherJobs, type TeacherResourceDecision } from "./teacher-resource-scheduler";
 import type { AutonomousTeacherStatus } from "./autonomous-teacher-daemon";
@@ -17,6 +18,9 @@ export interface BackgroundTeacherDesktopServiceOptions {
   idleSeconds?: () => number;
   now?: () => Date;
   hardwareProbe?: () => Promise<{ gpuMemoryGiB?: number }>;
+  availableRamMiB?: () => number;
+  fetchImpl?: typeof fetch;
+  launch?: (request: TeacherServerLaunchRequest) => Promise<TeacherServerHandle>;
   onStatus?: (status: AutonomousTeacherStatus) => void;
 }
 
@@ -44,6 +48,7 @@ const rolePriority = { code: 40, reasoning: 30, vision: 20, general: 10 } as con
 export function createBackgroundTeacherDesktopService(options: BackgroundTeacherDesktopServiceOptions) {
   const port = options.port ?? 8189;
   const idleSeconds = options.idleSeconds ?? (() => 9999);
+  const availableRamMiB = options.availableRamMiB ?? (() => Math.floor(freemem() / (1024 * 1024)));
   const now = options.now ?? (() => new Date());
   const hardwareProbe = options.hardwareProbe ?? (async () => {
     const report = await probeHardware({ llamacppPort: port });
@@ -78,7 +83,7 @@ export function createBackgroundTeacherDesktopService(options: BackgroundTeacher
     const idle = idleSeconds();
     if (!Number.isFinite(idle) || idle < 120) return false;
     await refreshHardware();
-    const availableRamMiB = Math.floor(freemem() / (1024 * 1024));
+    const ramAvailable = availableRamMiB();
     const decisions = planBackgroundTeacherJobs(
       options.preferences.teachers.map((item) => ({
         id: item.id,
@@ -87,7 +92,7 @@ export function createBackgroundTeacherDesktopService(options: BackgroundTeacher
         priority: rolePriority[item.role],
       })),
       {
-        availableRamMiB,
+        availableRamMiB: ramAvailable,
         availableVramMiB: gpuMemoryMiB,
         thermal: "unknown",
         foregroundBusy: idle < 120,
@@ -143,6 +148,8 @@ export function createBackgroundTeacherDesktopService(options: BackgroundTeacher
       port,
       contextSize: options.contextSize ?? 2048,
       gpuLayers,
+      fetchImpl: options.fetchImpl,
+      launch: options.launch,
     });
     const baseUrl = "http://127.0.0.1:" + port + "/v1";
     daemon = createLocalBackgroundTeacherHost({
