@@ -79,6 +79,8 @@ export interface AutonomousTeacherDaemonOptions {
   maxLessonsPerCycle?: number;
   minQualityScore?: number;
   onStatus?: (status: AutonomousTeacherStatus) => void;
+  /** Host gate for quiet hours, memory pressure, thermal limits, and foreground priority. */
+  shouldRunTeacher?: (teacher: BackgroundTeacherModel) => boolean | Promise<boolean>;
 }
 
 export interface AutonomousTeacherStatus {
@@ -207,6 +209,8 @@ export class AutonomousTeacherDaemon {
 
     for (const teacher of teachers) {
       if (processed >= this.cycleLimit || signal?.aborted) break;
+      if (this.options.shouldRunTeacher && !(await this.options.shouldRunTeacher(teacher))) continue;
+      if (signal?.aborted) break;
       const used = this.state.dailyLessonsByTeacher[teacher.id] ?? 0;
       if (used >= this.dailyLimit) continue;
       const curriculum = this.options.topics.filter((item) => !item.roles?.length || item.roles.includes(teacher.role));
