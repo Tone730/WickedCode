@@ -24,7 +24,7 @@ describe("teacher llama-server manager", () => {
     const launches: string[] = [];
     let stops = 0;
     const manager = createTeacherLlamaServerManager({
-      executable: "C:\\wicked\\llama-server.exe",
+      executable: join(modelDirectory, "llama-server.exe"),
       modelDirectory,
       port: 8089,
       contextSize: 2048,
@@ -58,7 +58,7 @@ describe("teacher llama-server manager", () => {
     let running = false;
     const layers: number[] = [];
     const manager = createTeacherLlamaServerManager({
-      executable: "C:\\wicked\\llama-server.exe",
+      executable: join(modelDirectory, "llama-server.exe"),
       modelDirectory,
       port: 8090,
       contextSize: 2048,
@@ -83,7 +83,7 @@ describe("teacher llama-server manager", () => {
     const modelDirectory = await fixture();
     let launches = 0;
     const manager = createTeacherLlamaServerManager({
-      executable: "C:\\wicked\\llama-server.exe",
+      executable: join(modelDirectory, "llama-server.exe"),
       modelDirectory,
       port: 8091,
       contextSize: 2048,
@@ -110,7 +110,7 @@ describe("teacher llama-server manager", () => {
     const { symlink } = await import("node:fs/promises");
     await symlink(join(outside, "escape.gguf"), join(modelDirectory, "escape.gguf"));
     const manager = createTeacherLlamaServerManager({
-      executable: "C:\\wicked\\llama-server.exe",
+      executable: join(modelDirectory, "llama-server.exe"),
       modelDirectory,
       port: 8092,
       contextSize: 2048,
