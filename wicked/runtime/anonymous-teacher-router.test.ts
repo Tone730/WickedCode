@@ -20,6 +20,7 @@ describe("Wicked730-derived anonymous teacher routing", () => {
   test("only exposes fixed built-in synthetic curriculum IDs, never arbitrary prompt input", async () => {
     const router = new AnonymousTeacherRouter({ providers, fetcher: async () => response({ choices: [{ message: { content: "lesson" } }] }) });
     await expect(router.ask("private-user-prompt" as keyof typeof BUILT_IN_TEACHER_CURRICULUM)).rejects.toThrow("Only built-in synthetic");
+    await expect(router.ask("toString" as keyof typeof BUILT_IN_TEACHER_CURRICULUM)).rejects.toThrow("Only built-in synthetic");
     expect(Object.keys(BUILT_IN_TEACHER_CURRICULUM).length).toBeGreaterThan(5);
   });
 
