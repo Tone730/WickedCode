@@ -40,6 +40,7 @@ export interface BackgroundTeacherHostOptions {
   onStatus?: AutonomousTeacherDaemonOptions["onStatus"];
   /** Host gate for quiet hours, memory pressure, thermal limits, and foreground priority. */
   shouldRunTeacher?: AutonomousTeacherDaemonOptions["shouldRunTeacher"];
+  paused?: boolean;
 }
 
 function assertLoopbackEndpoint(endpoint: LocalTeacherEndpoint, label: string): URL {
@@ -234,5 +235,6 @@ export function createLocalBackgroundTeacherHost(options: BackgroundTeacherHostO
     minQualityScore: options.minQualityScore,
     onStatus: options.onStatus,
     shouldRunTeacher: options.shouldRunTeacher,
+    initiallyPaused: options.paused,
   });
 }
