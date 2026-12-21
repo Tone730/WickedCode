@@ -191,14 +191,14 @@ export function createLocalBackgroundTeacherHost(options: BackgroundTeacherHostO
   const fetchImpl = options.fetchImpl ?? fetch;
   const teacherIds = new Set<string>();
   for (const teacher of options.teachers) {
-    assertLoopbackEndpoint(teacher.endpoint, "Teacher");
+    completionUrl(teacher.endpoint, "Teacher");
     if (teacher.endpoint.model === options.evaluator.model) {
       throw new Error("The evaluator must use a model distinct from every teacher.");
     }
     if (teacherIds.has(teacher.id)) throw new Error("Background teacher IDs must be unique.");
     teacherIds.add(teacher.id);
   }
-  assertLoopbackEndpoint(options.evaluator, "Evaluator");
+  completionUrl(options.evaluator, "Evaluator");
   if (options.teachers.length === 0) throw new Error("At least one local background teacher is required.");
 
   return new AutonomousTeacherDaemon({
