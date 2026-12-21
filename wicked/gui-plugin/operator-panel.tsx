@@ -100,8 +100,26 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [llamaPort, setLlamaPort] = createSignal("8080");
   const [llamaContext, setLlamaContext] = createSignal("8192");
   const [llamaGpuLayers, setLlamaGpuLayers] = createSignal("0");
+  const [teacherPreferences, setTeacherPreferences] = createSignal<{
+    enabled: boolean; paused: boolean;
+    teachers: Array<{ id: string; role: "code" | "reasoning" | "vision" | "general"; modelId: string; enabled: boolean; dailyBudget: number; memoryMiB: number }>;
+    evaluatorModelId: string; intervalMinutes: number; maxLessonsPerCycle: number;
+    quietHours?: { start: string; end: string };
+  }>({ enabled: false, paused: false, teachers: [], evaluatorModelId: "", intervalMinutes: 60, maxLessonsPerCycle: 2 });
+  const [teacherStatus, setTeacherStatus] = createSignal<{
+    enabled: boolean; configured: boolean; running: boolean; paused: boolean;
+    completed: number; rejected: number; lastRunAt: number; lastError?: string;
+    inference: { running: boolean; modelId: string; gpuLayers: number; lastError?: string };
+    teachers: Array<{ id: string; role: string; lessonsToday: number; dailyLimit: number }>;
+    lastResourceDecisions: Array<{ teacherId: string; mode: string; reason: string; estimatedMemoryMiB: number }>;
+  }>();
+  const [teacherModelToAdd, setTeacherModelToAdd] = createSignal("");
+  const [teacherRoleToAdd, setTeacherRoleToAdd] = createSignal<"code" | "reasoning" | "vision" | "general">("code");
+  const [teacherEvaluatorModel, setTeacherEvaluatorModel] = createSignal("");
+  const [teacherMessage, setTeacherMessage] = createSignal("");
 
-  onMount(() => { void refreshRobloxMcp(); void refreshUnrealMcp(); void refreshLlamaRuntime(); void refreshActionHistory(); void refreshScreenDisplays(); void refreshVisionSessions(); void refreshUiaControlState(); void refreshTaskTemplates(); void refreshSavedTaskPlans(); });
+
+  onMount(() => { void refreshRobloxMcp(); void refreshUnrealMcp(); void refreshLlamaRuntime().then(() => refreshBackgroundTeachers()); void refreshActionHistory(); void refreshScreenDisplays(); void refreshVisionSessions(); void refreshUiaControlState(); void refreshTaskTemplates(); void refreshSavedTaskPlans(); });
 
   const refreshRobloxMcp = async () => {
     try { setRobloxMcpEnabled((await router().getRobloxStudioMcp({})).enabled); }
