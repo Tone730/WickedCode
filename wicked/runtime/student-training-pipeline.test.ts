@@ -48,14 +48,14 @@ describe("opt-in student adapter training", () => {
     const result = await runStudentTraining({
       enabled: true,
       examples: input,
-      minimumExamples: 16,
+      minimumExamples: 15,
       backend: { async train(dataset) { trainedCount = dataset.length; return candidate; } },
-      benchmark: { async evaluate(adapter) { return adapter ? improved : baseline; } },
+      benchmark: { async evaluate(adapter) { return adapter?.id === "student-v2" ? improved : baseline; } },
       adapters: { async getActive() { return previous; }, async promote() {}, async restore() {} },
     });
     expect(result.status).toBe("promoted");
-    expect(trainedCount).toBe(16);
-    if (result.status === "promoted") expect(result.rejected).toBe(4);
+    expect(trainedCount).toBe(15);
+    if (result.status === "promoted") expect(result.rejected).toBe(5);
   });
 
   test("requires explicit consent for user-contributed examples", async () => {
