@@ -1242,9 +1242,8 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
         }
       };
 
-      let child: ChildProcess;
       try {
-        child = await launchAndWait(executable, serverArgs);
+        await launchAndWait(executable, serverArgs);
       } catch (error) {
         if (!useVulkan || caller.signal.aborted || llamaServerProcess !== undefined) throw error;
         const gpuFailure = error instanceof Error ? error.message : String(error);
@@ -1259,7 +1258,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
           log: "Vulkan startup failed; retrying with the bundled CPU runtime.\\nGPU attempt: " + gpuFailure,
         };
         provider.changed();
-        child = await launchAndWait(executable, cpuArgs);
+        await launchAndWait(executable, cpuArgs);
       }
       llamaServerState = { ...llamaServerState, running: true };
       provider.changed();
