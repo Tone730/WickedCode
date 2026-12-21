@@ -11,7 +11,7 @@ export type ModelFamily =
   | "deepseek-coder"
   | "dolphin"
   | "abliterated-coder"
-  | "qwen25-coder" | "qwen35-small" | "smollm" | "phi-mini" | "minicpm" | "olmo" | "granite-instruct" | "ministral" | "lfm" | "nemotron" | "rwkv" | "mamba" | "jamba";
+  | "qwen25-coder" | "qwen35-small" | "smollm" | "phi-mini" | "minicpm" | "olmo" | "granite-instruct" | "ministral" | "lfm" | "nemotron" | "rwkv" | "mamba" | "jamba" | "gemma3" | "llama32" | "tinyllama" | "yicoder" | "internlm" | "opencoder" | "falcon3" | "deepseek-v2" | "codeqwen";
 
 export interface LocalModelPreset {
   id: string;
@@ -79,13 +79,15 @@ export const LOCAL_MODEL_CATALOG: readonly LocalModelPreset[] = [
   },
   {
     id: "codegemma-family",
-    name: "CodeGemma family",
+    name: "Google CodeGemma family",
     family: "codegemma",
     tasks: ["coding", "instruct"],
+    modelSizes: ["2B", "7B"],
+    licenseSummary: "Gemma Terms of Use — review before redistribution",
     quantizations: ["Q4_K_M", "Q5_K_M", "Q8_0"],
     sources: ["ollama", "lm-studio", "llama.cpp"],
-    description: "Code generation and completion model family.",
-    notes: ["Confirm the exact variant and license before distributing or bundling."],
+    description: "Code-focused completion and instruction checkpoints.",
+    notes: ["Not Apache/MIT; review terms and distinguish code completion from chat-instruct variants."],
   },
   {
     id: "llama-family",
@@ -621,34 +623,6 @@ export const LOCAL_MODEL_CATALOG: readonly LocalModelPreset[] = [
     "description": "Very small general assistant model for low-memory fallback and smoke testing.",
     "notes": [
       "Good for basic offline fallback and install validation; not a primary advanced coding agent."
-    ]
-  },
-  {
-    "id": "codegemma-family",
-    "name": "Google CodeGemma family",
-    "family": "codegemma",
-    "tasks": [
-      "coding",
-      "instruct"
-    ],
-    "modelSizes": [
-      "2B",
-      "7B"
-    ],
-    "licenseSummary": "Gemma Terms of Use — review before redistribution",
-    "quantizations": [
-      "Q4_K_M",
-      "Q5_K_M",
-      "Q8_0"
-    ],
-    "sources": [
-      "lm-studio",
-      "llama.cpp",
-      "ollama"
-    ],
-    "description": "Code-focused completion and instruction checkpoints.",
-    "notes": [
-      "Not Apache/MIT; review terms and distinguish code completion from chat-instruct variants."
     ]
   },
   {
