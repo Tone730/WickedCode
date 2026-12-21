@@ -116,6 +116,44 @@ describe("background teacher desktop service", () => {
     await service.stop();
   });
 
+  test("falls back to CPU-only scheduling when hardware telemetry fails", async () => {
+    const { root, models } = await fixture();
+    let running = false;
+    const launched: Array<{ executable: string; gpuLayers: number }> = [];
+    const cpuExecutable = join(root, "llama-server-cpu.exe");
+    const service = createBackgroundTeacherDesktopService({
+      preferences: preferences(),
+      executable: join(root, "llama-server-vulkan.exe"),
+      cpuExecutable,
+      modelDirectory: models,
+      statePath: join(root, "state.json"),
+      knowledgePath: join(root, "approved.jsonl"),
+      idleSeconds: () => 3600,
+      availableRamMiB: () => 12_000,
+      hardwareProbe: async () => { throw new Error("GPU probe unavailable"); },
+      async fetchImpl(input, init) {
+        const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+        if (url.endsWith("/health")) return new Response("", { status: running ? 200 : 503 });
+        const model = (JSON.parse(init?.body as string) as { model: string }).model;
+        const content = model === "judge.gguf"
+          ? JSON.stringify({ approved: true, checksPassed: true, score: 0.9, rationale: "Passes." })
+          : "A verified synthetic lesson.";
+        return new Response(JSON.stringify({ choices: [{ message: { content } }] }), { status: 200 });
+      },
+      async launch({ executable, args }) {
+        launched.push({ executable, gpuLayers: Number(args[args.indexOf("-ngl") + 1]) });
+        running = true;
+        return { isAlive: () => running, async stop() { running = false; } };
+      },
+    });
+    await service.start();
+    const deadline = Date.now() + 1_000;
+    while (service.getStatus().completed === 0 && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(launched.length).toBeGreaterThan(0);
+    expect(launched.every((entry) => entry.executable === cpuExecutable && entry.gpuLayers === 0)).toBe(true);
+    await service.stop();
+  });
+
   test("rejects disabled preferences and duplicate evaluator model before spawning", async () => {
     const { root, models } = await fixture();
     let launches = 0;
