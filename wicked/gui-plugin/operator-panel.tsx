@@ -174,6 +174,128 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     }
   };
 
+  const refreshBackgroundTeachers = async () => {
+    try {
+      const [preferencesJson, statusJson] = await Promise.all([
+        operator.getBackgroundTeacherPreferences({ signal: ctx.signal }),
+        operator.getBackgroundTeacherStatus({ signal: ctx.signal }),
+      ]);
+      const preferences = JSON.parse(preferencesJson) as typeof teacherPreferences extends () => infer T ? T : never;
+      setTeacherPreferences(preferences);
+      setTeacherEvaluatorModel(preferences.evaluatorModelId || installedModels().find((model) =>
+        !preferences.teachers.some((teacher) => teacher.modelId === model.id),
+      )?.id || "");
+      setTeacherStatus(JSON.parse(statusJson));
+      setTeacherMessage("");
+    } catch (cause) {
+      setTeacherMessage(cause instanceof Error ? cause.message : "Could not load background teacher settings.");
+    }
+  };
+
+  const availableTeacherModels = () => installedModels().filter((model) =>
+    model.id !== teacherEvaluatorModel() &&
+    !teacherPreferences().teachers.some((teacher) => teacher.modelId === model.id),
+  );
+
+  const addBackgroundTeacher = () => {
+    const model = installedModels().find((item) => item.id === teacherModelToAdd());
+    if (!model) { setTeacherMessage("Choose an installed GGUF model first."); return; }
+    const id = model.id.replace(/\\.gguf$/i, "").replace(/[^a-z0-9._/-]/gi, "-");
+    const memoryMiB = Math.max(256, Math.min(262144, Math.ceil((model.sizeBytes / (1024 * 1024)) * 1.35 + 512)));
+    setTeacherPreferences((current) => ({
+      ...current,
+      teachers: [...current.teachers, {
+        id: id + (current.teachers.some((teacher) => teacher.id === id) ? "-" + (current.teachers.length + 1) : ""),
+        role: teacherRoleToAdd(), modelId: model.id, enabled: true, dailyBudget: 4, memoryMiB,
+      }],
+    }));
+    setTeacherModelToAdd("");
+    setTeacherMessage("Teacher added. Select a different evaluator model, then save settings.");
+  };
+
+  const removeBackgroundTeacher = (id: string) => setTeacherPreferences((current) => ({
+    ...current, teachers: current.teachers.filter((teacher) => teacher.id !== id),
+  }));
+
+  const updateTeacherBudget = (id: string, dailyBudget: number) => setTeacherPreferences((current) => ({
+    ...current,
+    teachers: current.teachers.map((teacher) => teacher.id === id ? { ...teacher, dailyBudget } : teacher),
+  }));
+
+  const toggleTeacherEnabled = (id: string, enabled: boolean) => setTeacherPreferences((current) => ({
+    ...current,
+    teachers: current.teachers.map((teacher) => teacher.id === id ? { ...teacher, enabled } : teacher),
+  }));
+
+  const saveBackgroundTeacherSettings = async (enabledOverride?: boolean) => {
+    setBusy(true);
+    setTeacherMessage("");
+    try {
+      const current = teacherPreferences();
+      const updated = {
+        ...current,
+        evaluatorModelId: teacherEvaluatorModel(),
+        ...(enabledOverride === undefined ? {} : { enabled: enabledOverride }),
+      };
+      const saved = JSON.parse(await operator.saveBackgroundTeacherPreferences(
+        { serialized: JSON.stringify(updated) }, { signal: ctx.signal },
+      )) as typeof current;
+      setTeacherPreferences(saved);
+      await refreshBackgroundTeachers();
+      setTeacherMessage("Background teacher settings saved.");
+    } catch (cause) {
+      setTeacherMessage(cause instanceof Error ? cause.message : "Could not save background teacher settings.");
+    } finally { setBusy(false); }
+  };
+
+  const startBackgroundTeachers = async () => {
+    if (!teacherEvaluatorModel() || !teacherPreferences().teachers.some((teacher) => teacher.enabled)) {
+      setTeacherMessage("Add an enabled teacher and choose a separate evaluator model first.");
+      return;
+    }
+    setBusy(true);
+    setTeacherMessage("");
+    try {
+      await saveBackgroundTeacherSettings(false);
+      const status = JSON.parse(await operator.startBackgroundTeachers({}, { signal: ctx.signal }));
+      setTeacherStatus(status);
+      await refreshBackgroundTeachers();
+      setTeacherMessage("Background teachers started. They work only while the device is idle and outside quiet hours.");
+    } catch (cause) {
+      setTeacherMessage(cause instanceof Error ? cause.message : "Could not start background teachers.");
+    } finally { setBusy(false); }
+  };
+
+  const pauseBackgroundTeachers = async () => {
+    setBusy(true);
+    try {
+      setTeacherStatus(JSON.parse(await operator.pauseBackgroundTeachers({}, { signal: ctx.signal })));
+      setTeacherMessage("Background teaching paused.");
+      await refreshBackgroundTeachers();
+    } catch (cause) { setTeacherMessage(cause instanceof Error ? cause.message : "Could not pause background teachers."); }
+    finally { setBusy(false); }
+  };
+
+  const resumeBackgroundTeachers = async () => {
+    setBusy(true);
+    try {
+      setTeacherStatus(JSON.parse(await operator.resumeBackgroundTeachers({}, { signal: ctx.signal })));
+      setTeacherMessage("Background teaching resumed.");
+      await refreshBackgroundTeachers();
+    } catch (cause) { setTeacherMessage(cause instanceof Error ? cause.message : "Could not resume background teachers."); }
+    finally { setBusy(false); }
+  };
+
+  const stopBackgroundTeachers = async () => {
+    setBusy(true);
+    try {
+      setTeacherStatus(JSON.parse(await operator.stopBackgroundTeachers({}, { signal: ctx.signal })));
+      setTeacherPreferences((current) => ({ ...current, enabled: false, paused: false }));
+      setTeacherMessage("Background teaching stopped and disabled.");
+    } catch (cause) { setTeacherMessage(cause instanceof Error ? cause.message : "Could not stop background teachers."); }
+    finally { setBusy(false); }
+  };
+
   const startLlamaRuntime = async () => {
     const port = Number(llamaPort());
     const contextSize = Number(llamaContext());
