@@ -32,10 +32,11 @@ export interface ModelHubRow {
   contextLength?: number;
   capabilities: string[];
   modelIds?: string[];
-  contextLength?: number;
   recommendedContext?: number;
   quantizedSizeGB?: number;
   hardwareNotes?: string;
+  modelSizes?: string[];
+  licenseSummary?: string;
   readiness?: HubReadiness;
   notes: string[];
   /** False/unknown capability metadata is never promoted to a positive claim. */
@@ -113,6 +114,8 @@ function catalogRow(model: LocalModelPreset, recommendation?: ModelRecommendatio
     recommendedContext: model.recommendedContext,
     quantizedSizeGB: model.quantizedSizeGB,
     hardwareNotes: model.hardwareNotes,
+    modelSizes: model.modelSizes ? [...model.modelSizes] : undefined,
+    licenseSummary: model.licenseSummary,
     readiness: recommendation?.readiness ?? "unknown",
     notes: [...model.notes],
     toolCalling: "unknown",
