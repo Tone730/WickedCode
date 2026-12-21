@@ -30,6 +30,44 @@ describe("AutonomousTeacherDaemon", () => {
     expect(daemon.getStatus().completed).toBe(2);
   });
 
+  test("retries an idle-gated cycle promptly instead of waiting the full curriculum interval", async () => {
+    let gateCalls = 0;
+    let taught = 0;
+    const daemon = new AutonomousTeacherDaemon({
+      teachers: [teachers[0]], topics, intervalMs: 60_000, idleRetryMs: 1_000,
+      shouldRunTeacher: async () => ++gateCalls >= 2,
+      runtime: { async teach() { taught++; return "A verified synthetic lesson."; } },
+      evaluator: { async evaluate() { return { approved: true, score: 0.95, checksPassed: true, rationale: "Passes." }; } },
+      knowledge: { async save() {} },
+    });
+    const running = daemon.start();
+    const deadline = Date.now() + 3_000;
+    while (taught === 0 && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(gateCalls).toBeGreaterThanOrEqual(2);
+    expect(taught).toBe(1);
+    await daemon.stop();
+    await running;
+  });
+
+  test("resume wakes a paused daemon immediately rather than waiting the full interval", async () => {
+    let taught = 0;
+    const daemon = new AutonomousTeacherDaemon({
+      teachers: [teachers[0]], topics, intervalMs: 60_000, initiallyPaused: true,
+      runtime: { async teach() { taught++; return "A verified synthetic lesson."; } },
+      evaluator: { async evaluate() { return { approved: true, score: 0.95, checksPassed: true, rationale: "Passes." }; } },
+      knowledge: { async save() {} },
+    });
+    const running = daemon.start();
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(taught).toBe(0);
+    daemon.resume();
+    const deadline = Date.now() + 1_000;
+    while (taught === 0 && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(taught).toBe(1);
+    await daemon.stop();
+    await running;
+  });
+
   test("keeps an independent daily lesson allowance for every teacher", async () => {
     const taught: string[] = [];
     const daemon = new AutonomousTeacherDaemon({
