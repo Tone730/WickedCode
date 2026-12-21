@@ -948,6 +948,89 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
           <For each={attachments()}>{(file) => <div><span>{file.name}</span><small>{file.kind} · {file.extraction} · {(file.sizeBytes / 1024 / 1024).toFixed(2)} MiB</small></div>}</For>
         </div>
       </Show>
+      <div class="wicked-operator-llama">
+        <div class="wicked-operator-llama-heading">
+          <div><strong>Autonomous background teachers</strong><p>{teacherStatus()?.running ? (teacherStatus()?.paused ? "Paused · local teacher daemon remains ready" : "Running · work is gated by device idle and resource availability") : "Stopped · opt-in only"}</p></div>
+          <Button variant="neutral" busy={busy()} onClick={() => void refreshBackgroundTeachers()}>Refresh status</Button>
+        </div>
+        <label><input type="checkbox" checked={teacherPreferences().enabled} onChange={(event) => setTeacherPreferences((current) => ({ ...current, enabled: event.currentTarget.checked }))} /> Enable autonomous teaching on app startup</label>
+        <p class="wicked-operator-note">Teachers use only synthetic curriculum topics. User chats, project files, terminal output, and credentials are not sent to teacher models. Approved lessons are stored locally after independent evaluation.</p>
+        <div class="wicked-operator-llama-actions">
+          <label><span>Specialist role</span>
+            <select value={teacherRoleToAdd()} onChange={(event) => setTeacherRoleToAdd(event.currentTarget.value as "code" | "reasoning" | "vision" | "general")}>
+              <option value="code">Coding</option>
+              <option value="reasoning">Reasoning</option>
+              <option value="vision">Vision</option>
+              <option value="general">General</option>
+            </select>
+          </label>
+          <label><span>Installed teacher model</span>
+            <select value={teacherModelToAdd()} onChange={(event) => setTeacherModelToAdd(event.currentTarget.value)}>
+              <option value="">Choose model…</option>
+              <For each={availableTeacherModels()}>{(model) => <option value={model.id}>{model.displayName} · {(model.sizeBytes / 1024 / 1024 / 1024).toFixed(2)} GiB</option>}</For>
+            </select>
+          </label>
+          <Button variant="neutral" busy={busy()} disabled={busy() || !teacherModelToAdd()} onClick={addBackgroundTeacher}>Add teacher</Button>
+        </div>
+        <Show when={teacherPreferences().teachers.length > 0} fallback={<p class="wicked-operator-note">Add at least one teacher model. The evaluator must be a different installed GGUF model.</p>}>
+          <For each={teacherPreferences().teachers}>{(teacher) => (
+            <div class="wicked-operator-attachments">
+              <div class="wicked-operator-llama-heading">
+                <div><strong>{teacher.id}</strong><p>{teacher.role} · {teacher.modelId} · estimated {teacher.memoryMiB} MiB</p></div>
+                <Button variant="ghost" busy={busy()} onClick={() => removeBackgroundTeacher(teacher.id)}>Remove</Button>
+              </div>
+              <label><input type="checkbox" checked={teacher.enabled} onChange={(event) => toggleTeacherEnabled(teacher.id, event.currentTarget.checked)} /> Enable this teacher</label>
+              <label><span>Independent daily lesson allowance (0–96)</span>
+                <input type="number" min="0" max="96" step="1" value={teacher.dailyBudget} onInput={(event) => updateTeacherBudget(teacher.id, Number(event.currentTarget.value))} />
+              </label>
+            </div>
+          )}</For>
+        </Show>
+        <label><span>Independent evaluator model</span>
+          <select value={teacherEvaluatorModel()} onChange={(event) => setTeacherEvaluatorModel(event.currentTarget.value)}>
+            <option value="">Choose a separate evaluator…</option>
+            <For each={installedModels().filter((model) => !teacherPreferences().teachers.some((teacher) => teacher.modelId === model.id))}>{(model) => <option value={model.id}>{model.displayName}</option>}</For>
+          </select>
+        </label>
+        <div class="wicked-operator-llama-options">
+          <label><span>Cycle interval (minutes)</span><input type="number" min="5" max="1440" step="1" value={teacherPreferences().intervalMinutes} onInput={(event) => setTeacherPreferences((current) => ({ ...current, intervalMinutes: Number(event.currentTarget.value) }))} /></label>
+          <label><span>Maximum lessons per cycle</span><input type="number" min="1" max="12" step="1" value={teacherPreferences().maxLessonsPerCycle} onInput={(event) => setTeacherPreferences((current) => ({ ...current, maxLessonsPerCycle: Number(event.currentTarget.value) }))} /></label>
+        </div>
+        <label><input type="checkbox" checked={Boolean(teacherPreferences().quietHours)} onChange={(event) => setTeacherPreferences((current) => ({
+          ...current, quietHours: event.currentTarget.checked ? (current.quietHours ?? { start: "23:00", end: "07:00" }) : undefined,
+        }))} /> Enable quiet hours</label>
+        <Show when={teacherPreferences().quietHours}>
+          <div class="wicked-operator-llama-options">
+            <label><span>Quiet hours start</span><input type="time" value={teacherPreferences().quietHours?.start ?? "23:00"} onInput={(event) => setTeacherPreferences((current) => ({ ...current, quietHours: { start: event.currentTarget.value, end: current.quietHours?.end ?? "07:00" } }))} /></label>
+            <label><span>Quiet hours end</span><input type="time" value={teacherPreferences().quietHours?.end ?? "07:00"} onInput={(event) => setTeacherPreferences((current) => ({ ...current, quietHours: { start: current.quietHours?.start ?? "23:00", end: event.currentTarget.value } }))} /></label>
+          </div>
+        </Show>
+        <div class="wicked-operator-llama-actions">
+          <Button variant="neutral" busy={busy()} onClick={() => void saveBackgroundTeacherSettings()}>Save settings</Button>
+          <Button variant="primary" busy={busy()} disabled={busy() || !teacherPreferences().teachers.some((teacher) => teacher.enabled) || !teacherEvaluatorModel()} onClick={() => void startBackgroundTeachers()}>Start teaching</Button>
+          <Button variant="neutral" busy={busy()} disabled={busy() || !teacherStatus()?.running || Boolean(teacherStatus()?.paused)} onClick={() => void pauseBackgroundTeachers()}>Pause</Button>
+          <Button variant="neutral" busy={busy()} disabled={busy() || !teacherStatus()?.running || !teacherStatus()?.paused} onClick={() => void resumeBackgroundTeachers()}>Resume</Button>
+          <Button variant="ghost" busy={busy()} disabled={busy() || !teacherStatus()?.enabled} onClick={() => void stopBackgroundTeachers()}>Stop and disable</Button>
+        </div>
+        <Show when={teacherStatus()}>
+          <div class="wicked-operator-llama-actions">
+            <span>Accepted lessons: {teacherStatus()?.completed ?? 0}</span>
+            <span>Rejected lessons: {teacherStatus()?.rejected ?? 0}</span>
+            <span>Inference: {teacherStatus()?.inference.running ? teacherStatus()?.inference.modelId : "unloaded"}</span>
+          </div>
+          <For each={teacherStatus()?.teachers ?? []}>{(teacher) => (
+            <p class="wicked-operator-note">{teacher.id}: {teacher.lessonsToday}/{teacher.dailyLimit} lessons today</p>
+          )}</For>
+          <For each={teacherStatus()?.lastResourceDecisions ?? []}>{(decision) => (
+            <p class="wicked-operator-note">{decision.teacherId}: {decision.mode} · {decision.reason}</p>
+          )}</For>
+          <Show when={teacherStatus()?.lastError || teacherStatus()?.inference.lastError}>
+            <p class="wicked-operator-error">{teacherStatus()?.lastError || teacherStatus()?.inference.lastError}</p>
+          </Show>
+        </Show>
+        <Show when={teacherMessage()}><p class="wicked-operator-note">{teacherMessage()}</p></Show>
+        <p class="wicked-operator-note">Background inference waits until the device has been idle for two minutes, respects quiet hours, reserves system memory, and runs one resident model at a time. GPU startup automatically falls back to CPU if Vulkan initialization fails.</p>
+      </div>
       <div class="wicked-operator-attachments">
         <div><strong>Recent Operator actions</strong><p>Redacted activity history. Command output and file contents are not stored.</p></div>
         <div class="wicked-operator-llama-actions">
