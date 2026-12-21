@@ -118,6 +118,22 @@ describe("Wicked730-derived anonymous teacher routing", () => {
     expect(calls).toBe(1);
   });
 
+
+  test("does not exceed the daily budget while failing over between models", async () => {
+    const seen: string[] = [];
+    const router = new AnonymousTeacherRouter({
+      providers: [providers[0]],
+      maxRequestsPerDay: 1,
+      fetcher: async (_url, init) => {
+        seen.push(JSON.parse(String(init.body)).model);
+        return response({ error: "busy" }, 429, { "retry-after": "60" });
+      },
+    });
+    await expect(router.ask("git-recovery")).rejects.toThrow("daily request budget");
+    expect(seen).toEqual(["a1"]);
+    expect(router.getStatus().requestsToday).toBe(1);
+  });
+
   test("uses provider-specific model rotation and response model substitution metadata", async () => {
     const router = new AnonymousTeacherRouter({
       providers: [providers[1]],
