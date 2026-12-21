@@ -68,16 +68,31 @@ async function launchChild(request: TeacherServerLaunchRequest): Promise<Teacher
     stdio: "ignore",
   });
   await new Promise<void>((resolvePromise, reject) => {
-    const onAbort = () => { child.kill(); reject(abortError()); };
+    let settled = false;
+    const cleanup = () => {
+      request.signal?.removeEventListener("abort", onAbort);
+      child.removeListener("spawn", onSpawn);
+      child.removeListener("error", onError);
+    };
+    const finish = (error?: Error) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      if (error) reject(error);
+      else resolvePromise();
+    };
+    const onSpawn = () => finish();
+    const onError = (error: Error) => finish(error);
+    const onAbort = () => {
+      void terminateManagedProcess(child, { gracefulTimeoutMs: 3000, forceTimeoutMs: 3000 })
+        .then(() => finish(abortError()))
+        .catch((error) => finish(new Error("Cancelled teacher server startup could not confirm process cleanup: " +
+          (error instanceof Error ? error.message : String(error)))));
+    };
+    child.once("spawn", onSpawn);
+    child.once("error", onError);
     request.signal?.addEventListener("abort", onAbort, { once: true });
-    child.once("spawn", () => {
-      request.signal?.removeEventListener("abort", onAbort);
-      resolvePromise();
-    });
-    child.once("error", (error) => {
-      request.signal?.removeEventListener("abort", onAbort);
-      reject(error);
-    });
+    if (request.signal?.aborted) onAbort();
   });
   return {
     isAlive: () => isManagedProcessAlive(child),
