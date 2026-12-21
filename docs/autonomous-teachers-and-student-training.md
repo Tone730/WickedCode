@@ -2,11 +2,13 @@
 
 ## Background teachers
 
-The autonomous teacher daemon is a separate always-on worker. The host starts it during app startup and leaves it scheduled while the user is idle. Each configured local teacher has an independent daily lesson allowance and curriculum cursor. The built-in curriculum targets coding, reasoning, vision, debugging, tooling, documentation, evaluation, and release engineering.
+The autonomous teacher daemon is a separate always-on worker. The host starts it during app startup and leaves it scheduled while the user is idle. Each configured local teacher has an independent daily lesson allowance and curriculum cursor. The allowance is persisted and enforced per teacher, not shared globally. The built-in curriculum targets coding, reasoning, vision, debugging, tooling, documentation, evaluation, and release engineering.
 
 `createLocalBackgroundTeacherHost` connects each teacher to a loopback-only OpenAI-compatible endpoint and uses a distinct local judge endpoint. It rejects remote hosts, HTTPS, credentials in endpoint URLs, and non-standard API paths. The host persists worker state and appends accepted lessons to a local JSONL knowledge store. No user chats, workspace files, terminal output, or credentials are included in teacher prompts.
 
-The host adapter is a runtime composition primitive; it is not yet wired to Electron startup or Model Hub model discovery. The packaged app must not claim background teaching is active until that integration is complete. The UI must show per-teacher state, independent resource budgets, pause/resume, and errors.
+The Electron Operator host now restores explicitly enabled preferences at startup, validates that configured GGUF filenames exist in the local model directory, and starts the desktop service without blocking the UI. The service uses one managed loopback llama-server, swaps teacher/evaluator GGUFs sequentially, and falls back to CPU if Vulkan startup fails. It waits for two minutes of system idle, honors local quiet hours, reserves 4 GiB of system RAM and 1.5 GiB of estimated VRAM, and checks the hardware profile periodically. Unknown thermal telemetry is treated conservatively as warm; no temperature sensor is currently wired.
+
+The Operator panel exposes teacher/evaluator selection, independent daily budgets, enable/disable per teacher, cycle limits, quiet hours, start/pause/resume/stop, lesson counts, resource decisions, and errors. Each teacher's configured daily budget is enforced independently. Teaching remains opt-in and disabled by default.
 
 ## Student improvement
 
@@ -24,4 +26,4 @@ The training backend, benchmark suite, and adapter store are injected. A product
 
 ## Resource policy
 
-The eventual desktop scheduler must reserve memory before loading a teacher, avoid loading every large model concurrently, serialize GPU-heavy jobs on constrained hardware, and stop or defer work under low-memory, thermal, or foreground-interaction pressure. Model-specific compute budgets remain independent so one exhausted teacher does not block the others.
+The desktop scheduler reserves memory before loading a teacher, avoids loading every large model concurrently, serializes GPU-heavy jobs on constrained hardware, and defers work under low-memory, thermal, quiet-hour, or foreground-interaction pressure. Model-specific daily lesson budgets remain independent so one exhausted teacher does not block the others. Hardware telemetry is still best-effort: VRAM is estimated from detected capacity rather than a live free-memory counter, and thermal status is not yet measured on all GPUs.
