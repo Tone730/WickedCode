@@ -13,7 +13,7 @@ describe("background teacher resource scheduler", () => {
     const decisions = planBackgroundTeacherJobs([
       { id: "code", enabled: true, memoryMiB: 5000 },
       { id: "reasoning", enabled: true, memoryMiB: 4000 },
-    ], resources);
+    ], resources, { allowCpuFallback: false });
     expect(decisions.map((item) => item.mode)).toEqual(["gpu", "deferred"]);
   });
 
