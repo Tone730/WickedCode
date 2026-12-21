@@ -59,6 +59,7 @@ function abortError(): Error {
 }
 
 async function launchChild(request: TeacherServerLaunchRequest): Promise<TeacherServerHandle> {
+  if (request.signal?.aborted) throw abortError();
   const child = spawn(request.executable, request.args, {
     cwd: request.cwd,
     env: process.env,
