@@ -111,7 +111,7 @@ function installWickedCodePayload() {
   const licensesSource = path.join(source, "licenses")
   const defaultModel = "qwen2.5-coder-1.5b-instruct-q4_k_m.gguf"
   const evaluatorModel = "smollm2-1.7b-instruct-q4_k_m.gguf"
-  const lightweightModel = "qwen2.5-0.5b-instruct-q4_0.gguf"
+  const lightweightModel = "qwen2.5-0.5b-instruct-q4_k_m.gguf"
   if (!existsSync(path.join(runtimeSource, "llama-server.exe")))
     throw new Error("Bundled offline llama.cpp CPU runtime is missing from the desktop installation")
   if (!existsSync(path.join(vulkanRuntimeSource, "llama-server.exe")))
@@ -121,7 +121,7 @@ function installWickedCodePayload() {
   if (!existsSync(path.join(modelsSource, evaluatorModel)))
     throw new Error("Bundled offline SmolLM2 evaluator model is missing from the desktop installation")
   if (!existsSync(path.join(modelsSource, lightweightModel)))
-    throw new Error("Bundled offline Qwen 0.5B lightweight model is missing from the desktop installation")
+    throw new Error("Bundled offline Qwen 0.5B Q4_K_M lightweight model is missing from the desktop installation")
   if (!existsSync(path.join(licensesSource, "Apache-2.0.txt")) || !existsSync(path.join(licensesSource, "MIT.txt")))
     throw new Error("Offline model/runtime license notices are missing from the desktop installation")
 
