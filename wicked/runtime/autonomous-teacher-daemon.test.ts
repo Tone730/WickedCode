@@ -1,0 +1,109 @@
+import { describe, expect, test } from "bun:test";
+import {
+  AutonomousTeacherDaemon,
+  type BackgroundTeacherState,
+} from "./autonomous-teacher-daemon";
+
+const teachers = [
+  { id: "qwen-teacher", role: "code" as const, enabled: true },
+  { id: "deepseek-teacher", role: "reasoning" as const, enabled: true },
+];
+const topics = [
+  { id: "safe-retries", category: "coding-solution" as const, title: "Safe retries", prompt: "Create a synthetic lesson about safe retries." },
+  { id: "test-design", category: "tooling" as const, title: "Test design", prompt: "Create a synthetic lesson about test design." },
+];
+
+describe("AutonomousTeacherDaemon", () => {
+  test("runs installed teachers in the background without a user prompt", async () => {
+    const taught: string[] = [];
+    const saved: unknown[] = [];
+    const daemon = new AutonomousTeacherDaemon({
+      teachers, topics, maxLessonsPerCycle: 2,
+      runtime: { async teach(id, topic) { taught.push(id + ":" + topic.id); return "A verified synthetic teaching lesson."; } },
+      evaluator: { async evaluate() { return { approved: true, score: 0.95, checksPassed: true, rationale: "Passes." }; } },
+      knowledge: { async save(entry) { saved.push(entry); } },
+    });
+    const count = await daemon.runCycle();
+    expect(count).toBe(2);
+    expect(taught).toEqual(["qwen-teacher:safe-retries", "deepseek-teacher:safe-retries"]);
+    expect(saved).toHaveLength(2);
+    expect(daemon.getStatus().completed).toBe(2);
+  });
+
+  test("keeps an independent daily lesson allowance for every teacher", async () => {
+    const taught: string[] = [];
+    const daemon = new AutonomousTeacherDaemon({
+      teachers, topics, maxLessonsPerTeacherPerDay: 1, maxLessonsPerCycle: 5,
+      runtime: { async teach(id) { taught.push(id); return "Independent synthetic lesson."; } },
+      evaluator: { async evaluate() { return { approved: true, score: 1, checksPassed: true, rationale: "Passes." }; } },
+      knowledge: { async save() {} },
+    });
+    await daemon.runCycle();
+    await daemon.runCycle();
+    expect(taught).toEqual(["qwen-teacher", "deepseek-teacher"]);
+    expect(daemon.getStatus().teachers).toMatchObject([
+      { id: "qwen-teacher", lessonsToday: 1, dailyLimit: 1 },
+      { id: "deepseek-teacher", lessonsToday: 1, dailyLimit: 1 },
+    ]);
+  });
+
+  test("rejects unsafe or unverified lessons and does not write them to knowledge", async () => {
+    let writes = 0;
+    const daemon = new AutonomousTeacherDaemon({
+      teachers: [teachers[0]], topics,
+      runtime: { async teach() { return "api_key=supersecretcredential"; } },
+      evaluator: { async evaluate() { return { approved: true, score: 1, checksPassed: true, rationale: "Should not be reached." }; } },
+      knowledge: { async save() { writes++; } },
+    });
+    await daemon.runCycle();
+    expect(writes).toBe(0);
+    expect(daemon.getStatus().completed).toBe(0);
+    expect(daemon.getStatus().lastError).toContain("privacy");
+  });
+
+  test("requires independent evaluation before saving lessons", async () => {
+    let writes = 0;
+    const daemon = new AutonomousTeacherDaemon({
+      teachers: [teachers[0]], topics,
+      runtime: { async teach() { return "A lesson that has not passed review."; } },
+      evaluator: { async evaluate() { return { approved: false, score: 0.99, checksPassed: true, rationale: "Needs review." }; } },
+      knowledge: { async save() { writes++; } },
+    });
+    await daemon.runCycle();
+    expect(writes).toBe(0);
+    expect(daemon.getStatus().rejected).toBe(1);
+  });
+
+  test("persists each teacher's independent counters and resumes after restart", async () => {
+    let persisted: unknown;
+    const stateStore = { async load() { return persisted; }, async save(state: BackgroundTeacherState) { persisted = state; } };
+    const create = () => new AutonomousTeacherDaemon({
+      teachers, topics, maxLessonsPerTeacherPerDay: 1,
+      stateStore,
+      runtime: { async teach() { return "A valid lesson."; } },
+      evaluator: { async evaluate() { return { approved: true, score: 0.9, checksPassed: true, rationale: "Passes." }; } },
+      knowledge: { async save() {} },
+    });
+    await create().runCycle();
+    const second = create();
+    await second.runCycle();
+    expect(second.getStatus().teachers.every((teacher) => teacher.lessonsToday === 1)).toBe(true);
+    expect((persisted as BackgroundTeacherState).completed).toBe(2);
+  });
+
+  test("advances the curriculum cursor independently for each teacher", async () => {
+    const seen: string[] = [];
+    const daemon = new AutonomousTeacherDaemon({
+      teachers, topics, maxLessonsPerCycle: 2,
+      runtime: { async teach(id, topic) { seen.push(id + ":" + topic.id); return "Valid lesson."; } },
+      evaluator: { async evaluate() { return { approved: true, score: 0.9, checksPassed: true, rationale: "Passes." }; } },
+      knowledge: { async save() {} },
+    });
+    await daemon.runCycle();
+    await daemon.runCycle();
+    expect(seen).toEqual([
+      "qwen-teacher:safe-retries", "deepseek-teacher:safe-retries",
+      "qwen-teacher:test-design", "deepseek-teacher:test-design",
+    ]);
+  });
+});
