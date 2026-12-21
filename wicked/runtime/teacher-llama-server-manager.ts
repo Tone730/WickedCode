@@ -246,7 +246,12 @@ export function createTeacherLlamaServerManager(
         await stopCurrent();
       });
     },
-    getStatus() { return { ...status }; },
+    getStatus() {
+      const alive = Boolean(handle?.isAlive());
+      return status.running && !alive
+        ? { ...status, running: false, lastError: status.lastError ?? "llama-server exited unexpectedly." }
+        : { ...status, running: status.running && alive };
+    },
     async close() {
       closed = true;
       await enqueue(async () => { await stopCurrent(); });
