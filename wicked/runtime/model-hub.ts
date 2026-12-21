@@ -31,6 +31,11 @@ export interface ModelHubRow {
   quantization?: string;
   contextLength?: number;
   capabilities: string[];
+  modelIds?: string[];
+  contextLength?: number;
+  recommendedContext?: number;
+  quantizedSizeGB?: number;
+  hardwareNotes?: string;
   readiness?: HubReadiness;
   notes: string[];
   /** False/unknown capability metadata is never promoted to a positive claim. */
@@ -102,11 +107,16 @@ function catalogRow(model: LocalModelPreset, recommendation?: ModelRecommendatio
     tasks: [...model.tasks],
     providers,
     installed: false,
-    capabilities: [],
+    capabilities: model.tasks.includes("vision") ? ["vision"] : [],
+    modelIds: model.modelIds ? [...model.modelIds] : undefined,
+    contextLength: model.contextLength,
+    recommendedContext: model.recommendedContext,
+    quantizedSizeGB: model.quantizedSizeGB,
+    hardwareNotes: model.hardwareNotes,
     readiness: recommendation?.readiness ?? "unknown",
     notes: [...model.notes],
     toolCalling: "unknown",
-    vision: "unknown",
+    vision: model.tasks.includes("vision") ? "yes" : "unknown",
   };
 }
 
