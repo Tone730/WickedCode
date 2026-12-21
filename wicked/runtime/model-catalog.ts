@@ -535,6 +535,297 @@ export const LOCAL_MODEL_CATALOG: readonly LocalModelPreset[] = [
       "Verify checkpoint availability, tokenizer, and inference backend before enabling install actions."
     ]
   }
+,
+  {
+    "id": "gemma3-family",
+    "name": "Google Gemma 3 family",
+    "family": "gemma3",
+    "tasks": [
+      "general",
+      "reasoning",
+      "instruct"
+    ],
+    "modelSizes": [
+      "1B",
+      "4B",
+      "12B",
+      "27B"
+    ],
+    "licenseSummary": "Gemma Terms of Use — review before redistribution",
+    "quantizations": [
+      "Q4_K_M",
+      "Q5_K_M",
+      "Q8_0"
+    ],
+    "sources": [
+      "lm-studio",
+      "llama.cpp",
+      "ollama"
+    ],
+    "description": "Compact multimodal-capable assistant models with several sizes for edge and desktop use.",
+    "notes": [
+      "Not Apache/MIT; include the exact Gemma terms and verify runtime support for multimodal variants."
+    ]
+  },
+  {
+    "id": "llama32-family",
+    "name": "Meta Llama 3.2 family",
+    "family": "llama32",
+    "tasks": [
+      "general",
+      "reasoning",
+      "instruct"
+    ],
+    "modelSizes": [
+      "1B",
+      "3B"
+    ],
+    "licenseSummary": "Llama 3.2 Community License — review terms",
+    "quantizations": [
+      "Q4_K_M",
+      "Q5_K_M",
+      "Q8_0"
+    ],
+    "sources": [
+      "lm-studio",
+      "llama.cpp",
+      "ollama"
+    ],
+    "description": "Small text and vision-capable assistant checkpoints suitable for local use.",
+    "notes": [
+      "Meta community license applies; do not treat as unrestricted Apache/MIT redistribution."
+    ]
+  },
+  {
+    "id": "tinyllama-family",
+    "name": "TinyLlama family",
+    "family": "tinyllama",
+    "tasks": [
+      "general",
+      "instruct"
+    ],
+    "modelSizes": [
+      "1.1B"
+    ],
+    "licenseSummary": "Apache-2.0 — verify exact checkpoint",
+    "quantizations": [
+      "Q4_K_M",
+      "Q5_K_M",
+      "Q8_0"
+    ],
+    "sources": [
+      "lm-studio",
+      "llama.cpp",
+      "ollama"
+    ],
+    "description": "Very small general assistant model for low-memory fallback and smoke testing.",
+    "notes": [
+      "Good for basic offline fallback and install validation; not a primary advanced coding agent."
+    ]
+  },
+  {
+    "id": "codegemma-family",
+    "name": "Google CodeGemma family",
+    "family": "codegemma",
+    "tasks": [
+      "coding",
+      "instruct"
+    ],
+    "modelSizes": [
+      "2B",
+      "7B"
+    ],
+    "licenseSummary": "Gemma Terms of Use — review before redistribution",
+    "quantizations": [
+      "Q4_K_M",
+      "Q5_K_M",
+      "Q8_0"
+    ],
+    "sources": [
+      "lm-studio",
+      "llama.cpp",
+      "ollama"
+    ],
+    "description": "Code-focused completion and instruction checkpoints.",
+    "notes": [
+      "Not Apache/MIT; review terms and distinguish code completion from chat-instruct variants."
+    ]
+  },
+  {
+    "id": "yicoder-family",
+    "name": "01.AI Yi-Coder family",
+    "family": "yicoder",
+    "tasks": [
+      "coding",
+      "instruct"
+    ],
+    "modelSizes": [
+      "1.5B",
+      "9B"
+    ],
+    "licenseSummary": "Apache-2.0 — verify exact checkpoint",
+    "quantizations": [
+      "Q4_K_M",
+      "Q5_K_M",
+      "Q8_0"
+    ],
+    "sources": [
+      "lm-studio",
+      "llama.cpp",
+      "ollama"
+    ],
+    "description": "Compact code generation and repository task models.",
+    "notes": [
+      "Check the exact GGUF conversion and prompt template before adding an install action."
+    ]
+  },
+  {
+    "id": "internlm-family",
+    "name": "InternLM family",
+    "family": "internlm",
+    "tasks": [
+      "general",
+      "reasoning",
+      "coding",
+      "instruct"
+    ],
+    "modelSizes": [
+      "1.8B",
+      "7B",
+      "20B"
+    ],
+    "licenseSummary": "Apache-2.0 — verify exact checkpoint",
+    "quantizations": [
+      "Q4_K_M",
+      "Q5_K_M",
+      "Q8_0"
+    ],
+    "sources": [
+      "lm-studio",
+      "llama.cpp",
+      "ollama"
+    ],
+    "description": "General assistant and code-capable models with compact and larger variants.",
+    "notes": [
+      "Use an instruct checkpoint for chat; validate architecture support and tool-call formatting."
+    ]
+  },
+  {
+    "id": "opencoder-family",
+    "name": "OpenCoder family",
+    "family": "opencoder",
+    "tasks": [
+      "coding",
+      "instruct"
+    ],
+    "modelSizes": [
+      "1.5B",
+      "8B"
+    ],
+    "licenseSummary": "Apache-2.0 — verify exact checkpoint",
+    "quantizations": [
+      "Q4_K_M",
+      "Q5_K_M",
+      "Q8_0"
+    ],
+    "sources": [
+      "lm-studio",
+      "llama.cpp",
+      "ollama"
+    ],
+    "description": "Open code model family for code generation and completion.",
+    "notes": [
+      "Prefer the official instruct checkpoint and verify its published GGUF file and hash."
+    ]
+  },
+  {
+    "id": "falcon3-family",
+    "name": "TII Falcon 3 family",
+    "family": "falcon3",
+    "tasks": [
+      "general",
+      "reasoning",
+      "coding",
+      "instruct"
+    ],
+    "modelSizes": [
+      "1B",
+      "3B",
+      "7B",
+      "10B"
+    ],
+    "licenseSummary": "Falcon license — verify exact repository terms",
+    "quantizations": [
+      "Q4_K_M",
+      "Q5_K_M",
+      "Q8_0"
+    ],
+    "sources": [
+      "lm-studio",
+      "llama.cpp",
+      "ollama"
+    ],
+    "description": "Compact instruction models for general assistant and reasoning workloads.",
+    "notes": [
+      "Confirm the selected checkpoint license and tokenizer/runtime support before redistribution."
+    ]
+  },
+  {
+    "id": "deepseek-v2-family",
+    "name": "DeepSeek-V2 family",
+    "family": "deepseek-v2",
+    "tasks": [
+      "coding",
+      "reasoning",
+      "instruct"
+    ],
+    "modelSizes": [
+      "16B Lite",
+      "236B"
+    ],
+    "licenseSummary": "MIT — verify exact checkpoint",
+    "quantizations": [
+      "Q4_K_M",
+      "Q5_K_M",
+      "Q8_0"
+    ],
+    "sources": [
+      "lm-studio",
+      "llama.cpp",
+      "ollama"
+    ],
+    "description": "Mixture-of-experts family with a smaller Lite variant and a much larger flagship.",
+    "notes": [
+      "The full model is far too large for typical desktop offline packs; validate MoE runtime support for Lite."
+    ]
+  },
+  {
+    "id": "codeqwen-family",
+    "name": "CodeQwen1.5 family",
+    "family": "codeqwen",
+    "tasks": [
+      "coding",
+      "instruct"
+    ],
+    "modelSizes": [
+      "7B"
+    ],
+    "licenseSummary": "Apache-2.0 — verify exact checkpoint",
+    "quantizations": [
+      "Q4_K_M",
+      "Q5_K_M",
+      "Q8_0"
+    ],
+    "sources": [
+      "lm-studio",
+      "llama.cpp",
+      "ollama"
+    ],
+    "description": "Code-specialized Qwen checkpoint for completion and code generation.",
+    "notes": [
+      "Keep as an optional download; verify current GGUF artifact, license metadata, and chat template."
+    ]
+  }
 ];
 
 export function findLocalModels(task?: ModelTask): LocalModelPreset[] {

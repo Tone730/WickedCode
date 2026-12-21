@@ -3,13 +3,13 @@ import { findLocalModels, LOCAL_MODEL_CATALOG } from "./model-catalog";
 
 describe("local model family catalog", () => {
   test("includes strong coding and reasoning families", () => {
-    for (const id of ["qwen3-coder-family", "qwen25-coder-family", "qwen35-small-family", "smollm-family", "phi-mini-family", "minicpm-family", "olmo-family", "granite-instruct-family", "ministral-family", "lfm-family", "nemotron-family", "rwkv-family", "mamba-family", "jamba-family", "devstral-small-family", "deepseek-coder-family", "starcoder2-family", "dolphin-family", "community-abliterated-coder-family"]) {
+    for (const id of ["qwen3-coder-family", "qwen25-coder-family", "qwen35-small-family", "smollm-family", "phi-mini-family", "minicpm-family", "olmo-family", "granite-instruct-family", "ministral-family", "lfm-family", "nemotron-family", "rwkv-family", "mamba-family", "jamba-family", "gemma3-family", "llama32-family", "tinyllama-family", "codegemma-family", "yicoder-family", "internlm-family", "opencoder-family", "falcon3-family", "deepseek-v2-family", "codeqwen-family", "devstral-small-family", "deepseek-coder-family", "starcoder2-family", "dolphin-family", "community-abliterated-coder-family"]) {
       expect(LOCAL_MODEL_CATALOG.find((model) => model.id === id)).toBeDefined();
     }
   });
 
   test("records model sizes and license caveats for new families", () => {
-    for (const id of ["qwen25-coder-family", "smollm-family", "phi-mini-family", "lfm-family", "nemotron-family"]) {
+    for (const id of ["qwen25-coder-family", "smollm-family", "phi-mini-family", "lfm-family", "nemotron-family", "gemma3-family", "llama32-family", "tinyllama-family", "codegemma-family", "yicoder-family", "internlm-family", "opencoder-family", "falcon3-family", "deepseek-v2-family", "codeqwen-family"]) {
       const model = LOCAL_MODEL_CATALOG.find((entry) => entry.id === id);
       expect(model?.modelSizes?.length).toBeGreaterThan(0);
       expect(model?.licenseSummary?.length).toBeGreaterThan(0);
