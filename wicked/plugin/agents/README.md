@@ -1,6 +1,6 @@
 # Wicked Code agent profiles
 
-These 24 project/global agent files complement OpenCode's pinned built-ins:
+These 27 project/global agent files complement OpenCode's pinned built-ins:
 
 | Agent ID | Wicked role | Purpose |
 | --- | --- | --- |
@@ -31,8 +31,8 @@ These 24 project/global agent files complement OpenCode's pinned built-ins:
 | `web-tools` | tester | Playwright, Storybook, Lighthouse, and API testing |
 | `media-pipeline` | coder | Blender, FFmpeg, and batch creative workflows |
 | `short-form-video` | coder | Reviewable YouTube Shorts/TikTok clip selection, reframing, captions, and export |
-| `ai-media-generation` | coder | Local image, animation, GIF, and video generation workflows, plus connected ElevenLabs creative models |
+| `ai-media-generation` | coder | Local image, animation, GIF, and video generation workflows, plus connected ElevenLabs creative models |\n| `wicked730-code` | coder | Wicked730 Qwen3-Coder derivative for coding and tool use |\n| `wicked730-deep` | researcher | Wicked730 DeepSeek-R1 derivative for reasoning and research |\n| `wicked730-vision` | researcher | Wicked730 Qwen2.5-VL derivative for screenshots and documents |
 
-The profile IDs are declared explicitly in Markdown frontmatter. OpenCode discovers them from the global or project `agents/` directory. The 24 shipped profiles are staged under `agents/wicked-code/` to avoid overwriting similarly named user-owned files elsewhere. Their explicit `name` frontmatter preserves the stable IDs in the router map.
+The profile IDs are declared explicitly in Markdown frontmatter. OpenCode discovers them from the global or project `agents/` directory. The 27 shipped profiles are staged under `agents/wicked-code/` to avoid overwriting similarly named user-owned files elsewhere. Their explicit `name` frontmatter preserves the stable IDs in the router map.
 
 The server plugin defaults to these exact IDs for the pinned OpenCode revision. An explicit `agentRoles` option can override or extend the defaults. If OpenCode changes its built-in IDs in a future upstream update, update the mapping and its tests alongside the pin.
