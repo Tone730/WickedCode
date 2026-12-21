@@ -17,4 +17,13 @@ Bundled inference runtime
 - Windows x64 CPU archive SHA-256: 12006875947be52fd210d0b764162e86838ad7624d6e837f9978f5da8a8c8344
 - License: MIT; see MIT.txt
 
+Bundled general assistant model
+- Name: SmolLM2 1.7B Instruct, GGUF Q4_K_M
+- Publisher: Hugging Face Smol Models Research
+- Source: https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct-GGUF
+- File: smollm2-1.7b-instruct-q4_k_m.gguf
+- SHA-256: decd2598bc2c8ed08c19adc3c8fdd461ee19ed5708679d1c54ef54a5a30d4f33
+- License: Apache License 2.0; see Apache-2.0.txt
+- The model weights are third-party materials and are not authored by Wicked Code.
+
 The installer build downloads the exact artifacts above and verifies their SHA-256 hashes before packaging. Model and runtime licenses remain separate from the Wicked Code application license.

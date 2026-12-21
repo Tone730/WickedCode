@@ -131,9 +131,12 @@ function installWickedCodePayload() {
   cpSync(runtimeSource, runtimeDestination, { recursive: true, force: true, dereference: true })
   cpSync(vulkanRuntimeSource, vulkanRuntimeDestination, { recursive: true, force: true, dereference: true })
   cpSync(licensesSource, licensesDestination, { recursive: true, force: true, dereference: true })
-  // Seed the default offline model only when the user has not already installed it.
-  if (!existsSync(path.join(modelsDestination, defaultModel)))
-    copyFileSync(path.join(modelsSource, defaultModel), path.join(modelsDestination, defaultModel))
+  // Seed every bundled offline model without overwriting a user's existing model files.
+  for (const entry of readdirSync(modelsSource, { withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.toLowerCase().endsWith(".gguf")) continue
+    const destination = path.join(modelsDestination, entry.name)
+    if (!existsSync(destination)) copyFileSync(path.join(modelsSource, entry.name), destination)
+  }
   // Seed new specialist profiles without overwriting profiles the user has customized.
   for (const entry of readdirSync(agentsSource, { withFileTypes: true })) {
     if (!entry.isFile() || !entry.name.endsWith(".md")) continue
