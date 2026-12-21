@@ -500,6 +500,48 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
     },
   }).api;
 
+  const teacherPreferencesPath = join(configuredOpenCodeConfigDirectory(), "wicked-code", "state", "background-teacher-preferences.json");
+  const teacherPreferencesStore = createBackgroundTeacherPreferencesStore(teacherPreferencesPath);
+  let backgroundTeacherService: ReturnType<typeof createBackgroundTeacherDesktopService> | undefined;
+  let notifyTeacherStatus = () => {};
+  const createTeacherService = async (preferences: Awaited<ReturnType<typeof teacherPreferencesStore.load>>) => {
+    const modelDirectory = configuredModelDirectory();
+    await mkdir(modelDirectory, { recursive: true });
+    const modelRoot = await realpath(modelDirectory);
+    const modelIds = [...preferences.teachers.filter((teacher) => teacher.enabled).map((teacher) => teacher.modelId), preferences.evaluatorModelId];
+    for (const modelId of modelIds) {
+      if (typeof modelId !== "string" || basename(modelId) !== modelId || /[\\/]/.test(modelId) || !modelId.toLowerCase().endsWith(".gguf")) {
+        throw new Error("Background teacher settings must reference installed GGUF filenames only.");
+      }
+      const modelPath = await realpath(join(modelRoot, modelId));
+      if (!within(modelRoot, modelPath)) throw new Error("A configured teacher model escaped the local model directory.");
+      const info = await stat(modelPath);
+      if (!info.isFile() || info.size <= 0) throw new Error("Configured teacher model is missing or empty: " + modelId);
+    }
+    const executable = await resolveBundledLlamaServer(configuredOpenCodeConfigDirectory(), true);
+    return createBackgroundTeacherDesktopService({
+      preferences,
+      executable,
+      modelDirectory: modelRoot,
+      statePath: join(configuredOpenCodeConfigDirectory(), "wicked-code", "state", "background-teacher-daemon.json"),
+      knowledgePath: join(configuredOpenCodeConfigDirectory(), "wicked-code", "knowledge", "approved-lessons.jsonl"),
+      idleSeconds: () => powerMonitor.getSystemIdleTime(),
+      onStatus: () => notifyTeacherStatus(),
+    });
+  };
+  const rebuildTeacherService = async (preferences: Awaited<ReturnType<typeof teacherPreferencesStore.load>>) => {
+    if (backgroundTeacherService) {
+      await backgroundTeacherService.close();
+      backgroundTeacherService = undefined;
+    }
+    if (preferences.enabled) {
+      backgroundTeacherService = await createTeacherService(preferences);
+      await backgroundTeacherService.start();
+    }
+    notifyTeacherStatus();
+    return backgroundTeacherService;
+  };
+
   const provider = ctx.provide(OperatorIpc, {
     state,
     listTaskTemplates: async () => listTaskTemplates(configuredTaskTemplateDirectory()),
