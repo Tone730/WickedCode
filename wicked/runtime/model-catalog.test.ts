@@ -3,9 +3,19 @@ import { findLocalModels, LOCAL_MODEL_CATALOG } from "./model-catalog";
 
 describe("local model family catalog", () => {
   test("includes strong coding and reasoning families", () => {
-    for (const id of ["qwen3-coder-family", "devstral-small-family", "deepseek-coder-family", "starcoder2-family", "dolphin-family", "community-abliterated-coder-family"]) {
+    for (const id of ["qwen3-coder-family", "qwen25-coder-family", "qwen35-small-family", "smollm-family", "phi-mini-family", "minicpm-family", "olmo-family", "granite-instruct-family", "ministral-family", "lfm-family", "nemotron-family", "rwkv-family", "mamba-family", "jamba-family", "devstral-small-family", "deepseek-coder-family", "starcoder2-family", "dolphin-family", "community-abliterated-coder-family"]) {
       expect(LOCAL_MODEL_CATALOG.find((model) => model.id === id)).toBeDefined();
     }
+  });
+
+  test("records model sizes and license caveats for new families", () => {
+    for (const id of ["qwen25-coder-family", "smollm-family", "phi-mini-family", "lfm-family", "nemotron-family"]) {
+      const model = LOCAL_MODEL_CATALOG.find((entry) => entry.id === id);
+      expect(model?.modelSizes?.length).toBeGreaterThan(0);
+      expect(model?.licenseSummary?.length).toBeGreaterThan(0);
+    }
+    expect(LOCAL_MODEL_CATALOG.find((entry) => entry.id === "lfm-family")?.licenseSummary).toContain("review");
+    expect(LOCAL_MODEL_CATALOG.find((entry) => entry.id === "nemotron-family")?.licenseSummary).toContain("review");
   });
 
   test("filters by task without claiming unverified artifact readiness", () => {

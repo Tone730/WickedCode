@@ -10,7 +10,8 @@ export type ModelFamily =
   | "devstral"
   | "deepseek-coder"
   | "dolphin"
-  | "abliterated-coder";
+  | "abliterated-coder"
+  | "qwen25-coder" | "qwen35-small" | "smollm" | "phi-mini" | "minicpm" | "olmo" | "granite-instruct" | "ministral" | "lfm" | "nemotron" | "rwkv" | "mamba" | "jamba";
 
 export interface LocalModelPreset {
   id: string;
@@ -25,6 +26,10 @@ export interface LocalModelPreset {
   description: string;
   sources: Array<"ollama" | "lm-studio" | "llama.cpp" | "openrouter">;
   notes: string[];
+  /** Family-level license guidance; check the exact checkpoint before redistribution. */
+  licenseSummary?: string;
+  /** Representative published sizes, not a promise that every format is available. */
+  modelSizes?: string[];
 }
 
 /**
@@ -141,7 +146,396 @@ export const LOCAL_MODEL_CATALOG: readonly LocalModelPreset[] = [
     sources: ["lm-studio", "llama.cpp", "ollama"],
     description: "Community-modified code checkpoints with reduced refusal behavior; not a separate coding architecture.",
     notes: ["A 7B Q4_K_M Qwen2.5-Coder community GGUF is listed around 4.68 GB; exact file and SHA-256 must be verified.", "A 32B Q4 community GGUF is listed around 19.9 GB and is not a practical fit for 12 GB VRAM.", "Reduced refusals do not imply better coding, correct tool use, or safe execution. Keep operator permissions active."],
-  }];
+  },
+  {
+    "id": "qwen25-coder-family",
+    "name": "Qwen2.5-Coder family",
+    "family": "qwen25-coder",
+    "tasks": [
+      "coding",
+      "instruct"
+    ],
+    "modelSizes": [
+      "0.5B",
+      "1.5B",
+      "3B",
+      "7B",
+      "14B",
+      "32B"
+    ],
+    "licenseSummary": "Apache-2.0",
+    "quantizations": [
+      "Q4_K_M",
+      "Q5_K_M",
+      "Q8_0"
+    ],
+    "sources": [
+      "lm-studio",
+      "llama.cpp",
+      "ollama"
+    ],
+    "description": "Dedicated code generation, completion, debugging, and code reasoning.",
+    "notes": [
+      "Qwen2.5-Coder 1.5B and 7B GGUF repositories exist; pin exact file, revision, and checksum."
+    ]
+  },
+  {
+    "id": "qwen35-small-family",
+    "name": "Qwen3.5 small family",
+    "family": "qwen35-small",
+    "tasks": [
+      "general",
+      "coding",
+      "reasoning",
+      "instruct"
+    ],
+    "modelSizes": [
+      "0.8B",
+      "2B",
+      "4B",
+      "9B"
+    ],
+    "licenseSummary": "Apache-2.0 — verify exact repository",
+    "quantizations": [
+      "Q4_K_M",
+      "Q5_K_M",
+      "Q8_0"
+    ],
+    "sources": [
+      "lm-studio",
+      "llama.cpp",
+      "ollama"
+    ],
+    "description": "Compact multimodal-capable family for assistant, coding, and reasoning.",
+    "notes": [
+      "Confirm architecture and multimodal support in the selected backend before enabling downloads."
+    ]
+  },
+  {
+    "id": "smollm-family",
+    "name": "SmolLM family",
+    "family": "smollm",
+    "tasks": [
+      "general",
+      "instruct",
+      "coding"
+    ],
+    "modelSizes": [
+      "360M",
+      "1.7B",
+      "3B"
+    ],
+    "licenseSummary": "Apache-2.0",
+    "quantizations": [
+      "Q4_K_M",
+      "Q5_K_M",
+      "Q8_0"
+    ],
+    "sources": [
+      "lm-studio",
+      "llama.cpp",
+      "ollama"
+    ],
+    "description": "Compact everyday assistant models with low memory requirements.",
+    "notes": [
+      "SmolLM2 1.7B and SmolLM3 3B are lightweight candidates; test tool calling per checkpoint."
+    ]
+  },
+  {
+    "id": "phi-mini-family",
+    "name": "Microsoft Phi mini family",
+    "family": "phi-mini",
+    "tasks": [
+      "general",
+      "reasoning",
+      "coding",
+      "instruct"
+    ],
+    "modelSizes": [
+      "3.8B"
+    ],
+    "licenseSummary": "MIT — verify exact checkpoint",
+    "quantizations": [
+      "Q4_K_M",
+      "Q5_K_M",
+      "Q8_0"
+    ],
+    "sources": [
+      "lm-studio",
+      "llama.cpp",
+      "ollama"
+    ],
+    "description": "Compact reasoning and instruction model for constrained local hardware.",
+    "notes": [
+      "Phi-4-mini-instruct is an optional general/reasoning candidate; verify GGUF chat template and tool calls."
+    ]
+  },
+  {
+    "id": "minicpm-family",
+    "name": "MiniCPM family",
+    "family": "minicpm",
+    "tasks": [
+      "general",
+      "reasoning",
+      "instruct"
+    ],
+    "modelSizes": [
+      "2B",
+      "4B"
+    ],
+    "licenseSummary": "Apache-2.0 — verify exact repository",
+    "quantizations": [
+      "Q4_K_M",
+      "Q5_K_M",
+      "Q8_0"
+    ],
+    "sources": [
+      "lm-studio",
+      "llama.cpp",
+      "ollama"
+    ],
+    "description": "Compact assistant family with tool-use-oriented and multimodal variants.",
+    "notes": [
+      "MiniCPM5-2B is a candidate; verify architecture support and exact artifact."
+    ]
+  },
+  {
+    "id": "olmo-family",
+    "name": "AI2 OLMo family",
+    "family": "olmo",
+    "tasks": [
+      "general",
+      "reasoning",
+      "instruct",
+      "coding"
+    ],
+    "modelSizes": [
+      "1B",
+      "7B"
+    ],
+    "licenseSummary": "Apache-2.0 — verify exact checkpoint",
+    "quantizations": [
+      "Q4_K_M",
+      "Q5_K_M",
+      "Q8_0"
+    ],
+    "sources": [
+      "lm-studio",
+      "llama.cpp",
+      "ollama"
+    ],
+    "description": "Open research family for general assistant, reasoning, and instruction tasks.",
+    "notes": [
+      "Prefer published instruct GGUF variants and verify template compatibility."
+    ]
+  },
+  {
+    "id": "granite-instruct-family",
+    "name": "IBM Granite Instruct family",
+    "family": "granite-instruct",
+    "tasks": [
+      "general",
+      "reasoning",
+      "instruct",
+      "coding"
+    ],
+    "modelSizes": [
+      "2B",
+      "3B",
+      "8B"
+    ],
+    "licenseSummary": "Apache-2.0 — verify exact checkpoint",
+    "quantizations": [
+      "Q4_K_M",
+      "Q5_K_M",
+      "Q8_0"
+    ],
+    "sources": [
+      "lm-studio",
+      "llama.cpp",
+      "ollama"
+    ],
+    "description": "Compact assistant models with structured output and tool-use variants.",
+    "notes": [
+      "Granite 3.3 2B and Granite 4.x small variants are optional candidates; separate code and instruct profiles."
+    ]
+  },
+  {
+    "id": "ministral-family",
+    "name": "Mistral Ministral family",
+    "family": "ministral",
+    "tasks": [
+      "general",
+      "reasoning",
+      "coding",
+      "instruct"
+    ],
+    "modelSizes": [
+      "3B",
+      "8B",
+      "14B"
+    ],
+    "licenseSummary": "Apache-2.0 — verify exact checkpoint",
+    "quantizations": [
+      "Q4_K_M",
+      "Q5_K_M",
+      "Q8_0"
+    ],
+    "sources": [
+      "lm-studio",
+      "llama.cpp",
+      "ollama"
+    ],
+    "description": "Small general-purpose models with instruction and tool-calling variants.",
+    "notes": [
+      "3B is the practical starter candidate; validate the tool-call parser per checkpoint."
+    ]
+  },
+  {
+    "id": "lfm-family",
+    "name": "Liquid AI LFM family",
+    "family": "lfm",
+    "tasks": [
+      "general",
+      "reasoning",
+      "instruct"
+    ],
+    "modelSizes": [
+      "1.2B",
+      "2.6B",
+      "8B-A1B"
+    ],
+    "licenseSummary": "LFM Open License 1.0 — review terms",
+    "quantizations": [
+      "Q4_K_M",
+      "Q5_K_M",
+      "Q8_0"
+    ],
+    "sources": [
+      "lm-studio",
+      "llama.cpp",
+      "ollama"
+    ],
+    "description": "Efficient small and mixture-of-experts models for edge inference.",
+    "notes": [
+      "Do not classify as Apache/MIT; preserve license conditions and confirm runtime architecture support."
+    ]
+  },
+  {
+    "id": "nemotron-family",
+    "name": "NVIDIA Nemotron family",
+    "family": "nemotron",
+    "tasks": [
+      "general",
+      "reasoning",
+      "instruct"
+    ],
+    "modelSizes": [
+      "4B",
+      "9B"
+    ],
+    "licenseSummary": "NVIDIA Nemotron Open Model License — review terms",
+    "quantizations": [
+      "Q4_K_M",
+      "Q5_K_M",
+      "Q8_0"
+    ],
+    "sources": [
+      "lm-studio",
+      "llama.cpp",
+      "ollama"
+    ],
+    "description": "Compact models tuned for reasoning and agent workflows.",
+    "notes": [
+      "Not Apache-2.0; require license review before bundling or redistribution."
+    ]
+  },
+  {
+    "id": "rwkv-family",
+    "name": "RWKV family",
+    "family": "rwkv",
+    "tasks": [
+      "general",
+      "instruct",
+      "coding"
+    ],
+    "modelSizes": [
+      "2.9B",
+      "7B"
+    ],
+    "licenseSummary": "Variant-specific — verify repository",
+    "quantizations": [
+      "Q4_K_M",
+      "Q5_K_M",
+      "Q8_0"
+    ],
+    "sources": [
+      "lm-studio",
+      "llama.cpp",
+      "ollama"
+    ],
+    "description": "Alternative recurrent architecture with different memory and inference tradeoffs.",
+    "notes": [
+      "Do not assume GGUF/llama.cpp compatibility for every checkpoint."
+    ]
+  },
+  {
+    "id": "mamba-family",
+    "name": "Mamba family",
+    "family": "mamba",
+    "tasks": [
+      "general",
+      "instruct",
+      "coding"
+    ],
+    "modelSizes": [
+      "2.8B"
+    ],
+    "licenseSummary": "Apache-2.0 — verify exact checkpoint",
+    "quantizations": [
+      "Q4_K_M",
+      "Q5_K_M",
+      "Q8_0"
+    ],
+    "sources": [
+      "lm-studio",
+      "llama.cpp",
+      "ollama"
+    ],
+    "description": "Selective state-space model family for alternative inference architectures.",
+    "notes": [
+      "Requires architecture-compatible inference; do not list as a ready llama.cpp GGUF unless verified."
+    ]
+  },
+  {
+    "id": "jamba-family",
+    "name": "AI21 Jamba family",
+    "family": "jamba",
+    "tasks": [
+      "general",
+      "reasoning",
+      "instruct"
+    ],
+    "modelSizes": [
+      "3B"
+    ],
+    "licenseSummary": "Apache-2.0 — verify exact checkpoint",
+    "quantizations": [
+      "Q4_K_M",
+      "Q5_K_M",
+      "Q8_0"
+    ],
+    "sources": [
+      "lm-studio",
+      "llama.cpp",
+      "ollama"
+    ],
+    "description": "Hybrid architecture candidate for general assistant and reasoning.",
+    "notes": [
+      "Verify checkpoint availability, tokenizer, and inference backend before enabling install actions."
+    ]
+  }
+];
 
 export function findLocalModels(task?: ModelTask): LocalModelPreset[] {
   return LOCAL_MODEL_CATALOG.filter((model) => !task || model.tasks.includes(task));
