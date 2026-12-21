@@ -172,13 +172,15 @@ export class WickedSharedLearningStore {
   async buildRelease(releaseId: string): Promise<SharedKnowledgeRelease> {
     if (!validText(releaseId, 128)) throw new Error("A stable knowledge release ID is required.");
     const document = await this.read();
-    const entries = document.items
-      .filter((item) => item.status === "approved" && item.evaluation)
-      .map((item) => createSharedKnowledgeEntry(
-        item.contribution,
-        item.evaluation!,
-        "knowledge-" + item.contribution.id,
-      ));
+    const approved = document.items.filter((item) => item.status === "approved" && item.evaluation);
+    if (approved.length > 1_000) {
+      throw new Error("Release exceeds 1,000 entries; publish smaller versioned batches.");
+    }
+    const entries = approved.map((item) => createSharedKnowledgeEntry(
+      item.contribution,
+      item.evaluation!,
+      item.contribution.id,
+    ));
     return validateSharedKnowledgeRelease({
       schemaVersion: 1,
       releaseId,
