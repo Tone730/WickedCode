@@ -90,7 +90,6 @@ if (-not (Test-Path -LiteralPath $licensePath -PathType Leaf)) {
 Write-Host "Verified offline payload:"
 Write-Host "  llama.cpp b13559 CPU and Vulkan x64 runtimes"
 Write-Host "  Qwen2.5-Coder 1.5B Instruct Q4_K_M ($modelBytes bytes)"
-Write-Host "  SmolLM2 1.7B Instruct Q4_K_M (SHA-256 verified)"
 Write-Host "  SHA-256 checksums verified"
 
 Write-Host "Running Qwen2.5-Coder offline CPU inference smoke test..."
