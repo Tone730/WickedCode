@@ -164,6 +164,7 @@ export function createBackgroundTeacherDesktopService(options: BackgroundTeacher
       statePath: options.statePath,
       knowledgePath: options.knowledgePath,
       intervalMs: options.preferences.intervalMinutes * 60_000,
+      paused: options.preferences.paused,
       maxLessonsPerTeacherPerDay: 24,
       maxLessonsPerCycle: options.preferences.maxLessonsPerCycle,
       fetchImpl: inference.fetch,
