@@ -186,7 +186,7 @@ function restoreState(value: unknown): AnonymousTeacherState {
   if (isRecord(value.cache)) {
     for (const [key, raw] of Object.entries(value.cache)) {
       if (!isRecord(raw) || typeof raw.questionId !== "string" ||
-          !(raw.questionId in BUILT_IN_TEACHER_CURRICULUM) ||
+          !Object.prototype.hasOwnProperty.call(BUILT_IN_TEACHER_CURRICULUM, raw.questionId) ||
           typeof raw.providerId !== "string" || typeof raw.requestedModel !== "string" ||
           typeof raw.servedModel !== "string" || typeof raw.text !== "string" ||
           raw.text.length > 64_000 || typeof raw.attempts !== "number" ||
@@ -298,7 +298,7 @@ export class AnonymousTeacherRouter {
   }
 
   async ask(questionId: BuiltInTeacherQuestionId, excludeProviderId?: string): Promise<AnonymousTeacherAnswer> {
-    if (!(questionId in BUILT_IN_TEACHER_CURRICULUM)) {
+    if (typeof questionId !== "string" || !Object.prototype.hasOwnProperty.call(BUILT_IN_TEACHER_CURRICULUM, questionId)) {
       throw new Error("Only built-in synthetic curriculum question IDs can use anonymous teachers.");
     }
     return this.serialized(async () => {
@@ -382,6 +382,38 @@ export class AnonymousTeacherRouter {
     });
   }
 
+  private async readBoundedResponse(response: Response, maxBytes: number): Promise<string> {
+    const declaredLength = Number(response.headers.get("content-length"));
+    if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+      throw new AnonymousTeacherHttpError("Teacher response exceeded the 64 KiB limit.");
+    }
+    if (!response.body) return "";
+    const reader = response.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    try {
+      while (true) {
+        const part = await reader.read();
+        if (part.done) break;
+        total += part.value.byteLength;
+        if (total > maxBytes) {
+          await reader.cancel();
+          throw new AnonymousTeacherHttpError("Teacher response exceeded the 64 KiB limit.");
+        }
+        chunks.push(part.value);
+      }
+    } finally {
+      reader.releaseLock();
+    }
+    const bytes = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return new TextDecoder().decode(bytes);
+  }
+
   private async request(
     provider: AnonymousTeacherProvider,
     model: string,
@@ -404,7 +436,7 @@ export class AnonymousTeacherRouter {
         }),
         signal: controller.signal,
       });
-      const raw = await response.text();
+      const raw = await this.readBoundedResponse(response, 64_000);
       if (!response.ok) {
         throw new AnonymousTeacherHttpError(
           "Teacher request failed with HTTP " + response.status + ".",
