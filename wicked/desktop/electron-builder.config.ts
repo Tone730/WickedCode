@@ -21,7 +21,8 @@ export default {
     {
       from: path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../offline-payload/models"),
       to: "wicked-code/models",
-      filter: ["*.gguf"],
+      // Keep the single verified default model inside the NSIS payload; additional catalog models are installed through Model Hub.
+      filter: ["qwen2.5-coder-1.5b-instruct-q4_k_m.gguf"],
     },
     {
       from: path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../offline-payload/licenses"),
