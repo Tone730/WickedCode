@@ -122,6 +122,27 @@ describe("teacher llama-server manager", () => {
     await manager.close();
   });
 
+  test("reports a teacher server that exits unexpectedly", async () => {
+    const modelDirectory = await fixture();
+    let running = false;
+    const manager = createTeacherLlamaServerManager({
+      executable: join(modelDirectory, "llama-server.exe"),
+      modelDirectory,
+      port: 8094,
+      contextSize: 2048,
+      gpuLayers: 0,
+      fetchImpl: async () => new Response("", { status: running ? 200 : 503 }),
+      async launch() {
+        running = true;
+        return { isAlive: () => running, async stop() { running = false; } };
+      },
+    });
+    await manager.activateModel("code.gguf");
+    running = false;
+    expect(manager.getStatus()).toMatchObject({ running: false, lastError: "llama-server exited unexpectedly." });
+    await manager.close();
+  });
+
   test("validates server configuration before any model can load", async () => {
     const modelDirectory = await fixture();
     expect(() => createTeacherLlamaServerManager({
