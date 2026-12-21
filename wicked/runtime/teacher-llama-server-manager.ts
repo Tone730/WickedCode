@@ -22,6 +22,8 @@ export interface TeacherServerLaunchRequest {
 
 export interface TeacherLlamaServerOptions {
   executable: string;
+  /** Separate CPU-only binary for reliable fallback when Vulkan cannot initialize. */
+  cpuExecutable?: string;
   modelDirectory: string;
   port: number;
   contextSize: number;
@@ -171,7 +173,8 @@ export function createTeacherLlamaServerManager(
 
   const startWithLayers = async (modelPath: string, root: string, gpuLayers: number, signal?: AbortSignal): Promise<TeacherServerHandle> => {
     const args = buildLlamaServerArgs({ modelPath, port: options.port, contextSize: options.contextSize, gpuLayers });
-    const child = await launch({ executable: options.executable, args, cwd: root, signal });
+    const executable = gpuLayers > 0 ? options.executable : options.cpuExecutable ?? options.executable;
+    const child = await launch({ executable, args, cwd: root, signal });
     const deadline = Date.now() + startupTimeoutMs;
     try {
       while (Date.now() < deadline) {
