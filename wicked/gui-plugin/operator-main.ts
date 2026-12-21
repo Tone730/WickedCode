@@ -62,7 +62,7 @@ function hasBundledVulkanDevice(): boolean {
       maxBuffer: 1024 * 1024,
     });
     const output = (result.stdout ?? "") + "\n" + (result.stderr ?? "");
-    return result.status === 0 && /\\bVulkan\\d+\\s*:/i.test(output);
+    return result.status === 0 && /\bVulkan\d+\s*:/i.test(output);
   } catch {
     return false;
   }

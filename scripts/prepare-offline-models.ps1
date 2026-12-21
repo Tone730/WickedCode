@@ -123,7 +123,6 @@ try {
     throw "SmolLM2 did not become healthy within three minutes: $details"
   }
   $request = @{
-    model = "wicked-offline-smollm-smoke"
     messages = @(@{ role = "user"; content = "Reply with one word: ready." })
     max_tokens = 8
     temperature = 0
@@ -176,7 +175,6 @@ try {
     throw "Bundled llama-server did not become healthy within three minutes: $details"
   }
   $request = @{
-    model = "wicked-offline-smoke"
     messages = @(@{ role = "user"; content = "Reply with one word: ready." })
     max_tokens = 8
     temperature = 0
