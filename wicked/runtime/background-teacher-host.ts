@@ -59,9 +59,9 @@ function assertLoopbackEndpoint(endpoint: LocalTeacherEndpoint, label: string): 
 
 function completionUrl(endpoint: LocalTeacherEndpoint, label: string): string {
   const base = assertLoopbackEndpoint(endpoint, label);
-  const path = base.pathname.replace(/\/+$/, "");
-  if (path && path !== "/v1") throw new Error(label + " endpoint path must be empty or /v1.");
-  base.pathname = (path || "") + "/chat/completions";
+  const path = base.pathname.replace(/\\/+$/, "") || "/v1";
+  if (path !== "/v1") throw new Error(label + " endpoint path must be empty or /v1.");
+  base.pathname = path + "/chat/completions";
   return base.toString();
 }
 
