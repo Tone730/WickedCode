@@ -91,3 +91,50 @@ Write-Host "Verified offline payload:"
 Write-Host "  llama.cpp b13559 CPU and Vulkan x64 runtimes"
 Write-Host "  Qwen2.5-Coder 1.5B Instruct Q4_K_M ($modelBytes bytes)"
 Write-Host "  SHA-256 checksums verified"
+
+Write-Host "Running offline CPU inference smoke test..."
+$smokePort = 19765
+$stdoutLog = Join-Path $env:TEMP "wicked-llama-smoke.stdout.log"
+$stderrLog = Join-Path $env:TEMP "wicked-llama-smoke.stderr.log"
+$smokeArguments = @("-m", $modelPath, "--host", "127.0.0.1", "--port", [string]$smokePort, "-c", "512", "-ngl", "0", "--jinja", "--parallel", "1")
+$quotedArguments = $smokeArguments | ForEach-Object { '"' + $_.Replace('"', '\"') + '"' }
+$smokeProcess = $null
+try {
+  $smokeProcess = Start-Process -FilePath $runtimeReady -ArgumentList ($quotedArguments -join " ") -PassThru -WindowStyle Hidden -RedirectStandardOutput $stdoutLog -RedirectStandardError $stderrLog
+  $healthy = $false
+  $deadline = (Get-Date).AddMinutes(3)
+  while ((Get-Date) -lt $deadline) {
+    if ($smokeProcess.HasExited) {
+      $details = if (Test-Path -LiteralPath $stderrLog) { Get-Content -LiteralPath $stderrLog -Raw } else { "" }
+      throw "Bundled llama-server exited before health check: $details"
+    }
+    try {
+      $health = Invoke-WebRequest -Uri ("http://127.0.0.1:{0}/health" -f $smokePort) -TimeoutSec 2 -UseBasicParsing
+      if ($health.StatusCode -eq 200) { $healthy = $true; break }
+    } catch {
+      Start-Sleep -Seconds 1
+    }
+  }
+  if (-not $healthy) {
+    $details = if (Test-Path -LiteralPath $stderrLog) { Get-Content -LiteralPath $stderrLog -Raw } else { "" }
+    throw "Bundled llama-server did not become healthy within three minutes: $details"
+  }
+  $request = @{
+    model = "wicked-offline-smoke"
+    messages = @(@{ role = "user"; content = "Reply with one word: ready." })
+    max_tokens = 8
+    temperature = 0
+  } | ConvertTo-Json -Depth 8
+  $completion = Invoke-RestMethod -Method Post -Uri ("http://127.0.0.1:{0}/v1/chat/completions" -f $smokePort) -ContentType "application/json" -Body $request -TimeoutSec 120
+  if (-not $completion.choices -or [string]::IsNullOrWhiteSpace([string]$completion.choices[0].message.content)) {
+    throw "Bundled offline model returned an empty completion."
+  }
+  Write-Host "Offline CPU inference returned a valid completion."
+} finally {
+  if ($smokeProcess -and -not $smokeProcess.HasExited) {
+    Stop-Process -Id $smokeProcess.Id -Force -ErrorAction SilentlyContinue
+    $smokeProcess.WaitForExit(10000) | Out-Null
+  }
+  Remove-Item -LiteralPath $stdoutLog, $stderrLog -Force -ErrorAction SilentlyContinue
+}
+
