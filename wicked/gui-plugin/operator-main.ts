@@ -1164,7 +1164,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       const existing = await fetch(healthUrl, { signal: AbortSignal.timeout(600) }).catch(() => undefined);
       if (existing) throw new Error("Port " + port + " already has a local service. Choose another port or stop that service.");
       const workspaceRoot = workspace.value ? await realpath(workspace.value) : root;
-      const executable = await resolveBundledLlamaServer(workspaceRoot, useVulkan);
+      let executable = await resolveBundledLlamaServer(workspaceRoot, useVulkan);
       if (within(root, executable)) throw new Error("llama-server executable cannot be loaded from the model directory.");
       const parent = ctx.windows.focused();
       const detail = [
@@ -1182,60 +1182,84 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
         : await dialog.showMessageBox({ type: "warning", title: "Start local llama.cpp server?", message: "Wicked Code will run llama-server with the selected GGUF model.", detail, buttons: ["Start server", "Cancel"], defaultId: 1, cancelId: 1, noLink: true });
       if (confirmation.response !== 0) throw new Error("User declined to start llama.cpp.");
       if (caller.signal.aborted) throw new Error("Start request was cancelled.");
-      const child = spawn(executable, serverArgs, {
-        cwd: root,
-        env: envForTools(),
-        shell: false,
-        windowsHide: true,
-        stdio: ["ignore", "pipe", "pipe"],
-      });
-      llamaServerProcess = child;
-      llamaServerState = { running: false, port, modelId, executable, log: "" };
-      child.stdout.on("data", appendLlamaLog);
-      child.stderr.on("data", appendLlamaLog);
-      child.on("error", (error) => {
-        llamaServerState = { ...llamaServerState, running: false, log: (llamaServerState.log + "\nllama-server error: " + error.message).slice(-48_000) };
-        if (llamaServerProcess === child) llamaServerProcess = undefined;
-        provider.changed();
-      });
-      child.on("exit", (code, signal) => {
-        llamaServerState = { ...llamaServerState, running: false, log: (llamaServerState.log + "\nllama-server exited: " + String(code ?? signal)).slice(-48_000) };
-        if (llamaServerProcess === child) llamaServerProcess = undefined;
-        provider.changed();
-      });
-      await new Promise<void>((resolvePromise, reject) => {
-        child.once("spawn", () => resolvePromise());
-        child.once("error", reject);
-      });
-      const deadline = Date.now() + 45_000;
-      let ready = false;
-      while (Date.now() < deadline && !caller.signal.aborted && isManagedProcessAlive(child)) {
-        const response = await fetch(healthUrl, { signal: AbortSignal.timeout(1200) }).catch(() => undefined);
-        if (response?.ok) { ready = true; break; }
-        await new Promise((resolvePromise) => setTimeout(resolvePromise, 500));
-      }
-      if (!ready) {
-        const reason = caller.signal.aborted
-          ? "Start request was cancelled."
-          : "llama-server did not become healthy within 45 seconds. Check the server log and GPU backend build.";
-        let cleanupFailure: string | undefined;
+      const launchAndWait = async (selectedExecutable: string, selectedArgs: string[]): Promise<ChildProcess> => {
+        const child = spawn(selectedExecutable, selectedArgs, {
+          cwd: root,
+          env: envForTools(),
+          shell: false,
+          windowsHide: true,
+          stdio: ["ignore", "pipe", "pipe"],
+        });
+        llamaServerProcess = child;
+        llamaServerState = { running: false, port, modelId, executable: selectedExecutable, log: "" };
+        child.stdout.on("data", appendLlamaLog);
+        child.stderr.on("data", appendLlamaLog);
+        child.on("error", (error) => {
+          llamaServerState = { ...llamaServerState, running: false, log: (llamaServerState.log + "\\nllama-server error: " + error.message).slice(-48_000) };
+          if (llamaServerProcess === child) llamaServerProcess = undefined;
+          provider.changed();
+        });
+        child.on("exit", (code, signal) => {
+          llamaServerState = { ...llamaServerState, running: false, log: (llamaServerState.log + "\\nllama-server exited: " + String(code ?? signal)).slice(-48_000) };
+          if (llamaServerProcess === child) llamaServerProcess = undefined;
+          provider.changed();
+        });
         try {
-          await terminateManagedProcess(child, { gracefulTimeoutMs: 3000, forceTimeoutMs: 5000 });
+          await new Promise<void>((resolvePromise, reject) => {
+            child.once("spawn", () => resolvePromise());
+            child.once("error", reject);
+          });
+          const deadline = Date.now() + 45_000;
+          let ready = false;
+          while (Date.now() < deadline && !caller.signal.aborted && isManagedProcessAlive(child)) {
+            const response = await fetch(healthUrl, { signal: AbortSignal.timeout(1200) }).catch(() => undefined);
+            if (response?.ok) { ready = true; break; }
+            await new Promise((resolvePromise) => setTimeout(resolvePromise, 500));
+          }
+          if (ready) return child;
+          const reason = caller.signal.aborted
+            ? "Start request was cancelled."
+            : "llama-server did not become healthy within 45 seconds.";
+          let cleanupFailure: string | undefined;
+          try {
+            await terminateManagedProcess(child, { gracefulTimeoutMs: 3000, forceTimeoutMs: 5000 });
+          } catch (error) {
+            cleanupFailure = error instanceof Error ? error.message : String(error);
+          }
+          if (llamaServerProcess === child && !isManagedProcessAlive(child)) llamaServerProcess = undefined;
+          llamaServerState = {
+            ...llamaServerState,
+            running: false,
+            log: (llamaServerState.log + "\\n" + reason +
+              (cleanupFailure ? "\\nProcess cleanup warning: " + cleanupFailure : "\\nFailed startup process exited cleanly.")).slice(-48_000),
+          };
+          provider.changed();
+          if (cleanupFailure) throw new Error(reason + " Wicked Code could not confirm process shutdown: " + cleanupFailure);
+          throw new Error(reason);
         } catch (error) {
-          cleanupFailure = error instanceof Error ? error.message : String(error);
+          if (llamaServerProcess === child && !isManagedProcessAlive(child)) llamaServerProcess = undefined;
+          throw error;
         }
-        if (llamaServerProcess === child && !isManagedProcessAlive(child)) llamaServerProcess = undefined;
+      };
+
+      let child: ChildProcess;
+      try {
+        child = await launchAndWait(executable, serverArgs);
+      } catch (error) {
+        if (!useVulkan || caller.signal.aborted || llamaServerProcess !== undefined) throw error;
+        const gpuFailure = error instanceof Error ? error.message : String(error);
+        executable = await resolveBundledLlamaServer(workspaceRoot, false);
+        if (within(root, executable)) throw new Error("llama-server executable cannot be loaded from the model directory.");
+        const cpuArgs = buildLlamaServerArgs({ modelPath, port, contextSize, gpuLayers: 0 });
         llamaServerState = {
-          ...llamaServerState,
           running: false,
-          log: (llamaServerState.log + "\n" + reason +
-            (cleanupFailure ? "\nProcess cleanup warning: " + cleanupFailure : "\nFailed startup process exited cleanly.")).slice(-48_000),
+          port,
+          modelId,
+          executable,
+          log: "Vulkan startup failed; retrying with the bundled CPU runtime.\\nGPU attempt: " + gpuFailure,
         };
         provider.changed();
-        if (cleanupFailure) {
-          throw new Error(reason + " Wicked Code could not confirm process shutdown: " + cleanupFailure);
-        }
-        throw new Error(reason);
+        child = await launchAndWait(executable, cpuArgs);
       }
       llamaServerState = { ...llamaServerState, running: true };
       provider.changed();
