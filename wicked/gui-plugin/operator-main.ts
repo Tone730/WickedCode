@@ -1195,12 +1195,12 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
         child.stdout.on("data", appendLlamaLog);
         child.stderr.on("data", appendLlamaLog);
         child.on("error", (error) => {
-          llamaServerState = { ...llamaServerState, running: false, log: (llamaServerState.log + "\\nllama-server error: " + error.message).slice(-48_000) };
+          llamaServerState = { ...llamaServerState, running: false, log: (llamaServerState.log + "\nllama-server error: " + error.message).slice(-48_000) };
           if (llamaServerProcess === child) llamaServerProcess = undefined;
           provider.changed();
         });
         child.on("exit", (code, signal) => {
-          llamaServerState = { ...llamaServerState, running: false, log: (llamaServerState.log + "\\nllama-server exited: " + String(code ?? signal)).slice(-48_000) };
+          llamaServerState = { ...llamaServerState, running: false, log: (llamaServerState.log + "\nllama-server exited: " + String(code ?? signal)).slice(-48_000) };
           if (llamaServerProcess === child) llamaServerProcess = undefined;
           provider.changed();
         });
@@ -1230,8 +1230,8 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
           llamaServerState = {
             ...llamaServerState,
             running: false,
-            log: (llamaServerState.log + "\\n" + reason +
-              (cleanupFailure ? "\\nProcess cleanup warning: " + cleanupFailure : "\\nFailed startup process exited cleanly.")).slice(-48_000),
+            log: (llamaServerState.log + "\n" + reason +
+              (cleanupFailure ? "\nProcess cleanup warning: " + cleanupFailure : "\nFailed startup process exited cleanly.")).slice(-48_000),
           };
           provider.changed();
           if (cleanupFailure) throw new Error(reason + " Wicked Code could not confirm process shutdown: " + cleanupFailure);
@@ -1250,7 +1250,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
         executable = await resolveBundledLlamaServer(workspaceRoot, false);
         if (within(root, executable)) throw new Error("llama-server executable cannot be loaded from the model directory.");
         const cpuArgs = buildLlamaServerArgs({ modelPath, port, contextSize, gpuLayers: 0 });
-        const fallbackLog = "Vulkan startup failed; retrying with the bundled CPU runtime.\\nGPU attempt: " + gpuFailure;
+        const fallbackLog = "Vulkan startup failed; retrying with the bundled CPU runtime.\nGPU attempt: " + gpuFailure;
         await launchAndWait(executable, cpuArgs, fallbackLog);
       }
       llamaServerState = { ...llamaServerState, running: true };
