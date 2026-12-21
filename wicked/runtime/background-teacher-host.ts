@@ -204,7 +204,7 @@ export function createLocalBackgroundTeacherHost(options: BackgroundTeacherHostO
   if (options.teachers.length === 0) throw new Error("At least one local background teacher is required.");
 
   return new AutonomousTeacherDaemon({
-    teachers: options.teachers.map(({ id, role, enabled }) => ({ id, role, enabled })),
+    teachers: options.teachers.map(({ id, role, enabled, dailyLimit }) => ({ id, role, enabled, dailyLimit })),
     topics: options.topics ?? DEFAULT_BACKGROUND_TEACHER_CURRICULUM,
     stateStore: createStateStore(options.statePath),
     knowledge: createKnowledgeSink(options.knowledgePath),
