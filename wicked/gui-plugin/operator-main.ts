@@ -1,4 +1,4 @@
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { arch, cpus, freemem, homedir, platform, release, totalmem } from "node:os";
 import { access, copyFile, link, lstat, mkdir, realpath, readdir, rename, stat, statfs, readFile, unlink, writeFile } from "node:fs/promises";
 import { constants } from "node:fs";
@@ -49,6 +49,23 @@ function configuredTaskTemplateDirectory(): string {
 
 function configuredTaskPlanDirectory(): string {
   return join(configuredOpenCodeConfigDirectory(), "wicked-code", "task-plans");
+}
+
+function hasBundledVulkanDevice(): boolean {
+  if (process.platform !== "win32" || process.arch !== "x64") return false;
+  const executable = join(configuredOpenCodeConfigDirectory(), "wicked-code", "runtime", "win-x64-vulkan", "llama-server.exe");
+  try {
+    const result = spawnSync(executable, ["--list-devices"], {
+      encoding: "utf8",
+      timeout: 10_000,
+      windowsHide: true,
+      maxBuffer: 1024 * 1024,
+    });
+    const output = (result.stdout ?? "") + "\n" + (result.stderr ?? "");
+    return result.status === 0 && /\\bVulkan\\d+\\s*:/i.test(output);
+  } catch {
+    return false;
+  }
 }
 
 async function resolveBundledLlamaServer(workspaceRoot: string, preferVulkan: boolean): Promise<string> {
@@ -1140,8 +1157,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       if (!modelInfo.isFile() || modelInfo.size <= 0) throw new Error("Selected model file is not a valid non-empty file.");
       const optionErrors = validateLlamaServerOptions({ modelPath, port, contextSize, gpuLayers });
       if (optionErrors.length) throw new Error(optionErrors.join(" "));
-      const hardware = await probeHardware();
-      const useVulkan = gpuLayers > 0 && hardware.backendCandidates.includes("vulkan");
+      const useVulkan = gpuLayers > 0 && hasBundledVulkanDevice();
       const effectiveGpuLayers = useVulkan ? gpuLayers : 0;
       const serverArgs = buildLlamaServerArgs({ modelPath, port, contextSize, gpuLayers: effectiveGpuLayers });
       const healthUrl = llamaServerHealthUrl(port);
