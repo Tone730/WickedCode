@@ -25,7 +25,7 @@ export default {
       filter: [
         "qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
         "smollm2-1.7b-instruct-q4_k_m.gguf",
-        "qwen2.5-0.5b-instruct-q4_0.gguf",
+        "qwen2.5-0.5b-instruct-q4_k_m.gguf",
       ],
     },
     {
