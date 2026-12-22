@@ -165,6 +165,9 @@ export async function runStudentTraining(options: StudentTrainingOptions, signal
   if (options.enabled !== true) return { status: "disabled", reason: "Student training requires explicit opt-in." };
   if (signal.aborted) throw new Error("Student training was cancelled.");
   {
+    if (typeof options.backend.checkReadiness !== "function") {
+      return { status: "deferred", reason: "Training backend does not implement the required hardware capability preflight.", backend: "unknown", device: "cpu" };
+    }
     const readiness = await options.backend.checkReadiness(signal);
     if (signal.aborted) throw new Error("Student training was cancelled.");
     const valid = readiness && typeof readiness.backend === "string" && readiness.backend.trim().length > 0 &&
