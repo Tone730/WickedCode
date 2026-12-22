@@ -27,7 +27,20 @@ export interface StudentAdapter {
   createdAt: number;
 }
 
+export interface StudentTrainingBackendReadiness {
+  backend: string;
+  device: "cpu" | "amd" | "nvidia";
+  ready: boolean;
+  availableRamMiB: number;
+  requiredRamMiB: number;
+  availableVramMiB: number;
+  requiredVramMiB: number;
+  reason?: string;
+}
+
 export interface StudentTrainingBackend {
+  /** Production backends should report real, freshly probed resource requirements before any benchmark or training work. */
+  checkReadiness?(signal: AbortSignal): Promise<StudentTrainingBackendReadiness>;
   train(examples: readonly StudentTrainingExample[], signal: AbortSignal): Promise<StudentAdapter>;
 }
 
@@ -60,6 +73,7 @@ export interface StudentTrainingOptions {
 
 export type StudentTrainingResult =
   | { status: "disabled"; reason: string }
+  | { status: "deferred"; reason: string; backend: string; device: "cpu" | "amd" | "nvidia" }
   | { status: "insufficient-data"; accepted: number; rejected: number }
   | { status: "rejected"; reason: string; baseline: StudentBenchmarkResult; candidate: StudentBenchmarkResult }
   | { status: "promoted"; adapter: StudentAdapter; baseline: StudentBenchmarkResult; candidate: StudentBenchmarkResult; accepted: number; rejected: number };
@@ -150,6 +164,25 @@ function passesPromotionGate(
 export async function runStudentTraining(options: StudentTrainingOptions, signal = new AbortController().signal): Promise<StudentTrainingResult> {
   if (options.enabled !== true) return { status: "disabled", reason: "Student training requires explicit opt-in." };
   if (signal.aborted) throw new Error("Student training was cancelled.");
+  if (options.backend.checkReadiness) {
+    const readiness = await options.backend.checkReadiness(signal);
+    if (signal.aborted) throw new Error("Student training was cancelled.");
+    const valid = readiness && typeof readiness.backend === "string" && readiness.backend.trim().length > 0 &&
+      ["cpu", "amd", "nvidia"].includes(readiness.device) &&
+      typeof readiness.ready === "boolean" &&
+      [readiness.availableRamMiB, readiness.requiredRamMiB, readiness.availableVramMiB, readiness.requiredVramMiB]
+        .every((value) => Number.isFinite(value) && value >= 0);
+    if (!valid) {
+      return { status: "deferred", reason: "Training backend returned invalid or incomplete hardware capability data.", backend: "unknown", device: "cpu" };
+    }
+    const enoughMemory = readiness.availableRamMiB >= readiness.requiredRamMiB &&
+      readiness.availableVramMiB >= readiness.requiredVramMiB;
+    if (!readiness.ready || !enoughMemory) {
+      const reason = readiness.reason?.trim() ||
+        (enoughMemory ? "Training backend is unavailable on this system." : "Detected memory is below the training backend's declared requirements.");
+      return { status: "deferred", reason, backend: readiness.backend, device: readiness.device };
+    }
+  }
   const minimumExamples = Math.max(2, Math.min(10_000, Math.floor(options.minimumExamples ?? 20)));
   const maximumExamples = Math.max(minimumExamples, Math.min(20_000, Math.floor(options.maximumExamples ?? 2_000)));
   const minimumQuality = Math.min(1, Math.max(0, options.minimumQualityScore ?? 0.85));
