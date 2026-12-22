@@ -194,6 +194,9 @@ $env:CSC_IDENTITY_AUTO_DISCOVERY = "false"
 try {
   & (Join-Path $PSScriptRoot "prepare-offline-models.ps1") -DestinationRoot (Join-Path $repoRoot "wicked\offline-payload")
   Invoke-Bun -Arguments @("install", "--frozen-lockfile") -WorkingDirectory $upstreamRoot
+  # electron-builder 26.15.7 rejects valid base64 SHA-512 custom NSIS checksums.
+  # 26.16.1 includes the upstream checksum-parser fix while retaining the v26 config API.
+  Invoke-Bun -Arguments @("add", "--dev", "--exact", "electron-builder@26.16.1", "app-builder-lib@26.16.1") -WorkingDirectory $desktopRoot
   Invoke-Bun -Arguments @("install") -WorkingDirectory (Join-Path $repoRoot "wicked\plugin")
   Invoke-Bun -Arguments @("run", "..\..\wicked\plugin\build.ts") -WorkingDirectory $upstreamRoot
   foreach ($required in @(
