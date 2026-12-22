@@ -91,7 +91,7 @@ Get-VerifiedDownload $modelUrl $modelPath $modelSha256 $modelBytes
 $smollmName = "smollm2-1.7b-instruct-q4_k_m.gguf"
 $smollmPath = Join-Path $modelDirectory $smollmName
 Get-VerifiedDownload $smollmUrl $smollmPath $smollmSha256 $smollmBytes
-$smallQwenName = "qwen2.5-0.5b-instruct-q4_0.gguf"
+$smallQwenName = "qwen2.5-0.5b-instruct-q4_k_m.gguf"
 $smallQwenPath = Join-Path $modelDirectory $smallQwenName
 Get-VerifiedDownload $smallQwenUrl $smallQwenPath $smallQwenSha256 $smallQwenBytes
 
