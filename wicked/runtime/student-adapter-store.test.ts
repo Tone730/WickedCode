@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { appendFile, mkdtemp, rm, symlink } from "node:fs/promises";
+import { appendFile, mkdtemp, rm, symlink, truncate } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PersistentStudentAdapterStore } from "./student-adapter-store";
@@ -66,7 +66,13 @@ describe("persistent student adapter store", () => {
   });
 
   test("rejects empty and oversized artifacts", async () => {
-    const store = new PersistentStudentAdapterStore(await storage());
+    const root = await storage();
+    const store = new PersistentStudentAdapterStore(root);
     await expect(store.publishCandidate("empty", new Uint8Array())).rejects.toThrow("empty");
+
+    const candidate = await store.publishCandidate("oversized", new TextEncoder().encode("small"));
+    // A sparse file exercises the verification limit without allocating 4 GiB.
+    await truncate(join(root, "oversized", "adapter.bin"), 4 * 1024 * 1024 * 1024 + 1);
+    expect(await store.verify(candidate)).toBe(false);
   });
 });
