@@ -19,10 +19,10 @@ The Operator panel exposes teacher/evaluator selection, independent daily budget
 - Rejects raw user content, secrets, email addresses, local user paths, low-quality examples, and duplicate prompt/answer pairs.
 - Requires a minimum dataset size before invoking a trainer.
 - Evaluates the current adapter and candidate against the same held-out benchmark suite.
-- Promotes only when overall score improves and no tracked metric regresses beyond the configured threshold.
+- Requires the candidate adapter to use a safe relative path, a unique ID/path, and a valid SHA-256; an adapter store can additionally verify the artifact bytes before it is benchmarked.\n- Requires the baseline and candidate to report exactly the same held-out metric set and sample count.\n- Promotes only when overall score improves and no tracked metric regresses beyond the configured threshold.
 - Leaves the active adapter untouched on failed evaluation and restores the previous adapter if promotion fails.
 
-The training backend, benchmark suite, and adapter store are injected. A production host must implement them with local, resource-bounded LoRA training and an atomic active-adapter pointer. The current module does not train weights by itself, does not download or upload models, and does not imply that lesson storage changes base-model weights.
+The training backend, benchmark suite, and adapter store are injected. The adapter store verification hook is optional for compatibility, but production stores should implement it and verify the file is inside the managed adapter directory and that its SHA-256 matches before evaluation. A production host must implement them with local, resource-bounded LoRA training and an atomic active-adapter pointer. The current module does not train weights by itself, does not download or upload models, and does not imply that lesson storage changes base-model weights.
 
 ## Resource policy
 

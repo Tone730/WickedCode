@@ -148,4 +148,40 @@ describe("opt-in student adapter training", () => {
     await expect(resultPromise).rejects.toThrow("cancelled");
     expect(promoted).toBe(false);
   });
+  test("verifies candidate bytes before benchmarking or promotion", async () => {
+    let benchmarkCalls = 0;
+    let promoted = false;
+    await expect(runStudentTraining({
+      enabled: true, examples: examples(),
+      backend: { async train() { return candidate; } },
+      benchmark: { async evaluate() { benchmarkCalls++; return baseline; } },
+      adapters: { async getActive() { return previous; }, async verify() { return false; }, async promote() { promoted = true; }, async restore() {} },
+    })).rejects.toThrow("checksum does not match");
+    expect(benchmarkCalls).toBe(1);
+    expect(promoted).toBe(false);
+  });
+
+  test("rejects unsafe adapter artifact paths", async () => {
+    const unsafe = { ...candidate, artifactPath: "../outside/model.gguf" };
+    await expect(runStudentTraining({
+      enabled: true, examples: examples(),
+      backend: { async train() { return unsafe; } },
+      benchmark: { async evaluate() { return baseline; } },
+      adapters: { async getActive() { return previous; }, async promote() {}, async restore() {} },
+    })).rejects.toThrow("unsafe adapter artifact");
+  });
+
+  test("requires identical held-out metric sets", async () => {
+    const mismatched = { overall: 0.9, metrics: { coding: 0.9, reasoning: 0.9, vision: 0.9 }, sampleCount: 100 };
+    let promoted = false;
+    const result = await runStudentTraining({
+      enabled: true, examples: examples(),
+      backend: { async train() { return candidate; } },
+      benchmark: { async evaluate(adapter) { return adapter?.id === "student-v2" ? mismatched : baseline; } },
+      adapters: { async getActive() { return previous; }, async promote() { promoted = true; }, async restore() {} },
+    });
+    expect(result.status).toBe("rejected");
+    expect(promoted).toBe(false);
+  });
+
 });

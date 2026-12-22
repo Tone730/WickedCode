@@ -37,6 +37,8 @@ export interface StudentBenchmark {
 
 export interface StudentAdapterStore {
   getActive(): Promise<StudentAdapter | null>;
+  /** Verify the candidate exists inside the managed adapter store and its bytes match sha256. */
+  verify?(candidate: StudentAdapter): Promise<boolean>;
   promote(candidate: StudentAdapter): Promise<void>;
   restore(previous: StudentAdapter | null): Promise<void>;
 }
@@ -128,6 +130,10 @@ function passesPromotionGate(
   if (!validateBenchmark(baseline) || !validateBenchmark(candidate)) return false;
   if (candidate.sampleCount !== baseline.sampleCount) return false;
   if (candidate.overall < baseline.overall + minimumImprovement) return false;
+  const baselineMetrics = Object.keys(baseline.metrics).sort();
+  const candidateMetrics = Object.keys(candidate.metrics).sort();
+  if (baselineMetrics.length !== candidateMetrics.length ||
+      baselineMetrics.some((metric, index) => metric !== candidateMetrics[index])) return false;
   for (const [metric, baselineValue] of Object.entries(baseline.metrics)) {
     const candidateValue = candidate.metrics[metric];
     if (typeof candidateValue !== "number" || candidateValue < baselineValue - maximumRegression) return false;
@@ -162,12 +168,20 @@ export async function runStudentTraining(options: StudentTrainingOptions, signal
   const candidate = await options.backend.train(prepared.accepted, signal);
   if (!candidate || !/^[a-z0-9][a-z0-9._-]{0,127}$/i.test(candidate.id) ||
       typeof candidate.artifactPath !== "string" || !candidate.artifactPath.trim() ||
-      !/^[a-f0-9]{64}$/i.test(candidate.sha256) || !Number.isFinite(candidate.createdAt)) {
-    throw new Error("Training backend returned an invalid adapter artifact.");
+      candidate.artifactPath.includes("\\\\") || candidate.artifactPath.startsWith("/") ||
+      /^[a-z]:/i.test(candidate.artifactPath) ||
+      candidate.artifactPath.split("/").some((part) => !part || part === "." || part === "..") ||
+      !/^[a-f0-9]{64}$/i.test(candidate.sha256) || !Number.isFinite(candidate.createdAt) ||
+      candidate.createdAt < 0 || candidate.id === previous?.id || candidate.artifactPath === previous?.artifactPath) {
+    throw new Error("Training backend returned an invalid, reused, or unsafe adapter artifact.");
+  }
+  if (options.adapters.verify && !(await options.adapters.verify(candidate))) {
+    throw new Error("Candidate adapter artifact is missing or its SHA-256 checksum does not match.");
   }
   if (signal.aborted) throw new Error("Student training was cancelled.");
 
   const result = await options.benchmark.evaluate(candidate, signal);
+  if (signal.aborted) throw new Error("Student training was cancelled.");
   if (!validateBenchmark(result)) throw new Error("Candidate benchmark returned invalid metrics.");
   if (!passesPromotionGate(baseline, result, minimumImprovement, maximumRegression)) {
     return {
