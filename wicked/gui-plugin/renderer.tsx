@@ -3168,6 +3168,7 @@ export function ModelHubPage(props: {
 
       <ctx.ui.SettingsSection title="Autonomous background teachers" footer="Set up the two bundled teacher models and a separate evaluator in one click. Each teacher has its own daily lesson budget. Press Start to opt in; after that, teachers resume from saved settings and work during eligible idle periods. Approved lessons grow the knowledge base; model-weight training remains a separate, gated workflow.">
         <div class="wicked-hub-tool-actions">
+          <ctx.ui.Button variant="submit" disabled={teacherBusy() || teacherStatus()?.configured} onClick={() => void configureRecommendedTeachers()}>Set up bundled teachers</ctx.ui.Button>
           <ctx.ui.Button variant="neutral" busy={teacherBusy()} onClick={() => void refreshTeacherPanel()}>Refresh teacher status</ctx.ui.Button>
           <ctx.ui.Button variant="submit" disabled={teacherBusy() || !teacherStatus()?.configured} onClick={() => void runTeacherAction("start")}>Start</ctx.ui.Button>
           <ctx.ui.Button variant="neutral" disabled={teacherBusy() || !teacherStatus()?.running} onClick={() => void runTeacherAction("pause")}>Pause</ctx.ui.Button>
