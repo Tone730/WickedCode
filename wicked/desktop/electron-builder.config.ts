@@ -56,8 +56,6 @@ export default {
     name: "Wicked Code",
     schemes: ["wickedcode"],
   },
-  // Do not inherit OpenCode's update service. Wicked Code must not silently
-  // check or download updates from another product's release channel.
   publish: [],
   win: {
     ...upstream.win,
@@ -68,8 +66,10 @@ export default {
     oneClick: false,
     perMachine: false,
     allowToChangeInstallationDirectory: true,
-    // The offline model payload exceeds classic NSIS' 2 GiB archive limit.
-    // Pin the Electron-Builder-compatible NSISBI toolset and its SHA-512 checksum.
+    // Korean is not a supported NSISBI language in this pinned toolset.
+    // Limit installer UI languages to English to avoid its missing LangString warning.
+    installerLanguages: ["en_US"],
+    displayLanguageSelector: false,
     customNsisBinary: {
       url: "https://github.com/SoundSafari/NSISBI-ElectronBuilder/releases/download/1.0.0/nsisbi-electronbuilder-3.10.3.7z",
       checksum: "WRmZUsACjIc2s7bvsFGFRofK31hfS7riPlcfI1V9uFB2Q8s7tidgI/9U16+X0I9X2ZhNxi8N7Z3gKvm6ojvLvg==",
