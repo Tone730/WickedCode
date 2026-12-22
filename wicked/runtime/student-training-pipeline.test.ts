@@ -221,7 +221,8 @@ describe("opt-in student adapter training", () => {
       backend: { async train() { return candidate; } },
       benchmark: { async evaluate() { benchmarkCalls++; return baseline; } },
       adapters: { async getActive() { return previous; },
-        async verify() { return false; }, async promote() { promoted = true; }, async restore() {} },
+        async verify(adapter) { return adapter.id === "student-v1"; },
+        async promote() { promoted = true; }, async restore() {} },
     })).rejects.toThrow("checksum does not match");
     expect(benchmarkCalls).toBe(1);
     expect(promoted).toBe(false);
