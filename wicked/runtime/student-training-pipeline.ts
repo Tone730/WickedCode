@@ -51,7 +51,7 @@ export interface StudentBenchmark {
 export interface StudentAdapterStore {
   getActive(): Promise<StudentAdapter | null>;
   /** Verify the candidate exists inside the managed adapter store and its bytes match sha256. */
-  verify?(candidate: StudentAdapter): Promise<boolean>;
+  verify(candidate: StudentAdapter): Promise<boolean>;
   promote(candidate: StudentAdapter): Promise<void>;
   restore(previous: StudentAdapter | null): Promise<void>;
 }
@@ -194,6 +194,9 @@ export async function runStudentTraining(options: StudentTrainingOptions, signal
   }
 
   const previous = await options.adapters.getActive();
+  if (previous && !(await options.adapters.verify(previous))) {
+    throw new Error("Active adapter artifact is missing or its SHA-256 checksum does not match.");
+  }
   const baseline = await options.benchmark.evaluate(previous, signal);
   if (!validateBenchmark(baseline)) throw new Error("Baseline benchmark returned invalid metrics.");
   if (signal.aborted) throw new Error("Student training was cancelled.");
@@ -208,7 +211,7 @@ export async function runStudentTraining(options: StudentTrainingOptions, signal
       candidate.createdAt < 0 || candidate.id === previous?.id || candidate.artifactPath === previous?.artifactPath) {
     throw new Error("Training backend returned an invalid, reused, or unsafe adapter artifact.");
   }
-  if (options.adapters.verify && !(await options.adapters.verify(candidate))) {
+  if (!(await options.adapters.verify(candidate))) {
     throw new Error("Candidate adapter artifact is missing or its SHA-256 checksum does not match.");
   }
   if (signal.aborted) throw new Error("Student training was cancelled.");
