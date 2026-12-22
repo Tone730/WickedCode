@@ -1,5 +1,6 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { resolve, isAbsolute } from "node:path";
+import { terminateManagedProcess } from "./managed-process";
 import type {
   StudentAdapter,
   StudentTrainingBackend,
@@ -152,7 +153,6 @@ export class ProcessStudentTrainingBackend implements StudentTrainingBackend {
       const stop = async (reason: string) => {
         try {
           // Keep the process handle until exit has actually been observed.
-          const { terminateManagedProcess } = await import("./managed-process");
           await terminateManagedProcess(child, { gracefulTimeoutMs: 1500, forceTimeoutMs: 3000 });
         } catch (error) {
           finish(new Error(`${reason} Worker shutdown failed: ${String(error)}`));
