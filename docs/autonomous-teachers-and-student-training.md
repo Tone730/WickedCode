@@ -54,3 +54,10 @@ The host still verifies candidate containment and SHA-256 using the adapter stor
 The Model Hub can configure the bundled Qwen2.5-Coder 1.5B model as the code teacher, SmolLM2 1.7B as the general teacher, and Qwen2.5 0.5B as a separate evaluator. Each teacher receives its own 12-lesson daily allowance and an independent curriculum cursor. Setup verifies that all three GGUF files are present before saving the configuration.
 
 Configuration alone does not start inference. The user must press **Start** to opt in; the saved enabled preference then restores the daemon on later desktop launches. The existing idle/resource scheduler still decides when a lesson may run, and Pause/Resume/Stop remain available. This avoids silently consuming CPU/GPU resources on first launch while making the intended always-available teacher workflow easy to activate.
+
+
+### Optional training-ready checkpoints
+
+The app's bundled GGUF models are for local inference and are not the source format used by common Transformers/PEFT/Unsloth fine-tuning workflows. The optional training checkpoint catalog in `wicked/runtime/training-checkpoint-catalog.ts` therefore lists separate Apache-2.0 Safetensors snapshots for Qwen2.5-Coder 1.5B Instruct and SmolLM2 1.7B Instruct. Each entry uses an immutable Hugging Face commit, disables remote model code, and limits downloads to weights plus tokenizer/config assets. These checkpoints are not bundled or downloaded automatically; they require a future explicit download-manager flow with disk-space checks, cancellation, integrity verification, and user confirmation. Catalog byte estimates are planning hints, not authoritative transfer sizes.
+
+The catalog is metadata only. It does not install Python, PyTorch, ROCm, CUDA, Unsloth, or start training. The actual trainer still needs a pinned, tested worker implementation and fresh hardware readiness checks before it can run.
