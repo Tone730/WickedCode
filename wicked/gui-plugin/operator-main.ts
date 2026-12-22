@@ -33,6 +33,7 @@ import type { OperatorTaskIpcHandlers, OperatorTaskCaller } from "../operator/op
 import { awaitWithAbort } from "../operator/abortable";
 import { isManagedProcessAlive, terminateManagedProcess } from "../runtime/managed-process";
 import { createBackgroundTeacherPreferencesStore } from "../runtime/background-teacher-preferences-store";
+import { createRecommendedBackgroundTeacherPreferences } from "../runtime/background-teacher-preferences";
 import { createBackgroundTeacherDesktopService } from "../runtime/background-teacher-desktop-service";
 
 let llamaServerProcess: ChildProcess | undefined;
@@ -1334,6 +1335,20 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       return { ...llamaServerState };
     },
 
+    configureRecommendedBackgroundTeachers: async () => {
+      const current = await teacherPreferencesStore.load();
+      if (current.enabled || current.teachers.length > 0 || current.evaluatorModelId) {
+        throw new Error("Custom teacher settings already exist. Save or clear them before applying the recommended setup.");
+      }
+      const installedModels = await readdir(configuredModelDirectory()).catch((error) => {
+        if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") return [];
+        throw error;
+      });
+      const recommended = createRecommendedBackgroundTeacherPreferences(installedModels);
+      const saved = await teacherPreferencesStore.save(recommended);
+      await rebuildTeacherService(saved);
+      return JSON.stringify(saved);
+    },
     getBackgroundTeacherPreferences: async () => JSON.stringify(await teacherPreferencesStore.load()),
     saveBackgroundTeacherPreferences: async (input) => {
       let raw: unknown;
