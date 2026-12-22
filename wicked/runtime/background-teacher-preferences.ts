@@ -142,3 +142,47 @@ export function isWithinBackgroundTeacherQuietHours(
   const end = endHour * 60 + endMinute;
   return start < end ? current >= start && current < end : current >= start || current < end;
 }
+
+/** Built-in offline model roles used by the one-click local teacher setup. */
+export const RECOMMENDED_BACKGROUND_TEACHER_MODELS = {
+  codeTeacher: "qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+  generalTeacher: "smollm2-1.7b-instruct-q4_k_m.gguf",
+  evaluator: "qwen2.5-0.5b-instruct-q4_k_m.gguf",
+} as const;
+
+/** Builds a ready-to-review configuration. The user must still press Start. */
+export function createRecommendedBackgroundTeacherPreferences(
+  installedModelIds: readonly string[],
+): BackgroundTeacherPreferences {
+  const installed = new Set(installedModelIds);
+  const required = Object.values(RECOMMENDED_BACKGROUND_TEACHER_MODELS);
+  const missing = required.filter((modelId) => !installed.has(modelId));
+  if (missing.length) {
+    throw new Error("Install or restore the bundled teacher models first: " + missing.join(", "));
+  }
+  return {
+    enabled: false,
+    paused: false,
+    teachers: [
+      {
+        id: "wicked-code-teacher",
+        role: "code",
+        modelId: RECOMMENDED_BACKGROUND_TEACHER_MODELS.codeTeacher,
+        enabled: true,
+        dailyBudget: 12,
+        memoryMiB: 2560,
+      },
+      {
+        id: "wicked-general-teacher",
+        role: "general",
+        modelId: RECOMMENDED_BACKGROUND_TEACHER_MODELS.generalTeacher,
+        enabled: true,
+        dailyBudget: 12,
+        memoryMiB: 2560,
+      },
+    ],
+    evaluatorModelId: RECOMMENDED_BACKGROUND_TEACHER_MODELS.evaluator,
+    intervalMinutes: 60,
+    maxLessonsPerCycle: 2,
+  };
+}
