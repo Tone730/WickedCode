@@ -21,8 +21,12 @@ export default {
     {
       from: path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../offline-payload/models"),
       to: "wicked-code/models",
-      // Keep the single verified default model inside the NSIS payload; additional catalog models are installed through Model Hub.
-      filter: ["qwen2.5-coder-1.5b-instruct-q4_k_m.gguf"],
+      // Bundle three verified Apache-2.0 GGUFs so coding, lightweight reasoning, and evaluator roles work offline on first launch.
+      filter: [
+        "qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+        "smollm2-1.7b-instruct-q4_k_m.gguf",
+        "qwen2.5-0.5b-instruct-q4_k_m.gguf",
+      ],
     },
     {
       from: path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../offline-payload/licenses"),
@@ -52,8 +56,6 @@ export default {
     name: "Wicked Code",
     schemes: ["wickedcode"],
   },
-  // Do not inherit OpenCode's update service. Wicked Code must not silently
-  // check or download updates from another product's release channel.
   publish: [],
   win: {
     ...upstream.win,
@@ -64,5 +66,13 @@ export default {
     oneClick: false,
     perMachine: false,
     allowToChangeInstallationDirectory: true,
+    // Korean is not a supported NSISBI language in this pinned toolset.
+    // Limit installer UI languages to English to avoid its missing LangString warning.
+    installerLanguages: ["en_US"],
+    displayLanguageSelector: false,
+    customNsisBinary: {
+      url: "https://github.com/SoundSafari/NSISBI-ElectronBuilder/releases/download/1.0.0/nsisbi-electronbuilder-3.10.3.7z",
+      checksum: "WRmZUsACjIc2s7bvsFGFRofK31hfS7riPlcfI1V9uFB2Q8s7tidgI/9U16+X0I9X2ZhNxi8N7Z3gKvm6ojvLvg==",
+    },
   },
 }

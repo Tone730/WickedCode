@@ -11,7 +11,7 @@ Wicked-owned product metadata lives in `wicked/desktop/`; upstream submodule fil
 - `wicked/desktop/electron-builder.config.ts` overrides the application identity, product name, artifact name, and deep-link scheme.
 - OpenCode's update feed is explicitly removed from the Wicked build. Wicked must not silently update from another product's release channel.
 - Windows installers are per-user and allow an installation-directory choice.
-- `scripts/build-windows-desktop.ps1` builds the pinned desktop host for Windows x64 or ARM64, applies a strict build-time override to the Electron app name and Windows AppUserModelID, and copies the installer to `dist/desktop/`. The upstream submodule remains pinned and unmodified in the repository.
+- `scripts/build-windows-desktop.ps1` builds the pinned desktop host for verified Windows x64 only, applies a strict build-time override to the Electron app name and Windows AppUserModelID, and copies the installer to `dist/desktop/`. The upstream submodule remains pinned and unmodified in the repository.
 - Version is controlled by `wicked/desktop/version.json`.
 
 ## Remaining before an all-in-one release
@@ -24,12 +24,19 @@ Wicked-owned product metadata lives in `wicked/desktop/`; upstream submodule fil
 | Wicked-branded icon | Pending; inherited upstream icon is a temporary placeholder |
 | Wicked server/GUI plugin bundled into desktop installer | Implemented; Windows CI builds and uploads integrated installer |
 | Agent profiles and plugin runtime dependencies bundled | Implemented; managed plugin refresh and non-destructive profile seeding |
-| First-run local model/runtime setup | Pending; local runtime discovery and Model Hub foundations exist, but guided setup is not complete |
+| First-run local model/runtime setup | Bundled runtimes and all bundled GGUF models are seeded non-destructively into the active OpenCode config; guided setup is still incomplete |
 | Wicked update feed and signed update manifests | Pending |
 | Clean-machine install, upgrade, repair, rollback, uninstall tests | Pending; requires graphical Windows smoke testing |
 | AMD/NVIDIA hardware acceleration validation | Pending on physical hardware |
 
-The existing `scripts/install-windows.ps1` remains a plugin-overlay installer for an existing OpenCode installation. The desktop installer does not yet bundle that overlay. The app shell identity is Wicked Code and the installer now includes the server plugin, GUI extension, runtime dependency, and specialist agent profiles. The current build is an integrated desktop installer, but it is not yet a complete standalone local-inference product: guided first-run model setup, local runtime process management, signed updates, and clean-machine graphical validation remain outstanding. Do not advertise it as a fully self-contained inference bundle.
+The existing `scripts/install-windows.ps1` remains a plugin-overlay installer for an existing OpenCode installation. The desktop installer does not yet bundle that overlay. The app shell identity is Wicked Code and the installer includes the server plugin, GUI extension, runtime dependency, specialist agent profiles, pinned llama.cpp CPU/Vulkan runtimes, and three offline Apache-2.0 GGUF models:
+- Qwen2.5-Coder 1.5B Instruct Q4_K_M (~1.12 GB) for coding.
+- SmolLM2 1.7B Instruct Q4_K_M (~1.06 GB) as a compact general model and separate evaluator candidate.
+- Qwen2.5 0.5B Instruct Q4_K_M (~491 MB) as a lightweight local model.
+
+The first-run bootstrap verifies required payload files and copies every bundled GGUF into the user's model directory without overwriting existing files. The build script verifies SHA-256 for each downloaded artifact and smoke-tests all three models through the local CPU server. The Windows installer uses a pinned Electron-Builder-compatible NSISBI 3.10.3 toolset because the classic NSIS 3.0.4.1 compiler cannot package an archive larger than 2 GiB. The NSISBI archive URL and SHA-512 checksum are pinned in the Electron Builder config. The build checkout upgrades the pinned Electron Builder tooling from 26.15.7 to 26.16.1 after the frozen upstream install because 26.15.7 has a known base64 SHA-512 custom-NSIS checksum parsing defect; this is an ephemeral build-tool adjustment and does not change the committed OpenCode submodule revision. The expected payload remains below the 4 GiB single-file boundary; if future models push the final installer beyond 4 GiB, NSISBI emits a small `.exe` plus a companion `.nsisbin` data file, which must be distributed together.
+
+The current installer is self-contained for these three local inference models, but it is not yet a fully release-ready product: clean-machine graphical install/upgrade/repair/uninstall validation, physical AMD/NVIDIA GPU validation, signing, and a Wicked-owned update service remain outstanding.
 
 ## Build
 

@@ -47,6 +47,16 @@ describe("local model family catalog", () => {
     expect(code?.recommendedContext).toBe(32768);
   });
 
+  test("identifies the three keyless GGUF checkpoints bundled in the desktop payload", () => {
+    const qwen = LOCAL_MODEL_CATALOG.find((model) => model.id === "qwen25-coder-family");
+    const smollm = LOCAL_MODEL_CATALOG.find((model) => model.id === "smollm-family");
+    expect(qwen?.modelIds).toContain("Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF");
+    expect(qwen?.modelIds).toContain("Qwen/Qwen2.5-0.5B-Instruct-GGUF");
+    expect(smollm?.modelIds).toContain("HuggingFaceTB/SmolLM2-1.7B-Instruct-GGUF");
+    expect(qwen?.licenseSummary).toContain("Apache-2.0");
+    expect(smollm?.licenseSummary).toContain("Apache-2.0");
+  });
+
   test("filters by task without claiming unverified artifact readiness", () => {
     const coding = findLocalModels("coding");
     expect(coding.length).toBeGreaterThan(5);
