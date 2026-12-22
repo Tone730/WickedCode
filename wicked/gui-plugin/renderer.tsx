@@ -223,6 +223,19 @@ export function ModelHubPage(props: {
       setTeacherBusy(false);
     }
   };
+  const configureRecommendedTeachers = async () => {
+    setTeacherBusy(true);
+    try {
+      const saved = await operator.configureRecommendedBackgroundTeachers();
+      setTeacherPreferences(JSON.stringify(JSON.parse(saved), null, 2));
+      setTeacherStatus(JSON.parse(await operator.getBackgroundTeacherStatus()) as TeacherStatus);
+      setTeacherMessage("Recommended bundled teachers configured. Press Start when you are ready to allow background inference.");
+    } catch (error) {
+      setTeacherMessage(error instanceof Error ? error.message : String(error));
+    } finally {
+      setTeacherBusy(false);
+    }
+  };
   const saveTeacherPreferences = async () => {
     setTeacherBusy(true);
     try {
@@ -3153,7 +3166,7 @@ export function ModelHubPage(props: {
       actions={<ctx.ui.Button variant="neutral" busy={loading()} onClick={() => void refresh()}>Refresh models</ctx.ui.Button>}
     >
 
-      <ctx.ui.SettingsSection title="Autonomous background teachers" footer="Teachers use installed local GGUF models and have independent daily budgets. Teaching is opt-in, runs only when the desktop scheduler allows it, and lessons are reviewed by a separate evaluator. Approved lessons do not silently change model weights; adapter training is a separate future workflow.">
+      <ctx.ui.SettingsSection title="Autonomous background teachers" footer="Set up the two bundled teacher models and a separate evaluator in one click. Each teacher has its own daily lesson budget. Press Start to opt in; after that, teachers resume from saved settings and work during eligible idle periods. Approved lessons grow the knowledge base; model-weight training remains a separate, gated workflow.">
         <div class="wicked-hub-tool-actions">
           <ctx.ui.Button variant="neutral" busy={teacherBusy()} onClick={() => void refreshTeacherPanel()}>Refresh teacher status</ctx.ui.Button>
           <ctx.ui.Button variant="submit" disabled={teacherBusy() || !teacherStatus()?.configured} onClick={() => void runTeacherAction("start")}>Start</ctx.ui.Button>
