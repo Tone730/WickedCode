@@ -34,7 +34,9 @@ The existing `scripts/install-windows.ps1` remains a plugin-overlay installer fo
 - SmolLM2 1.7B Instruct Q4_K_M (~1.06 GB) as a compact general model and separate evaluator candidate.
 - Qwen2.5 0.5B Instruct Q4_K_M (~491 MB) as a lightweight local model.
 
-The first-run bootstrap verifies required payload files and copies every bundled GGUF into the user's model directory without overwriting existing files. The build script verifies SHA-256 for each downloaded artifact and smoke-tests all three models through the local CPU server. The current installer is self-contained for these three local inference models, but it is not yet a fully release-ready product: clean-machine graphical install/upgrade/repair/uninstall validation, physical AMD/NVIDIA GPU validation, signing, and a Wicked-owned update service remain outstanding.
+The first-run bootstrap verifies required payload files and copies every bundled GGUF into the user's model directory without overwriting existing files. The build script verifies SHA-256 for each downloaded artifact and smoke-tests all three models through the local CPU server. The Windows installer uses a pinned Electron-Builder-compatible NSISBI 3.10.3 toolset because the classic NSIS 3.0.4.1 compiler cannot package an archive larger than 2 GiB. The NSISBI archive URL and SHA-512 checksum are pinned in the Electron Builder config. The expected payload remains below the 4 GiB single-file boundary; if future models push the final installer beyond 4 GiB, NSISBI emits a small `.exe` plus a companion `.nsisbin` data file, which must be distributed together.
+
+The current installer is self-contained for these three local inference models, but it is not yet a fully release-ready product: clean-machine graphical install/upgrade/repair/uninstall validation, physical AMD/NVIDIA GPU validation, signing, and a Wicked-owned update service remain outstanding.
 
 ## Build
 
