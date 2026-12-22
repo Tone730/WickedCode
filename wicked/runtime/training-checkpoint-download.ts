@@ -58,7 +58,7 @@ export interface InstalledTrainingCheckpoint {
 }
 
 function safeRelativePath(value: string): boolean {
-  if (!value || value.length > 512 || value.includes("\\\\") || value.includes("\\0") || value.startsWith("/")) return false;
+  if (!value || value.length > 512 || value.includes("\\") || value.includes("\0") || value.startsWith("/")) return false;
   return value.split("/").every((part) => part.length > 0 && part !== "." && part !== ".." && !part.includes(":"));
 }
 function matchesAllowPatterns(path: string, patterns: readonly string[]): boolean {
