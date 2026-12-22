@@ -38,6 +38,61 @@ describe("opt-in student adapter training", () => {
     expect(trained).toBe(false);
   });
 
+  test("defers training before benchmarks when the backend memory budget is not met", async () => {
+    let trained = false;
+    let benchmarked = false;
+    const result = await runStudentTraining({
+      enabled: true,
+      examples: examples(),
+      backend: {
+        async checkReadiness() {
+          return {
+            backend: "optional-local-lora",
+            device: "amd" as const,
+            ready: true,
+            availableRamMiB: 16_384,
+            requiredRamMiB: 32_768,
+            availableVramMiB: 12_288,
+            requiredVramMiB: 16_384,
+          };
+        },
+        async train() { trained = true; return candidate; },
+      },
+      benchmark: { async evaluate() { benchmarked = true; return baseline; } },
+      adapters: { async getActive() { return previous; }, async promote() {}, async restore() {} },
+    });
+    expect(result.status).toBe("deferred");
+    expect(trained).toBe(false);
+    expect(benchmarked).toBe(false);
+    if (result.status === "deferred") expect(result.device).toBe("amd");
+  });
+
+  test("defers malformed hardware readiness instead of starting a trainer", async () => {
+    let trained = false;
+    const result = await runStudentTraining({
+      enabled: true,
+      examples: examples(),
+      backend: {
+        async checkReadiness() {
+          return {
+            backend: "local-trainer",
+            device: "nvidia" as const,
+            ready: true,
+            availableRamMiB: Number.NaN,
+            requiredRamMiB: 1024,
+            availableVramMiB: 8192,
+            requiredVramMiB: 4096,
+          };
+        },
+        async train() { trained = true; return candidate; },
+      },
+      benchmark: { async evaluate() { return baseline; } },
+      adapters: { async getActive() { return previous; }, async promote() {}, async restore() {} },
+    });
+    expect(result.status).toBe("deferred");
+    expect(trained).toBe(false);
+  });
+
   test("rejects raw user content, unconsented contributions, secrets, and duplicates", async () => {
     const input = examples();
     input[0] = { ...input[0], source: "raw-user-content" };
