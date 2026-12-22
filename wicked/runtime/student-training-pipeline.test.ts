@@ -227,6 +227,24 @@ describe("opt-in student adapter training", () => {
     expect(promoted).toBe(false);
   });
 
+  test("refuses to benchmark or train from an unverified active adapter", async () => {
+    let trained = false;
+    let benchmarkCalls = 0;
+    await expect(runStudentTraining({
+      enabled: true, examples: examples(),
+      backend: { async train() { trained = true; return candidate; } },
+      benchmark: { async evaluate() { benchmarkCalls++; return baseline; } },
+      adapters: {
+        async getActive() { return previous; },
+        async verify() { return false; },
+        async promote() {},
+        async restore() {},
+      },
+    })).rejects.toThrow("Active adapter artifact is missing");
+    expect(trained).toBe(false);
+    expect(benchmarkCalls).toBe(0);
+  });
+
   test("rejects unsafe adapter artifact paths", async () => {
     const unsafe = { ...candidate, artifactPath: "../outside/model.gguf" };
     await expect(runStudentTraining({
