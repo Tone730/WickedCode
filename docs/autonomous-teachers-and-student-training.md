@@ -35,3 +35,15 @@ The desktop scheduler reserves memory before loading a teacher, avoids loading e
 The adapter pipeline deliberately does not assume that an inference runtime can train weights. A real trainer must be installed or bundled as a separate, optional component and must report its supported backend, device, and memory requirements before a job starts. Unsloth publishes Windows installation guidance, but its AMD playbook lists 16 GiB of dedicated GPU memory and 32 GiB of system RAM for the documented fine-tuning workflow. That is above the project's 12 GiB VRAM / 16 GiB RAM baseline, so this hardware profile must not be advertised as guaranteed to support local LoRA training. Keep inference and autonomous lesson generation available independently; defer training when the detected backend or memory budget is insufficient.
 
 References: [Unsloth Windows installation](https://unsloth.ai/docs/get-started/install/windows-installation) · [AMD Unsloth fine-tuning playbook](https://developer.amd.com/playbooks/unsloth-llms-finetuning/).
+
+
+### Optional process-backed trainer protocol
+
+`ProcessStudentTrainingBackend` is the first concrete host-side transport for a separately managed training engine. It launches a pinned executable directly with `shell: false`, uses a fixed argument list and working directory, sends one bounded JSON request on stdin, and accepts exactly one JSON response on stdout. Worker progress and diagnostics belong on stderr. The host enforces readiness/training timeouts, dataset and output size limits, cancellation, and graceful-then-forced process shutdown.
+
+Protocol version 1 uses two actions:
+
+- `probe`: return `{"type":"readiness","readiness":{...}}` with freshly measured backend, device, ready state, and RAM/VRAM availability and requirements.
+- `train`: receive approved examples plus the adapter-store root, then return `{"type":"trained","adapter":{...}}` only after writing a new candidate artifact under that managed root.
+
+The host still verifies candidate containment and SHA-256 using the adapter store before evaluation or promotion. Never pass user-controlled text as executable arguments, never enable shell execution, and never trust worker-reported artifact metadata without store verification. The process bridge is not itself a LoRA trainer and does not install Python, ROCm, CUDA, PyTorch, Unsloth, or model checkpoints. A version-pinned worker package and its model/checkpoint manifest remain required before local training is available to end users. Keep this optional: inference and the autonomous teacher daemon must continue working when no trainer environment is installed.
