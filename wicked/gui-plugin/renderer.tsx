@@ -115,6 +115,8 @@ export function ModelHubPage(props: {
   const comfyUiModelResourceProfilesStore = ctx.stores.comfyUiModelResourceProfiles;
   const mediaRenderHistoryStore = ctx.stores.mediaRenderHistory;
   const operator = ctx.main(OperatorIpc);
+  type TeacherStatus = { enabled: boolean; configured: boolean; running: boolean; paused: boolean; completed: number; rejected: number; lastRunAt: number; lastError?: string; inference: { running: boolean; modelId: string; gpuLayers: number; lastError?: string }; teachers: Array<{ id: string; role: string; lessonsToday: number; dailyLimit: number }>; lastResourceDecisions: Array<{ teacherId: string; mode: string; reason?: string }> };
+
   const getRouter = () => ctx.client.rpc(AgentRouterRpc) as unknown as {
     getOperatorPolicyMode(input: Record<string, never>): Promise<{ mode: OperatorPolicyMode }>;
     setOperatorPolicyMode(input: { mode: OperatorPolicyMode }): Promise<{ saved: boolean; mode: OperatorPolicyMode }>;
@@ -201,6 +203,57 @@ export function ModelHubPage(props: {
     };
   };
   const [backgroundTheme, setBackgroundThemeState] = createSignal<"cyberpunk" | "wicked-fire" | "wicked-mono">(backgroundThemeStore.value.value ?? "cyberpunk");
+  const [teacherPreferences, setTeacherPreferences] = createSignal("");
+  const [teacherStatus, setTeacherStatus] = createSignal<TeacherStatus>();
+  const [teacherBusy, setTeacherBusy] = createSignal(false);
+  const [teacherMessage, setTeacherMessage] = createSignal("");
+  const refreshTeacherPanel = async () => {
+    setTeacherBusy(true);
+    try {
+      const [preferences, status] = await Promise.all([
+        operator.getBackgroundTeacherPreferences(),
+        operator.getBackgroundTeacherStatus(),
+      ]);
+      setTeacherPreferences(JSON.stringify(JSON.parse(preferences), null, 2));
+      setTeacherStatus(JSON.parse(status) as TeacherStatus);
+      setTeacherMessage("");
+    } catch (error) {
+      setTeacherMessage(error instanceof Error ? error.message : String(error));
+    } finally {
+      setTeacherBusy(false);
+    }
+  };
+  const saveTeacherPreferences = async () => {
+    setTeacherBusy(true);
+    try {
+      const parsed: unknown = JSON.parse(teacherPreferences());
+      const saved = await operator.saveBackgroundTeacherPreferences({ serialized: JSON.stringify(parsed) });
+      setTeacherPreferences(JSON.stringify(JSON.parse(saved), null, 2));
+      setTeacherStatus(JSON.parse(await operator.getBackgroundTeacherStatus()) as TeacherStatus);
+      setTeacherMessage("Preferences saved. Background teaching remains opt-in.");
+    } catch (error) {
+      setTeacherMessage(error instanceof Error ? error.message : String(error));
+    } finally {
+      setTeacherBusy(false);
+    }
+  };
+  const runTeacherAction = async (action: "start" | "pause" | "resume" | "stop") => {
+    setTeacherBusy(true);
+    try {
+      const raw = action === "start" ? await operator.startBackgroundTeachers()
+        : action === "pause" ? await operator.pauseBackgroundTeachers()
+        : action === "resume" ? await operator.resumeBackgroundTeachers()
+        : await operator.stopBackgroundTeachers();
+      setTeacherStatus(JSON.parse(raw) as TeacherStatus);
+      setTeacherMessage("Background teacher " + action + " request completed.");
+    } catch (error) {
+      setTeacherMessage(error instanceof Error ? error.message : String(error));
+      try { setTeacherStatus(JSON.parse(await operator.getBackgroundTeacherStatus()) as TeacherStatus); } catch { /* retain last status */ }
+    } finally {
+      setTeacherBusy(false);
+    }
+  };
+
   const selectBackgroundTheme = (theme: "cyberpunk" | "wicked-fire" | "wicked-mono") => {
     setBackgroundThemeState(theme);
     backgroundThemeStore.set({ value: theme });
@@ -3099,6 +3152,34 @@ export function ModelHubPage(props: {
       description="Discover connected models and assign specialized models to Wicked Code agents."
       actions={<ctx.ui.Button variant="neutral" busy={loading()} onClick={() => void refresh()}>Refresh models</ctx.ui.Button>}
     >
+
+      <ctx.ui.SettingsSection title="Autonomous background teachers" footer="Teachers use installed local GGUF models and have independent daily budgets. Teaching is opt-in, runs only when the desktop scheduler allows it, and lessons are reviewed by a separate evaluator. Approved lessons do not silently change model weights; adapter training is a separate future workflow.">
+        <div class="wicked-hub-tool-actions">
+          <ctx.ui.Button variant="neutral" busy={teacherBusy()} onClick={() => void refreshTeacherPanel()}>Refresh teacher status</ctx.ui.Button>
+          <ctx.ui.Button variant="submit" disabled={teacherBusy() || !teacherStatus()?.configured} onClick={() => void runTeacherAction("start")}>Start</ctx.ui.Button>
+          <ctx.ui.Button variant="neutral" disabled={teacherBusy() || !teacherStatus()?.running} onClick={() => void runTeacherAction("pause")}>Pause</ctx.ui.Button>
+          <ctx.ui.Button variant="neutral" disabled={teacherBusy() || !teacherStatus()?.paused} onClick={() => void runTeacherAction("resume")}>Resume</ctx.ui.Button>
+          <ctx.ui.Button variant="ghost" disabled={teacherBusy()} onClick={() => void runTeacherAction("stop")}>Stop</ctx.ui.Button>
+        </div>
+        <Show when={teacherStatus()}>{(status) => (
+          <div class="wicked-hub-tool-card">
+            <div class="wicked-hub-role-heading"><strong>{status().running ? "Running" : status().enabled ? "Enabled · idle" : "Disabled"}</strong><span>{status().paused ? "Paused" : status().configured ? "Configured" : "Needs configuration"}</span></div>
+            <p>{status().completed} lessons accepted · {status().rejected} rejected · {status().teachers.length} teacher(s) registered</p>
+            <Show when={status().inference.running}><p>Active model: {status().inference.modelId} · GPU layers: {status().inference.gpuLayers}</p></Show>
+            <For each={status().teachers}>{(teacher) => <p>{teacher.id} · {teacher.role} · {teacher.lessonsToday}/{teacher.dailyLimit} lessons today</p>}</For>
+            <Show when={status().lastError}><p role="alert">{status().lastError}</p></Show>
+            <Show when={status().inference.lastError}><p role="alert">{status().inference.lastError}</p></Show>
+            <For each={status().lastResourceDecisions}>{(decision) => <small>{decision.teacherId}: {decision.mode}{decision.reason ? " · " + decision.reason : ""}</small>}</For>
+          </div>
+        )}</Show>
+        <label><span>Teacher preferences (JSON)</span><textarea rows={16} spellcheck={false} value={teacherPreferences()} onInput={(event) => setTeacherPreferences(event.currentTarget.value)} /></label>
+        <p>Configure each teacher with a unique ID and model ID, role (code, reasoning, vision, or general), enabled flag, independent dailyBudget (0–96), and estimated memoryMiB. Set evaluatorModelId to a different installed model. intervalMinutes must be 5–1440; maxLessonsPerCycle must be 1–12. Save validates the complete configuration before applying it.</p>
+        <div class="wicked-hub-tool-actions">
+          <ctx.ui.Button variant="submit" busy={teacherBusy()} onClick={() => void saveTeacherPreferences()}>Validate and save preferences</ctx.ui.Button>
+          <ctx.ui.Button variant="ghost" disabled={teacherBusy()} onClick={() => void refreshTeacherPanel()}>Reload saved JSON</ctx.ui.Button>
+        </div>
+        <Show when={teacherMessage()}><p class="wicked-hub-runtime-status" role="status">{teacherMessage()}</p></Show>
+      </ctx.ui.SettingsSection>
       <ctx.ui.SettingsSection title="Wicked Code backgrounds" footer="Background selection is local to this settings view. Your default cyberpunk appearance remains available at all times.">
         <div class="wicked-theme-options">
           <button type="button" class={backgroundTheme() === "cyberpunk" ? "wicked-theme-choice active" : "wicked-theme-choice"} onClick={() => selectBackgroundTheme("cyberpunk")}>
