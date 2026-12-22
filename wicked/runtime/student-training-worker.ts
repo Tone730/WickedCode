@@ -1,0 +1,227 @@
+import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
+import { resolve, isAbsolute } from "node:path";
+import { terminateManagedProcess } from "./managed-process";
+import type {
+  StudentAdapter,
+  StudentTrainingBackend,
+  StudentTrainingBackendReadiness,
+  StudentTrainingExample,
+} from "./student-training-pipeline";
+
+export interface StudentTrainingWorkerOptions {
+  /** Absolute path to a pinned worker executable (for example, a managed Python runtime). */
+  executable: string;
+  /** Fixed arguments only; never constructed from prompts or dataset content. */
+  args?: readonly string[];
+  /** Absolute working directory containing the worker entry point and its environment. */
+  cwd: string;
+  /** Absolute adapter-store root. The worker must only create a new candidate below this root. */
+  artifactRoot: string;
+  env?: NodeJS.ProcessEnv;
+  readinessTimeoutMs?: number;
+  trainingTimeoutMs?: number;
+  maximumDatasetBytes?: number;
+  maximumOutputBytes?: number;
+  /** Injectable for deterministic process-protocol tests. */
+  launch?: typeof spawn;
+}
+
+interface WorkerEnvelope {
+  protocolVersion: 1;
+  action: "probe" | "train";
+  artifactRoot: string;
+  examples?: readonly StudentTrainingExample[];
+}
+
+interface ReadinessResponse {
+  type: "readiness";
+  readiness: StudentTrainingBackendReadiness;
+}
+
+interface TrainingResponse {
+  type: "trained";
+  adapter: StudentAdapter;
+}
+
+const DEFAULT_DATASET_BYTES = 8 * 1024 * 1024;
+const DEFAULT_OUTPUT_BYTES = 1024 * 1024;
+
+function requireAbsolutePath(value: string, label: string): string {
+  if (typeof value !== "string" || !value.trim() || value.includes("\0") || !isAbsolute(value)) {
+    throw new TypeError(`${label} must be a valid absolute path.`);
+  }
+  return resolve(value);
+}
+
+function finiteLimit(value: number | undefined, fallback: number, label: string): number {
+  const result = value ?? fallback;
+  if (!Number.isSafeInteger(result) || result <= 0 || result > 24 * 60 * 60 * 1000) {
+    throw new RangeError(`${label} must be a positive safe integer no greater than 24 hours.`);
+  }
+  return result;
+}
+
+function workerEnvironment(overrides: NodeJS.ProcessEnv | undefined): NodeJS.ProcessEnv {
+  const allowedInherited = /^(path|systemroot|windir|temp|tmp|home|userprofile|appdata|localappdata|programdata|lang|lc_all)$/i;
+  const result: NodeJS.ProcessEnv = {};
+  for (const [key, value] of Object.entries(process.env)) {
+    if (allowedInherited.test(key) && value !== undefined) result[key] = value;
+  }
+  for (const [key, value] of Object.entries(overrides ?? {})) {
+    if (/(token|secret|password|credential|authorization|api[_-]?key)/i.test(key)) {
+      throw new TypeError(`Sensitive environment variable ${key} cannot be forwarded to the training worker.`);
+    }
+    if (value !== undefined) result[key] = value;
+  }
+  return result;
+}
+
+function byteLimit(value: number | undefined, fallback: number, label: string): number {
+  const result = value ?? fallback;
+  if (!Number.isSafeInteger(result) || result <= 0 || result > 64 * 1024 * 1024) {
+    throw new RangeError(`${label} must be a positive safe integer no greater than 64 MiB.`);
+  }
+  return result;
+}
+
+/**
+ * JSON-lines-style single-request worker transport. The executable is launched
+ * directly (never through a shell); stdin carries one bounded JSON envelope and
+ * stdout must contain exactly one JSON response. Progress belongs on stderr.
+ *
+ * This is a transport adapter, not a trainer: a separately packaged worker must
+ * implement protocol version 1 and provide its own pinned ML dependencies.
+ */
+export class ProcessStudentTrainingBackend implements StudentTrainingBackend {
+  private readonly executable: string;
+  private readonly cwd: string;
+  private readonly artifactRoot: string;
+  private readonly args: string[];
+  private readonly env: NodeJS.ProcessEnv;
+  private readonly readinessTimeoutMs: number;
+  private readonly trainingTimeoutMs: number;
+  private readonly maximumDatasetBytes: number;
+  private readonly maximumOutputBytes: number;
+  private readonly launch: typeof spawn;
+
+  constructor(options: StudentTrainingWorkerOptions) {
+    this.executable = requireAbsolutePath(options.executable, "Worker executable");
+    this.cwd = requireAbsolutePath(options.cwd, "Worker working directory");
+    this.artifactRoot = requireAbsolutePath(options.artifactRoot, "Adapter artifact root");
+    this.args = [...(options.args ?? [])];
+    if (this.args.some((arg) => typeof arg !== "string" || arg.includes("\0"))) {
+      throw new TypeError("Worker arguments must be strings without NUL bytes.");
+    }
+    this.env = workerEnvironment(options.env);
+    this.readinessTimeoutMs = finiteLimit(options.readinessTimeoutMs, 30_000, "Readiness timeout");
+    this.trainingTimeoutMs = finiteLimit(options.trainingTimeoutMs, 6 * 60 * 60 * 1000, "Training timeout");
+    this.maximumDatasetBytes = byteLimit(options.maximumDatasetBytes, DEFAULT_DATASET_BYTES, "Maximum dataset size");
+    this.maximumOutputBytes = byteLimit(options.maximumOutputBytes, DEFAULT_OUTPUT_BYTES, "Maximum worker output size");
+    this.launch = options.launch ?? spawn;
+  }
+
+  async checkReadiness(signal: AbortSignal): Promise<StudentTrainingBackendReadiness> {
+    const response = await this.request<ReadinessResponse>({
+      protocolVersion: 1,
+      action: "probe",
+      artifactRoot: this.artifactRoot,
+    }, this.readinessTimeoutMs, signal);
+    if (response.type !== "readiness" || !response.readiness) {
+      throw new Error("Training worker returned an invalid readiness response.");
+    }
+    return response.readiness;
+  }
+
+  async train(examples: readonly StudentTrainingExample[], signal: AbortSignal): Promise<StudentAdapter> {
+    const envelope: WorkerEnvelope = {
+      protocolVersion: 1,
+      action: "train",
+      artifactRoot: this.artifactRoot,
+      examples,
+    };
+    const payload = JSON.stringify(envelope);
+    if (Buffer.byteLength(payload, "utf8") > this.maximumDatasetBytes) {
+      throw new RangeError("Training dataset exceeds the configured worker input limit.");
+    }
+    const response = await this.request<TrainingResponse>(envelope, this.trainingTimeoutMs, signal);
+    if (response.type !== "trained" || !response.adapter) {
+      throw new Error("Training worker returned an invalid adapter response.");
+    }
+    return response.adapter;
+  }
+
+  private async request<T>(envelope: WorkerEnvelope, timeoutMs: number, signal: AbortSignal): Promise<T> {
+    if (signal.aborted) throw new Error("Student training was cancelled.");
+    const child = this.launch(this.executable, this.args, {
+      cwd: this.cwd,
+      env: this.env,
+      shell: false,
+      windowsHide: true,
+      stdio: ["pipe", "pipe", "pipe"],
+    }) as ChildProcessWithoutNullStreams;
+
+    return await new Promise<T>((resolvePromise, rejectPromise) => {
+      let settled = false;
+      let stdout = Buffer.alloc(0);
+      let stderrBytes = 0;
+      let timedOut = false;
+      const finish = (error?: Error, value?: T) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        signal.removeEventListener("abort", onAbort);
+        if (error) rejectPromise(error);
+        else resolvePromise(value as T);
+      };
+      const stop = async (reason: string) => {
+        try {
+          // Keep the process handle until exit has actually been observed.
+          await terminateManagedProcess(child, { gracefulTimeoutMs: 1500, forceTimeoutMs: 3000 });
+        } catch (error) {
+          finish(new Error(`${reason} Worker shutdown failed: ${String(error)}`));
+          return;
+        }
+        finish(new Error(reason));
+      };
+      const onAbort = () => { void stop("Student training was cancelled."); };
+      const timer = setTimeout(() => {
+        timedOut = true;
+        void stop("Student training worker timed out.");
+      }, timeoutMs);
+
+      signal.addEventListener("abort", onAbort, { once: true });
+      child.stdout.on("data", (chunk: Buffer | string) => {
+        const data = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+        stdout = Buffer.concat([stdout, data]);
+        if (stdout.byteLength > this.maximumOutputBytes) {
+          void stop("Training worker exceeded the output limit.");
+        }
+      });
+      child.stderr.on("data", (chunk: Buffer | string) => {
+        stderrBytes += Buffer.byteLength(chunk);
+        // Drain stderr to avoid blocking the child, but never retain unbounded logs.
+        if (stderrBytes > 64 * 1024) stderrBytes = 64 * 1024;
+      });
+      child.once("error", (error) => finish(new Error(`Unable to start training worker: ${error.message}`)));
+      child.once("close", (code, childSignal) => {
+        if (settled) return;
+        if (timedOut) return finish(new Error("Student training worker timed out."));
+        if (signal.aborted) return finish(new Error("Student training was cancelled."));
+        if (code !== 0) return finish(new Error(`Training worker exited with code ${String(code)} (signal ${String(childSignal)}).`));
+        try {
+          const parsed = JSON.parse(stdout.toString("utf8")) as T;
+          finish(undefined, parsed);
+        } catch {
+          finish(new Error("Training worker did not return one valid JSON response on stdout."));
+        }
+      });
+
+      try {
+        child.stdin.end(JSON.stringify(envelope) + "\n");
+      } catch (error) {
+        void stop(`Unable to send the training request: ${String(error)}`);
+      }
+      if (signal.aborted) onAbort();
+    });
+  }
+}
