@@ -208,4 +208,26 @@ describe("AutonomousTeacherDaemon", () => {
     })).toThrow("curriculum");
   });
 
+
+  test("resets each teacher's independent daily allowance at UTC day rollover", async () => {
+    let now = Date.UTC(2026, 11, 22, 23, 59);
+    let taught = 0;
+    const daemon = new AutonomousTeacherDaemon({
+      teachers: [{ id: "qwen-teacher", role: "code", enabled: true, dailyLimit: 1 }],
+      topics,
+      now: () => now,
+      maxLessonsPerCycle: 2,
+      runtime: { async teach() { taught++; return "Valid synthetic lesson."; } },
+      evaluator: { async evaluate() { return { approved: true, score: 0.95, checksPassed: true, rationale: "Passes." }; } },
+      knowledge: { async save() {} },
+    });
+    await daemon.runCycle();
+    expect(daemon.getStatus().teachers[0].lessonsToday).toBe(1);
+
+    now += 2 * 60 * 1000;
+    await daemon.runCycle();
+    expect(taught).toBe(2);
+    expect(daemon.getStatus().teachers[0].lessonsToday).toBe(1);
+  });
+
 });
