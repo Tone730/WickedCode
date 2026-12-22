@@ -39,8 +39,8 @@ export interface StudentTrainingBackendReadiness {
 }
 
 export interface StudentTrainingBackend {
-  /** Production backends should report real, freshly probed resource requirements before any benchmark or training work. */
-  checkReadiness?(signal: AbortSignal): Promise<StudentTrainingBackendReadiness>;
+  /** Required: report freshly probed resource availability before any benchmark or training work. */
+  checkReadiness(signal: AbortSignal): Promise<StudentTrainingBackendReadiness>;
   train(examples: readonly StudentTrainingExample[], signal: AbortSignal): Promise<StudentAdapter>;
 }
 
@@ -164,7 +164,10 @@ function passesPromotionGate(
 export async function runStudentTraining(options: StudentTrainingOptions, signal = new AbortController().signal): Promise<StudentTrainingResult> {
   if (options.enabled !== true) return { status: "disabled", reason: "Student training requires explicit opt-in." };
   if (signal.aborted) throw new Error("Student training was cancelled.");
-  if (options.backend.checkReadiness) {
+  {
+    if (typeof options.backend.checkReadiness !== "function") {
+      return { status: "deferred", reason: "Training backend does not implement the required hardware capability preflight.", backend: "unknown", device: "cpu" };
+    }
     const readiness = await options.backend.checkReadiness(signal);
     if (signal.aborted) throw new Error("Student training was cancelled.");
     const valid = readiness && typeof readiness.backend === "string" && readiness.backend.trim().length > 0 &&
