@@ -71,7 +71,10 @@ describe("background teacher desktop service", () => {
     expect(service.getStatus().enabled).toBe(true);
     expect(service.getStatus().running).toBe(false);
     await service.start();
-    await new Promise((resolve) => setTimeout(resolve, 30));
+    const deadline = Date.now() + 1_000;
+    while (service.getStatus().completed === 0 && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
     expect(service.getStatus().running).toBe(true);
     expect(service.getStatus().completed).toBe(1);
     expect(inferred).toEqual(["code.gguf", "judge.gguf"]);

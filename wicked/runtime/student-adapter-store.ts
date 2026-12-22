@@ -125,13 +125,34 @@ export class PersistentStudentAdapterStore implements StudentAdapterStore {
   }
 
   async verify(candidate: StudentAdapter): Promise<boolean> {
+    let handle: Awaited<ReturnType<typeof open>> | undefined;
     try {
       const safe = validateAdapter(candidate);
       const path = await this.adapterFile(safe);
-      const bytes = await readFile(path);
-      return createHash("sha256").update(bytes).digest("hex") === safe.sha256;
+      // Inspect the opened file itself, not only the earlier path lookup. This
+      // bounds verification memory and rejects oversized/tampered files before
+      // reading their contents.
+      handle = await open(path, "r");
+      const initial = await handle.stat();
+      if (!initial.isFile() || initial.size <= 0 || initial.size > MAX_ARTIFACT_BYTES) return false;
+
+      const hash = createHash("sha256");
+      const buffer = Buffer.allocUnsafe(1024 * 1024);
+      let position = 0;
+      while (position < initial.size) {
+        const length = Math.min(buffer.length, initial.size - position);
+        const { bytesRead } = await handle.read(buffer, 0, length, position);
+        if (bytesRead <= 0) return false;
+        hash.update(buffer.subarray(0, bytesRead));
+        position += bytesRead;
+      }
+      const final = await handle.stat();
+      if (final.size !== initial.size || final.mtimeMs !== initial.mtimeMs) return false;
+      return hash.digest("hex") === safe.sha256;
     } catch {
       return false;
+    } finally {
+      await handle?.close().catch(() => undefined);
     }
   }
 

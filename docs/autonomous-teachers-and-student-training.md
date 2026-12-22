@@ -27,3 +27,10 @@ The training backend, benchmark suite, and adapter store are injected. `Persiste
 ## Resource policy
 
 The desktop scheduler reserves memory before loading a teacher, avoids loading every large model concurrently, serializes GPU-heavy jobs on constrained hardware, and defers work under low-memory, thermal, quiet-hour, or foreground-interaction pressure. Model-specific daily lesson budgets remain independent so one exhausted teacher does not block the others. Hardware telemetry is still best-effort: VRAM is estimated from detected capacity rather than a live free-memory counter, and thermal status is not yet measured on all GPUs.
+
+
+### Local LoRA backend compatibility
+
+The adapter pipeline deliberately does not assume that an inference runtime can train weights. A real trainer must be installed or bundled as a separate, optional component and must report its supported backend, device, and memory requirements before a job starts. Unsloth publishes Windows installation guidance, but its AMD playbook lists 16 GiB of dedicated GPU memory and 32 GiB of system RAM for the documented fine-tuning workflow. That is above the project's 12 GiB VRAM / 16 GiB RAM baseline, so this hardware profile must not be advertised as guaranteed to support local LoRA training. Keep inference and autonomous lesson generation available independently; defer training when the detected backend or memory budget is insufficient.
+
+References: [Unsloth Windows installation](https://unsloth.ai/docs/get-started/install/windows-installation) · [AMD Unsloth fine-tuning playbook](https://developer.amd.com/playbooks/unsloth-llms-finetuning/).
