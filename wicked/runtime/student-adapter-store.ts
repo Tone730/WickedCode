@@ -1,0 +1,195 @@
+import { createHash, randomUUID } from "node:crypto";
+import { lstat, mkdir, open, readFile, realpath, rename, rm, unlink } from "node:fs/promises";
+import { join, relative, resolve, sep } from "node:path";
+import type { StudentAdapter, StudentAdapterStore } from "./student-training-pipeline";
+
+interface ActivePointer {
+  schemaVersion: 1;
+  adapter: StudentAdapter | null;
+}
+
+const ID_PATTERN = /^[a-z0-9][a-z0-9._-]{0,127}$/i;
+const HASH_PATTERN = /^[a-f0-9]{64}$/i;
+const MAX_ARTIFACT_BYTES = 4 * 1024 * 1024 * 1024;
+
+function isWithin(root: string, candidate: string): boolean {
+  const rel = relative(root, candidate);
+  return rel === "" || (!rel.startsWith(".." + sep) && rel !== "..");
+}
+
+function validateAdapter(value: unknown): StudentAdapter {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Adapter metadata is invalid.");
+  const adapter = value as Record<string, unknown>;
+  if (typeof adapter.id !== "string" || !ID_PATTERN.test(adapter.id) ||
+      typeof adapter.artifactPath !== "string" || !adapter.artifactPath ||
+      adapter.artifactPath.startsWith("/") || adapter.artifactPath.includes("\\") ||
+      /^[a-z]:/i.test(adapter.artifactPath) ||
+      adapter.artifactPath.split("/").some((part) => !part || part === "." || part === "..") ||
+      !HASH_PATTERN.test(String(adapter.sha256)) ||
+      !Number.isFinite(adapter.createdAt) || Number(adapter.createdAt) < 0) {
+    throw new Error("Adapter metadata contains unsafe or invalid fields.");
+  }
+  if (adapter.artifactPath !== adapter.id + "/adapter.bin") {
+    throw new Error("Adapter artifact path must match its immutable version ID.");
+  }
+  return {
+    id: adapter.id,
+    artifactPath: adapter.artifactPath,
+    sha256: String(adapter.sha256).toLowerCase(),
+    createdAt: Number(adapter.createdAt),
+  };
+}
+
+/**
+ * Filesystem-backed, immutable student adapter versions.
+ *
+ * Artifacts are staged below the managed root and atomically renamed into their
+ * final version directory. The active pointer is replaced atomically only after
+ * the artifact has been re-opened and its digest verified.
+ */
+export class PersistentStudentAdapterStore implements StudentAdapterStore {
+  private queue: Promise<void> = Promise.resolve();
+
+  constructor(private readonly directoryPath: string) {}
+
+  private exclusive<T>(operation: () => Promise<T>): Promise<T> {
+    const result = this.queue.then(operation, operation);
+    this.queue = result.then(() => undefined, () => undefined);
+    return result;
+  }
+
+  private async root(): Promise<string> {
+    const root = resolve(this.directoryPath);
+    await mkdir(root, { recursive: true, mode: 0o700 });
+    return realpath(root);
+  }
+
+  private async adapterFile(adapter: StudentAdapter): Promise<string> {
+    const safe = validateAdapter(adapter);
+    const root = await this.root();
+    const file = resolve(root, ...safe.artifactPath.split("/"));
+    if (!isWithin(root, file) || file === root) throw new Error("Adapter artifact escapes the managed store.");
+    const segments = safe.artifactPath.split("/");
+    let current = root;
+    for (const segment of segments) {
+      current = join(current, segment);
+      const stat = await lstat(current);
+      if (stat.isSymbolicLink()) throw new Error("Adapter artifact paths cannot contain symbolic links.");
+    }
+    const stat = await lstat(file);
+    if (!stat.isFile()) throw new Error("Adapter artifact must be a regular file.");
+    const canonical = await realpath(file);
+    if (!isWithin(root, canonical)) throw new Error("Adapter artifact resolves outside the managed store.");
+    return canonical;
+  }
+
+  async publishCandidate(id: string, artifact: Uint8Array, createdAt = Date.now()): Promise<StudentAdapter> {
+    return this.exclusive(async () => {
+      if (!ID_PATTERN.test(id)) throw new Error("Invalid adapter ID.");
+      if (!(artifact instanceof Uint8Array) || artifact.byteLength === 0 || artifact.byteLength > MAX_ARTIFACT_BYTES) {
+        throw new Error("Adapter artifact is empty or exceeds the 4 GiB safety limit.");
+      }
+      if (!Number.isFinite(createdAt) || createdAt < 0) throw new Error("Invalid adapter creation time.");
+      const artifactBytes = new Uint8Array(artifact);
+      const root = await this.root();
+      const finalDirectory = join(root, id);
+      try {
+        await lstat(finalDirectory);
+        throw new Error("Adapter IDs are immutable and cannot be reused.");
+      } catch (error) {
+        if (!(error && typeof error === "object" && "code" in error && error.code === "ENOENT")) throw error;
+      }
+      const staging = join(root, "." + id + "." + randomUUID() + ".staging");
+      try {
+        await mkdir(staging, { mode: 0o700 });
+        const artifactPath = join(staging, "adapter.bin");
+        const handle = await open(artifactPath, "wx", 0o600);
+        try {
+          await handle.writeFile(artifactBytes);
+          await handle.sync();
+        } finally {
+          await handle.close();
+        }
+        await rename(staging, finalDirectory);
+      } catch (error) {
+        await rm(staging, { recursive: true, force: true }).catch(() => undefined);
+        throw error;
+      }
+      return {
+        id,
+        artifactPath: id + "/adapter.bin",
+        sha256: createHash("sha256").update(artifactBytes).digest("hex"),
+        createdAt,
+      };
+    });
+  }
+
+  async verify(candidate: StudentAdapter): Promise<boolean> {
+    try {
+      const safe = validateAdapter(candidate);
+      const path = await this.adapterFile(safe);
+      const bytes = await readFile(path);
+      return createHash("sha256").update(bytes).digest("hex") === safe.sha256;
+    } catch {
+      return false;
+    }
+  }
+
+  async getActive(): Promise<StudentAdapter | null> {
+    const root = await this.root();
+    let value: unknown;
+    try {
+      value = JSON.parse(await readFile(join(root, "active.json"), "utf8"));
+    } catch (error) {
+      if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") return null;
+      throw error;
+    }
+    if (!value || typeof value !== "object" || Array.isArray(value) ||
+        (value as Record<string, unknown>).schemaVersion !== 1 ||
+        !("adapter" in value)) throw new Error("Active adapter pointer is corrupt.");
+    const adapterValue = (value as ActivePointer).adapter;
+    if (adapterValue === null) return null;
+    const adapter = validateAdapter(adapterValue);
+    if (!(await this.verify(adapter))) throw new Error("Active adapter is missing or failed checksum verification.");
+    return adapter;
+  }
+
+  async promote(candidate: StudentAdapter): Promise<void> {
+    return this.exclusive(async () => {
+      const safe = validateAdapter(candidate);
+      if (!(await this.verify(safe))) throw new Error("Cannot promote an unverified adapter artifact.");
+      await this.writePointer({ schemaVersion: 1, adapter: safe });
+    });
+  }
+
+  async restore(previous: StudentAdapter | null): Promise<void> {
+    return this.exclusive(async () => {
+      if (previous !== null) {
+        const safe = validateAdapter(previous);
+        if (!(await this.verify(safe))) throw new Error("Cannot restore an adapter that fails verification.");
+        await this.writePointer({ schemaVersion: 1, adapter: safe });
+      } else {
+        await this.writePointer({ schemaVersion: 1, adapter: null });
+      }
+    });
+  }
+
+  private async writePointer(pointer: ActivePointer): Promise<void> {
+    const root = await this.root();
+    const destination = join(root, "active.json");
+    const temporary = join(root, ".active." + randomUUID() + ".tmp");
+    let handle: Awaited<ReturnType<typeof open>> | undefined;
+    try {
+      handle = await open(temporary, "wx", 0o600);
+      await handle.writeFile(JSON.stringify(pointer), "utf8");
+      await handle.sync();
+      await handle.close();
+      handle = undefined;
+      await rename(temporary, destination);
+    } catch (error) {
+      if (handle) await handle.close().catch(() => undefined);
+      await unlink(temporary).catch(() => undefined);
+      throw error;
+    }
+  }
+}
