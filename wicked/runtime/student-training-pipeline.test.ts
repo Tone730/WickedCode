@@ -24,13 +24,22 @@ function examples(count = 20): StudentTrainingExample[] {
 }
 const baseline = { overall: 0.8, metrics: { coding: 0.8, reasoning: 0.8 }, sampleCount: 100 };
 const improved = { overall: 0.83, metrics: { coding: 0.82, reasoning: 0.81 }, sampleCount: 100 };
+const ready = () => ({
+  backend: "test-cpu",
+  device: "cpu" as const,
+  ready: true,
+  availableRamMiB: 8_192,
+  requiredRamMiB: 4_096,
+  availableVramMiB: 0,
+  requiredVramMiB: 0,
+});
 
 describe("opt-in student adapter training", () => {
   test("is disabled unless the user explicitly opts in", async () => {
     let trained = false;
     const result = await runStudentTraining({
       examples: examples(),
-      backend: { async train() { trained = true; return candidate; } },
+      backend: { async checkReadiness() { return ready(); }, async train() { trained = true; return candidate; } },
       benchmark: { async evaluate() { return baseline; } },
       adapters: { async getActive() { return previous; },
         async verify() { return true; }, async promote() {}, async restore() {} },
@@ -67,6 +76,21 @@ describe("opt-in student adapter training", () => {
     expect(trained).toBe(false);
     expect(benchmarked).toBe(false);
     if (result.status === "deferred") expect(result.device).toBe("amd");
+  });
+
+  test("defers when a backend omits the mandatory hardware preflight", async () => {
+    let trained = false;
+    const backend = {
+      async train() { trained = true; return candidate; },
+    } as unknown as import("./student-training-pipeline").StudentTrainingBackend;
+    const result = await runStudentTraining({
+      enabled: true, examples: examples(), backend,
+      benchmark: { async evaluate() { return baseline; } },
+      adapters: { async getActive() { return null; }, async verify() { return true; },
+        async promote() {}, async restore() {} },
+    });
+    expect(result.status).toBe("deferred");
+    expect(trained).toBe(false);
   });
 
   test("defers malformed hardware readiness instead of starting a trainer", async () => {
@@ -107,7 +131,7 @@ describe("opt-in student adapter training", () => {
       enabled: true,
       examples: input,
       minimumExamples: 16,
-      backend: { async train(dataset) { trainedCount = dataset.length; return candidate; } },
+      backend: { async checkReadiness() { return ready(); }, async train(dataset) { trainedCount = dataset.length; return candidate; } },
       benchmark: { async evaluate(adapter) { return adapter?.id === "student-v2" ? improved : baseline; } },
       adapters: { async getActive() { return previous; },
         async verify() { return true; }, async promote() {}, async restore() {} },
@@ -124,7 +148,7 @@ describe("opt-in student adapter training", () => {
     const result = await runStudentTraining({
       enabled: true,
       examples: input,
-      backend: { async train(dataset) { count = dataset.length; return candidate; } },
+      backend: { async checkReadiness() { return ready(); }, async train(dataset) { count = dataset.length; return candidate; } },
       benchmark: { async evaluate(adapter) { return adapter?.id === "student-v2" ? improved : baseline; } },
       adapters: { async getActive() { return previous; },
         async verify() { return true; }, async promote() {}, async restore() {} },
@@ -140,7 +164,7 @@ describe("opt-in student adapter training", () => {
     const result = await runStudentTraining({
       enabled: true,
       examples: input,
-      backend: { async train() { trained = true; return candidate; } },
+      backend: { async checkReadiness() { return ready(); }, async train() { trained = true; return candidate; } },
       benchmark: { async evaluate() { return baseline; } },
       adapters: { async getActive() { return previous; },
         async verify() { return true; }, async promote() {}, async restore() {} },
@@ -154,7 +178,7 @@ describe("opt-in student adapter training", () => {
     const result = await runStudentTraining({
       enabled: true,
       examples: examples(),
-      backend: { async train() { return candidate; } },
+      backend: { async checkReadiness() { return ready(); }, async train() { return candidate; } },
       benchmark: { async evaluate(adapter) { return adapter?.id === "student-v2" ? improved : baseline; } },
       adapters: {
         async getActive() { return active; },
@@ -173,7 +197,7 @@ describe("opt-in student adapter training", () => {
     const result = await runStudentTraining({
       enabled: true,
       examples: examples(),
-      backend: { async train() { return candidate; } },
+      backend: { async checkReadiness() { return ready(); }, async train() { return candidate; } },
       benchmark: { async evaluate(adapter) { return adapter?.id === "student-v2" ? regressed : baseline; } },
       adapters: { async getActive() { return previous; },
         async verify() { return true; }, async promote() { promoted = true; }, async restore() {} },
@@ -187,7 +211,7 @@ describe("opt-in student adapter training", () => {
     await expect(runStudentTraining({
       enabled: true,
       examples: examples(),
-      backend: { async train() { return candidate; } },
+      backend: { async checkReadiness() { return ready(); }, async train() { return candidate; } },
       benchmark: { async evaluate(adapter) { return adapter?.id === "student-v2" ? improved : baseline; } },
       adapters: {
         async getActive() { return previous; },
@@ -205,7 +229,7 @@ describe("opt-in student adapter training", () => {
     const resultPromise = runStudentTraining({
       enabled: true,
       examples: examples(),
-      backend: { async train() { controller.abort(); return candidate; } },
+      backend: { async checkReadiness() { return ready(); }, async train() { controller.abort(); return candidate; } },
       benchmark: { async evaluate() { return baseline; } },
       adapters: { async getActive() { return previous; },
         async verify() { return true; }, async promote() { promoted = true; }, async restore() {} },
@@ -218,7 +242,7 @@ describe("opt-in student adapter training", () => {
     let promoted = false;
     await expect(runStudentTraining({
       enabled: true, examples: examples(),
-      backend: { async train() { return candidate; } },
+      backend: { async checkReadiness() { return ready(); }, async train() { return candidate; } },
       benchmark: { async evaluate() { benchmarkCalls++; return baseline; } },
       adapters: { async getActive() { return previous; },
         async verify(adapter) { return adapter.id === "student-v1"; },
@@ -233,7 +257,7 @@ describe("opt-in student adapter training", () => {
     let benchmarkCalls = 0;
     await expect(runStudentTraining({
       enabled: true, examples: examples(),
-      backend: { async train() { trained = true; return candidate; } },
+      backend: { async checkReadiness() { return ready(); }, async train() { trained = true; return candidate; } },
       benchmark: { async evaluate() { benchmarkCalls++; return baseline; } },
       adapters: {
         async getActive() { return previous; },
@@ -250,7 +274,7 @@ describe("opt-in student adapter training", () => {
     const unsafe = { ...candidate, artifactPath: "../outside/model.gguf" };
     await expect(runStudentTraining({
       enabled: true, examples: examples(),
-      backend: { async train() { return unsafe; } },
+      backend: { async checkReadiness() { return ready(); }, async train() { return unsafe; } },
       benchmark: { async evaluate() { return baseline; } },
       adapters: { async getActive() { return previous; },
         async verify() { return true; }, async promote() {}, async restore() {} },
@@ -262,7 +286,7 @@ describe("opt-in student adapter training", () => {
     let promoted = false;
     const result = await runStudentTraining({
       enabled: true, examples: examples(),
-      backend: { async train() { return candidate; } },
+      backend: { async checkReadiness() { return ready(); }, async train() { return candidate; } },
       benchmark: { async evaluate(adapter) { return adapter?.id === "student-v2" ? mismatched : baseline; } },
       adapters: { async getActive() { return previous; },
         async verify() { return true; }, async promote() { promoted = true; }, async restore() {} },
