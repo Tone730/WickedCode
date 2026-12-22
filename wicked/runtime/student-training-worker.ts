@@ -61,6 +61,14 @@ function finiteLimit(value: number | undefined, fallback: number, label: string)
   return result;
 }
 
+function byteLimit(value: number | undefined, fallback: number, label: string): number {
+  const result = value ?? fallback;
+  if (!Number.isSafeInteger(result) || result <= 0 || result > 64 * 1024 * 1024) {
+    throw new RangeError(`${label} must be a positive safe integer no greater than 64 MiB.`);
+  }
+  return result;
+}
+
 /**
  * JSON-lines-style single-request worker transport. The executable is launched
  * directly (never through a shell); stdin carries one bounded JSON envelope and
@@ -92,8 +100,8 @@ export class ProcessStudentTrainingBackend implements StudentTrainingBackend {
     this.env = { ...process.env, ...options.env };
     this.readinessTimeoutMs = finiteLimit(options.readinessTimeoutMs, 30_000, "Readiness timeout");
     this.trainingTimeoutMs = finiteLimit(options.trainingTimeoutMs, 6 * 60 * 60 * 1000, "Training timeout");
-    this.maximumDatasetBytes = finiteLimit(options.maximumDatasetBytes, DEFAULT_DATASET_BYTES, "Maximum dataset size");
-    this.maximumOutputBytes = finiteLimit(options.maximumOutputBytes, DEFAULT_OUTPUT_BYTES, "Maximum worker output size");
+    this.maximumDatasetBytes = byteLimit(options.maximumDatasetBytes, DEFAULT_DATASET_BYTES, "Maximum dataset size");
+    this.maximumOutputBytes = byteLimit(options.maximumOutputBytes, DEFAULT_OUTPUT_BYTES, "Maximum worker output size");
     this.launch = options.launch ?? spawn;
   }
 
