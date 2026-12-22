@@ -179,7 +179,6 @@ export async function runStudentTraining(options: StudentTrainingOptions, signal
     throw new Error("Candidate adapter artifact is missing or its SHA-256 checksum does not match.");
   }
   if (signal.aborted) throw new Error("Student training was cancelled.");
-  if (signal.aborted) throw new Error("Student training was cancelled.");
 
   const result = await options.benchmark.evaluate(candidate, signal);
   if (signal.aborted) throw new Error("Student training was cancelled.");
