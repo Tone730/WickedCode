@@ -61,6 +61,21 @@ function finiteLimit(value: number | undefined, fallback: number, label: string)
   return result;
 }
 
+function workerEnvironment(overrides: NodeJS.ProcessEnv | undefined): NodeJS.ProcessEnv {
+  const allowedInherited = /^(path|systemroot|windir|temp|tmp|home|userprofile|appdata|localappdata|programdata|lang|lc_all)$/i;
+  const result: NodeJS.ProcessEnv = {};
+  for (const [key, value] of Object.entries(process.env)) {
+    if (allowedInherited.test(key) && value !== undefined) result[key] = value;
+  }
+  for (const [key, value] of Object.entries(overrides ?? {})) {
+    if (/(token|secret|password|credential|authorization|api[_-]?key)/i.test(key)) {
+      throw new TypeError(`Sensitive environment variable ${key} cannot be forwarded to the training worker.`);
+    }
+    if (value !== undefined) result[key] = value;
+  }
+  return result;
+}
+
 function byteLimit(value: number | undefined, fallback: number, label: string): number {
   const result = value ?? fallback;
   if (!Number.isSafeInteger(result) || result <= 0 || result > 64 * 1024 * 1024) {
@@ -97,7 +112,7 @@ export class ProcessStudentTrainingBackend implements StudentTrainingBackend {
     if (this.args.some((arg) => typeof arg !== "string" || arg.includes("\0"))) {
       throw new TypeError("Worker arguments must be strings without NUL bytes.");
     }
-    this.env = { ...process.env, ...options.env };
+    this.env = workerEnvironment(options.env);
     this.readinessTimeoutMs = finiteLimit(options.readinessTimeoutMs, 30_000, "Readiness timeout");
     this.trainingTimeoutMs = finiteLimit(options.trainingTimeoutMs, 6 * 60 * 60 * 1000, "Training timeout");
     this.maximumDatasetBytes = byteLimit(options.maximumDatasetBytes, DEFAULT_DATASET_BYTES, "Maximum dataset size");
