@@ -147,6 +147,7 @@ async function loadPinnedManifest(
       throw new Error("Checkpoint manifest exceeds the supported total download size.");
     }
     files.push({ path: sibling.rfilename, sizeBytes: size, integrity });
+    if (files.length > 256) throw new Error("Checkpoint manifest exceeds the supported file-count limit.");
   }
   if (!files.some((file) => file.path.toLowerCase().endsWith(".safetensors"))) {
     throw new Error("Pinned checkpoint manifest does not contain a Safetensors weight file.");
