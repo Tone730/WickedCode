@@ -47,3 +47,10 @@ Protocol version 1 uses two actions:
 - `train`: receive approved examples plus the adapter-store root, then return `{"type":"trained","adapter":{...}}` only after writing a new candidate artifact under that managed root.
 
 The host still verifies candidate containment and SHA-256 using the adapter store before evaluation or promotion. Never pass user-controlled text as executable arguments, never enable shell execution, and never trust worker-reported artifact metadata without store verification. The bridge inherits only a small set of operating-system environment variables and rejects secret-bearing overrides such as API keys, tokens, passwords, and credentials. The worker runs with the current user's operating-system permissions; a child process is not a security sandbox, so only execute a trusted, pinned worker binary and script. The process bridge is not itself a LoRA trainer and does not install Python, ROCm, CUDA, PyTorch, Unsloth, or model checkpoints. A version-pinned worker package and its model/checkpoint manifest remain required before local training is available to end users. Keep this optional: inference and the autonomous teacher daemon must continue working when no trainer environment is installed.
+
+
+### One-click setup for the bundled background teachers
+
+The Model Hub can configure the bundled Qwen2.5-Coder 1.5B model as the code teacher, SmolLM2 1.7B as the general teacher, and Qwen2.5 0.5B as a separate evaluator. Each teacher receives its own 12-lesson daily allowance and an independent curriculum cursor. Setup verifies that all three GGUF files are present before saving the configuration.
+
+Configuration alone does not start inference. The user must press **Start** to opt in; the saved enabled preference then restores the daemon on later desktop launches. The existing idle/resource scheduler still decides when a lesson may run, and Pause/Resume/Stop remain available. This avoids silently consuming CPU/GPU resources on first launch while making the intended always-available teacher workflow easy to activate.

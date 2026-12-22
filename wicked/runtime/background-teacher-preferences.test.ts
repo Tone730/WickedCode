@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   DEFAULT_BACKGROUND_TEACHER_PREFERENCES,
+  createRecommendedBackgroundTeacherPreferences,
   isWithinBackgroundTeacherQuietHours,
   validateBackgroundTeacherPreferences,
 } from "./background-teacher-preferences";
@@ -72,5 +73,29 @@ describe("background teacher preferences", () => {
   test("invalid or absent quiet hours do not block work", () => {
     expect(isWithinBackgroundTeacherQuietHours(new Date(2026, 0, 1, 12, 0))).toBe(false);
     expect(isWithinBackgroundTeacherQuietHours(new Date(2026, 0, 1, 12, 0), { start: "12:00", end: "12:00" })).toBe(false);
+  });
+});
+
+describe("recommended background teacher configuration", () => {
+  test("uses bundled models with independent teacher budgets and a separate evaluator", () => {
+    const configured = createRecommendedBackgroundTeacherPreferences([
+      "qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+      "smollm2-1.7b-instruct-q4_k_m.gguf",
+      "qwen2.5-0.5b-instruct-q4_k_m.gguf",
+    ]);
+    expect(configured.enabled).toBe(false);
+    expect(configured.teachers).toHaveLength(2);
+    expect(configured.teachers[0].role).toBe("code");
+    expect(configured.teachers[1].role).toBe("general");
+    expect(configured.teachers.every((teacher) => teacher.enabled && teacher.dailyBudget === 12)).toBe(true);
+    expect(configured.evaluatorModelId).not.toBe(configured.teachers[0].modelId);
+    expect(configured.evaluatorModelId).not.toBe(configured.teachers[1].modelId);
+    expect(validateBackgroundTeacherPreferences(configured).valid).toBe(true);
+  });
+
+  test("refuses setup if any bundled model is missing", () => {
+    expect(() => createRecommendedBackgroundTeacherPreferences([
+      "qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+    ])).toThrow("Install or restore the bundled teacher models first");
   });
 });

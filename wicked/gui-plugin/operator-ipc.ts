@@ -148,6 +148,7 @@ export const OperatorIpc = Ipc.define({
       output: LlamaServerState,
     },
     stopLlamaServer: { output: LlamaServerState },
+    configureRecommendedBackgroundTeachers: { output: Schema.String },
     getBackgroundTeacherPreferences: { output: Schema.String },
     saveBackgroundTeacherPreferences: {
       input: Schema.Struct({ serialized: Schema.String }),
