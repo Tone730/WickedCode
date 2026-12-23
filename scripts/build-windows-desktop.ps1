@@ -209,7 +209,9 @@ try {
     (Join-Path $repoRoot "wicked\plugin\dist\server.js"),
     (Join-Path $repoRoot "wicked\plugin\dist\gui-experimental.js"),
     (Join-Path $repoRoot "wicked\plugin\node_modules\effect\package.json"),
-    (Join-Path $repoRoot "wicked\plugin\agents\reviewer.md")
+    (Join-Path $repoRoot "wicked\plugin\agents\reviewer.md"),
+    (Join-Path $repoRoot "training\peft-worker\worker.py"),
+    (Join-Path $repoRoot "training\peft-worker\requirements.txt")
   )) {
     if (-not (Test-Path -LiteralPath $required -PathType Leaf)) { throw "Wicked desktop payload input is missing: $required" }
   }
