@@ -717,6 +717,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
   };
 
   let studentTrainingServicePromise: Promise<StudentTrainingDesktopService> | undefined;
+  let studentTrainingCompletionPromise: Promise<void> | undefined;
   let studentTrainingClosing = false;
   const ensureStudentTrainingService = async (): Promise<StudentTrainingDesktopService> => {
     if (studentTrainingClosing) throw new Error("Student training desktop host is shutting down.");
@@ -1650,12 +1651,35 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       if (confirmation.response !== 0) {
         return JSON.stringify({ started: false, cancelled: true, lifecycle: service.getStatus() });
       }
+      if (studentTrainingCompletionPromise) await studentTrainingCompletionPromise.catch(() => undefined);
+      const teacherServiceToResume = backgroundTeacherService;
+      const shouldResumeTeachers = Boolean(
+        teacherServiceToResume?.getStatus().running && !teacherServiceToResume.getStatus().paused,
+      );
+      if (shouldResumeTeachers && teacherServiceToResume) await teacherServiceToResume.stop();
       const run = service.start(examples.examples, true);
-      void run.catch((error) => {
+      const completion = run.catch((error) => {
         ctx.log.write("warn", "Local student training did not complete", {
           error: error instanceof Error ? error.message : String(error),
         });
-      }).finally(() => notifyStudentTrainingStatus());
+      }).then(async () => {
+        if (shouldResumeTeachers && teacherServiceToResume && backgroundTeacherService === teacherServiceToResume) {
+          try {
+            const latestPreferences = await teacherPreferencesStore.load();
+            if (latestPreferences.enabled && !latestPreferences.paused) await teacherServiceToResume.start();
+          } catch (error) {
+            ctx.log.write("warn", "Unable to resume autonomous teachers after student training", {
+              error: error instanceof Error ? error.message : String(error),
+            });
+          }
+        }
+        notifyStudentTrainingStatus();
+        notifyTeacherStatus();
+      });
+      studentTrainingCompletionPromise = completion;
+      void completion.finally(() => {
+        if (studentTrainingCompletionPromise === completion) studentTrainingCompletionPromise = undefined;
+      });
       notifyStudentTrainingStatus();
       return JSON.stringify({
         started: true,
@@ -1703,6 +1727,9 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       try { await studentTrainingService.close(); }
       catch (error) { ctx.log.write("error", "Unable to stop student training service during shutdown", { error: error instanceof Error ? error.message : String(error) }); }
       studentTrainingService = undefined;
+    }
+    if (studentTrainingCompletionPromise) {
+      try { await studentTrainingCompletionPromise; } catch { /* Completion errors are logged by the run observer. */ }
     }
     if (studentTrainingInference) {
       try { await studentTrainingInference.close(); }
