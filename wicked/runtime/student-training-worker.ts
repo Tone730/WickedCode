@@ -111,7 +111,8 @@ export class ProcessStudentTrainingBackend implements StudentTrainingBackend {
   private readonly trainingTimeoutMs: number;
   private readonly maximumDatasetBytes: number;
   private readonly maximumOutputBytes: number;
-  private readonly launch: typeof spawn;\n  private readonly onProgress?: (progress: StudentTrainingProgress) => void;
+  private readonly launch: typeof spawn;
+  private readonly onProgress?: (progress: StudentTrainingProgress) => void;
 
   constructor(options: StudentTrainingWorkerOptions) {
     this.executable = requireAbsolutePath(options.executable, "Worker executable");
@@ -126,7 +127,8 @@ export class ProcessStudentTrainingBackend implements StudentTrainingBackend {
     this.trainingTimeoutMs = finiteLimit(options.trainingTimeoutMs, 6 * 60 * 60 * 1000, "Training timeout");
     this.maximumDatasetBytes = byteLimit(options.maximumDatasetBytes, DEFAULT_DATASET_BYTES, "Maximum dataset size");
     this.maximumOutputBytes = byteLimit(options.maximumOutputBytes, DEFAULT_OUTPUT_BYTES, "Maximum worker output size");
-    this.launch = options.launch ?? spawn;\n    this.onProgress = options.onProgress;
+    this.launch = options.launch ?? spawn;
+    this.onProgress = options.onProgress;
   }
 
   async checkReadiness(signal: AbortSignal): Promise<StudentTrainingBackendReadiness> {
