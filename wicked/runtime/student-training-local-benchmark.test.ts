@@ -55,15 +55,17 @@ describe("local student training benchmark", () => {
     expect(activated).toEqual([null, "student-1", null]);
   });
 
-  test("rejects oversized or malformed loopback responses", async () => {
+  test("rejects oversized responses and restores the baseline adapter after failure", async () => {
+    const activated: Array<string | null> = [];
     const benchmark = createStudentTrainingLocalBenchmark({
-      inference: { async activateAdapter() {} },
+      inference: { async activateAdapter(value) { activated.push(value?.id ?? null); } },
       adapters: { async getActive() { return null; } },
       port: 18082,
       cases,
       fetchImpl: async () => new Response("x".repeat(70_000), { status: 200, headers: { "content-length": "70000" } }),
     });
-    await expect(benchmark.evaluate(null, new AbortController().signal)).rejects.toThrow("size limit");
+    await expect(benchmark.evaluate(adapter, new AbortController().signal)).rejects.toThrow("size limit");
+    expect(activated).toEqual(["student-1", null]);
   });
 
   test("rejects invalid ports and duplicate benchmark case IDs", () => {
