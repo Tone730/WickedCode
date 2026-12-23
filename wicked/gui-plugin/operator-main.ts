@@ -1614,10 +1614,11 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       const cancelled = await studentTrainingService.cancel();
       notifyStudentTrainingStatus();
       return cancelled;
-
+    },
   });
 
   notifyTeacherStatus = () => provider.changed();
+  notifyStudentTrainingStatus = () => provider.changed();
   void (async () => {
     const preferences = await teacherPreferencesStore.load();
     if (preferences.enabled) {
@@ -1639,6 +1640,17 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
     // aborts any foreground-hotkey wait or UIA helper still running.
     revokeWindowsUiaPermission();
     await taskProvider.close();
+    unsubscribeStudentTrainingStatus?.();
+    if (studentTrainingService) {
+      try { await studentTrainingService.close(); }
+      catch (error) { ctx.log.write("error", "Unable to stop student training service during shutdown", { error: error instanceof Error ? error.message : String(error) }); }
+      studentTrainingService = undefined;
+    }
+    if (studentTrainingInference) {
+      try { await studentTrainingInference.close(); }
+      catch (error) { ctx.log.write("error", "Unable to stop student inference server during shutdown", { error: error instanceof Error ? error.message : String(error) }); }
+      studentTrainingInference = undefined;
+    }
     if (backgroundTeacherService) {
       try { await backgroundTeacherService.close(); }
       catch (error) { ctx.log.write("error", "Unable to stop background teacher service during shutdown", { error: error instanceof Error ? error.message : String(error) }); }
