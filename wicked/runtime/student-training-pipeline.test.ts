@@ -173,6 +173,29 @@ describe("opt-in student adapter training", () => {
     expect(trained).toBe(false);
   });
 
+  test("requires a verified manifest pinned to the selected base model before promotion", async () => {
+    let promoted = false;
+    const result = await runStudentTraining({
+      enabled: true,
+      examples: examples(),
+      expectedBaseModel: {
+        catalogId: "qwen2.5-coder-1.5b-instruct",
+        repository: "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+        revision: "2e1fd397ee46e1388853d2af2c993145b0f1098a",
+      },
+      backend: { async checkReadiness() { return ready(); }, async train() { return candidate; } },
+      benchmark: { async evaluate() { return baseline; } },
+      adapters: {
+        async getActive() { return null; },
+        async verify() { return true; },
+        async promote() { promoted = true; },
+        async restore() {},
+      },
+    });
+    expect(result.status).toBe("rejected");
+    expect(promoted).toBe(false);
+  });
+
   test("promotes only a candidate that improves held-out score without regressions", async () => {
     let active = previous;
     const result = await runStudentTraining({
