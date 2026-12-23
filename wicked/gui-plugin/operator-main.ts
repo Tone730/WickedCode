@@ -772,6 +772,9 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
     }
     try {
       const service = await ensureStudentTrainingService();
+      if ((service.getStatus().phase === "completed" || service.getStatus().phase === "failed") && studentTrainingCompletionPromise) {
+        await studentTrainingCompletionPromise;
+      }
       return JSON.stringify({
         configured: true,
         setupError: examplesError ?? null,
