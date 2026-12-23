@@ -4,6 +4,7 @@ import {
 } from "./student-training-conversion-backend";
 import { runStudentTrainingWithInference } from "./student-training-inference";
 import type { StudentLlamaServerManager } from "./student-llama-server-manager";
+import type { StudentTrainingProgress } from "./student-training-worker";
 import type {
   StudentTrainingExample,
   StudentTrainingResult,
@@ -15,6 +16,7 @@ export interface StudentTrainingDesktopStatus {
   phase: StudentTrainingDesktopPhase;
   updatedAt: number;
   readiness?: StudentTrainingBackendReadiness;
+  progress?: StudentTrainingProgress;
   result?: StudentTrainingResult;
   error?: string;
 }
@@ -30,6 +32,8 @@ export interface StudentTrainingDesktopServiceOptions extends Omit<ConvertedStud
 }
 export interface StudentTrainingDesktopService {
   getStatus(): StudentTrainingDesktopStatus;
+  /** Accepts only bounded progress events while a training run is active. */
+  reportProgress(progress: StudentTrainingProgress): boolean;
   subscribe(listener: (status: StudentTrainingDesktopStatus) => void): () => void;
   checkReadiness(): Promise<StudentTrainingBackendReadiness>;
   start(examples: readonly StudentTrainingExample[], confirmedOptIn: boolean): Promise<StudentTrainingResult>;
@@ -55,19 +59,41 @@ export function createStudentTrainingDesktopService(options: StudentTrainingDesk
   let activeRun: Promise<StudentTrainingResult> | undefined;
   let closed = false;
   const listeners = new Set<(status: StudentTrainingDesktopStatus) => void>();
+  const snapshot = (): StudentTrainingDesktopStatus => ({ ...status, ...(status.progress ? { progress: { ...status.progress } } : {}) });
+  let lastProgress: StudentTrainingProgress | undefined;
   const publish = (next: Omit<StudentTrainingDesktopStatus, "updatedAt">) => {
-    status = { ...next, updatedAt: now() };
+    if (next.phase === "checking" || next.phase === "ready" || next.phase === "idle") lastProgress = undefined;
+    status = { ...next, ...(lastProgress ? { progress: { ...lastProgress } } : {}), updatedAt: now() };
     for (const listener of listeners) {
-      try { listener({ ...status }); } catch { /* UI observers cannot interrupt training. */ }
+      try { listener(snapshot()); } catch { /* UI observers cannot interrupt training. */ }
     }
   };
   const assertOpen = () => { if (closed) throw new Error("Student training desktop service is closed."); };
 
   return {
-    getStatus() { return { ...status }; },
+    getStatus() { return snapshot(); },
+    reportProgress(progress) {
+      assertOpen();
+      if (status.phase !== "training" || !progress ||
+          !["loading", "training", "evaluating", "saving"].includes(progress.phase) ||
+          !Number.isSafeInteger(progress.completedSteps) || progress.completedSteps < 0 || progress.completedSteps > 10_000_000 ||
+          !Number.isSafeInteger(progress.totalSteps) || progress.totalSteps < 0 || progress.totalSteps > 10_000_000 ||
+          (progress.totalSteps > 0 && progress.completedSteps > progress.totalSteps) ||
+          typeof progress.message !== "string" || !progress.message.trim() || progress.message.length > 160 ||
+          /[\u0000-\u001f\u007f]/.test(progress.message) ||
+          /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i.test(progress.message) ||
+          /\b(?:api[_-]?key|password|token|secret)\s*[:=]/i.test(progress.message) ||
+          /(?:[A-Z]:\\Users\\|\/Users\/)[^\\/\s]+/i.test(progress.message)) return false;
+      lastProgress = { ...progress, message: progress.message.trim() };
+      status = { ...status, progress: { ...lastProgress }, updatedAt: now() };
+      for (const listener of listeners) {
+        try { listener(snapshot()); } catch { /* UI observers cannot interrupt training. */ }
+      }
+      return true;
+    },
     subscribe(listener) {
       listeners.add(listener);
-      try { listener({ ...status }); } catch { /* A subscriber cannot interrupt service registration. */ }
+      try { listener(snapshot()); } catch { /* A subscriber cannot interrupt service registration. */ }
       return () => listeners.delete(listener);
     },
     async checkReadiness() {
@@ -91,6 +117,7 @@ export function createStudentTrainingDesktopService(options: StudentTrainingDesk
       if (!Array.isArray(examples)) throw new TypeError("Student training examples must be an array.");
       const runController = new AbortController();
       controller = runController;
+      lastProgress = undefined;
       publish({ phase: "training" });
       const run = runStudentTrainingWithInference({
         enabled: true,

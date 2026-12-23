@@ -69,9 +69,11 @@ Hardware capability is determined at runtime by the selected backend, not by mar
 - **CPU:** opt-in only, small bounded profile, with conservative time and memory ceilings.
 - **Unknown / unsupported:** defer; never fabricate telemetry or claim acceleration.
 
-## Release acceptance criteria
+## Progress event bridge
 
-The desktop lifecycle coordinator (`student-training-desktop-service.ts`) now composes the PEFT worker, GGUF conversion backend, immutable adapter store, held-out benchmark/promotion pipeline, and inference activation. It exposes readiness, explicit-confirmation start, cancellation, status subscriptions, and orderly close. Its tests cover opt-in enforcement, readiness state publication, and closed-service behavior. This is a runtime service, not yet a GUI/IPC integration; the desktop still needs to construct it from trusted packaged paths and expose controls to the user.
+The catalog-backed host accepts an optional `onProgress` observer and forwards only validated `WICKED_TRAINING_PROGRESS` events from worker stderr. Events are bounded and limited to loading, training, evaluation, and saving phases; stdout remains the single authoritative protocol response. The desktop/session caller can use this observer to publish progress without parsing worker output or exposing arbitrary diagnostics. Observer exceptions must not fail the worker run.
+
+## Release acceptance criteria
 
 The end-user training feature is not complete until all of the following are demonstrated:
 
