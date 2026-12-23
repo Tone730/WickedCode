@@ -39,7 +39,7 @@ function safeLessonText(value: string): boolean {
 }
 
 function safeTitle(value: string): boolean {
-  return safeLessonText(value) && !/[\\u0000-\\u001f\\u007f]/.test(value);
+  return safeLessonText(value) && !/[\u0000-\u001f\u007f]/.test(value);
 }
 
 function parseEntry(value: unknown): {
