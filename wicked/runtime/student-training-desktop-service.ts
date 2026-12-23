@@ -79,10 +79,10 @@ export function createStudentTrainingDesktopService(options: StudentTrainingDesk
           !Number.isSafeInteger(progress.totalSteps) || progress.totalSteps < 0 || progress.totalSteps > 10_000_000 ||
           (progress.totalSteps > 0 && progress.completedSteps > progress.totalSteps) ||
           typeof progress.message !== "string" || !progress.message.trim() || progress.message.length > 160 ||
-          /[\\u0000-\\u001f\\u007f]/.test(progress.message) ||
-          /\\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}\\b/i.test(progress.message) ||
-          /\\b(?:api[_-]?key|password|token|secret)\\s*[:=]/i.test(progress.message) ||
-          /(?:[A-Z]:\\\\Users\\\\|\\/Users\\/)[^\\\\/\\s]+/i.test(progress.message)) return false;
+          /[\u0000-\u001f\u007f]/.test(progress.message) ||
+          /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i.test(progress.message) ||
+          /\b(?:api[_-]?key|password|token|secret)\s*[:=]/i.test(progress.message) ||
+          /(?:[A-Z]:\\Users\\|\/Users\/)[^\\/\s]+/i.test(progress.message)) return false;
       lastProgress = { ...progress, message: progress.message.trim() };
       status = { ...status, progress: { ...lastProgress }, updatedAt: now() };
       for (const listener of listeners) {
