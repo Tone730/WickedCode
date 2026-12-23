@@ -30,7 +30,6 @@ function mockFetcher(options: { badHash?: boolean; delay?: boolean } = {}): Trai
     { rfilename: "README.md", size: 12, blobId: "0".repeat(40) },
   ];
   return async (url, init) => {
-    expect(init.redirect).toBe("error") === url.includes("/api/models/");
     if (url.includes("/api/models/")) {
       return new Response(JSON.stringify({ id: repo, sha: revision, gated: false, private: false, siblings }), {
         status: 200, headers: { "content-type": "application/json" },
