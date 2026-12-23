@@ -5,6 +5,7 @@ on:
     branches: [develop, main]
     paths:
       - "wicked/**"
+      - "training/**"
       - "scripts/**"
       - "upstream/opencode"
       - ".gitmodules"
@@ -294,3 +295,18 @@ jobs:
             wicked/plugin/package.json
             wicked/plugin/README.md
             wicked/plugin/dist/**
+
+  python-training-worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile offline training worker
+        run: python -m py_compile training/peft-worker/worker.py
+      - name: Run dependency-free worker safety tests
+        run: python -m unittest discover -s training/peft-worker -p "test_*.py" -v
