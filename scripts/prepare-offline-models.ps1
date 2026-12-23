@@ -41,7 +41,23 @@ function Get-VerifiedDownload([string]$Url, [string]$Destination, [string]$Expec
   }
   $temporary = $Destination + ".download-" + [guid]::NewGuid().ToString("N")
   try {
-    Invoke-WebRequest -Uri $Url -OutFile $temporary -MaximumRedirection 10 -TimeoutSec 1800
+    # Release hosts and model mirrors occasionally return transient 5xx responses.
+    # Retry transport failures with bounded backoff; integrity failures remain fatal.
+    $downloaded = $false
+    for ($attempt = 1; $attempt -le 4; $attempt++) {
+      try {
+        Invoke-WebRequest -Uri $Url -OutFile $temporary -MaximumRedirection 10 -TimeoutSec 1800
+        $downloaded = $true
+        break
+      } catch {
+        if (Test-Path -LiteralPath $temporary) { Remove-Item -LiteralPath $temporary -Force }
+        if ($attempt -eq 4) { throw }
+        $delay = [Math]::Min(60, 10 * [Math]::Pow(2, $attempt - 1))
+        Write-Warning "Download attempt $attempt of 4 failed for $Url. Retrying in $delay seconds. $($_.Exception.Message)"
+        Start-Sleep -Seconds $delay
+      }
+    }
+    if (-not $downloaded) { throw "Download failed after four attempts: $Url" }
     $actualHash = Get-Sha256 $temporary
     if ($actualHash -ne $ExpectedHash) { throw "SHA-256 mismatch for $Url. Expected $ExpectedHash; received $actualHash." }
     if ($null -ne $ExpectedBytes -and (Get-Item -LiteralPath $temporary).Length -ne $ExpectedBytes) {
