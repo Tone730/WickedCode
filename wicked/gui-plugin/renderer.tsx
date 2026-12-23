@@ -288,8 +288,14 @@ export function ModelHubPage(props: {
     if (studentTrainingBusy()) return;
     setStudentTrainingBusy(true);
     try {
-      setStudentTrainingStatus(JSON.parse(await operator.getStudentTrainingStatus()) as StudentTrainingPanelStatus);
+      const previousPhase = studentTrainingStatus()?.lifecycle.phase;
+      const next = JSON.parse(await operator.getStudentTrainingStatus()) as StudentTrainingPanelStatus;
+      setStudentTrainingStatus(next);
       setStudentTrainingMessage("");
+      if ((previousPhase === "training" || previousPhase === "cancelling") &&
+          next.lifecycle.phase !== "training" && next.lifecycle.phase !== "cancelling") {
+        void refreshTeacherPanel();
+      }
     } catch (error) {
       setStudentTrainingMessage(error instanceof Error ? error.message : String(error));
     } finally {
@@ -315,6 +321,7 @@ export function ModelHubPage(props: {
       setStudentTrainingMessage(result.readiness.ready
         ? "Local training backend passed its fresh hardware and runtime readiness check."
         : "Training is blocked by the current hardware or runtime readiness result.");
+      void refreshTeacherPanel();
     } catch (error) {
       setStudentTrainingMessage(error instanceof Error ? error.message : String(error));
       try { setStudentTrainingStatus(JSON.parse(await operator.getStudentTrainingStatus()) as StudentTrainingPanelStatus); } catch { /* keep the last known setup state */ }
@@ -341,6 +348,7 @@ export function ModelHubPage(props: {
         }));
       }
       setStudentTrainingMessage(result.cancelled ? "Training start was cancelled." : result.started ? "Local student training started." : "Training did not start.");
+      void refreshTeacherPanel();
     } catch (error) {
       setStudentTrainingMessage(error instanceof Error ? error.message : String(error));
       try { setStudentTrainingStatus(JSON.parse(await operator.getStudentTrainingStatus()) as StudentTrainingPanelStatus); } catch { /* keep the last known setup state */ }
@@ -354,6 +362,7 @@ export function ModelHubPage(props: {
       const cancelled = await operator.cancelStudentTraining();
       setStudentTrainingMessage(cancelled ? "Cancellation requested; waiting for the worker to shut down safely." : "No active student-training run to cancel.");
       setStudentTrainingStatus(JSON.parse(await operator.getStudentTrainingStatus()) as StudentTrainingPanelStatus);
+      void refreshTeacherPanel();
     } catch (error) {
       setStudentTrainingMessage(error instanceof Error ? error.message : String(error));
     } finally {
