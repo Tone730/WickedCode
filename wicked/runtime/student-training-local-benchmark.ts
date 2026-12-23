@@ -85,6 +85,7 @@ async function readBoundedJson(response: Response, signal?: AbortSignal): Promis
     signal?.removeEventListener("abort", onAbort);
     reader.releaseLock();
   }
+  if (signal?.aborted) throw new Error("Local inference benchmark request was cancelled or timed out.");
   try { return JSON.parse(text) as unknown; }
   catch { throw new Error("Local inference benchmark returned invalid JSON."); }
 }
