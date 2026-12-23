@@ -147,7 +147,7 @@ export function createStudentLlamaServerManager(options: StudentLlamaServerOptio
     }
     throw new Error("Previous student inference server did not release its port.");
   };
-  const start = async (loraPath: string | undefined, adapterId: string | null, signal?: AbortSignal): Promise<{ handle: StudentServerHandle; gpuLayers: number }> => {
+  const start = async (loraPath: string | undefined, signal?: AbortSignal): Promise<{ handle: StudentServerHandle; gpuLayers: number }> => {
     const modelPath = await resolveModel();
     const root = await realpath(options.adapterDirectory);
     const layersToTry = options.gpuLayers > 0 ? [options.gpuLayers, 0] : [0];
@@ -194,7 +194,7 @@ export function createStudentLlamaServerManager(options: StudentLlamaServerOptio
     await stopCurrent();
     await waitForPortRelease(signal);
     try {
-      const started = await start(loraPath, adapterId, signal);
+      const started = await start(loraPath, signal);
       handle = started.handle;
       current = { adapter, ...(loraPath ? { loraPath } : {}) };
       publish({ running: true, adapterId, gpuLayers: started.gpuLayers,
@@ -203,7 +203,7 @@ export function createStudentLlamaServerManager(options: StudentLlamaServerOptio
       if (previous && !signal?.aborted) {
         try {
           await waitForPortRelease();
-          const restored = await start(previous.loraPath, previous.adapter?.id ?? null);
+          const restored = await start(previous.loraPath);
           handle = restored.handle;
           current = previous;
           publish({ running: true, adapterId: previous.adapter?.id ?? null, gpuLayers: restored.gpuLayers,
