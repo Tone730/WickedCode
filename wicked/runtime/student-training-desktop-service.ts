@@ -67,7 +67,7 @@ export function createStudentTrainingDesktopService(options: StudentTrainingDesk
     getStatus() { return { ...status }; },
     subscribe(listener) {
       listeners.add(listener);
-      listener({ ...status });
+      try { listener({ ...status }); } catch { /* A subscriber cannot interrupt service registration. */ }
       return () => listeners.delete(listener);
     },
     async checkReadiness() {
