@@ -36,7 +36,15 @@ EMAIL_RE = re.compile(r"\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b", re.I)
 LOCAL_PATH_RE = re.compile(r"(?:[A-Z]:\\Users\\|/Users/)[^\\/\s]+", re.I)
 
 
-def emit_progress(phase: str, completed: int, total: int, message: str) -> None:\n    if phase not in ("loading", "training", "evaluating", "saving"):\n        return\n    value = {"phase": phase, "completedSteps": max(0, int(completed)),\n             "totalSteps": max(0, int(total)), "message": str(message)[:160]}\n    sys.stderr.write("WICKED_TRAINING_PROGRESS:" + json.dumps(value, separators=(",", ":")) + "\\n")\n    sys.stderr.flush()\n\n\ndef emit(value: dict[str, Any]) -> None:
+def emit_progress(phase: str, completed: int, total: int, message: str) -> None:
+    if phase not in ("loading", "training", "evaluating", "saving"):
+        return
+    value = {"phase": phase, "completedSteps": max(0, int(completed)),
+             "totalSteps": max(0, int(total)), "message": str(message)[:160]}
+    sys.stderr.write("WICKED_TRAINING_PROGRESS:" + json.dumps(value, separators=(",", ":")) + "\\n")
+    sys.stderr.flush()
+
+def emit(value: dict[str, Any]) -> None:
     sys.stdout.write(json.dumps(value, separators=(",", ":"), ensure_ascii=False) + "\n")
     sys.stdout.flush()
 
