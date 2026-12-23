@@ -1608,7 +1608,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       return JSON.stringify({
         started: true,
         lifecycle: service.getStatus(),
-        examples: { available: examples.examples.length, rejected: examples.rejected },
+        examples: { available: examples.examples.length, rejected: examples.rejected, filePresent: examples.filePresent },
       });
     },
     cancelStudentTraining: async () => {
