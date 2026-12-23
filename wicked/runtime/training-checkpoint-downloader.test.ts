@@ -31,7 +31,7 @@ function mockFetcher(options: { badHash?: boolean; delay?: boolean } = {}): Trai
   ];
   return async (url, init) => {
     if (url.includes("/api/models/")) {
-      return new Response(JSON.stringify({ id: repo, sha: revision, gated: false, private: false, siblings }), {
+      return new Response(JSON.stringify({ id: repo, sha: revision, gated: false, private: false, tags: ["license:apache-2.0"], siblings }), {
         status: 200, headers: { "content-type": "application/json" },
       });
     }
@@ -84,7 +84,7 @@ describe("pinned training checkpoint downloader", () => {
   test("rejects a manifest whose pinned revision does not match the catalog", async () => {
     const root = await storage();
     const fetcher: TrainingCheckpointFetch = async () => new Response(JSON.stringify({
-      id: repo, sha: "a".repeat(40), gated: false, private: false, siblings: [],
+      id: repo, sha: "a".repeat(40), gated: false, private: false, tags: ["license:apache-2.0"], siblings: [],
     }), { status: 200 });
     await expect(downloadTrainingCheckpoint({
       checkpointId: "qwen2.5-coder-1.5b-instruct", storageDirectory: root, fetcher,
