@@ -109,12 +109,12 @@ export function validateStudentAdapterManifest(value: unknown): StudentAdapterMa
       typeof evaluation.score !== "number" || !Number.isFinite(evaluation.score) ||
       evaluation.score < 0 || evaluation.score > 1 ||
       !Number.isSafeInteger(evaluation.sampleCount) || Number(evaluation.sampleCount) <= 0 ||
-      !finiteNonNegative(evaluation.passedAt)) {
+      !finiteNonNegative(evaluation.passedAt) || evaluation.passedAt < training.completedAt) {
     throw new Error("Student adapter manifest has invalid evaluation evidence.");
   }
 
-  if (!finiteNonNegative(value.createdAt)) {
-    throw new Error("Student adapter manifest has an invalid creation timestamp.");
+  if (!finiteNonNegative(value.createdAt) || value.createdAt < evaluation.passedAt) {
+    throw new Error("Student adapter manifest has an invalid creation timestamp or predates its evaluation.");
   }
 
   let converter: StudentAdapterManifest["converter"];
