@@ -1,4 +1,4 @@
-import type { StudentAdapter, StudentBenchmark, StudentBenchmarkResult } from "./student-training-pipeline";
+import type { StudentAdapter, StudentAdapterStore, StudentBenchmark, StudentBenchmarkResult } from "./student-training-pipeline";
 import type { StudentLlamaServerManager } from "./student-llama-server-manager";
 
 export interface StudentTrainingBenchmarkCase {
@@ -25,6 +25,8 @@ export const STUDENT_TRAINING_BENCHMARK_CASES: readonly StudentTrainingBenchmark
 export interface StudentTrainingLocalBenchmarkOptions {
   /** The same managed server used for final adapter activation; never a remote endpoint. */
   inference: Pick<StudentLlamaServerManager, "activateAdapter">;
+  /** Reads the durable active pointer so candidate evaluation can always restore the baseline server. */
+  adapters: Pick<StudentAdapterStore, "getActive">;
   /** Loopback port owned by the desktop host. */
   port: number;
   fetchImpl?: typeof fetch;
@@ -128,9 +130,12 @@ export function createStudentTrainingLocalBenchmark(
   return {
     async evaluate(adapter: StudentAdapter | null, signal: AbortSignal): Promise<StudentBenchmarkResult> {
       if (signal.aborted) throw new Error("Student benchmark was cancelled.");
+      const previous = await options.adapters.getActive();
       await options.inference.activateAdapter(adapter, signal);
+      const shouldRestore = (previous?.id ?? null) !== (adapter?.id ?? null);
       const categoryTotals = new Map<string, { score: number; count: number }>();
       let total = 0;
+      try {
       for (const item of cases) {
         if (signal.aborted) throw new Error("Student benchmark was cancelled.");
         const request = createRequestSignal(signal, timeoutMs);
@@ -172,6 +177,11 @@ export function createStudentTrainingLocalBenchmark(
         .sort(([left], [right]) => left.localeCompare(right))
         .map(([category, value]) => [category, value.score / value.count]));
       return { overall: total / cases.length, metrics, sampleCount: cases.length };
+      } finally {
+        // Candidate evaluation is temporary until the promotion gate succeeds.
+        // Restore the durable baseline even when evaluation is cancelled or throws.
+        if (shouldRestore) await options.inference.activateAdapter(previous, new AbortController().signal);
+      }
     },
   };
 }
