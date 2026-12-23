@@ -175,7 +175,7 @@ describe("opt-in student adapter training", () => {
 
   test("requires a verified manifest pinned to the selected base model before promotion", async () => {
     let promoted = false;
-    const result = await runStudentTraining({
+    await expect(runStudentTraining({
       enabled: true,
       examples: examples(),
       expectedBaseModel: {
@@ -191,8 +191,7 @@ describe("opt-in student adapter training", () => {
         async promote() { promoted = true; },
         async restore() {},
       },
-    });
-    expect(result.status).toBe("rejected");
+    })).rejects.toThrow("compatibility manifest");
     expect(promoted).toBe(false);
   });
 
