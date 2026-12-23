@@ -3294,6 +3294,43 @@ export function ModelHubPage(props: {
         </div>
         <Show when={teacherMessage()}><p class="wicked-hub-runtime-status" role="status">{teacherMessage()}</p></Show>
       </ctx.ui.SettingsSection>
+      <ctx.ui.SettingsSection title="Local student-model training" footer="Student training is separate from the autonomous background teachers. It only uses evaluator-approved synthetic lessons, requires a fresh readiness check and a second confirmation, and promotes an adapter only after conversion, benchmark, and verification gates pass.">
+        <div class="wicked-hub-tool-actions">
+          <ctx.ui.Button variant="neutral" busy={studentTrainingBusy()} onClick={() => void refreshStudentTrainingPanel()}>Refresh training setup</ctx.ui.Button>
+          <ctx.ui.Button variant="neutral" disabled={studentTrainingBusy() || !studentTrainingStatus()?.configured} onClick={() => void checkStudentTrainingReadiness()}>Check hardware and runtime</ctx.ui.Button>
+          <ctx.ui.Button variant="submit" disabled={studentTrainingBusy() || !studentTrainingStatus()?.configured || studentTrainingStatus()?.lifecycle.phase !== "ready" || studentTrainingStatus()?.lifecycle.readiness?.ready !== true || (studentTrainingStatus()?.examples.available ?? 0) < 20} onClick={() => void startStudentTraining()}>Start student training</ctx.ui.Button>
+          <ctx.ui.Button variant="ghost" disabled={studentTrainingBusy() || (studentTrainingStatus()?.lifecycle.phase !== "training" && studentTrainingStatus()?.lifecycle.phase !== "cancelling")} onClick={() => void cancelStudentTraining()}>Cancel training</ctx.ui.Button>
+        </div>
+        <Show when={studentTrainingStatus()}>{(status) => (
+          <div class="wicked-hub-tool-card">
+            <div class="wicked-hub-role-heading">
+              <strong>{status().lifecycle.phase}</strong>
+              <span>{status().configured ? "Training setup detected" : "Setup incomplete"}</span>
+            </div>
+            <p>{status().examples.available} approved synthetic lessons available · {status().examples.rejected} rejected · minimum 20 required</p>
+            <Show when={status().setupError}><p role="alert">{status().setupError}</p></Show>
+            <Show when={status().lifecycle.readiness}>{(readiness) => (
+              <p>
+                {readiness().ready ? "Ready" : "Blocked"} · {readiness().backend} · {readiness().device}
+                {" · RAM "}{(readiness().availableRamMiB / 1024).toFixed(1)} / {(readiness().requiredRamMiB / 1024).toFixed(1)} GiB
+                {" · VRAM "}{(readiness().availableVramMiB / 1024).toFixed(1)} / {(readiness().requiredVramMiB / 1024).toFixed(1)} GiB
+                {readiness().reason ? " · " + readiness().reason : ""}
+              </p>
+            )}</Show>
+            <Show when={status().lifecycle.progress}>{(progress) => (
+              <p>
+                {progress().phase} · {progress().completedSteps}/{progress().totalSteps || "—"} · {progress().message}
+              </p>
+            )}</Show>
+            <Show when={status().lifecycle.result?.status}><p>Training result: {status().lifecycle.result?.status}</p></Show>
+            <Show when={status().lifecycle.error}><p role="alert">{status().lifecycle.error}</p></Show>
+            <Show when={status().inference?.lastError}><p role="alert">{status().inference?.lastError}</p></Show>
+          </div>
+        )}</Show>
+        <p>Setup locations: <code>wicked-code/training/python-env</code> for the Python environment, <code>wicked-code/training/checkpoints/qwen2.5-coder-1.5b-instruct</code> for the pinned Safetensors checkpoint, and <code>wicked-code/training/llama.cpp</code> for the exact pinned offline LoRA converter. The worker source is bundled with the desktop installer; Python packages, the checkpoint, and converter checkout are not installed or downloaded automatically.</p>
+        <p>Important hardware note: Vulkan support is for inference and does not prove AMD GPU training support. The worker probes the actual PyTorch backend. CPU training currently requires at least 24 GiB available RAM, so a 16 GiB system may be blocked rather than silently attempting an unsafe run.</p>
+        <Show when={studentTrainingMessage()}><p class="wicked-hub-runtime-status" role="status">{studentTrainingMessage()}</p></Show>
+      </ctx.ui.SettingsSection>
       <ctx.ui.SettingsSection title="Wicked Code backgrounds" footer="Background selection is local to this settings view. Your default cyberpunk appearance remains available at all times.">
         <div class="wicked-theme-options">
           <button type="button" class={backgroundTheme() === "cyberpunk" ? "wicked-theme-choice active" : "wicked-theme-choice"} onClick={() => selectBackgroundTheme("cyberpunk")}>
