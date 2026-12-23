@@ -1,6 +1,6 @@
 # Student Training Worker Contract
 
-Status: implementation contract; the production LoRA/QLoRA backend is not yet shipped.
+Status: worker and catalog-pinned process-host factory implemented; desktop setup/UI orchestration remains incomplete.
 
 This document defines the boundary between Wicked Code's TypeScript training orchestrator and an optional, separately installed local training runtime. It is deliberately stricter than a general-purpose Python launcher: the worker may only train a catalogued checkpoint with an explicitly approved dataset and must return a candidate artifact for the existing verification and benchmark gates.
 
@@ -15,7 +15,7 @@ The repository already provides:
 - An immutable adapter store with SHA-256 verification, atomic promotion, and rollback.
 - A benchmark gate that rejects candidates that fail to improve without excessive metric regression.
 
-The process transport is not itself a trainer. No production Python/Unsloth/PEFT worker, dependency installer, GPU backend, or adapter-to-inference integration is claimed by this contract.
+The repository now includes an offline PyTorch/Transformers/PEFT LoRA worker and a catalog-pinned host factory (`student-training-host.ts`). The factory derives repository/revision/arguments only from the immutable catalog, checks the worker/checkpoint/interpreter paths, and creates the adapter store under app-owned data. It does not install Python packages or download checkpoints. The worker-to-GGUF conversion bridge is implemented separately. The desktop still does not provision this environment, expose setup/readiness/start/cancel controls, or compose the full worker → conversion → benchmark → promotion → inference lifecycle.
 
 ## Required worker lifecycle
 
@@ -32,7 +32,7 @@ The process transport is not itself a trainer. No production Python/Unsloth/PEFT
 
 ## Protocol requirements
 
-The current transport uses protocol version 1 with one JSON envelope per process:
+The current transport uses protocol version 1 with one JSON envelope per process. `createCatalogStudentTrainingBackend` supplies the fixed worker arguments and exact catalog identity; it rejects unknown checkpoint IDs, incomplete checkpoint trees, symlinked worker/interpreter files, and paths outside their approved roots:
 
 - `probe`: no dataset; returns fresh readiness data.
 - `train`: receives the approved dataset and a managed artifact root; returns candidate metadata.
@@ -71,7 +71,7 @@ Hardware capability is determined at runtime by the selected backend, not by mar
 
 ## Release acceptance criteria
 
-A production trainer is not complete until all of the following are demonstrated:
+The end-user training feature is not complete until all of the following are demonstrated:
 
 - Reproducible dependency lock and verified package hashes.
 - User-reviewed setup and uninstall flow; no silent dependency changes.
