@@ -590,8 +590,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
   const readStudentTrainingExamples = async () =>
     loadApprovedTeacherTrainingExamples(studentTrainingKnowledgePath, { minimumQualityScore: 0.85, maximumExamples: 2_000 });
 
-  const ensureStudentTrainingService = async (): Promise<StudentTrainingDesktopService> => {
-    if (studentTrainingService) return studentTrainingService;
+  const createStudentTrainingService = async (): Promise<StudentTrainingDesktopService> => {
     await mkdir(studentTrainingRoot, { recursive: true, mode: 0o700 });
     await mkdir(studentTrainingCheckpointDirectory, { recursive: true, mode: 0o700 });
     await mkdir(studentTrainingConversionDirectory, { recursive: true, mode: 0o700 });
@@ -693,6 +692,19 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
     } catch (error) {
       if (inference) await inference.close().catch(() => undefined);
       throw error;
+    }
+  };
+
+  let studentTrainingServicePromise: Promise<StudentTrainingDesktopService> | undefined;
+  const ensureStudentTrainingService = async (): Promise<StudentTrainingDesktopService> => {
+    if (studentTrainingService) return studentTrainingService;
+    if (studentTrainingServicePromise) return studentTrainingServicePromise;
+    const creating = createStudentTrainingService();
+    studentTrainingServicePromise = creating;
+    try {
+      return await creating;
+    } finally {
+      if (studentTrainingServicePromise === creating) studentTrainingServicePromise = undefined;
     }
   };
 
