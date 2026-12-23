@@ -732,6 +732,29 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
     }
   };
 
+  const stopActiveBackgroundTeachersForStudentTraining = async (): Promise<boolean> => {
+    const current = backgroundTeacherService;
+    const shouldRestart = Boolean(current?.getStatus().running && !current.getStatus().paused);
+    if (shouldRestart && current) {
+      await current.stop();
+      if (backgroundTeacherService === current) backgroundTeacherService = undefined;
+      notifyTeacherStatus();
+    }
+    return shouldRestart;
+  };
+
+  const restartBackgroundTeachersAfterStudentTraining = async (shouldRestart: boolean) => {
+    if (!shouldRestart || studentTrainingClosing || backgroundTeacherService !== undefined) return;
+    try {
+      const latestPreferences = await teacherPreferencesStore.load();
+      if (latestPreferences.enabled && !latestPreferences.paused) await rebuildTeacherService(latestPreferences);
+    } catch (error) {
+      ctx.log.write("warn", "Unable to resume autonomous teachers after student training", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  };
+
   const studentTrainingStatusJson = async () => {
     let examples: Awaited<ReturnType<typeof readStudentTrainingExamples>> = { examples: [], rejected: 0, bytesRead: 0, filePresent: false };
     let examplesError: string | undefined;
@@ -1614,15 +1637,20 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
     getStudentTrainingStatus: async () => studentTrainingStatusJson(),
     checkStudentTrainingReadiness: async () => {
       const service = await ensureStudentTrainingService();
-      const readiness = await service.checkReadiness();
-      const examples = await readStudentTrainingExamples();
-      notifyStudentTrainingStatus();
-      return JSON.stringify({
-        readiness,
-        lifecycle: service.getStatus(),
-        examples: { available: examples.examples.length, rejected: examples.rejected, filePresent: examples.filePresent },
-        inference: studentTrainingInference?.getStatus(),
-      });
+      const restartTeachers = await stopActiveBackgroundTeachersForStudentTraining();
+      try {
+        const readiness = await service.checkReadiness();
+        const examples = await readStudentTrainingExamples();
+        notifyStudentTrainingStatus();
+        return JSON.stringify({
+          readiness,
+          lifecycle: service.getStatus(),
+          examples: { available: examples.examples.length, rejected: examples.rejected, filePresent: examples.filePresent },
+          inference: studentTrainingInference?.getStatus(),
+        });
+      } finally {
+        await restartBackgroundTeachersAfterStudentTraining(restartTeachers);
+      }
     },
     startStudentTraining: async () => {
       const service = await ensureStudentTrainingService();
@@ -1630,9 +1658,9 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       if (examples.examples.length < 20) {
         throw new Error("Student training needs at least 20 approved synthetic teacher lessons. Current approved examples: " + examples.examples.length + ".");
       }
-      const readiness = await service.checkReadiness();
-      if (!readiness.ready) {
-        throw new Error("Student training is not ready on this machine: " + (readiness.reason ?? readiness.backend) + ".");
+      const current = service.getStatus();
+      if (current.phase !== "ready" || current.readiness?.ready !== true) {
+        throw new Error("Run the student-training readiness check and resolve every hardware/runtime blocker before starting.");
       }
       const confirmationOptions = {
         type: "warning" as const,
@@ -1652,31 +1680,14 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
         return JSON.stringify({ started: false, cancelled: true, lifecycle: service.getStatus() });
       }
       if (studentTrainingCompletionPromise) await studentTrainingCompletionPromise.catch(() => undefined);
-      const teacherServiceToStop = backgroundTeacherService;
-      const restartTeachersAfterTraining = Boolean(
-        teacherServiceToStop?.getStatus().running && !teacherServiceToStop.getStatus().paused,
-      );
-      if (restartTeachersAfterTraining && teacherServiceToStop) {
-        await teacherServiceToStop.stop();
-        if (backgroundTeacherService === teacherServiceToStop) backgroundTeacherService = undefined;
-        notifyTeacherStatus();
-      }
+      const restartTeachersAfterTraining = await stopActiveBackgroundTeachersForStudentTraining();
       const run = service.start(examples.examples, true);
       const completion = run.catch((error) => {
         ctx.log.write("warn", "Local student training did not complete", {
           error: error instanceof Error ? error.message : String(error),
         });
       }).then(async () => {
-        if (restartTeachersAfterTraining && !studentTrainingClosing && backgroundTeacherService === undefined) {
-          try {
-            const latestPreferences = await teacherPreferencesStore.load();
-            if (latestPreferences.enabled && !latestPreferences.paused) await rebuildTeacherService(latestPreferences);
-          } catch (error) {
-            ctx.log.write("warn", "Unable to resume autonomous teachers after student training", {
-              error: error instanceof Error ? error.message : String(error),
-            });
-          }
-        }
+        await restartBackgroundTeachersAfterStudentTraining(restartTeachersAfterTraining);
         notifyStudentTrainingStatus();
         notifyTeacherStatus();
       });
