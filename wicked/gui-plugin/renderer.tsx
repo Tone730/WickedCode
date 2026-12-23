@@ -116,6 +116,20 @@ export function ModelHubPage(props: {
   const mediaRenderHistoryStore = ctx.stores.mediaRenderHistory;
   const operator = ctx.main(OperatorIpc);
   type TeacherStatus = { enabled: boolean; configured: boolean; running: boolean; paused: boolean; completed: number; rejected: number; lastRunAt: number; lastError?: string; inference: { running: boolean; modelId: string; gpuLayers: number; lastError?: string }; teachers: Array<{ id: string; role: string; lessonsToday: number; dailyLimit: number }>; lastResourceDecisions: Array<{ teacherId: string; mode: string; reason?: string }> };
+  type StudentTrainingPanelStatus = {
+    configured: boolean;
+    setupError?: string | null;
+    examples: { available: number; rejected: number; filePresent: boolean };
+    lifecycle: {
+      phase: string;
+      updatedAt: number;
+      error?: string;
+      readiness?: { ready: boolean; backend: string; device: string; availableRamMiB: number; requiredRamMiB: number; availableVramMiB: number; requiredVramMiB: number; reason?: string };
+      progress?: { phase: string; completedSteps: number; totalSteps: number; message: string };
+      result?: { status?: string; reason?: string };
+    };
+    inference?: { running: boolean; adapterId: string | null; gpuLayers: number; lastError?: string };
+  };
 
   const getRouter = () => ctx.client.rpc(AgentRouterRpc) as unknown as {
     getOperatorPolicyMode(input: Record<string, never>): Promise<{ mode: OperatorPolicyMode }>;
@@ -266,6 +280,92 @@ export function ModelHubPage(props: {
       setTeacherBusy(false);
     }
   };
+
+  const [studentTrainingStatus, setStudentTrainingStatus] = createSignal<StudentTrainingPanelStatus>();
+  const [studentTrainingBusy, setStudentTrainingBusy] = createSignal(false);
+  const [studentTrainingMessage, setStudentTrainingMessage] = createSignal("");
+  const refreshStudentTrainingPanel = async () => {
+    if (studentTrainingBusy()) return;
+    setStudentTrainingBusy(true);
+    try {
+      setStudentTrainingStatus(JSON.parse(await operator.getStudentTrainingStatus()) as StudentTrainingPanelStatus);
+      setStudentTrainingMessage("");
+    } catch (error) {
+      setStudentTrainingMessage(error instanceof Error ? error.message : String(error));
+    } finally {
+      setStudentTrainingBusy(false);
+    }
+  };
+  const checkStudentTrainingReadiness = async () => {
+    setStudentTrainingBusy(true);
+    try {
+      const result = JSON.parse(await operator.checkStudentTrainingReadiness()) as {
+        readiness: NonNullable<StudentTrainingPanelStatus["lifecycle"]["readiness"]>;
+        lifecycle: StudentTrainingPanelStatus["lifecycle"];
+        examples: StudentTrainingPanelStatus["examples"];
+        inference?: StudentTrainingPanelStatus["inference"];
+      };
+      setStudentTrainingStatus((current) => ({
+        configured: true,
+        setupError: null,
+        examples: result.examples,
+        lifecycle: result.lifecycle,
+        inference: result.inference,
+      }));
+      setStudentTrainingMessage(result.readiness.ready
+        ? "Local training backend passed its fresh hardware and runtime readiness check."
+        : "Training is blocked by the current hardware or runtime readiness result.");
+    } catch (error) {
+      setStudentTrainingMessage(error instanceof Error ? error.message : String(error));
+      await refreshStudentTrainingPanel();
+    } finally {
+      setStudentTrainingBusy(false);
+    }
+  };
+  const startStudentTraining = async () => {
+    setStudentTrainingBusy(true);
+    try {
+      const result = JSON.parse(await operator.startStudentTraining()) as {
+        started: boolean;
+        cancelled?: boolean;
+        lifecycle?: StudentTrainingPanelStatus["lifecycle"];
+        examples?: StudentTrainingPanelStatus["examples"];
+      };
+      if (result.lifecycle) {
+        setStudentTrainingStatus((current) => ({
+          configured: current?.configured ?? true,
+          setupError: current?.setupError ?? null,
+          examples: result.examples ?? current?.examples ?? { available: 0, rejected: 0, filePresent: false },
+          lifecycle: result.lifecycle!,
+          inference: current?.inference,
+        }));
+      }
+      setStudentTrainingMessage(result.cancelled ? "Training start was cancelled." : result.started ? "Local student training started." : "Training did not start.");
+    } catch (error) {
+      setStudentTrainingMessage(error instanceof Error ? error.message : String(error));
+      await refreshStudentTrainingPanel();
+    } finally {
+      setStudentTrainingBusy(false);
+    }
+  };
+  const cancelStudentTraining = async () => {
+    setStudentTrainingBusy(true);
+    try {
+      const cancelled = await operator.cancelStudentTraining();
+      setStudentTrainingMessage(cancelled ? "Cancellation requested; waiting for the worker to shut down safely." : "No active student-training run to cancel.");
+      await refreshStudentTrainingPanel();
+    } catch (error) {
+      setStudentTrainingMessage(error instanceof Error ? error.message : String(error));
+    } finally {
+      setStudentTrainingBusy(false);
+    }
+  };
+  createEffect(() => {
+    const phase = studentTrainingStatus()?.lifecycle.phase;
+    if (phase !== "training" && phase !== "cancelling") return;
+    const timer = setInterval(() => { if (!studentTrainingBusy()) void refreshStudentTrainingPanel(); }, 1_500);
+    onCleanup(() => clearInterval(timer));
+  });
 
   const selectBackgroundTheme = (theme: "cyberpunk" | "wicked-fire" | "wicked-mono") => {
     setBackgroundThemeState(theme);
