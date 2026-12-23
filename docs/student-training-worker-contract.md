@@ -71,7 +71,7 @@ Hardware capability is determined at runtime by the selected backend, not by mar
 
 ## Release acceptance criteria
 
-The end-user training feature is not complete until all of the following are demonstrated:
+The desktop lifecycle coordinator (`student-training-desktop-service.ts`) now composes the PEFT worker, GGUF conversion backend, immutable adapter store, held-out benchmark/promotion pipeline, and inference activation. It exposes readiness, explicit-confirmation start, cancellation, status subscriptions, and orderly close. Its tests cover opt-in enforcement, readiness state publication, and closed-service behavior. This is a runtime service, not yet a GUI/IPC integration; the desktop still needs to construct it from trusted packaged paths and expose controls to the user.\n\nThe end-user training feature is not complete until all of the following are demonstrated:
 
 - Reproducible dependency lock and verified package hashes.
 - User-reviewed setup and uninstall flow; no silent dependency changes.
