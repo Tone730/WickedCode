@@ -28,7 +28,14 @@ export interface StudentTrainingWorkerOptions {
   launch?: typeof spawn;
 }
 
-export interface StudentTrainingProgress {\n  phase: "loading" | "training" | "evaluating" | "saving";\n  completedSteps: number;\n  totalSteps: number;\n  message: string;\n}\n\ninterface WorkerEnvelope {
+export interface StudentTrainingProgress {
+  phase: "loading" | "training" | "evaluating" | "saving";
+  completedSteps: number;
+  totalSteps: number;
+  message: string;
+}
+
+interface WorkerEnvelope {
   protocolVersion: 1;
   action: "probe" | "train";
   artifactRoot: string;
