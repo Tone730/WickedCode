@@ -41,6 +41,7 @@ import { createStudentTrainingDesktopService, type StudentTrainingDesktopService
 import { createCatalogStudentTrainingBackend } from "../runtime/student-training-host";
 import { createStudentTrainingLocalBenchmark } from "../runtime/student-training-local-benchmark";
 import { loadApprovedTeacherTrainingExamples } from "../runtime/student-training-example-source";
+import { LLAMA_CPP_LORA_CONVERTER_REVISION } from "../runtime/student-adapter-conversion";
 
 let llamaServerProcess: ChildProcess | undefined;
 let llamaServerState = { running: false, port: 8080, modelId: "", executable: "", log: "" };
@@ -621,6 +622,16 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
     await requireFile(studentTrainingModelPath, "The bundled Qwen2.5-Coder GGUF base model is missing from the local model directory.", true);
 
     const gitExecutable = await resolveTool("git", studentTrainingRoot);
+    const converterProbe = new AbortController();
+    const converterProbeTimer = setTimeout(() => converterProbe.abort(), 10_000);
+    try {
+      const revision = await runProcess(gitExecutable, ["-C", studentTrainingConverterDirectory, "rev-parse", "--verify", "HEAD"], studentTrainingConverterDirectory, converterProbe.signal);
+      if (revision.exitCode !== 0 || revision.stdout.trim() !== LLAMA_CPP_LORA_CONVERTER_REVISION) {
+        throw new Error("The local llama.cpp checkout must be at pinned revision " + LLAMA_CPP_LORA_CONVERTER_REVISION + ".");
+      }
+    } finally {
+      clearTimeout(converterProbeTimer);
+    }
     const cpuExecutable = await resolveBundledLlamaServer(studentTrainingRoot, false);
     const vulkanAvailable = hasBundledVulkanDevice();
     const executable = vulkanAvailable
