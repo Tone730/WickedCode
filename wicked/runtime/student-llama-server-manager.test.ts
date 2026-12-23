@@ -47,6 +47,7 @@ describe("student llama-server manager", () => {
       },
     };
     let launchRequest: StudentServerLaunchRequest | undefined;
+    let healthChecks = 0;
     const manager = createStudentLlamaServerManager({
       executable: join(root, "llama-server.exe"),
       modelPath,
@@ -56,7 +57,7 @@ describe("student llama-server manager", () => {
       port: 18080,
       contextSize: 2048,
       gpuLayers: 0,
-      fetchImpl: (async () => new Response("ok", { status: 200 })) as typeof fetch,
+      fetchImpl: (async () => new Response("ok", { status: ++healthChecks === 1 ? 503 : 200 })) as typeof fetch,
       launch: async (request) => {
         launchRequest = request;
         return { isAlive: () => true, stop: async () => undefined };
