@@ -197,7 +197,7 @@ export class PersistentStudentAdapterStore implements StudentAdapterStore {
   ): Promise<StudentAdapter> {
     return this.exclusive(async () => {
       const manifest = validateStudentAdapterManifest(manifestInput);
-      if (typeof sourcePath !== "string" || !sourcePath || !isAbsolute(sourcePath) || sourcePath.includes("\\0")) {
+      if (typeof sourcePath !== "string" || !sourcePath || !isAbsolute(sourcePath) || sourcePath.includes("\0")) {
         throw new Error("Adapter import source must be an absolute local file path.");
       }
       const source = resolve(sourcePath);
