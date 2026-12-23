@@ -757,8 +757,8 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
 
   const assertTeachersCanStart = () => {
     const phase = studentTrainingService?.getStatus().phase;
-    if (phase === "training" || phase === "cancelling") {
-      throw new Error("Autonomous teachers are temporarily stopped while student-model training is active.");
+    if (phase === "checking" || phase === "training" || phase === "cancelling") {
+      throw new Error("Autonomous teachers cannot be started while a student-training readiness check or training run is active.");
     }
   };
 
