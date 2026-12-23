@@ -2,7 +2,7 @@ import { lstat, mkdir, readdir, realpath } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { getTrainingCheckpoint } from "./training-checkpoint-catalog";
 import type { ExpectedStudentAdapterBase } from "./student-adapter-manifest";
-import { ProcessStudentTrainingBackend } from "./student-training-worker";
+import { ProcessStudentTrainingBackend, type StudentTrainingProgress } from "./student-training-worker";
 
 export interface CatalogStudentTrainingHostOptions {
   /** Existing application-owned data directory. It is never inferred from a prompt. */
@@ -18,6 +18,8 @@ export interface CatalogStudentTrainingHostOptions {
   checkpointId: string;
   readinessTimeoutMs?: number;
   trainingTimeoutMs?: number;
+  /** Receives validated, bounded progress emitted by the offline worker on stderr. */
+  onProgress?: (progress: StudentTrainingProgress) => void;
 }
 
 /** Paths are canonicalized before checking containment; symlinked files are rejected. */
@@ -114,6 +116,7 @@ export async function createCatalogStudentTrainingBackend(
     },
     readinessTimeoutMs: options.readinessTimeoutMs,
     trainingTimeoutMs: options.trainingTimeoutMs,
+    onProgress: options.onProgress,
   });
   return {
     backend,
