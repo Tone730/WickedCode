@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { lstat, mkdir, open, readFile, realpath, rename, rm, unlink } from "node:fs/promises";
-import { join, relative, resolve, sep } from "node:path";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { StudentAdapter, StudentAdapterStore } from "./student-training-pipeline";
 import { validateStudentAdapterManifest, type StudentAdapterManifest } from "./student-adapter-manifest";
 
@@ -197,7 +197,7 @@ export class PersistentStudentAdapterStore implements StudentAdapterStore {
   ): Promise<StudentAdapter> {
     return this.exclusive(async () => {
       const manifest = validateStudentAdapterManifest(manifestInput);
-      if (typeof sourcePath !== "string" || !sourcePath || !resolve(sourcePath).startsWith(sep) && !/^[A-Za-z]:[\\\\/]/.test(sourcePath)) {
+      if (typeof sourcePath !== "string" || !sourcePath || !isAbsolute(sourcePath) || sourcePath.includes("\\0")) {
         throw new Error("Adapter import source must be an absolute local file path.");
       }
       const source = resolve(sourcePath);
