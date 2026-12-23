@@ -755,6 +755,13 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
     }
   };
 
+  const assertTeachersCanStart = () => {
+    const phase = studentTrainingService?.getStatus().phase;
+    if (phase === "training" || phase === "cancelling") {
+      throw new Error("Autonomous teachers are temporarily stopped while student-model training is active.");
+    }
+  };
+
   const studentTrainingStatusJson = async () => {
     let examples: Awaited<ReturnType<typeof readStudentTrainingExamples>> = { examples: [], rejected: 0, bytesRead: 0, filePresent: false };
     let examplesError: string | undefined;
@@ -1559,6 +1566,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
     },
 
     configureRecommendedBackgroundTeachers: async () => {
+      assertTeachersCanStart();
       const current = await teacherPreferencesStore.load();
       if (current.enabled || current.teachers.length > 0 || current.evaluatorModelId) {
         throw new Error("Custom teacher settings already exist. Save or clear them before applying the recommended setup.");
@@ -1574,6 +1582,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
     },
     getBackgroundTeacherPreferences: async () => JSON.stringify(await teacherPreferencesStore.load()),
     saveBackgroundTeacherPreferences: async (input) => {
+      assertTeachersCanStart();
       let raw: unknown;
       try { raw = JSON.parse(input.serialized) as unknown; }
       catch { throw new Error("Background teacher settings must be valid JSON."); }
@@ -1599,6 +1608,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       return JSON.stringify(status);
     },
     startBackgroundTeachers: async () => {
+      assertTeachersCanStart();
       const current = await teacherPreferencesStore.load();
       const saved = await teacherPreferencesStore.save({ ...current, enabled: true, paused: false });
       await rebuildTeacherService(saved);
@@ -1612,6 +1622,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       return JSON.stringify(backgroundTeacherService?.getStatus() ?? { enabled: saved.enabled, running: false, paused: true });
     },
     resumeBackgroundTeachers: async () => {
+      assertTeachersCanStart();
       const current = await teacherPreferencesStore.load();
       const saved = await teacherPreferencesStore.save({ ...current, paused: false, enabled: true });
       if (backgroundTeacherService) backgroundTeacherService.resume();
