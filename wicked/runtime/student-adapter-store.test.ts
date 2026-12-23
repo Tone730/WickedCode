@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { appendFile, mkdtemp, rm, symlink, truncate } from "node:fs/promises";
+import { appendFile, mkdtemp, rm, symlink, truncate, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PersistentStudentAdapterStore } from "./student-adapter-store";
@@ -125,4 +125,37 @@ describe("persistent student adapter store", () => {
     await truncate(join(root, "oversized", "adapter.bin"), 4 * 1024 * 1024 * 1024 + 1);
     expect(await store.verify(candidate)).toBe(false);
   });
+  test("streams a converted GGUF into immutable storage and rejects altered source bytes", async () => {
+    const root = await storage();
+    const sourceDir = await storage();
+    const sourcePath = join(sourceDir, "converted.gguf");
+    const bytes = new TextEncoder().encode("large-file-streaming-fixture");
+    await writeFile(sourcePath, bytes);
+    const digest = createHash("sha256").update(bytes).digest("hex");
+    const manifest: StudentAdapterManifest = {
+      schemaVersion: 1,
+      adapterId: "stream-import-v1",
+      format: "gguf-lora",
+      baseModel: {
+        catalogId: "qwen2.5-coder-1.5b-instruct",
+        repository: "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+        revision: "2e1fd397ee46e1388853d2af2c993145b0f1098a",
+      },
+      artifact: { path: "adapter.gguf", sha256: digest, sizeBytes: bytes.byteLength },
+      training: { backend: "test-trainer", backendVersion: "1.0.0", startedAt: 10, completedAt: 20 },
+      evaluation: { benchmarkId: "held-out-v1", score: 0.9, sampleCount: 100, passedAt: 30 },
+      createdAt: 40,
+      converter: { name: "llama.cpp", revision: "6a72ead8115d17ffe8d37bd32d49cd1135548f96", outputType: "f16" },
+    };
+    const store = new PersistentStudentAdapterStore(root);
+    const candidate = await store.publishCandidateFromFileWithManifest(manifest, sourcePath);
+    expect(candidate.artifactPath).toBe("stream-import-v1/adapter.gguf");
+    expect(await store.verify(candidate)).toBe(true);
+    await store.promote(candidate);
+    expect(await store.getActive()).toEqual(candidate);
+
+    const badManifest = { ...manifest, adapterId: "stream-import-bad", artifact: { ...manifest.artifact, sha256: "0".repeat(64) } };
+    await expect(store.publishCandidateFromFileWithManifest(badManifest, sourcePath)).rejects.toThrow("SHA-256");
+  });
+
 });

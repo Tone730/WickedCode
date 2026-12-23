@@ -68,4 +68,15 @@ describe("student adapter GGUF converter worker", () => {
   test("exports the same immutable converter revision as the command planner", () => {
     expect(LLAMA_CPP_LORA_CONVERTER_REVISION).toMatch(/^[a-f0-9]{40}$/);
   });
+  test("rejects NUL bytes in converter paths before probing or launching", async () => {
+    let launched = false;
+    const input = request({
+      converterCheckout: "/tools/llama.cpp\0",
+      launch: (() => { launched = true; throw new Error("process launch must not occur"); }) as never,
+    });
+    await expect(convertStudentAdapterToGguf(input as never, new AbortController().signal))
+      .rejects.toThrow("absolute local paths");
+    expect(launched).toBe(false);
+  });
+
 });

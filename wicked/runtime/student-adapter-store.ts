@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
+import { createReadStream } from "node:fs";
 import { lstat, mkdir, open, readFile, realpath, rename, rm, unlink } from "node:fs/promises";
-import { join, relative, resolve, sep } from "node:path";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { StudentAdapter, StudentAdapterStore } from "./student-training-pipeline";
 import { validateStudentAdapterManifest, type StudentAdapterManifest } from "./student-adapter-manifest";
 
@@ -181,6 +182,83 @@ export class PersistentStudentAdapterStore implements StudentAdapterStore {
         createdAt: manifest.createdAt,
         manifest,
       };
+    });
+  }
+
+  /**
+   * Imports a converter output without buffering the GGUF in RAM. The source is
+   * streamed into a private staging directory while its size and SHA-256 are
+   * checked against the immutable manifest; only then is the version published
+   * with an atomic same-volume rename.
+   */
+  async publishCandidateFromFileWithManifest(
+    manifestInput: StudentAdapterManifest,
+    sourcePath: string,
+  ): Promise<StudentAdapter> {
+    return this.exclusive(async () => {
+      const manifest = validateStudentAdapterManifest(manifestInput);
+      if (typeof sourcePath !== "string" || !sourcePath || !isAbsolute(sourcePath) || sourcePath.includes("\0")) {
+        throw new Error("Adapter import source must be an absolute local file path.");
+      }
+      const source = resolve(sourcePath);
+      const sourceInfo = await lstat(source);
+      if (!sourceInfo.isFile() || sourceInfo.isSymbolicLink() ||
+          sourceInfo.size !== manifest.artifact.sizeBytes ||
+          sourceInfo.size <= 0 || sourceInfo.size > MAX_ARTIFACT_BYTES) {
+        throw new Error("Converted adapter source must be a regular file matching the manifest size and limit.");
+      }
+      const root = await this.root();
+      const finalDirectory = join(root, manifest.adapterId);
+      try {
+        await lstat(finalDirectory);
+        throw new Error("Adapter IDs are immutable and cannot be reused.");
+      } catch (error) {
+        if (!(error && typeof error === "object" && "code" in error && error.code === "ENOENT")) throw error;
+      }
+      const staging = join(root, "." + manifest.adapterId + "." + randomUUID() + ".staging");
+      try {
+        await mkdir(staging, { mode: 0o700 });
+        const artifactHandle = await open(join(staging, manifest.artifact.path), "wx", 0o600);
+        const hash = createHash("sha256");
+        let copied = 0;
+        try {
+          for await (const chunk of createReadStream(source, { highWaterMark: 1024 * 1024 })) {
+            copied += chunk.byteLength;
+            if (copied > manifest.artifact.sizeBytes || copied > MAX_ARTIFACT_BYTES) {
+              throw new Error("Converted adapter changed or exceeded its declared size during import.");
+            }
+            hash.update(chunk);
+            await artifactHandle.write(chunk);
+          }
+          await artifactHandle.sync();
+        } finally {
+          await artifactHandle.close();
+        }
+        const after = await lstat(source);
+        const digest = hash.digest("hex");
+        if (copied !== manifest.artifact.sizeBytes || after.size !== sourceInfo.size ||
+            after.mtimeMs !== sourceInfo.mtimeMs || digest !== manifest.artifact.sha256) {
+          throw new Error("Converted adapter bytes changed or failed manifest SHA-256 verification during import.");
+        }
+        const manifestHandle = await open(join(staging, "manifest.json"), "wx", 0o600);
+        try {
+          await manifestHandle.writeFile(JSON.stringify(manifest), "utf8");
+          await manifestHandle.sync();
+        } finally {
+          await manifestHandle.close();
+        }
+        await rename(staging, finalDirectory);
+        return {
+          id: manifest.adapterId,
+          artifactPath: manifest.adapterId + "/" + manifest.artifact.path,
+          sha256: digest,
+          createdAt: manifest.createdAt,
+          manifest,
+        };
+      } catch (error) {
+        await rm(staging, { recursive: true, force: true }).catch(() => undefined);
+        throw error;
+      }
     });
   }
 
