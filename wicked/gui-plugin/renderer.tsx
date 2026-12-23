@@ -360,6 +360,7 @@ export function ModelHubPage(props: {
       setStudentTrainingBusy(false);
     }
   };
+  onMount(() => { void refreshStudentTrainingPanel(); });
   createEffect(() => {
     const phase = studentTrainingStatus()?.lifecycle.phase;
     if (phase !== "training" && phase !== "cancelling") return;
