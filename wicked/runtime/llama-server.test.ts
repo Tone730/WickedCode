@@ -10,6 +10,21 @@ describe("llama.cpp server launch configuration", () => {
     ]);
   });
 
+  test("loads an optional GGUF LoRA adapter using the pinned llama.cpp server flag", () => {
+    expect(buildLlamaServerArgs({ ...valid, loraPath: "C:/models/adapters/student-v1.gguf" })).toEqual([
+      "-m", valid.modelPath, "--lora", "C:/models/adapters/student-v1.gguf",
+      "--host", "127.0.0.1", "--port", "8080", "-c", "8192", "-ngl", "24", "--jinja",
+    ]);
+  });
+
+  test("rejects non-GGUF or unresolved LoRA adapter paths", () => {
+    expect(validateLlamaServerOptions({ ...valid, loraPath: "adapter.safetensors" }))
+      .toContain("A resolved absolute GGUF LoRA adapter path is required.");
+    expect(validateLlamaServerOptions({ ...valid, loraPath: "adapters/student.gguf" }))
+      .toContain("A resolved absolute GGUF LoRA adapter path is required.");
+    expect(validateLlamaServerOptions({ ...valid, loraPath: "C:/models/student.gguf" })).toEqual([]);
+  });
+
   test("requires a resolved absolute model path across Windows and POSIX formats", () => {
     expect(validateLlamaServerOptions({ ...valid, modelPath: "models/qwen.gguf" }))
       .toContain("A resolved absolute GGUF model path is required.");
