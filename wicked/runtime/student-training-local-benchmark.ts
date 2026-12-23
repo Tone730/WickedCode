@@ -151,12 +151,13 @@ export function createStudentTrainingLocalBenchmark(
           });
           if (!response.ok) throw new Error("Local inference benchmark failed with HTTP " + response.status + ".");
           const raw = await readBoundedJson(response);
-          if (!raw || typeof raw !== "object" || Array.isArray(raw) ||
-              typeof (raw as Record<string, unknown>).content !== "string" ||
-              (raw as Record<string, unknown>).content!.length > MAX_OUTPUT_CHARS) {
+          const content = raw && typeof raw === "object" && !Array.isArray(raw)
+            ? (raw as Record<string, unknown>).content
+            : undefined;
+          if (typeof content !== "string" || content.length > MAX_OUTPUT_CHARS) {
             throw new Error("Local inference benchmark returned an invalid or oversized completion.");
           }
-          output = (raw as { content: string }).content;
+          output = content;
         } finally {
           request.close();
         }
