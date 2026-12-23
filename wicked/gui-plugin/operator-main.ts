@@ -567,6 +567,145 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
     return backgroundTeacherService;
   };
 
+  const studentTrainingRoot = join(configuredOpenCodeConfigDirectory(), "wicked-code", "training");
+  const studentTrainingWorkerDirectory = join(studentTrainingRoot, "peft-worker");
+  const studentTrainingPythonDirectory = join(studentTrainingRoot, "python-env");
+  const studentTrainingPythonExecutable = join(studentTrainingPythonDirectory,
+    process.platform === "win32" ? "Scripts" : "bin",
+    process.platform === "win32" ? "python.exe" : "python");
+  const studentTrainingCheckpointId = "qwen2.5-coder-1.5b-instruct";
+  const studentTrainingCheckpointDirectory = join(studentTrainingRoot, "checkpoints");
+  const studentTrainingConverterDirectory = join(studentTrainingRoot, "llama.cpp");
+  const studentTrainingConversionDirectory = join(studentTrainingRoot, "conversion-output");
+  const studentTrainingKnowledgePath = join(configuredOpenCodeConfigDirectory(), "wicked-code", "knowledge", "approved-lessons.jsonl");
+  const studentTrainingModelPath = join(configuredModelDirectory(), "qwen2.5-coder-1.5b-instruct-q4_k_m.gguf");
+  const studentTrainingPort = 8091;
+  let studentTrainingService: StudentTrainingDesktopService | undefined;
+  let studentTrainingInference: ReturnType<typeof createStudentLlamaServerManager> | undefined;
+  let unsubscribeStudentTrainingStatus: (() => void) | undefined;
+  let studentTrainingStartupError: string | undefined;
+  let notifyStudentTrainingStatus = () => {};
+
+  const readStudentTrainingExamples = async () =>
+    loadApprovedTeacherTrainingExamples(studentTrainingKnowledgePath, { minimumQualityScore: 0.85, maximumExamples: 2_000 });
+
+  const ensureStudentTrainingService = async (): Promise<StudentTrainingDesktopService> => {
+    if (studentTrainingService) return studentTrainingService;
+    await mkdir(studentTrainingRoot, { recursive: true, mode: 0o700 });
+    await mkdir(studentTrainingCheckpointDirectory, { recursive: true, mode: 0o700 });
+    await mkdir(studentTrainingConversionDirectory, { recursive: true, mode: 0o700 });
+
+    const workerInfo = await lstat(join(studentTrainingWorkerDirectory, "worker.py"));
+    if (!workerInfo.isFile() || workerInfo.isSymbolicLink()) {
+      throw new Error("The bundled offline student-training worker is missing. Repair or reinstall Wicked Code.");
+    }
+    const pythonInfo = await lstat(studentTrainingPythonExecutable);
+    if (!pythonInfo.isFile() || pythonInfo.isSymbolicLink()) {
+      throw new Error("Student training needs a separately provisioned local Python environment at wicked-code/training/python-env. No packages are installed automatically.");
+    }
+    const converterInfo = await lstat(studentTrainingConverterDirectory);
+    const converterScriptInfo = await lstat(join(studentTrainingConverterDirectory, "convert_lora_to_gguf.py"));
+    if (!converterInfo.isDirectory() || converterInfo.isSymbolicLink() ||
+        !converterScriptInfo.isFile() || converterScriptInfo.isSymbolicLink()) {
+      throw new Error("The pinned offline llama.cpp LoRA converter is missing. Set up the exact converter revision described in the student-training guide.");
+    }
+    const modelInfo = await lstat(studentTrainingModelPath);
+    if (!modelInfo.isFile() || modelInfo.isSymbolicLink() || modelInfo.size <= 0) {
+      throw new Error("The bundled Qwen2.5-Coder GGUF base model is missing from the local model directory.");
+    }
+
+    const gitExecutable = await resolveTool("git", studentTrainingRoot);
+    const cpuExecutable = await resolveBundledLlamaServer(studentTrainingRoot, false);
+    const vulkanAvailable = hasBundledVulkanDevice();
+    const executable = vulkanAvailable
+      ? await resolveBundledLlamaServer(studentTrainingRoot, true)
+      : cpuExecutable;
+
+    let inference: ReturnType<typeof createStudentLlamaServerManager> | undefined;
+    try {
+      const host = await createCatalogStudentTrainingBackend({
+        appDataDirectory: studentTrainingRoot,
+        pythonEnvironmentDirectory: studentTrainingPythonDirectory,
+        workerPackageDirectory: studentTrainingWorkerDirectory,
+        pythonExecutable: studentTrainingPythonExecutable,
+        checkpointStorageDirectory: studentTrainingCheckpointDirectory,
+        checkpointId: studentTrainingCheckpointId,
+        onProgress: (progress) => { studentTrainingService?.reportProgress(progress); },
+      });
+      const store = new PersistentStudentAdapterStore(host.artifactRoot);
+      inference = createStudentLlamaServerManager({
+        executable,
+        cpuExecutable,
+        modelPath: studentTrainingModelPath,
+        adapterDirectory: host.artifactRoot,
+        store,
+        expectedBaseModel: host.expectedBaseModel,
+        port: studentTrainingPort,
+        contextSize: 4096,
+        gpuLayers: vulkanAvailable ? 20 : 0,
+      });
+      const benchmark = createStudentTrainingLocalBenchmark({
+        inference,
+        adapters: store,
+        port: studentTrainingPort,
+      });
+      const service = createStudentTrainingDesktopService({
+        trainer: host.backend,
+        store,
+        expectedBaseModel: host.expectedBaseModel,
+        benchmark,
+        inference,
+        minimumExamples: 20,
+        maximumExamples: 2_000,
+        minimumQualityScore: 0.85,
+        conversionRequestFor: (adapter) => ({
+          adapterDirectory: join(host.artifactRoot, adapter.id),
+          baseConfigDirectory: join(studentTrainingCheckpointDirectory, studentTrainingCheckpointId),
+          converterCheckout: studentTrainingConverterDirectory,
+          pythonExecutable: studentTrainingPythonExecutable,
+          gitExecutable,
+          outputPath: join(studentTrainingConversionDirectory, adapter.id + "-" + randomUUID() + ".gguf"),
+          outputType: "f16",
+        }),
+      });
+      studentTrainingInference = inference;
+      studentTrainingService = service;
+      unsubscribeStudentTrainingStatus = service.subscribe(() => notifyStudentTrainingStatus());
+      studentTrainingStartupError = undefined;
+      return service;
+    } catch (error) {
+      if (inference) await inference.close().catch(() => undefined);
+      throw error;
+    }
+  };
+
+  const studentTrainingStatusJson = async () => {
+    let examples = { examples: [], rejected: 0, bytesRead: 0, filePresent: false };
+    try { examples = await readStudentTrainingExamples(); }
+    catch (error) {
+      studentTrainingStartupError = error instanceof Error ? error.message.slice(0, 500) : String(error).slice(0, 500);
+    }
+    try {
+      const service = await ensureStudentTrainingService();
+      return JSON.stringify({
+        configured: true,
+        setupError: null,
+        examples: { available: examples.examples.length, rejected: examples.rejected, filePresent: examples.filePresent },
+        lifecycle: service.getStatus(),
+        inference: studentTrainingInference?.getStatus(),
+      });
+    } catch (error) {
+      const setupError = error instanceof Error ? error.message.slice(0, 500) : String(error).slice(0, 500);
+      studentTrainingStartupError = setupError;
+      return JSON.stringify({
+        configured: false,
+        setupError,
+        examples: { available: examples.examples.length, rejected: examples.rejected, filePresent: examples.filePresent },
+        lifecycle: { phase: "idle", updatedAt: Date.now(), ...(studentTrainingStartupError ? { error: studentTrainingStartupError } : {}) },
+      });
+    }
+  };
+
   const provider = ctx.provide(OperatorIpc, {
     state,
     listTaskTemplates: async () => listTaskTemplates(configuredTaskTemplateDirectory()),
