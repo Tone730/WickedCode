@@ -61,3 +61,12 @@ Configuration alone does not start inference. The user must press **Start** to o
 The app's bundled GGUF models are for local inference and are not the source format used by common Transformers/PEFT/Unsloth fine-tuning workflows. The optional training checkpoint catalog in `wicked/runtime/training-checkpoint-catalog.ts` therefore lists separate Apache-2.0 Safetensors snapshots for Qwen2.5-Coder 1.5B Instruct and SmolLM2 1.7B Instruct. Each entry uses an immutable Hugging Face commit, disables remote model code, and limits downloads to weights plus tokenizer/config assets. These checkpoints are not bundled or downloaded automatically; they require a future explicit download-manager flow with disk-space checks, cancellation, integrity verification, and user confirmation. Catalog byte estimates are planning hints, not authoritative transfer sizes.
 
 The catalog is metadata only. It does not install Python, PyTorch, ROCm, CUDA, Unsloth, or start training. The actual trainer still needs a pinned, tested worker implementation and fresh hardware readiness checks before it can run.
+
+
+### Pinned training-checkpoint downloads
+
+The optional training checkpoint catalog is separate from the bundled GGUF inference models. `downloadTrainingCheckpoint` accepts a catalog ID only; it does not accept arbitrary repositories, URLs, branches, or revisions. It resolves the exact catalog commit and requires public, ungated upstream metadata carrying the catalog's Apache-2.0 license.
+
+The downloader selects only catalog-allowlisted file extensions, validates every relative path, caps the file count and total size, checks available disk space before transfer, and downloads sequentially into a private staging directory. Each file is checked against its Git blob identity; Git LFS files are additionally checked against the upstream SHA-256. Only after every file passes does a same-volume directory rename publish the checkpoint. Existing installs are not overwritten, and failures/cancellation remove the staging tree.
+
+Downloads are explicit and opt-in; no Python, PyTorch, ROCm, CUDA, Unsloth, or trainer is installed by this operation. Progress callbacks report file and aggregate byte counts. Range-based resume is intentionally not enabled yet: an interrupted transfer is discarded rather than trusting an unverified partial file. A later resume implementation must validate every retained chunk and re-check the complete file before publication.
