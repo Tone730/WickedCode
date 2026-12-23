@@ -680,7 +680,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
   };
 
   const studentTrainingStatusJson = async () => {
-    let examples = { examples: [], rejected: 0, bytesRead: 0, filePresent: false };
+    let examples: Awaited<ReturnType<typeof readStudentTrainingExamples>> = { examples: [], rejected: 0, bytesRead: 0, filePresent: false };
     try { examples = await readStudentTrainingExamples(); }
     catch (error) {
       studentTrainingStartupError = error instanceof Error ? error.message.slice(0, 500) : String(error).slice(0, 500);
@@ -1556,6 +1556,65 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
         inference: { running: false, modelId: "", gpuLayers: 0 }, teachers: [], lastResourceDecisions: [],
       });
     },
+    getStudentTrainingStatus: async () => studentTrainingStatusJson(),
+    checkStudentTrainingReadiness: async () => {
+      const service = await ensureStudentTrainingService();
+      const readiness = await service.checkReadiness();
+      const examples = await readStudentTrainingExamples();
+      notifyStudentTrainingStatus();
+      return JSON.stringify({
+        readiness,
+        lifecycle: service.getStatus(),
+        examples: { available: examples.examples.length, rejected: examples.rejected, filePresent: examples.filePresent },
+        inference: studentTrainingInference?.getStatus(),
+      });
+    },
+    startStudentTraining: async () => {
+      const service = await ensureStudentTrainingService();
+      const examples = await readStudentTrainingExamples();
+      if (examples.examples.length < 20) {
+        throw new Error("Student training needs at least 20 approved synthetic teacher lessons. Current approved examples: " + examples.examples.length + ".");
+      }
+      const current = service.getStatus();
+      if (current.phase !== "ready" || current.readiness?.ready !== true) {
+        throw new Error("Run the student-training readiness check and resolve every hardware/runtime blocker before starting.");
+      }
+      const confirmationOptions = {
+        type: "warning" as const,
+        title: "Start local student-model training?",
+        message: "Train the local student adapter using approved synthetic teacher lessons?",
+        detail: "This is separate from the autonomous teacher loop. It uses only evaluator-approved synthetic lessons, runs locally, and changes the active model only if conversion, benchmark, and verification gates all pass. No chats, workspace files, or terminal output are collected. Training can use substantial RAM, VRAM, disk, and power.",
+        buttons: ["Start training", "Cancel"],
+        defaultId: 1,
+        cancelId: 1,
+        noLink: true,
+      };
+      const parent = ctx.windows.focused();
+      const confirmation = parent
+        ? await dialog.showMessageBox(parent, confirmationOptions)
+        : await dialog.showMessageBox(confirmationOptions);
+      if (confirmation.response !== 0) {
+        return JSON.stringify({ started: false, cancelled: true, lifecycle: service.getStatus() });
+      }
+      const run = service.start(examples.examples, true);
+      void run.catch((error) => {
+        ctx.log.write("warn", "Local student training did not complete", {
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }).finally(() => notifyStudentTrainingStatus());
+      notifyStudentTrainingStatus();
+      return JSON.stringify({
+        started: true,
+        lifecycle: service.getStatus(),
+        examples: { available: examples.examples.length, rejected: examples.rejected },
+      });
+    },
+    cancelStudentTraining: async () => {
+      if (!studentTrainingService) return false;
+      const cancelled = await studentTrainingService.cancel();
+      notifyStudentTrainingStatus();
+      return cancelled;
+
   });
 
   notifyTeacherStatus = () => provider.changed();
