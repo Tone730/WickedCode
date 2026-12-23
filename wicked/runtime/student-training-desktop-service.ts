@@ -59,18 +59,19 @@ export function createStudentTrainingDesktopService(options: StudentTrainingDesk
   let activeRun: Promise<StudentTrainingResult> | undefined;
   let closed = false;
   const listeners = new Set<(status: StudentTrainingDesktopStatus) => void>();
+  const snapshot = (): StudentTrainingDesktopStatus => ({ ...status, ...(status.progress ? { progress: { ...status.progress } } : {}) });
   let lastProgress: StudentTrainingProgress | undefined;
   const publish = (next: Omit<StudentTrainingDesktopStatus, "updatedAt">) => {
     if (next.phase === "checking" || next.phase === "ready" || next.phase === "idle") lastProgress = undefined;
     status = { ...next, ...(lastProgress ? { progress: { ...lastProgress } } : {}), updatedAt: now() };
     for (const listener of listeners) {
-      try { listener({ ...status }); } catch { /* UI observers cannot interrupt training. */ }
+      try { listener(snapshot()); } catch { /* UI observers cannot interrupt training. */ }
     }
   };
   const assertOpen = () => { if (closed) throw new Error("Student training desktop service is closed."); };
 
   return {
-    getStatus() { return { ...status, ...(status.progress ? { progress: { ...status.progress } } : {}) }; },
+    getStatus() { return snapshot(); },
     reportProgress(progress) {
       assertOpen();
       if (status.phase !== "training" || !progress ||
@@ -86,13 +87,13 @@ export function createStudentTrainingDesktopService(options: StudentTrainingDesk
       lastProgress = { ...progress, message: progress.message.trim() };
       status = { ...status, progress: { ...lastProgress }, updatedAt: now() };
       for (const listener of listeners) {
-        try { listener({ ...status, progress: { ...lastProgress } }); } catch { /* UI observers cannot interrupt training. */ }
+        try { listener(snapshot()); } catch { /* UI observers cannot interrupt training. */ }
       }
       return true;
     },
     subscribe(listener) {
       listeners.add(listener);
-      try { listener({ ...status }); } catch { /* A subscriber cannot interrupt service registration. */ }
+      try { listener(snapshot()); } catch { /* A subscriber cannot interrupt service registration. */ }
       return () => listeners.delete(listener);
     },
     async checkReadiness() {
