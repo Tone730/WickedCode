@@ -126,10 +126,17 @@ export class ProcessStudentTrainingBackend implements StudentTrainingBackend {
       action: "probe",
       artifactRoot: this.artifactRoot,
     }, this.readinessTimeoutMs, signal);
-    if (response.type !== "readiness" || !response.readiness) {
+    const value = response?.readiness;
+    if (response?.type !== "readiness" || !value ||
+        typeof value.backend !== "string" || !value.backend.trim() ||
+        !["cpu", "amd", "nvidia"].includes(value.device) ||
+        typeof value.ready !== "boolean" ||
+        ![value.availableRamMiB, value.requiredRamMiB, value.availableVramMiB, value.requiredVramMiB]
+          .every((item) => Number.isFinite(item) && item >= 0) ||
+        (value.reason !== undefined && typeof value.reason !== "string")) {
       throw new Error("Training worker returned an invalid readiness response.");
     }
-    return response.readiness;
+    return value;
   }
 
   async train(examples: readonly StudentTrainingExample[], signal: AbortSignal): Promise<StudentAdapter> {
@@ -162,8 +169,9 @@ export class ProcessStudentTrainingBackend implements StudentTrainingBackend {
 
     return await new Promise<T>((resolvePromise, rejectPromise) => {
       let settled = false;
-      let stdout = Buffer.alloc(0);
-      let stderrBytes = 0;
+      const stdoutChunks: Buffer[] = [];
+      let stdoutBytes = 0;
+      let stopping = false;
       let timedOut = false;
       const finish = (error?: Error, value?: T) => {
         if (settled) return;
@@ -174,6 +182,8 @@ export class ProcessStudentTrainingBackend implements StudentTrainingBackend {
         else resolvePromise(value as T);
       };
       const stop = async (reason: string) => {
+        if (settled || stopping) return;
+        stopping = true;
         try {
           // Keep the process handle until exit has actually been observed.
           await terminateManagedProcess(child, { gracefulTimeoutMs: 1500, forceTimeoutMs: 3000 });
@@ -191,25 +201,26 @@ export class ProcessStudentTrainingBackend implements StudentTrainingBackend {
 
       signal.addEventListener("abort", onAbort, { once: true });
       child.stdout.on("data", (chunk: Buffer | string) => {
+        if (settled || stopping) return;
         const data = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
-        stdout = Buffer.concat([stdout, data]);
-        if (stdout.byteLength > this.maximumOutputBytes) {
+        if (stdoutBytes + data.byteLength > this.maximumOutputBytes) {
           void stop("Training worker exceeded the output limit.");
+          return;
         }
+        stdoutChunks.push(data);
+        stdoutBytes += data.byteLength;
       });
-      child.stderr.on("data", (chunk: Buffer | string) => {
-        stderrBytes += Buffer.byteLength(chunk);
-        // Drain stderr to avoid blocking the child, but never retain unbounded logs.
-        if (stderrBytes > 64 * 1024) stderrBytes = 64 * 1024;
-      });
+      // Drain diagnostics without retaining them; progress belongs on stderr.
+      child.stderr.on("data", () => {});
       child.once("error", (error) => finish(new Error(`Unable to start training worker: ${error.message}`)));
       child.once("close", (code, childSignal) => {
-        if (settled) return;
+        // The stop path owns the rejection reason while termination is in flight.
+        if (settled || stopping) return;
         if (timedOut) return finish(new Error("Student training worker timed out."));
         if (signal.aborted) return finish(new Error("Student training was cancelled."));
         if (code !== 0) return finish(new Error(`Training worker exited with code ${String(code)} (signal ${String(childSignal)}).`));
         try {
-          const parsed = JSON.parse(stdout.toString("utf8")) as T;
+          const parsed = JSON.parse(Buffer.concat(stdoutChunks, stdoutBytes).toString("utf8")) as T;
           finish(undefined, parsed);
         } catch {
           finish(new Error("Training worker did not return one valid JSON response on stdout."));
