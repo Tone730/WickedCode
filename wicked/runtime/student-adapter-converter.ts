@@ -96,6 +96,10 @@ export async function convertStudentAdapterToGguf(
   signal: AbortSignal,
 ): Promise<StudentAdapterConverterResult> {
   const source = validateStudentAdapterManifest(request.sourceManifest);
+  const rawPaths = [request.converterCheckout, request.adapterDirectory, request.baseConfigDirectory, request.pythonExecutable, request.gitExecutable, request.outputPath];
+  if (rawPaths.some((value) => typeof value !== "string" || !isAbsolute(value) || value.includes("\\0"))) {
+    throw new Error("Converter paths must be absolute local paths without NUL bytes.");
+  }
   const checkout = resolve(request.converterCheckout);
   const script = resolve(checkout, "convert_lora_to_gguf.py");
   const adapterDirectory = resolve(request.adapterDirectory);
@@ -103,9 +107,6 @@ export async function convertStudentAdapterToGguf(
   const outputPath = resolve(request.outputPath);
   const pythonExecutable = resolve(request.pythonExecutable);
   const gitExecutable = resolve(request.gitExecutable);
-  if (![checkout, script, adapterDirectory, baseConfigDirectory, outputPath, pythonExecutable, gitExecutable].every(isAbsolute)) {
-    throw new Error("Converter paths must be absolute local paths.");
-  }
   if (!isWithin(checkout, script) || !outputPath.toLowerCase().endsWith(".gguf")) {
     throw new Error("Converter script must be inside the pinned checkout and output must be a GGUF file.");
   }
