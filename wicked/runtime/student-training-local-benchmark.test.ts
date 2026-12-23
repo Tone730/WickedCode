@@ -78,6 +78,19 @@ describe("local student training benchmark", () => {
     })).toThrow("invalid or duplicate");
   });
 
+
+  test("cancels a stalled local response body when the request timeout expires", async () => {
+    const benchmark = createStudentTrainingLocalBenchmark({
+      inference: { async activateAdapter() {} },
+      adapters: { async getActive() { return null; } },
+      port: 18085,
+      requestTimeoutMs: 1_000,
+      cases,
+      fetchImpl: async () => new Response(new ReadableStream<Uint8Array>({ start() {} }), { status: 200 }),
+    });
+    await expect(benchmark.evaluate(null, new AbortController().signal)).rejects.toThrow("cancelled or timed out");
+  });
+
   test("honors cancellation before model activation", async () => {
     const controller = new AbortController();
     controller.abort();
