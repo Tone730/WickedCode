@@ -20,13 +20,15 @@ export interface StudentTrainingWorkerOptions {
   env?: NodeJS.ProcessEnv;
   readinessTimeoutMs?: number;
   trainingTimeoutMs?: number;
+  /** Receives bounded, non-sensitive progress events emitted on worker stderr. */
+  onProgress?: (progress: StudentTrainingProgress) => void;
   maximumDatasetBytes?: number;
   maximumOutputBytes?: number;
   /** Injectable for deterministic process-protocol tests. */
   launch?: typeof spawn;
 }
 
-interface WorkerEnvelope {
+export interface StudentTrainingProgress {\n  phase: "loading" | "training" | "evaluating" | "saving";\n  completedSteps: number;\n  totalSteps: number;\n  message: string;\n}\n\ninterface WorkerEnvelope {
   protocolVersion: 1;
   action: "probe" | "train";
   artifactRoot: string;
@@ -102,7 +104,7 @@ export class ProcessStudentTrainingBackend implements StudentTrainingBackend {
   private readonly trainingTimeoutMs: number;
   private readonly maximumDatasetBytes: number;
   private readonly maximumOutputBytes: number;
-  private readonly launch: typeof spawn;
+  private readonly launch: typeof spawn;\n  private readonly onProgress?: (progress: StudentTrainingProgress) => void;
 
   constructor(options: StudentTrainingWorkerOptions) {
     this.executable = requireAbsolutePath(options.executable, "Worker executable");
@@ -117,7 +119,7 @@ export class ProcessStudentTrainingBackend implements StudentTrainingBackend {
     this.trainingTimeoutMs = finiteLimit(options.trainingTimeoutMs, 6 * 60 * 60 * 1000, "Training timeout");
     this.maximumDatasetBytes = byteLimit(options.maximumDatasetBytes, DEFAULT_DATASET_BYTES, "Maximum dataset size");
     this.maximumOutputBytes = byteLimit(options.maximumOutputBytes, DEFAULT_OUTPUT_BYTES, "Maximum worker output size");
-    this.launch = options.launch ?? spawn;
+    this.launch = options.launch ?? spawn;\n    this.onProgress = options.onProgress;
   }
 
   async checkReadiness(signal: AbortSignal): Promise<StudentTrainingBackendReadiness> {
