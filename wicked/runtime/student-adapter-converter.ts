@@ -221,3 +221,19 @@ export async function convertStudentAdapterToGguf(
     converterRevision: revision,
   };
 }
+
+
+/**
+ * End-to-end conversion and immutable import. The GGUF remains on disk and is
+ * streamed into the adapter store; this avoids a multi-gigabyte Uint8Array copy.
+ */
+export async function convertAndImportStudentAdapterToGguf(
+  request: StudentAdapterConverterRequest,
+  signal: AbortSignal,
+  store: import("./student-adapter-store").PersistentStudentAdapterStore,
+): Promise<StudentAdapterConverterResult & { adapter: import("./student-training-pipeline").StudentAdapter }> {
+  const converted = await convertStudentAdapterToGguf(request, signal);
+  if (signal.aborted) throw new Error("GGUF conversion was cancelled before immutable import.");
+  const adapter = await store.publishCandidateFromFileWithManifest(converted.manifest, converted.outputPath);
+  return { ...converted, adapter };
+}
