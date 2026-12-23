@@ -3,6 +3,8 @@ import { appendFile, mkdtemp, rm, symlink, truncate } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PersistentStudentAdapterStore } from "./student-adapter-store";
+import { createHash } from "node:crypto";
+import type { StudentAdapterManifest } from "./student-adapter-manifest";
 
 const directories: string[] = [];
 
@@ -17,6 +19,54 @@ afterEach(async () => {
 });
 
 describe("persistent student adapter store", () => {
+  test("publishes a manifest beside the typed artifact and verifies both on reload", async () => {
+    const root = await storage();
+    const store = new PersistentStudentAdapterStore(root);
+    const bytes = new TextEncoder().encode("verified-gguf-lora");
+    const digest = createHash("sha256").update(bytes).digest("hex");
+    const manifest: StudentAdapterManifest = {
+      schemaVersion: 1,
+      adapterId: "manifest-v1",
+      format: "gguf-lora",
+      baseModel: {
+        catalogId: "qwen2.5-coder-1.5b-instruct",
+        repository: "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+        revision: "2e1fd397ee46e1388853d2af2c993145b0f1098a",
+      },
+      artifact: { path: "adapter.gguf", sha256: digest, sizeBytes: bytes.byteLength },
+      training: { backend: "test-trainer", backendVersion: "1.0.0", startedAt: 10, completedAt: 20 },
+      evaluation: { benchmarkId: "held-out-v1", score: 0.9, sampleCount: 100, passedAt: 30 },
+      createdAt: 40,
+      converter: { name: "llama.cpp", revision: "b13559".padEnd(40, "0"), outputType: "f16" },
+    };
+    const candidate = await store.publishCandidateWithManifest(manifest, bytes);
+    expect(candidate.artifactPath).toBe("manifest-v1/adapter.gguf");
+    expect(candidate.manifest).toEqual(manifest);
+    expect(await store.verify(candidate)).toBe(true);
+    await store.promote(candidate);
+    const reopened = await store.getActive();
+    expect(reopened).toEqual(candidate);
+    expect(await store.verify({ ...candidate, manifest: { ...manifest, evaluation: { ...manifest.evaluation, score: 0.1 } } })).toBe(false);
+  });
+
+  test("rejects manifest publication when artifact bytes do not match declared hash", async () => {
+    const store = new PersistentStudentAdapterStore(await storage());
+    const bytes = new TextEncoder().encode("actual-bytes");
+    const manifest: StudentAdapterManifest = {
+      schemaVersion: 1, adapterId: "bad-manifest", format: "peft-safetensors",
+      baseModel: {
+        catalogId: "qwen2.5-coder-1.5b-instruct",
+        repository: "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+        revision: "2e1fd397ee46e1388853d2af2c993145b0f1098a",
+      },
+      artifact: { path: "adapter_model.safetensors", sha256: "0".repeat(64), sizeBytes: bytes.byteLength },
+      training: { backend: "test", backendVersion: "1", startedAt: 1, completedAt: 2 },
+      evaluation: { benchmarkId: "held-out", score: 0.8, sampleCount: 10, passedAt: 3 },
+      createdAt: 4,
+    };
+    await expect(store.publishCandidateWithManifest(manifest, bytes)).rejects.toThrow("checksum");
+  });
+
   test("publishes immutable artifacts, verifies hashes, promotes, and restores versions", async () => {
     const store = new PersistentStudentAdapterStore(await storage());
     const first = await store.publishCandidate("adapter-v1", new TextEncoder().encode("adapter-one"), 1);
