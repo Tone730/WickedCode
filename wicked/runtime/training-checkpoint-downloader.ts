@@ -20,6 +20,7 @@ interface HubModel {
   sha?: unknown;
   private?: unknown;
   gated?: unknown;
+  tags?: unknown;
   siblings?: unknown;
 }
 export type TrainingCheckpointFetch = (url: string, init: RequestInit) => Promise<Response>;
@@ -79,8 +80,9 @@ async function fetchPinnedManifest(
   const response = await fetcher(url.toString(), { method: "GET", redirect: "error", signal, headers: { accept: "application/json" } });
   if (!response.ok) throw new Error("Training checkpoint metadata request failed with HTTP " + response.status + ".");
   const model = await response.json() as HubModel;
+  const hasApacheLicense = Array.isArray(model.tags) && model.tags.includes("license:apache-2.0");
   if (model.id !== checkpoint.repository || model.sha !== checkpoint.revision || model.private === true ||
-      model.gated === true || typeof model.gated === "string" || !Array.isArray(model.siblings)) {
+      model.gated === true || typeof model.gated === "string" || !hasApacheLicense || !Array.isArray(model.siblings)) {
     throw new Error("Hub metadata did not match the catalog's public, pinned checkpoint revision.");
   }
   const files: Array<{ path: string; size: number; sha256?: string; gitBlobId: string }> = [];
