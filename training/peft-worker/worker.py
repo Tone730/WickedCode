@@ -165,7 +165,7 @@ def train(args, envelope):
     if not (checkpoint / "config.json").is_file():
         raise ValueError("Pinned checkpoint directory is incomplete.")
     examples = validate_examples(envelope.get("examples"))
-    emit_progress("loading", 0, 0, "Loading pinned tokenizer and base model")\n    emit_progress("loading", 0, 0, "Loading pinned tokenizer and base model")
+    emit_progress("loading", 0, 0, "Loading pinned tokenizer and base model")
     tokenizer = AutoTokenizer.from_pretrained(str(checkpoint), local_files_only=True, trust_remote_code=False)
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
