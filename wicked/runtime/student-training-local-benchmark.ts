@@ -55,7 +55,7 @@ function validateCases(cases: readonly StudentTrainingBenchmarkCase[]): void {
   }
 }
 
-async function readBoundedJson(response: Response): Promise<unknown> {
+async function readBoundedJson(response: Response, signal?: AbortSignal): Promise<unknown> {
   if (!response.body) throw new Error("Local inference benchmark returned an empty response body.");
   const declared = response.headers.get("content-length");
   if (declared && (!/^\d+$/.test(declared) || Number(declared) > MAX_RESPONSE_BYTES)) {
@@ -63,6 +63,9 @@ async function readBoundedJson(response: Response): Promise<unknown> {
     throw new Error("Local inference benchmark response exceeded its size limit.");
   }
   const reader = response.body.getReader();
+  const onAbort = () => { void reader.cancel(signal?.reason).catch(() => undefined); };
+  signal?.addEventListener("abort", onAbort, { once: true });
+  if (signal?.aborted) onAbort();
   const decoder = new TextDecoder();
   let bytes = 0;
   let text = "";
@@ -79,6 +82,7 @@ async function readBoundedJson(response: Response): Promise<unknown> {
     await reader.cancel(error).catch(() => undefined);
     throw error;
   } finally {
+    signal?.removeEventListener("abort", onAbort);
     reader.releaseLock();
   }
   try { return JSON.parse(text) as unknown; }
@@ -155,7 +159,7 @@ export function createStudentTrainingLocalBenchmark(
             signal: request.signal,
           });
           if (!response.ok) throw new Error("Local inference benchmark failed with HTTP " + response.status + ".");
-          const raw = await readBoundedJson(response);
+          const raw = await readBoundedJson(response, request.signal);
           const content = raw && typeof raw === "object" && !Array.isArray(raw)
             ? (raw as Record<string, unknown>).content
             : undefined;
