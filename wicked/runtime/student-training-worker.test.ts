@@ -55,6 +55,21 @@ describe("process-backed student training worker protocol", () => {
     await expect(worker.train(examples, new AbortController().signal)).resolves.toEqual(adapter);
   });
 
+  test("forwards validated progress events from stderr without corrupting stdout", async () => {
+    const progress: unknown[] = [];
+    const worker = backend(`
+      let input = "";
+      process.stdin.setEncoding("utf8");
+      process.stdin.on("data", chunk => input += chunk);
+      process.stdin.on("end", () => {
+        process.stderr.write("WICKED_TRAINING_PROGRESS:{\\"phase\\":\\"training\\",\\"completedSteps\\":2,\\"totalSteps\\":8,\\"message\\":\\"Training student adapter\\"}\\n");
+        process.stdout.write(JSON.stringify({ type: "trained", adapter: ${JSON.stringify(adapter)} }));
+      });
+    `, { onProgress: value => progress.push(value) });
+    await expect(worker.train(examples, new AbortController().signal)).resolves.toEqual(adapter);
+    expect(progress).toEqual([{ phase: "training", completedSteps: 2, totalSteps: 8, message: "Training student adapter" }]);
+  });
+
   test("rejects an oversized dataset before launching the worker", async () => {
     let launched = false;
     const worker = backend("process.stdout.write('{}')", {

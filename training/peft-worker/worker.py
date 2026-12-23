@@ -36,6 +36,14 @@ EMAIL_RE = re.compile(r"\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b", re.I)
 LOCAL_PATH_RE = re.compile(r"(?:[A-Z]:\\Users\\|/Users/)[^\\/\s]+", re.I)
 
 
+def emit_progress(phase: str, completed: int, total: int, message: str) -> None:
+    if phase not in ("loading", "training", "evaluating", "saving"):
+        return
+    value = {"phase": phase, "completedSteps": max(0, int(completed)),
+             "totalSteps": max(0, int(total)), "message": str(message)[:160]}
+    sys.stderr.write("WICKED_TRAINING_PROGRESS:" + json.dumps(value, separators=(",", ":")) + "\n")
+    sys.stderr.flush()
+
 def emit(value: dict[str, Any]) -> None:
     sys.stdout.write(json.dumps(value, separators=(",", ":"), ensure_ascii=False) + "\n")
     sys.stdout.flush()
@@ -157,6 +165,7 @@ def train(args, envelope):
     if not (checkpoint / "config.json").is_file():
         raise ValueError("Pinned checkpoint directory is incomplete.")
     examples = validate_examples(envelope.get("examples"))
+    emit_progress("loading", 0, 0, "Loading pinned tokenizer and base model")
     tokenizer = AutoTokenizer.from_pretrained(str(checkpoint), local_files_only=True, trust_remote_code=False)
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
@@ -224,8 +233,21 @@ def train(args, envelope):
         )
         trainer = Trainer(model=model, args=training_args, train_dataset=training_data,
                           eval_dataset=evaluation_data, tokenizer=tokenizer)
+
+        from transformers import TrainerCallback
+        class WickedProgressCallback(TrainerCallback):
+            def on_train_begin(self, args, state, control, **kwargs):
+                emit_progress("training", 0, int(state.max_steps or 0), "Training student adapter")
+            def on_step_end(self, args, state, control, **kwargs):
+                emit_progress("training", int(state.global_step), int(state.max_steps or 0), "Training student adapter")
+            def on_evaluate(self, args, state, control, **kwargs):
+                emit_progress("evaluating", int(state.global_step), int(state.max_steps or 0), "Evaluating training split")
+
+        trainer.add_callback(WickedProgressCallback())
         trainer.train()
+        emit_progress("evaluating", int(trainer.state.global_step), int(trainer.state.max_steps or 0), "Finalizing training evaluation")
         metrics = trainer.evaluate()
+        emit_progress("saving", int(trainer.state.global_step), int(trainer.state.max_steps or 0), "Saving verified adapter artifact")
         eval_loss = float(metrics.get("eval_loss", float("nan")))
         if not torch.isfinite(torch.tensor(eval_loss)).item() or eval_loss < 0:
             raise RuntimeError("Trainer returned invalid evaluation loss.")
