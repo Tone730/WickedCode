@@ -77,6 +77,23 @@ describe("process-backed student training worker protocol", () => {
     await expect(worker.checkReadiness(new AbortController().signal)).rejects.toThrow("timed out");
   });
 
+  test("stops a worker that exceeds the bounded stdout response size", async () => {
+    const worker = backend('process.stdout.write("x".repeat(2 * 1024 * 1024))', {
+      maximumOutputBytes: 1024,
+      readinessTimeoutMs: 2_000,
+    });
+    await expect(worker.checkReadiness(new AbortController().signal)).rejects.toThrow("output limit");
+  });
+
+  test("rejects malformed readiness capability fields at the process boundary", async () => {
+    const worker = backend(`process.stdout.write(JSON.stringify({
+      type: "readiness",
+      readiness: { backend: "worker", device: "mystery", ready: true,
+        availableRamMiB: 1, requiredRamMiB: 1, availableVramMiB: 0, requiredVramMiB: 0 }
+    }))`);
+    await expect(worker.checkReadiness(new AbortController().signal)).rejects.toThrow("invalid readiness");
+  });
+
   test("validates absolute executable, working directory and artifact root", () => {
     expect(() => backend("process.stdout.write('{}')", { executable: "python" })).toThrow("absolute path");
     expect(() => backend("process.stdout.write('{}')", { artifactRoot: "relative/artifacts" })).toThrow("absolute path");
