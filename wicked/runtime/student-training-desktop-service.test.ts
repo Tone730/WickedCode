@@ -98,7 +98,7 @@ describe("student training desktop lifecycle service", () => {
       phase: "training", completedSteps: 4, totalSteps: 10, message: "token=do-not-show",
     })).toBe(false);
     await run;
-    expect(observed).toEqual([3]);
+    expect(observed).toEqual([3, 3]);
     expect(f.service.getStatus().phase).toBe("completed");
     expect(f.service.getStatus().progress?.completedSteps).toBe(3);
     expect(f.service.getStatus().progress?.message).toBe("Training step 3 of 10");
