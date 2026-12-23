@@ -3323,6 +3323,7 @@ export function ModelHubPage(props: {
                 {progress().phase} · {progress().completedSteps}/{progress().totalSteps || "—"} · {progress().message}
               </p>
             )}</Show>
+            <Show when={status().inference?.running}><p>Student inference active · adapter {status().inference?.adapterId ?? "base"} · GPU layers {status().inference?.gpuLayers}</p></Show>
             <Show when={status().lifecycle.result?.status}><p>Training result: {status().lifecycle.result?.status}</p></Show>
             <Show when={status().lifecycle.error}><p role="alert">{status().lifecycle.error}</p></Show>
             <Show when={status().inference?.lastError}><p role="alert">{status().inference?.lastError}</p></Show>
