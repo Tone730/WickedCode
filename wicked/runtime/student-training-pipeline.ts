@@ -1,4 +1,6 @@
 import { createHash } from "node:crypto";
+import type { ExpectedStudentAdapterBase, StudentAdapterManifest } from "./student-adapter-manifest";
+import { assertStudentAdapterBaseCompatibility, validateStudentAdapterManifest } from "./student-adapter-manifest";
 
 export type StudentTrainingSource =
   | "approved-synthetic"
@@ -25,6 +27,7 @@ export interface StudentAdapter {
   artifactPath: string;
   sha256: string;
   createdAt: number;
+  manifest?: StudentAdapterManifest;
 }
 
 export interface StudentTrainingBackendReadiness {
@@ -63,6 +66,8 @@ export interface StudentTrainingOptions {
   backend: StudentTrainingBackend;
   benchmark: StudentBenchmark;
   adapters: StudentAdapterStore;
+  /** When supplied, every active/candidate adapter must carry this exact pinned base identity. */
+  expectedBaseModel?: ExpectedStudentAdapterBase;
   minimumExamples?: number;
   maximumExamples?: number;
   minimumQualityScore?: number;
@@ -200,6 +205,18 @@ export async function runStudentTraining(options: StudentTrainingOptions, signal
   if (previous && !(await options.adapters.verify(previous))) {
     throw new Error("Active adapter artifact is missing or its SHA-256 checksum does not match.");
   }
+  if (options.expectedBaseModel && previous) {
+    if (!previous.manifest) {
+      throw new Error("Active adapter is missing its required compatibility manifest.");
+    }
+    const activeManifest = validateStudentAdapterManifest(previous.manifest);
+    if (activeManifest.adapterId !== previous.id ||
+        activeManifest.artifact.sha256 !== previous.sha256.toLowerCase() ||
+        previous.artifactPath !== previous.id + "/" + activeManifest.artifact.path) {
+      throw new Error("Active adapter metadata does not match its compatibility manifest.");
+    }
+    assertStudentAdapterBaseCompatibility(activeManifest, options.expectedBaseModel);
+  }
   const baseline = await options.benchmark.evaluate(previous, signal);
   if (!validateBenchmark(baseline)) throw new Error("Baseline benchmark returned invalid metrics.");
   if (signal.aborted) throw new Error("Student training was cancelled.");
@@ -213,6 +230,18 @@ export async function runStudentTraining(options: StudentTrainingOptions, signal
       !/^[a-f0-9]{64}$/i.test(candidate.sha256) || !Number.isFinite(candidate.createdAt) ||
       candidate.createdAt < 0 || candidate.id === previous?.id || candidate.artifactPath === previous?.artifactPath) {
     throw new Error("Training backend returned an invalid, reused, or unsafe adapter artifact.");
+  }
+  if (options.expectedBaseModel) {
+    if (!candidate.manifest) {
+      throw new Error("Candidate adapter is missing its required compatibility manifest.");
+    }
+    const candidateManifest = validateStudentAdapterManifest(candidate.manifest);
+    if (candidateManifest.adapterId !== candidate.id ||
+        candidateManifest.artifact.sha256 !== candidate.sha256.toLowerCase() ||
+        candidate.artifactPath !== candidate.id + "/" + candidateManifest.artifact.path) {
+      throw new Error("Candidate adapter metadata does not match its compatibility manifest.");
+    }
+    assertStudentAdapterBaseCompatibility(candidateManifest, options.expectedBaseModel);
   }
   if (!(await options.adapters.verify(candidate))) {
     throw new Error("Candidate adapter artifact is missing or its SHA-256 checksum does not match.");

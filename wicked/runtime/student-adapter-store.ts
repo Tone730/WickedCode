@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { lstat, mkdir, open, readFile, realpath, rename, rm, unlink } from "node:fs/promises";
 import { join, relative, resolve, sep } from "node:path";
 import type { StudentAdapter, StudentAdapterStore } from "./student-training-pipeline";
+import { validateStudentAdapterManifest, type StudentAdapterManifest } from "./student-adapter-manifest";
 
 interface ActivePointer {
   schemaVersion: 1;
@@ -29,14 +30,27 @@ function validateAdapter(value: unknown): StudentAdapter {
       !Number.isFinite(adapter.createdAt) || Number(adapter.createdAt) < 0) {
     throw new Error("Adapter metadata contains unsafe or invalid fields.");
   }
-  if (adapter.artifactPath !== adapter.id + "/adapter.bin") {
-    throw new Error("Adapter artifact path must match its immutable version ID.");
+  const prefix = adapter.id + "/";
+  const filename = adapter.artifactPath.startsWith(prefix) ? adapter.artifactPath.slice(prefix.length) : "";
+  if (!["adapter.bin", "adapter_model.safetensors", "adapter.gguf"].includes(filename)) {
+    throw new Error("Adapter artifact path must use a supported immutable artifact filename.");
+  }
+  let manifest: StudentAdapterManifest | undefined;
+  if (adapter.manifest !== undefined) {
+    manifest = validateStudentAdapterManifest(adapter.manifest);
+    if (manifest.adapterId !== adapter.id || manifest.artifact.path !== filename ||
+        manifest.artifact.sha256.toLowerCase() !== String(adapter.sha256).toLowerCase()) {
+      throw new Error("Adapter metadata does not match its compatibility manifest.");
+    }
+  } else if (filename !== "adapter.bin") {
+    throw new Error("Typed adapter artifacts require a compatibility manifest.");
   }
   return {
     id: adapter.id,
     artifactPath: adapter.artifactPath,
     sha256: String(adapter.sha256).toLowerCase(),
     createdAt: Number(adapter.createdAt),
+    ...(manifest ? { manifest } : {}),
   };
 }
 
@@ -124,10 +138,64 @@ export class PersistentStudentAdapterStore implements StudentAdapterStore {
     });
   }
 
+  async publishCandidateWithManifest(manifestInput: StudentAdapterManifest, artifact: Uint8Array): Promise<StudentAdapter> {
+    return this.exclusive(async () => {
+      const manifest = validateStudentAdapterManifest(manifestInput);
+      if (!(artifact instanceof Uint8Array) || artifact.byteLength === 0 || artifact.byteLength > MAX_ARTIFACT_BYTES) {
+        throw new Error("Adapter artifact is empty or exceeds the 4 GiB safety limit.");
+      }
+      if (artifact.byteLength !== manifest.artifact.sizeBytes) {
+        throw new Error("Adapter artifact size does not match its compatibility manifest.");
+      }
+      const bytes = new Uint8Array(artifact);
+      const digest = createHash("sha256").update(bytes).digest("hex");
+      if (digest !== manifest.artifact.sha256) {
+        throw new Error("Adapter artifact checksum does not match its compatibility manifest.");
+      }
+      const root = await this.root();
+      const finalDirectory = join(root, manifest.adapterId);
+      try {
+        await lstat(finalDirectory);
+        throw new Error("Adapter IDs are immutable and cannot be reused.");
+      } catch (error) {
+        if (!(error && typeof error === "object" && "code" in error && error.code === "ENOENT")) throw error;
+      }
+      const staging = join(root, "." + manifest.adapterId + "." + randomUUID() + ".staging");
+      try {
+        await mkdir(staging, { mode: 0o700 });
+        const artifactHandle = await open(join(staging, manifest.artifact.path), "wx", 0o600);
+        try { await artifactHandle.writeFile(bytes); await artifactHandle.sync(); }
+        finally { await artifactHandle.close(); }
+        const manifestHandle = await open(join(staging, "manifest.json"), "wx", 0o600);
+        try { await manifestHandle.writeFile(JSON.stringify(manifest), "utf8"); await manifestHandle.sync(); }
+        finally { await manifestHandle.close(); }
+        await rename(staging, finalDirectory);
+      } catch (error) {
+        await rm(staging, { recursive: true, force: true }).catch(() => undefined);
+        throw error;
+      }
+      return {
+        id: manifest.adapterId,
+        artifactPath: manifest.adapterId + "/" + manifest.artifact.path,
+        sha256: digest,
+        createdAt: manifest.createdAt,
+        manifest,
+      };
+    });
+  }
+
   async verify(candidate: StudentAdapter): Promise<boolean> {
     let handle: Awaited<ReturnType<typeof open>> | undefined;
     try {
       const safe = validateAdapter(candidate);
+      if (safe.manifest) {
+        const root = await this.root();
+        const manifestPath = join(root, safe.id, "manifest.json");
+        const manifestStat = await lstat(manifestPath);
+        if (!manifestStat.isFile() || manifestStat.isSymbolicLink() || manifestStat.size > 64 * 1024) return false;
+        const storedManifest = validateStudentAdapterManifest(JSON.parse(await readFile(manifestPath, "utf8")));
+        if (JSON.stringify(storedManifest) !== JSON.stringify(safe.manifest)) return false;
+      }
       const path = await this.adapterFile(safe);
       // Inspect the opened file itself, not only the earlier path lookup. This
       // bounds verification memory and rejects oversized/tampered files before
