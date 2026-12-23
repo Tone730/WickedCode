@@ -81,7 +81,10 @@ describe("student training desktop lifecycle service", () => {
     const f = fixture();
     const observed: number[] = [];
     f.service.subscribe((status) => {
-      if (status.progress) observed.push(status.progress.completedSteps);
+      if (status.progress) {
+        observed.push(status.progress.completedSteps);
+        status.progress.message = "mutated by UI";
+      }
     });
     const run = f.service.start([], true);
     expect(f.service.reportProgress({
@@ -98,6 +101,7 @@ describe("student training desktop lifecycle service", () => {
     expect(observed).toEqual([3]);
     expect(f.service.getStatus().phase).toBe("completed");
     expect(f.service.getStatus().progress?.completedSteps).toBe(3);
+    expect(f.service.getStatus().progress?.message).toBe("Training step 3 of 10");
     await f.service.close();
   });
 
