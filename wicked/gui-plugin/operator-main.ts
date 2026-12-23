@@ -1616,7 +1616,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
         type: "warning" as const,
         title: "Start local student-model training?",
         message: "Train the local student adapter using approved synthetic teacher lessons?",
-        detail: "This is separate from the autonomous teacher loop. It uses only evaluator-approved synthetic lessons, runs locally, and changes the active model only if conversion, benchmark, and verification gates all pass. No chats, workspace files, or terminal output are collected. Training can use substantial RAM, VRAM, disk, and power. The worker runs as the current OS user and is not OS-sandboxed; only fixed local paths and shell-free arguments are used.",
+        detail: "This is separate from the autonomous teacher loop. It uses only evaluator-approved synthetic lessons, runs locally, and changes the active model only if conversion, benchmark, and verification gates all pass. No chats, workspace files, or terminal output are collected. Training can use substantial RAM, VRAM, disk, and power. The worker runs as the current OS user and is not OS-sandboxed; only fixed local paths and shell-free arguments are used. Hardware checks and a run timeout are enforced, but there is no OS-level memory quota.",
         buttons: ["Start training", "Cancel"],
         defaultId: 1,
         cancelId: 1,
