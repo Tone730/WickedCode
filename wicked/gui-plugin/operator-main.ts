@@ -631,6 +631,27 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
     } finally {
       clearTimeout(converterProbeTimer);
     }
+    const ggufPackageDirectory = join(studentTrainingConverterDirectory, "gguf-py");
+    const ggufPackageInfo = await lstat(ggufPackageDirectory);
+    if (!ggufPackageInfo.isDirectory() || ggufPackageInfo.isSymbolicLink()) {
+      throw new Error("The pinned converter's gguf-py package directory is missing.");
+    }
+    const ggufProbe = new AbortController();
+    const ggufProbeTimer = setTimeout(() => ggufProbe.abort(), 10_000);
+    try {
+      const imported = await runProcess(studentTrainingPythonExecutable, ["-I", "-c", "import gguf,sys; sys.stdout.write(gguf.__file__ or '')"], studentTrainingConverterDirectory, ggufProbe.signal);
+      if (imported.exitCode !== 0 || !imported.stdout.trim()) {
+        throw new Error("Install the pinned converter's gguf-py package into wicked-code/training/python-env before training.");
+      }
+      const packageRoot = await realpath(ggufPackageDirectory);
+      const importedPath = await realpath(imported.stdout.trim());
+      const packageRelative = relative(packageRoot, importedPath);
+      if (packageRelative === ".." || packageRelative.startsWith(".." + sep) || isAbsolute(packageRelative)) {
+        throw new Error("The active Python environment is importing gguf from outside the pinned local converter checkout.");
+      }
+    } finally {
+      clearTimeout(ggufProbeTimer);
+    }
     const cpuExecutable = await resolveBundledLlamaServer(studentTrainingRoot, false);
     const vulkanAvailable = hasBundledVulkanDevice();
     const executable = vulkanAvailable
