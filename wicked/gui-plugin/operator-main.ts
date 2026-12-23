@@ -696,7 +696,9 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
   };
 
   let studentTrainingServicePromise: Promise<StudentTrainingDesktopService> | undefined;
+  let studentTrainingClosing = false;
   const ensureStudentTrainingService = async (): Promise<StudentTrainingDesktopService> => {
+    if (studentTrainingClosing) throw new Error("Student training desktop host is shutting down.");
     if (studentTrainingService) return studentTrainingService;
     if (studentTrainingServicePromise) return studentTrainingServicePromise;
     const creating = createStudentTrainingService();
@@ -1671,6 +1673,10 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
     // aborts any foreground-hotkey wait or UIA helper still running.
     revokeWindowsUiaPermission();
     await taskProvider.close();
+    studentTrainingClosing = true;
+    if (studentTrainingServicePromise) {
+      try { await studentTrainingServicePromise; } catch { /* Startup failure is already reported through the setup status. */ }
+    }
     unsubscribeStudentTrainingStatus?.();
     if (studentTrainingService) {
       try { await studentTrainingService.close(); }
