@@ -38,6 +38,10 @@ function safeLessonText(value: string): boolean {
     !SECRET_PATTERNS.some((pattern) => pattern.test(value));
 }
 
+function safeTitle(value: string): boolean {
+  return safeLessonText(value) && !/[\\u0000-\\u001f\\u007f]/.test(value);
+}
+
 function parseEntry(value: unknown): {
   id: string;
   category: string;
@@ -51,7 +55,7 @@ function parseEntry(value: unknown): {
       typeof item.teacherModelId !== "string" || !/^[a-z0-9][a-z0-9._-]{0,63}$/i.test(item.teacherModelId) ||
       typeof item.topicId !== "string" || !/^[a-z0-9][a-z0-9._-]{0,95}$/i.test(item.topicId) ||
       typeof item.category !== "string" || !CATEGORIES.has(item.category) ||
-      typeof item.title !== "string" || item.title.length > 160 || !safeLessonText(item.title) ||
+      typeof item.title !== "string" || item.title.length > 160 || !safeTitle(item.title) ||
       typeof item.content !== "string" || !safeLessonText(item.content) ||
       typeof item.qualityScore !== "number" || !Number.isFinite(item.qualityScore) ||
       item.qualityScore < 0 || item.qualityScore > 1 ||
