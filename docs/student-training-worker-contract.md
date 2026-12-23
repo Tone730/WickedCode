@@ -69,6 +69,10 @@ Hardware capability is determined at runtime by the selected backend, not by mar
 - **CPU:** opt-in only, small bounded profile, with conservative time and memory ceilings.
 - **Unknown / unsupported:** defer; never fabricate telemetry or claim acceleration.
 
+## Progress event bridge
+
+The catalog-backed host accepts an optional `onProgress` observer and forwards only validated `WICKED_TRAINING_PROGRESS` events from worker stderr. Events are bounded and limited to loading, training, evaluation, and saving phases; stdout remains the single authoritative protocol response. The desktop/session caller can use this observer to publish progress without parsing worker output or exposing arbitrary diagnostics. Observer exceptions must not fail the worker run.
+
 ## Release acceptance criteria
 
 The end-user training feature is not complete until all of the following are demonstrated:
