@@ -29,6 +29,12 @@ class WorkerValidationTests(unittest.TestCase):
         rows = WORKER.validate_examples([self.example(i) for i in range(20)])
         self.assertEqual(len(rows), 20)
 
+    def test_rejects_low_quality_examples(self):
+        rows = [self.example(i) for i in range(20)]
+        rows[0]["qualityScore"] = 0.84
+        with self.assertRaises(ValueError):
+            WORKER.validate_examples(rows)
+
     def test_rejects_unconsented_contribution(self):
         rows = [self.example(i) for i in range(20)]
         rows[0].update(source="user-contributed-consented", consented=False)
