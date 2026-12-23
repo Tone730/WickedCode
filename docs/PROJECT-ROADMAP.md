@@ -1242,3 +1242,39 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 
 
 - 2026-12-19 — OpenCode tool lifecycle ledger integration passed GitHub Actions run 50554828950: runtime unit tests, pinned SDK typecheck, plugin build/staging, package upload, and Windows installer syntax all succeeded. Follow-up audit logging privacy fix (`8cb6f4a`) also passed all runtime, typecheck, packaging, and Windows syntax jobs in run 50554947662. Documentation distinguishes initial tool-event capture from the remaining UI, durable-storage, and broader lifecycle work.
+
+## 15. Autonomous teachers and student model training
+
+### Verified foundations already in develop
+
+- [x] Independent background teacher roles, per-teacher daily allowances, and curriculum cursors.
+- [x] Separate evaluator gate; lessons are accepted only after evaluation threshold.
+- [x] Synthetic curriculum only: teacher prompts do not consume user chats, workspace files, terminal output, or credentials.
+- [x] Explicit Start opt-in, persisted preferences, startup restoration, idle/resource scheduling, quiet hours, pause/resume/stop, and CPU fallback.
+- [x] Teacher knowledge is stored as reviewed lesson records; it does not silently rewrite model weights.
+- [x] Separate opt-in student adapter pipeline; raw user content is rejected and user contributions require explicit consent.
+- [x] Immutable adapter storage with staged publication, SHA-256 verification, atomic active pointer, and rollback.
+- [x] Held-out benchmark gate requires matching metric sets/sample counts, improvement, and regression limits before promotion.
+- [x] Fresh backend readiness contract reports backend/device and available versus required RAM/VRAM; the pipeline defers when unavailable or under-provisioned.
+- [x] Pinned Apache-2.0 Safetensors checkpoint catalog for Qwen2.5-Coder 1.5B and SmolLM2 1.7B; distinct from bundled GGUF inference models.
+- [x] Opt-in checkpoint downloader accepts catalog IDs only, pins immutable revisions, verifies upstream file identities, checks disk capacity, stages privately, and atomically publishes verified downloads.
+
+### Remaining work — real training engine
+
+- [ ] Implement a version-pinned local LoRA/QLoRA worker package; the current process bridge is transport only and is not a trainer.
+- [ ] Choose and pin a supported training stack per platform/backend. Do not silently install Python, PyTorch, ROCm, CUDA, or other heavyweight dependencies.
+- [ ] Add a user-reviewed optional setup flow with license display, dependency hashes, disk-space checks, cancellation, uninstall, and repair.
+- [ ] Probe actual backend initialization and live available memory inside the worker; do not infer training capability from GPU vendor or total VRAM alone.
+- [ ] Define conservative profiles for CPU, AMD, and NVIDIA separately; defer when the real runtime cannot satisfy memory and operator requirements.
+- [ ] Consume only approved synthetic or explicitly consented datasets; persist provenance and consent metadata without collecting raw conversations by default.
+- [ ] Bound dataset size, sequence length, training steps, wall time, RAM/VRAM, and worker output; expose progress and cancellation.
+- [ ] Write a new adapter only into a private staging area under the managed adapter store; validate format, metadata, path containment, and hashes before evaluation.
+- [ ] Run the same deterministic held-out evaluation suite against baseline and candidate; promote only through the existing verified store and preserve rollback.
+- [ ] Add integration tests with a tiny fixture model and CPU smoke test, then backend-specific Windows AMD/NVIDIA validation on real hardware.
+- [ ] Keep the background teacher daemon independent: teacher lesson generation/evaluation must continue when student training is unavailable, paused, or out of quota.
+- [ ] Add UI status that clearly distinguishes lesson learning, checkpoint download, trainer installation, training, evaluation, promotion, and deferred/unsupported states.
+
+### Hardware and release truth
+
+The documented 12 GB VRAM / 16 GB system RAM target is an inference target, not a guarantee that local fine-tuning will fit. Training must use fresh worker-reported requirements and may legitimately defer on this configuration. Windows installer CI proves packaging/build steps only; it does not prove a physical Windows install or AMD/NVIDIA acceleration. PR #30 currently hardens the process worker's bounded output and readiness protocol; do not mark those changes complete until its required checks and installer artifact pass and the PR is merged.
+
