@@ -112,4 +112,18 @@ describe("student llama-server manager", () => {
     expect(launched).toBe(false);
     await manager.close();
   });
+  test("rejects NUL bytes in model and adapter-store paths before runtime setup", async () => {
+    const root = await tempRoot();
+    expect(() => createStudentLlamaServerManager({
+      executable: join(root, "llama-server.exe"),
+      modelPath: join(root, "base.gguf") + "\0",
+      adapterDirectory: join(root, "adapters"),
+      store: { verify: async () => true },
+      expectedBaseModel: base,
+      port: 18082,
+      contextSize: 2048,
+      gpuLayers: 0,
+    })).toThrow("cannot contain NUL bytes");
+  });
+
 });
