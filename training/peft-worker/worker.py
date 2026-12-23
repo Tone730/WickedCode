@@ -41,7 +41,7 @@ def emit_progress(phase: str, completed: int, total: int, message: str) -> None:
         return
     value = {"phase": phase, "completedSteps": max(0, int(completed)),
              "totalSteps": max(0, int(total)), "message": str(message)[:160]}
-    sys.stderr.write("WICKED_TRAINING_PROGRESS:" + json.dumps(value, separators=(",", ":")) + "\\n")
+    sys.stderr.write("WICKED_TRAINING_PROGRESS:" + json.dumps(value, separators=(",", ":")) + "\n")
     sys.stderr.flush()
 
 def emit(value: dict[str, Any]) -> None:
