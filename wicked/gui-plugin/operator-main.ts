@@ -1677,7 +1677,9 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
         notifyTeacherStatus();
       });
       studentTrainingCompletionPromise = completion;
-      void completion.finally(() => {
+      void completion.then(() => {
+        if (studentTrainingCompletionPromise === completion) studentTrainingCompletionPromise = undefined;
+      }, () => {
         if (studentTrainingCompletionPromise === completion) studentTrainingCompletionPromise = undefined;
       });
       notifyStudentTrainingStatus();
