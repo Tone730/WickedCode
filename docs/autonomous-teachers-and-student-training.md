@@ -77,3 +77,16 @@ Downloads are explicit and opt-in; no Python, PyTorch, ROCm, CUDA, Unsloth, or t
 
 This source does not read user chats, workspace files, terminal output, or arbitrary user datasets. It does not upload lesson content, start training, or mutate model weights. Student training remains a separate explicit user action and still requires a fresh hardware readiness probe, the minimum approved-example count, worker-side privacy validation, GGUF conversion, a held-out benchmark gate, and rollback-safe inference activation.
 
+### Desktop training setup and hardware gates
+
+The desktop installer now includes the offline PEFT worker source under the Wicked Code config payload. It deliberately does not bundle or silently install Python, PyTorch, Transformers, PEFT, a training checkpoint, or the converter checkout. The optional local setup expects:
+
+- `wicked-code/training/python-env`: a dedicated local Python environment with the pinned worker dependencies installed.
+- `wicked-code/training/checkpoints/qwen2.5-coder-1.5b-instruct`: the immutable Safetensors checkpoint from the training checkpoint catalog.
+- `wicked-code/training/llama.cpp`: a local llama.cpp checkout at converter revision `6a72ead8115d17ffe8d37bd32d49cd1135548f96`.
+- The bundled `qwen2.5-coder-1.5b-instruct-q4_k_m.gguf` base model and CPU/Vulkan inference runtime.
+
+The Model Hub's Local student-model training section reports missing setup, approved-example counts, a fresh PyTorch/device readiness result, RAM/VRAM requirements, training phase and worker progress. Start is unavailable until setup is valid, at least 20 approved synthetic examples exist, and the readiness probe succeeds. The desktop then shows a second confirmation before starting. Cancellation waits for worker shutdown.
+
+The current worker requires at least 24 GiB available RAM for CPU training, or at least 8 GiB VRAM and 6 GiB available system RAM for a supported GPU backend. Native Windows Vulkan inference is not ROCm training support; AMD GPU training is enabled only if the installed PyTorch runtime actually reports a supported backend. A machine that does not meet these checks remains blocked instead of attempting an unsafe run.
+
