@@ -20,10 +20,19 @@ export interface StudentTrainingWorkerOptions {
   env?: NodeJS.ProcessEnv;
   readinessTimeoutMs?: number;
   trainingTimeoutMs?: number;
+  /** Receives bounded, non-sensitive progress events emitted on worker stderr. */
+  onProgress?: (progress: StudentTrainingProgress) => void;
   maximumDatasetBytes?: number;
   maximumOutputBytes?: number;
   /** Injectable for deterministic process-protocol tests. */
   launch?: typeof spawn;
+}
+
+export interface StudentTrainingProgress {
+  phase: "loading" | "training" | "evaluating" | "saving";
+  completedSteps: number;
+  totalSteps: number;
+  message: string;
 }
 
 interface WorkerEnvelope {
@@ -76,6 +85,37 @@ function workerEnvironment(overrides: NodeJS.ProcessEnv | undefined): NodeJS.Pro
   return result;
 }
 
+const PROGRESS_PREFIX = "WICKED_TRAINING_PROGRESS:";
+const MAX_PROGRESS_LINE_BYTES = 4096;
+
+function parseProgressLine(line: string): StudentTrainingProgress | undefined {
+  if (!line.startsWith(PROGRESS_PREFIX) || Buffer.byteLength(line, "utf8") > MAX_PROGRESS_LINE_BYTES) return undefined;
+  let value: unknown;
+  try { value = JSON.parse(line.slice(PROGRESS_PREFIX.length)); } catch { return undefined; }
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const record = value as Record<string, unknown>;
+  const phase = record.phase;
+  const completedSteps = record.completedSteps;
+  const totalSteps = record.totalSteps;
+  const message = record.message;
+  if (!["loading", "training", "evaluating", "saving"].includes(String(phase)) ||
+      !Number.isSafeInteger(completedSteps) || Number(completedSteps) < 0 ||
+      !Number.isSafeInteger(totalSteps) || Number(totalSteps) < 0 ||
+      Number(completedSteps) > 10_000_000 || Number(totalSteps) > 10_000_000 ||
+      (Number(totalSteps) > 0 && Number(completedSteps) > Number(totalSteps)) ||
+      typeof message !== "string" || !message.trim() || message.length > 160 ||
+      /[\u0000-\u001f\u007f]/.test(message) ||
+      /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i.test(message) ||
+      /\b(?:api[_-]?key|password|token|secret)\s*[:=]/i.test(message) ||
+      /(?:[A-Z]:\\Users\\|\/Users\/)[^\\/\s]+/i.test(message)) return undefined;
+  return {
+    phase: phase as StudentTrainingProgress["phase"],
+    completedSteps: Number(completedSteps),
+    totalSteps: Number(totalSteps),
+    message: message.trim(),
+  };
+}
+
 function byteLimit(value: number | undefined, fallback: number, label: string): number {
   const result = value ?? fallback;
   if (!Number.isSafeInteger(result) || result <= 0 || result > 64 * 1024 * 1024) {
@@ -103,6 +143,7 @@ export class ProcessStudentTrainingBackend implements StudentTrainingBackend {
   private readonly maximumDatasetBytes: number;
   private readonly maximumOutputBytes: number;
   private readonly launch: typeof spawn;
+  private readonly onProgress?: (progress: StudentTrainingProgress) => void;
 
   constructor(options: StudentTrainingWorkerOptions) {
     this.executable = requireAbsolutePath(options.executable, "Worker executable");
@@ -118,6 +159,7 @@ export class ProcessStudentTrainingBackend implements StudentTrainingBackend {
     this.maximumDatasetBytes = byteLimit(options.maximumDatasetBytes, DEFAULT_DATASET_BYTES, "Maximum dataset size");
     this.maximumOutputBytes = byteLimit(options.maximumOutputBytes, DEFAULT_OUTPUT_BYTES, "Maximum worker output size");
     this.launch = options.launch ?? spawn;
+    this.onProgress = options.onProgress;
   }
 
   async checkReadiness(signal: AbortSignal): Promise<StudentTrainingBackendReadiness> {
@@ -210,12 +252,32 @@ export class ProcessStudentTrainingBackend implements StudentTrainingBackend {
         stdoutChunks.push(data);
         stdoutBytes += data.byteLength;
       });
-      // Drain diagnostics without retaining them; progress belongs on stderr.
-      child.stderr.on("data", () => {});
+      // Retain only one bounded partial stderr line; stdout remains the sole result channel.
+      let stderrPending = "";
+      const deliverProgressLine = (line: string) => {
+        const progress = parseProgressLine(line.replace(/\r$/, ""));
+        if (!progress) return;
+        try { this.onProgress?.(progress); } catch { /* UI observers cannot fail the worker protocol. */ }
+      };
+      child.stderr.on("data", (chunk: Buffer | string) => {
+        if (settled || stopping) return;
+        const incoming = stderrPending + (Buffer.isBuffer(chunk) ? chunk.toString("utf8") : chunk);
+        let cursor = 0;
+        let newline = incoming.indexOf("\n");
+        while (newline >= 0) {
+          deliverProgressLine(incoming.slice(cursor, newline));
+          cursor = newline + 1;
+          newline = incoming.indexOf("\n", cursor);
+        }
+        stderrPending = incoming.slice(cursor);
+        if (Buffer.byteLength(stderrPending, "utf8") > MAX_PROGRESS_LINE_BYTES) stderrPending = "";
+      });
       child.once("error", (error) => finish(new Error(`Unable to start training worker: ${error.message}`)));
       child.once("close", (code, childSignal) => {
         // The stop path owns the rejection reason while termination is in flight.
         if (settled || stopping) return;
+        if (stderrPending) deliverProgressLine(stderrPending);
+        stderrPending = "";
         if (timedOut) return finish(new Error("Student training worker timed out."));
         if (signal.aborted) return finish(new Error("Student training was cancelled."));
         if (code !== 0) return finish(new Error(`Training worker exited with code ${String(code)} (signal ${String(childSignal)}).`));
