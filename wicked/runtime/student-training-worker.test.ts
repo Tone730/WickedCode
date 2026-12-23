@@ -62,7 +62,7 @@ describe("process-backed student training worker protocol", () => {
       process.stdin.setEncoding("utf8");
       process.stdin.on("data", chunk => input += chunk);
       process.stdin.on("end", () => {
-        process.stderr.write("WICKED_TRAINING_PROGRESS:{\\"phase\\":\\"training\\",\\"completedSteps\\":2,\\"totalSteps\\":8,\\"message\\":\\"Training student adapter\\"}\\n");
+        process.stderr.write("WICKED_TRAINING_PROGRESS:{\\"phase\\":\\"training\\",\\"completedSteps\\":2,\\"totalSteps\\":8,\\"message\\":\\"Training student adapter\\"}\n");
         process.stdout.write(JSON.stringify({ type: "trained", adapter: ${JSON.stringify(adapter)} }));
       });
     `, { onProgress: value => progress.push(value) });
