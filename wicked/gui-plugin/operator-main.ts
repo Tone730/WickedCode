@@ -35,6 +35,12 @@ import { isManagedProcessAlive, terminateManagedProcess } from "../runtime/manag
 import { createBackgroundTeacherPreferencesStore } from "../runtime/background-teacher-preferences-store";
 import { createRecommendedBackgroundTeacherPreferences } from "../runtime/background-teacher-preferences";
 import { createBackgroundTeacherDesktopService } from "../runtime/background-teacher-desktop-service";
+import { PersistentStudentAdapterStore } from "../runtime/student-adapter-store";
+import { createStudentLlamaServerManager } from "../runtime/student-llama-server-manager";
+import { createStudentTrainingDesktopService, type StudentTrainingDesktopService } from "../runtime/student-training-desktop-service";
+import { createCatalogStudentTrainingBackend } from "../runtime/student-training-host";
+import { createStudentTrainingLocalBenchmark } from "../runtime/student-training-local-benchmark";
+import { loadApprovedTeacherTrainingExamples } from "../runtime/student-training-example-source";
 
 let llamaServerProcess: ChildProcess | undefined;
 let llamaServerState = { running: false, port: 8080, modelId: "", executable: "", log: "" };
