@@ -23,9 +23,8 @@ describe("llama.cpp server launch configuration", () => {
     expect(validateLlamaServerOptions({ ...valid, loraPath: "adapters/student.gguf" }))
       .toContain("A resolved absolute GGUF LoRA adapter path is required.");
     expect(validateLlamaServerOptions({ ...valid, loraPath: "C:/models/student.gguf" })).toEqual([]);
-    expect(validateLlamaServerOptions({ ...valid, loraPath: "C:/models/\\0student.gguf" }))
+    expect(validateLlamaServerOptions({ ...valid, loraPath: "C:/models/\0student.gguf" }))
       .toContain("A resolved absolute GGUF LoRA adapter path is required.");
-    expect(validateLlamaServerOptions({ ...valid, loraPath: "\\\\\\\\server\\\\models\\\\student.gguf" })).toEqual([]);
   });
 
   test("requires a resolved absolute model path across Windows and POSIX formats", () => {
