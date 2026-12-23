@@ -18,7 +18,9 @@ export function validateLlamaServerOptions(input: LlamaServerOptions): string[] 
   }
   if (input.loraPath !== undefined) {
     const loraPath = typeof input.loraPath === "string" ? input.loraPath : "";
-    const absoluteLoraPath = loraPath.startsWith("/") || /^[A-Za-z]:[\\\\/]/.test(loraPath) || /^\\\\\\\\[^\\\\/]+[\\\\/][^\\\\/]+/.test(loraPath);
+    const absoluteLoraPath = loraPath.startsWith("/") ||
+      /^[A-Za-z]:[\\\\/]/.test(loraPath) ||
+      /^\\\\\\\\[^\\\\/]+[\\\\/][^\\\\/]+/.test(loraPath);
     if (!loraPath || loraPath.trim() !== loraPath || loraPath.includes("\\0") || !absoluteLoraPath || !loraPath.toLowerCase().endsWith(".gguf")) {
       errors.push("A resolved absolute GGUF LoRA adapter path is required.");
     }
