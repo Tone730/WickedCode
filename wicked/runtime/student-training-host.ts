@@ -110,7 +110,6 @@ export async function createCatalogStudentTrainingBackend(
       HF_HUB_OFFLINE: "1",
       TRANSFORMERS_OFFLINE: "1",
       HF_DATASETS_OFFLINE: "1",
-      TOKENIZERS_PARALLELISM: "false",
       PYTHONNOUSERSITE: "1",
     },
     readinessTimeoutMs: options.readinessTimeoutMs,
