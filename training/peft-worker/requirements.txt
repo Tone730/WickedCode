@@ -1,0 +1,7 @@
+transformers==4.48.3
+peft==0.14.0
+accelerate==1.2.1
+safetensors==0.5.2
+psutil==6.1.1
+# Install PyTorch separately from the official platform-specific selector.
+# CUDA, ROCm, and CPU wheels differ; do not reuse one wheel across platforms.
