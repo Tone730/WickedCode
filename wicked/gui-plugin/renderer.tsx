@@ -3295,7 +3295,7 @@ export function ModelHubPage(props: {
         </div>
         <Show when={teacherMessage()}><p class="wicked-hub-runtime-status" role="status">{teacherMessage()}</p></Show>
       </ctx.ui.SettingsSection>
-      <ctx.ui.SettingsSection title="Local student-model training" footer="Student training is separate from the autonomous background teachers. Active teachers are stopped during training to release memory and resumed afterward if they are still enabled and not paused. It only uses evaluator-approved synthetic lessons, requires a fresh readiness check and a second confirmation, and promotes an adapter only after conversion, benchmark, and verification gates pass.">
+      <ctx.ui.SettingsSection title="Local student-model training" footer="Student training is separate from the autonomous background teachers. Active teachers are temporarily stopped for readiness checks and training to release memory and get accurate hardware readings, then restarted afterward if they are still enabled and not paused. It only uses evaluator-approved synthetic lessons, requires a fresh readiness check and a second confirmation, and promotes an adapter only after conversion, benchmark, and verification gates pass.">
         <div class="wicked-hub-tool-actions">
           <ctx.ui.Button variant="neutral" busy={studentTrainingBusy()} onClick={() => void refreshStudentTrainingPanel()}>Refresh training setup</ctx.ui.Button>
           <ctx.ui.Button variant="neutral" disabled={studentTrainingBusy() || !studentTrainingStatus()?.configured || studentTrainingStatus()?.lifecycle.phase === "training" || studentTrainingStatus()?.lifecycle.phase === "cancelling"} onClick={() => void checkStudentTrainingReadiness()}>Check hardware and runtime</ctx.ui.Button>
