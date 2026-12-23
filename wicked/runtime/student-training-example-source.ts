@@ -3,6 +3,7 @@ import { lstat, realpath } from "node:fs/promises";
 import { createReadStream } from "node:fs";
 import { isAbsolute, resolve } from "node:path";
 import type { StudentTrainingExample } from "./student-training-pipeline";
+import { DEFAULT_BACKGROUND_TEACHER_CURRICULUM } from "./background-teacher-curriculum";
 
 export interface ApprovedTeacherTrainingExampleSourceResult {
   examples: StudentTrainingExample[];
@@ -19,6 +20,7 @@ export interface ApprovedTeacherTrainingExampleSourceOptions {
 const MAX_SOURCE_BYTES = 64 * 1024 * 1024;
 const MAX_LINE_BYTES = 96 * 1024;
 const MAX_EXAMPLES = 2_000;
+const CURRICULUM_BY_ID = new Map(DEFAULT_BACKGROUND_TEACHER_CURRICULUM.map((topic) => [topic.id, topic] as const));
 const CATEGORIES = new Set([
   "coding-solution", "debugging", "tooling", "documentation",
   "workflow", "model-evaluation", "general",
@@ -51,11 +53,12 @@ function parseEntry(value: unknown): {
 } | undefined {
   if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
   const item = value as Record<string, unknown>;
-  if (typeof item.id !== "string" || !/^[a-z0-9][a-z0-9._-]{0,159}$/i.test(item.id) ||
+  const topic = typeof item.topicId === "string" ? CURRICULUM_BY_ID.get(item.topicId) : undefined;
+  if (!topic || typeof item.id !== "string" || !/^[a-z0-9][a-z0-9._-]{0,159}$/i.test(item.id) ||
       typeof item.teacherModelId !== "string" || !/^[a-z0-9][a-z0-9._-]{0,63}$/i.test(item.teacherModelId) ||
       typeof item.topicId !== "string" || !/^[a-z0-9][a-z0-9._-]{0,95}$/i.test(item.topicId) ||
-      typeof item.category !== "string" || !CATEGORIES.has(item.category) ||
-      typeof item.title !== "string" || item.title.length > 160 || !safeTitle(item.title) ||
+      typeof item.category !== "string" || !CATEGORIES.has(item.category) || item.category !== topic.category ||
+      typeof item.title !== "string" || item.title !== topic.title || item.title.length > 160 || !safeTitle(item.title) ||
       typeof item.content !== "string" || !safeLessonText(item.content) ||
       typeof item.qualityScore !== "number" || !Number.isFinite(item.qualityScore) ||
       item.qualityScore < 0 || item.qualityScore > 1 ||
