@@ -1718,6 +1718,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
     cancelStudentTraining: async () => {
       if (!studentTrainingService) return false;
       const cancelled = await studentTrainingService.cancel();
+      if (studentTrainingCompletionPromise) await studentTrainingCompletionPromise;
       notifyStudentTrainingStatus();
       return cancelled;
     },
