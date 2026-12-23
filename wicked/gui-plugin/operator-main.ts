@@ -681,15 +681,17 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
 
   const studentTrainingStatusJson = async () => {
     let examples: Awaited<ReturnType<typeof readStudentTrainingExamples>> = { examples: [], rejected: 0, bytesRead: 0, filePresent: false };
+    let examplesError: string | undefined;
     try { examples = await readStudentTrainingExamples(); }
     catch (error) {
-      studentTrainingStartupError = error instanceof Error ? error.message.slice(0, 500) : String(error).slice(0, 500);
+      examplesError = error instanceof Error ? error.message.slice(0, 500) : String(error).slice(0, 500);
+      studentTrainingStartupError = examplesError;
     }
     try {
       const service = await ensureStudentTrainingService();
       return JSON.stringify({
         configured: true,
-        setupError: null,
+        setupError: examplesError ?? null,
         examples: { available: examples.examples.length, rejected: examples.rejected, filePresent: examples.filePresent },
         lifecycle: service.getStatus(),
         inference: studentTrainingInference?.getStatus(),
@@ -1575,9 +1577,9 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       if (examples.examples.length < 20) {
         throw new Error("Student training needs at least 20 approved synthetic teacher lessons. Current approved examples: " + examples.examples.length + ".");
       }
-      const current = service.getStatus();
-      if (current.phase !== "ready" || current.readiness?.ready !== true) {
-        throw new Error("Run the student-training readiness check and resolve every hardware/runtime blocker before starting.");
+      const readiness = await service.checkReadiness();
+      if (!readiness.ready) {
+        throw new Error("Student training is not ready on this machine: " + (readiness.reason ?? readiness.backend) + ".");
       }
       const confirmationOptions = {
         type: "warning" as const,
