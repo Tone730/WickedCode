@@ -3300,7 +3300,7 @@ export function ModelHubPage(props: {
           <ctx.ui.Button variant="neutral" busy={studentTrainingBusy()} onClick={() => void refreshStudentTrainingPanel()}>Refresh training setup</ctx.ui.Button>
           <ctx.ui.Button variant="neutral" disabled={studentTrainingBusy() || !studentTrainingStatus()?.configured || studentTrainingStatus()?.lifecycle.phase === "training" || studentTrainingStatus()?.lifecycle.phase === "cancelling"} onClick={() => void checkStudentTrainingReadiness()}>Check hardware and runtime</ctx.ui.Button>
           <ctx.ui.Button variant="submit" disabled={studentTrainingBusy() || !studentTrainingStatus()?.configured || studentTrainingStatus()?.lifecycle.phase !== "ready" || studentTrainingStatus()?.lifecycle.readiness?.ready !== true || (studentTrainingStatus()?.examples.available ?? 0) < 20} onClick={() => void startStudentTraining()}>Start student training</ctx.ui.Button>
-          <ctx.ui.Button variant="ghost" disabled={studentTrainingBusy() || (studentTrainingStatus()?.lifecycle.phase !== "training" && studentTrainingStatus()?.lifecycle.phase !== "cancelling")} onClick={() => void cancelStudentTraining()}>Cancel training</ctx.ui.Button>
+          <ctx.ui.Button variant="ghost" disabled={studentTrainingBusy() || studentTrainingStatus()?.lifecycle.phase !== "training"} onClick={() => void cancelStudentTraining()}>Cancel training</ctx.ui.Button>
         </div>
         <Show when={studentTrainingStatus()}>{(status) => (
           <div class="wicked-hub-tool-card">
