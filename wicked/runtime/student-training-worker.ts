@@ -214,7 +214,8 @@ export class ProcessStudentTrainingBackend implements StudentTrainingBackend {
       child.stderr.on("data", () => {});
       child.once("error", (error) => finish(new Error(`Unable to start training worker: ${error.message}`)));
       child.once("close", (code, childSignal) => {
-        if (settled) return;
+        // The stop path owns the rejection reason while termination is in flight.
+        if (settled || stopping) return;
         if (timedOut) return finish(new Error("Student training worker timed out."));
         if (signal.aborted) return finish(new Error("Student training was cancelled."));
         if (code !== 0) return finish(new Error(`Training worker exited with code ${String(code)} (signal ${String(childSignal)}).`));
