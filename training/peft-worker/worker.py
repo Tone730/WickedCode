@@ -36,7 +36,7 @@ EMAIL_RE = re.compile(r"\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b", re.I)
 LOCAL_PATH_RE = re.compile(r"(?:[A-Z]:\\Users\\|/Users/)[^\\/\s]+", re.I)
 
 
-def emit(value: dict[str, Any]) -> None:
+def emit_progress(phase: str, completed: int, total: int, message: str) -> None:\n    if phase not in ("loading", "training", "evaluating", "saving"):\n        return\n    value = {"phase": phase, "completedSteps": max(0, int(completed)),\n             "totalSteps": max(0, int(total)), "message": str(message)[:160]}\n    sys.stderr.write("WICKED_TRAINING_PROGRESS:" + json.dumps(value, separators=(",", ":")) + "\\n")\n    sys.stderr.flush()\n\n\ndef emit(value: dict[str, Any]) -> None:
     sys.stdout.write(json.dumps(value, separators=(",", ":"), ensure_ascii=False) + "\n")
     sys.stdout.flush()
 
@@ -157,7 +157,7 @@ def train(args, envelope):
     if not (checkpoint / "config.json").is_file():
         raise ValueError("Pinned checkpoint directory is incomplete.")
     examples = validate_examples(envelope.get("examples"))
-    tokenizer = AutoTokenizer.from_pretrained(str(checkpoint), local_files_only=True, trust_remote_code=False)
+    emit_progress("loading", 0, 0, "Loading pinned tokenizer and base model")\n    tokenizer = AutoTokenizer.from_pretrained(str(checkpoint), local_files_only=True, trust_remote_code=False)
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
     device, _, _ = detect_device(torch)
