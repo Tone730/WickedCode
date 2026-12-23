@@ -211,6 +211,7 @@ export class ProcessStudentTrainingBackend implements StudentTrainingBackend {
         stdoutBytes += data.byteLength;
       });
       // Drain diagnostics without retaining them; progress belongs on stderr.
+      child.stderr.on("data", () => {});
       child.once("error", (error) => finish(new Error(`Unable to start training worker: ${error.message}`)));
       child.once("close", (code, childSignal) => {
         if (settled) return;
