@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { mkdir, open, rename, rm, statfs } from "node:fs/promises";
+import { lstat, mkdir, open, rename, rm, statfs } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { getTrainingCheckpoint, type TrainingCheckpointDefinition } from "./training-checkpoint-catalog";
 import { TRUSTED_MODEL_DOWNLOAD_HOSTS } from "./install-state";
@@ -221,6 +221,12 @@ export async function downloadTrainingCheckpoint(
       completedBytes += fileBytes;
     }
     assertNotAborted(options.signal);
+    try {
+      await lstat(finalDirectory);
+      throw new Error("This training checkpoint is already installed.");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    }
     await rename(staging, finalDirectory);
     stagingCreated = false;
     options.onProgress?.({
