@@ -214,12 +214,13 @@ export async function downloadTrainingCheckpoint(
         await handle.sync();
         await handle.close();
       }
-      if (fileBytes !== file.size || gitSha1.digest("hex") !== file.gitBlobId ||
-          (file.sha256 && sha256.digest("hex") !== file.sha256)) {
+      const actualSha256 = sha256.digest("hex");
+      const actualGitBlobId = gitSha1.digest("hex");
+      if (fileBytes !== file.size || actualGitBlobId !== file.gitBlobId ||
+          (file.sha256 && actualSha256 !== file.sha256)) {
         throw new Error("Checkpoint file integrity verification failed: " + file.path);
       }
-      manifest.push({ path: file.path, sizeBytes: fileBytes, sha256: sha256.digest ? "" : "", gitBlobId: file.gitBlobId });
-      manifest[manifest.length - 1].sha256 = file.sha256 ?? createHash("sha256").update(await BunlessReadFile(target)).digest("hex");
+      manifest.push({ path: file.path, sizeBytes: fileBytes, sha256: actualSha256, gitBlobId: file.gitBlobId });
       completedBytes += fileBytes;
     }
     assertNotAborted(options.signal);
