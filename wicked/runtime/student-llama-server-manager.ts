@@ -92,7 +92,7 @@ async function launchChild(request: StudentServerLaunchRequest): Promise<Student
 export function createStudentLlamaServerManager(options: StudentLlamaServerOptions): StudentLlamaServerManager {
   if (!isAbsolute(options.executable) || options.executable.includes("\0")) throw new Error("A resolved absolute llama-server executable is required.");
   if (options.cpuExecutable && (!isAbsolute(options.cpuExecutable) || options.cpuExecutable.includes("\0"))) throw new Error("A resolved absolute CPU llama-server executable is required.");
-  if (!isAbsolute(options.modelPath) || !isAbsolute(options.adapterDirectory)) throw new Error("Student model and adapter store paths must be absolute.");
+  if (!isAbsolute(options.modelPath) || options.modelPath.includes("\0") || !isAbsolute(options.adapterDirectory) || options.adapterDirectory.includes("\0")) throw new Error("Student model and adapter store paths must be absolute and cannot contain NUL bytes.");
   if (!Number.isInteger(options.port) || options.port < 1024 || options.port > 65535) throw new Error("Student llama-server port must be between 1024 and 65535.");
   if (!Number.isInteger(options.contextSize) || options.contextSize < 512 || options.contextSize > 32768) throw new Error("Student context size must be between 512 and 32768.");
   if (!Number.isInteger(options.gpuLayers) || options.gpuLayers < 0 || options.gpuLayers > 999) throw new Error("Student GPU layer count must be between 0 and 999.");
@@ -192,8 +192,9 @@ export function createStudentLlamaServerManager(options: StudentLlamaServerOptio
     if (current?.adapter?.id === adapterId && status.running && handle?.isAlive()) return;
     const previous = current;
     await stopCurrent();
-    await waitForPortRelease(signal);
     try {
+      // Keep port-release failures inside the activation transaction so rollback is attempted.
+      await waitForPortRelease(signal);
       const started = await start(loraPath, signal);
       handle = started.handle;
       current = { adapter, ...(loraPath ? { loraPath } : {}) };
