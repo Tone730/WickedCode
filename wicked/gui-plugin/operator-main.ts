@@ -1652,21 +1652,25 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
         return JSON.stringify({ started: false, cancelled: true, lifecycle: service.getStatus() });
       }
       if (studentTrainingCompletionPromise) await studentTrainingCompletionPromise.catch(() => undefined);
-      const teacherServiceToResume = backgroundTeacherService;
-      const shouldResumeTeachers = Boolean(
-        teacherServiceToResume?.getStatus().running && !teacherServiceToResume.getStatus().paused,
+      const teacherServiceToStop = backgroundTeacherService;
+      const restartTeachersAfterTraining = Boolean(
+        teacherServiceToStop?.getStatus().running && !teacherServiceToStop.getStatus().paused,
       );
-      if (shouldResumeTeachers && teacherServiceToResume) await teacherServiceToResume.stop();
+      if (restartTeachersAfterTraining && teacherServiceToStop) {
+        await teacherServiceToStop.stop();
+        if (backgroundTeacherService === teacherServiceToStop) backgroundTeacherService = undefined;
+        notifyTeacherStatus();
+      }
       const run = service.start(examples.examples, true);
       const completion = run.catch((error) => {
         ctx.log.write("warn", "Local student training did not complete", {
           error: error instanceof Error ? error.message : String(error),
         });
       }).then(async () => {
-        if (shouldResumeTeachers && teacherServiceToResume && backgroundTeacherService === teacherServiceToResume) {
+        if (restartTeachersAfterTraining && !studentTrainingClosing && backgroundTeacherService === undefined) {
           try {
             const latestPreferences = await teacherPreferencesStore.load();
-            if (latestPreferences.enabled && !latestPreferences.paused) await teacherServiceToResume.start();
+            if (latestPreferences.enabled && !latestPreferences.paused) await rebuildTeacherService(latestPreferences);
           } catch (error) {
             ctx.log.write("warn", "Unable to resume autonomous teachers after student training", {
               error: error instanceof Error ? error.message : String(error),
