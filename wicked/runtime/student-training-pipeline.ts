@@ -1,4 +1,6 @@
 import { createHash } from "node:crypto";
+import type { ExpectedStudentAdapterBase, StudentAdapterManifest } from "./student-adapter-manifest";
+import { assertStudentAdapterBaseCompatibility, validateStudentAdapterManifest } from "./student-adapter-manifest";
 
 export type StudentTrainingSource =
   | "approved-synthetic"
@@ -25,6 +27,7 @@ export interface StudentAdapter {
   artifactPath: string;
   sha256: string;
   createdAt: number;
+  manifest?: StudentAdapterManifest;
 }
 
 export interface StudentTrainingBackendReadiness {
@@ -63,6 +66,8 @@ export interface StudentTrainingOptions {
   backend: StudentTrainingBackend;
   benchmark: StudentBenchmark;
   adapters: StudentAdapterStore;
+  /** When supplied, every active/candidate adapter must carry this exact pinned base identity. */
+  expectedBaseModel?: ExpectedStudentAdapterBase;
   minimumExamples?: number;
   maximumExamples?: number;
   minimumQualityScore?: number;
