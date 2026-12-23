@@ -83,7 +83,7 @@ def probe(args) -> dict[str, Any]:
     # CUDA/ROCm use ordinary LoRA (not bitsandbytes); CPU needs substantially
     # more RAM and is intentionally not advertised on small-memory systems.
     required_vram = 8 * 1024 if device in ("amd", "nvidia") else 0
-    required_ram = 12 * 1024 if device != "cpu" else 24 * 1024
+    required_ram = 6 * 1024 if device != "cpu" else 24 * 1024
     checkpoint_ok = Path(args.checkpoint_dir).is_dir() and (Path(args.checkpoint_dir) / "config.json").is_file()
     runtime_ok = (device in ("amd", "nvidia") and vram >= required_vram) or (
         device == "cpu" and ram_mib >= required_ram
@@ -114,6 +114,9 @@ def validate_examples(examples):
             continue
         ident, prompt, expected = item.get("id"), item.get("prompt"), item.get("expected")
         source = item.get("source")
+        quality = item.get("qualityScore")
+        if not isinstance(quality, (int, float)) or isinstance(quality, bool) or not 0.85 <= quality <= 1:
+            continue
         if not isinstance(ident, str) or not ID_RE.fullmatch(ident):
             continue
         if not isinstance(prompt, str) or not isinstance(expected, str):
@@ -270,6 +273,8 @@ def main():
     parser.add_argument("--repository", required=True)
     parser.add_argument("--revision", required=True)
     args = parser.parse_args()
+    if not ID_RE.fullmatch(args.catalog_id) or not re.fullmatch(r"[A-Za-z0-9._-]+/[A-Za-z0-9._-]+", args.repository) or not re.fullmatch(r"[a-f0-9]{40}", args.revision):
+        raise ValueError("Training checkpoint identity must use a valid catalog ID, repository, and immutable 40-character revision.")
     os.environ.update({
         "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1",
         "HF_HUB_DISABLE_TELEMETRY": "1", "TOKENIZERS_PARALLELISM": "false",
