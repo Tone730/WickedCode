@@ -76,6 +76,42 @@ describe("student training desktop lifecycle service", () => {
     await f.service.close();
   });
 
+
+  test("publishes only bounded worker progress while a training run is active", async () => {
+    const f = fixture();
+    const observed: number[] = [];
+    f.service.subscribe((status) => {
+      if (status.progress) {
+        observed.push(status.progress.completedSteps);
+        status.progress.message = "mutated by UI";
+      }
+    });
+    const run = f.service.start([], true);
+    expect(f.service.reportProgress({
+      phase: "training", completedSteps: 3, totalSteps: 10, message: "Training step 3 of 10",
+    })).toBe(true);
+    expect(f.service.getStatus().progress?.completedSteps).toBe(3);
+    expect(f.service.reportProgress({
+      phase: "training", completedSteps: 11, totalSteps: 10, message: "Invalid count",
+    })).toBe(false);
+    expect(f.service.reportProgress({
+      phase: "training", completedSteps: 4, totalSteps: 10, message: "token=do-not-show",
+    })).toBe(false);
+    await run;
+    expect(observed).toEqual([3, 3]);
+    expect(f.service.getStatus().phase).toBe("completed");
+    expect(f.service.getStatus().progress?.completedSteps).toBe(3);
+    expect(f.service.getStatus().progress?.message).toBe("Training step 3 of 10");
+    await f.service.close();
+  });
+
+  test("does not accept progress outside an active training run", () => {
+    const f = fixture();
+    expect(f.service.reportProgress({
+      phase: "loading", completedSteps: 0, totalSteps: 0, message: "Loading model",
+    })).toBe(false);
+  });
+
   test("does not allow a second lifecycle operation after close", async () => {
     const f = fixture();
     await f.service.close();
