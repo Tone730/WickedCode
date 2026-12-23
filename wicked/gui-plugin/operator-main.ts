@@ -595,24 +595,30 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
     await mkdir(studentTrainingCheckpointDirectory, { recursive: true, mode: 0o700 });
     await mkdir(studentTrainingConversionDirectory, { recursive: true, mode: 0o700 });
 
-    const workerInfo = await lstat(join(studentTrainingWorkerDirectory, "worker.py"));
-    if (!workerInfo.isFile() || workerInfo.isSymbolicLink()) {
-      throw new Error("The bundled offline student-training worker is missing. Repair or reinstall Wicked Code.");
-    }
-    const pythonInfo = await lstat(studentTrainingPythonExecutable);
-    if (!pythonInfo.isFile() || pythonInfo.isSymbolicLink()) {
-      throw new Error("Student training needs a separately provisioned local Python environment at wicked-code/training/python-env. No packages are installed automatically.");
-    }
-    const converterInfo = await lstat(studentTrainingConverterDirectory);
-    const converterScriptInfo = await lstat(join(studentTrainingConverterDirectory, "convert_lora_to_gguf.py"));
-    if (!converterInfo.isDirectory() || converterInfo.isSymbolicLink() ||
-        !converterScriptInfo.isFile() || converterScriptInfo.isSymbolicLink()) {
-      throw new Error("The pinned offline llama.cpp LoRA converter is missing. Set up the exact converter revision described in the student-training guide.");
-    }
-    const modelInfo = await lstat(studentTrainingModelPath);
-    if (!modelInfo.isFile() || modelInfo.isSymbolicLink() || modelInfo.size <= 0) {
-      throw new Error("The bundled Qwen2.5-Coder GGUF base model is missing from the local model directory.");
-    }
+    const requireFile = async (path: string, message: string, requireNonEmpty = false) => {
+      try {
+        const info = await lstat(path);
+        if (!info.isFile() || info.isSymbolicLink() || (requireNonEmpty && info.size <= 0)) throw new Error(message);
+      } catch (error) {
+        if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") throw new Error(message);
+        throw error;
+      }
+    };
+    const requireDirectory = async (path: string, message: string) => {
+      try {
+        const info = await lstat(path);
+        if (!info.isDirectory() || info.isSymbolicLink()) throw new Error(message);
+      } catch (error) {
+        if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") throw new Error(message);
+        throw error;
+      }
+    };
+    await requireFile(join(studentTrainingWorkerDirectory, "worker.py"), "The bundled offline student-training worker is missing. Repair or reinstall Wicked Code.");
+    await requireDirectory(studentTrainingPythonDirectory, "Student training needs a separately provisioned local Python environment at wicked-code/training/python-env. No packages are installed automatically.");
+    await requireFile(studentTrainingPythonExecutable, "Student training needs the Python interpreter inside wicked-code/training/python-env.");
+    await requireDirectory(studentTrainingConverterDirectory, "The pinned offline llama.cpp LoRA converter is missing. Set up the exact converter revision described in the student-training guide.");
+    await requireFile(join(studentTrainingConverterDirectory, "convert_lora_to_gguf.py"), "The pinned llama.cpp converter script is missing from wicked-code/training/llama.cpp.");
+    await requireFile(studentTrainingModelPath, "The bundled Qwen2.5-Coder GGUF base model is missing from the local model directory.", true);
 
     const gitExecutable = await resolveTool("git", studentTrainingRoot);
     const cpuExecutable = await resolveBundledLlamaServer(studentTrainingRoot, false);
