@@ -65,6 +65,17 @@ describe("student training desktop lifecycle service", () => {
     await expect(f.service.checkReadiness()).rejects.toThrow("closed");
   });
 
+  test("isolates status subscriber exceptions during registration and publication", async () => {
+    const f = fixture();
+    expect(() => f.service.subscribe(() => { throw new Error("broken view"); })).not.toThrow();
+    const observed: string[] = [];
+    const unsubscribe = f.service.subscribe((status) => observed.push(status.phase));
+    await f.service.checkReadiness();
+    expect(observed).toEqual(["idle", "checking", "ready"]);
+    unsubscribe();
+    await f.service.close();
+  });
+
   test("does not allow a second lifecycle operation after close", async () => {
     const f = fixture();
     await f.service.close();
