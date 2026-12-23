@@ -14,7 +14,7 @@ function lesson(overrides: Record<string, unknown> = {}) {
   return {
     id: "background-code-teacher-code-testing-1000",
     teacherModelId: "code-teacher",
-    topicId: "code-testing",
+    topicId: "code-testing-pyramid",
     category: "coding-solution",
     title: "Practical test strategy",
     content: "Use unit tests for isolated logic, integration tests for boundaries, and end-to-end tests for critical user journeys.",
