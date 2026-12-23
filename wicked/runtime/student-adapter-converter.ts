@@ -97,7 +97,7 @@ export async function convertStudentAdapterToGguf(
 ): Promise<StudentAdapterConverterResult> {
   const source = validateStudentAdapterManifest(request.sourceManifest);
   const rawPaths = [request.converterCheckout, request.adapterDirectory, request.baseConfigDirectory, request.pythonExecutable, request.gitExecutable, request.outputPath];
-  if (rawPaths.some((value) => typeof value !== "string" || !isAbsolute(value) || value.includes("\\0"))) {
+  if (rawPaths.some((value) => typeof value !== "string" || !isAbsolute(value) || value.includes("\0"))) {
     throw new Error("Converter paths must be absolute local paths without NUL bytes.");
   }
   const checkout = resolve(request.converterCheckout);
