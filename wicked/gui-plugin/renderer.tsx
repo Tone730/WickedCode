@@ -317,7 +317,7 @@ export function ModelHubPage(props: {
         : "Training is blocked by the current hardware or runtime readiness result.");
     } catch (error) {
       setStudentTrainingMessage(error instanceof Error ? error.message : String(error));
-      await refreshStudentTrainingPanel();
+      try { setStudentTrainingStatus(JSON.parse(await operator.getStudentTrainingStatus()) as StudentTrainingPanelStatus); } catch { /* keep the last known setup state */ }
     } finally {
       setStudentTrainingBusy(false);
     }
@@ -343,7 +343,7 @@ export function ModelHubPage(props: {
       setStudentTrainingMessage(result.cancelled ? "Training start was cancelled." : result.started ? "Local student training started." : "Training did not start.");
     } catch (error) {
       setStudentTrainingMessage(error instanceof Error ? error.message : String(error));
-      await refreshStudentTrainingPanel();
+      try { setStudentTrainingStatus(JSON.parse(await operator.getStudentTrainingStatus()) as StudentTrainingPanelStatus); } catch { /* keep the last known setup state */ }
     } finally {
       setStudentTrainingBusy(false);
     }
@@ -353,7 +353,7 @@ export function ModelHubPage(props: {
     try {
       const cancelled = await operator.cancelStudentTraining();
       setStudentTrainingMessage(cancelled ? "Cancellation requested; waiting for the worker to shut down safely." : "No active student-training run to cancel.");
-      await refreshStudentTrainingPanel();
+      setStudentTrainingStatus(JSON.parse(await operator.getStudentTrainingStatus()) as StudentTrainingPanelStatus);
     } catch (error) {
       setStudentTrainingMessage(error instanceof Error ? error.message : String(error));
     } finally {
