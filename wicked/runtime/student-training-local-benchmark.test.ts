@@ -21,6 +21,7 @@ describe("local student training benchmark", () => {
     const requests: Array<{ url: string; prompt: string; body: Record<string, unknown> }> = [];
     const benchmark = createStudentTrainingLocalBenchmark({
       inference: { async activateAdapter(value) { activated.push(value?.id ?? null); } },
+      adapters: { async getActive() { return adapter; } },
       port: 18080,
       cases,
       fetchImpl: async (input, init) => {
@@ -44,18 +45,20 @@ describe("local student training benchmark", () => {
     const activated: Array<string | null> = [];
     const benchmark = createStudentTrainingLocalBenchmark({
       inference: { async activateAdapter(value) { activated.push(value?.id ?? null); } },
+      adapters: { async getActive() { return null; } },
       port: 18081,
       cases,
       fetchImpl: async () => new Response(JSON.stringify({ content: "alpha beta gamma delta" }), { status: 200 }),
     });
     await benchmark.evaluate(null, new AbortController().signal);
     await benchmark.evaluate(adapter, new AbortController().signal);
-    expect(activated).toEqual([null, "student-1"]);
+    expect(activated).toEqual([null, "student-1", null]);
   });
 
   test("rejects oversized or malformed loopback responses", async () => {
     const benchmark = createStudentTrainingLocalBenchmark({
       inference: { async activateAdapter() {} },
+      adapters: { async getActive() { return null; } },
       port: 18082,
       cases,
       fetchImpl: async () => new Response("x".repeat(70_000), { status: 200, headers: { "content-length": "70000" } }),
@@ -65,10 +68,10 @@ describe("local student training benchmark", () => {
 
   test("rejects invalid ports and duplicate benchmark case IDs", () => {
     expect(() => createStudentTrainingLocalBenchmark({
-      inference: { async activateAdapter() {} }, port: 80, cases,
+      inference: { async activateAdapter() {} }, adapters: { async getActive() { return null; } }, port: 80, cases,
     })).toThrow("port");
     expect(() => createStudentTrainingLocalBenchmark({
-      inference: { async activateAdapter() {} }, port: 18083,
+      inference: { async activateAdapter() {} }, adapters: { async getActive() { return null; } }, port: 18083,
       cases: [...cases, { ...cases[0], category: "other" }],
     })).toThrow("invalid or duplicate");
   });
@@ -79,6 +82,7 @@ describe("local student training benchmark", () => {
     let activated = false;
     const benchmark = createStudentTrainingLocalBenchmark({
       inference: { async activateAdapter() { activated = true; } },
+      adapters: { async getActive() { return null; } },
       port: 18084,
       cases,
       fetchImpl: async () => new Response(JSON.stringify({ content: "alpha" }), { status: 200 }),
