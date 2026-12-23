@@ -79,7 +79,7 @@ This source does not read user chats, workspace files, terminal output, or arbit
 
 ### Desktop training setup and hardware gates
 
-The desktop installer now includes the offline PEFT worker source under the Wicked Code config payload. It deliberately does not bundle or silently install Python, PyTorch, Transformers, PEFT, a training checkpoint, or the converter checkout. The optional local setup expects:
+The desktop installer now includes the offline PEFT worker source under the Wicked Code config payload. It deliberately does not bundle or silently install Python, PyTorch, Transformers, PEFT, a training checkpoint, or the converter checkout. Git must also be available in the trusted system PATH so the desktop can verify the converter commit without a shell. The optional local setup expects:
 
 - `wicked-code/training/python-env`: a dedicated local Python environment with the pinned worker dependencies installed.
 - `wicked-code/training/checkpoints/qwen2.5-coder-1.5b-instruct`: the immutable Safetensors checkpoint from the training checkpoint catalog.
