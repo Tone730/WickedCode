@@ -97,6 +97,12 @@ describe("student adapter manifest contract", () => {
       ...manifest, training: { ...manifest.training, completedAt: 1 },
     })).toThrow("training provenance");
     expect(() => validateStudentAdapterManifest({
+      ...manifest, evaluation: { ...manifest.evaluation, passedAt: 19 },
+    })).toThrow("evaluation evidence");
+    expect(() => validateStudentAdapterManifest({
+      ...manifest, createdAt: 20,
+    })).toThrow("predates its evaluation");
+    expect(() => validateStudentAdapterManifest({
       ...manifest, artifact: { ...manifest.artifact, sizeBytes: 0 },
     })).toThrow("artifact path");
     expect(() => validateStudentAdapterManifest({ ...manifest, schemaVersion: 2 })).toThrow("unsupported schema");
