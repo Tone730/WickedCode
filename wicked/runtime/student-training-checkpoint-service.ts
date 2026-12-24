@@ -87,7 +87,7 @@ export function createStudentCheckpointDownloadService(
       },
     } satisfies TrainingCheckpointDownloadOptions).then((result) => {
       if (abort.signal.aborted || closed) throw new DOMException("Student checkpoint download cancelled.", "AbortError");
-      publish({ phase: "completed", result });
+      publish({ phase: "completed", result, ...(status.progress ? { progress: status.progress } : {}) });
       return result;
     }).catch((error: unknown) => {
       if (abort.signal.aborted || (error instanceof DOMException && error.name === "AbortError")) {
