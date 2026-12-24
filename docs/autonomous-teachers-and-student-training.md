@@ -70,3 +70,10 @@ The optional training checkpoint catalog is separate from the bundled GGUF infer
 The downloader selects only catalog-allowlisted file extensions, validates every relative path, caps the file count and total size, checks available disk space before transfer, and downloads sequentially into a private staging directory. Each file is checked against its Git blob identity; Git LFS files are additionally checked against the upstream SHA-256. Only after every file passes does a same-volume directory rename publish the checkpoint. Existing installs are not overwritten, and failures/cancellation remove the staging tree.
 
 Downloads are explicit and opt-in; no Python, PyTorch, ROCm, CUDA, Unsloth, or trainer is installed by this operation. Progress callbacks report file and aggregate byte counts. Range-based resume is intentionally not enabled yet: an interrupted transfer is discarded rather than trusting an unverified partial file. A later resume implementation must validate every retained chunk and re-check the complete file before publication.
+
+### Approved teacher lessons as student-training examples
+
+`loadApprovedTeacherTrainingExamples` is the only built-in example source for the desktop student-training path. It reads the local append-only JSONL written by the autonomous teachers' independent evaluator, then revalidates the teacher/topic identity, allowed curriculum category, title, content, quality score, and timestamp. It accepts only lessons above the configured quality floor (0.85 by default), rejects malformed or duplicate records, secrets, emails, local user paths, symlinks, oversized files, and oversized lines, and labels every emitted example as `approved-synthetic`.
+
+This source does not read user chats, workspace files, terminal output, or arbitrary user datasets. It does not upload lesson content, start training, or mutate model weights. Student training remains a separate explicit user action and still requires a fresh hardware readiness probe, the minimum approved-example count, worker-side privacy validation, GGUF conversion, a held-out benchmark gate, and rollback-safe inference activation.
+
