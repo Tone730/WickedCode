@@ -164,6 +164,20 @@ jobs:
           cp ../../wicked/runtime/background-teacher-desktop-service.ts packages/gui-plugins/src/runtime/background-teacher-desktop-service.ts
           cp ../../wicked/runtime/managed-teacher-inference.ts packages/gui-plugins/src/runtime/managed-teacher-inference.ts
           cp ../../wicked/runtime/serialized-local-model-fetch.ts packages/gui-plugins/src/runtime/serialized-local-model-fetch.ts
+          cp ../../wicked/runtime/student-adapter-store.ts packages/gui-plugins/src/runtime/student-adapter-store.ts
+          cp ../../wicked/runtime/student-adapter-manifest.ts packages/gui-plugins/src/runtime/student-adapter-manifest.ts
+          cp ../../wicked/runtime/student-adapter-conversion.ts packages/gui-plugins/src/runtime/student-adapter-conversion.ts
+          cp ../../wicked/runtime/student-adapter-converter.ts packages/gui-plugins/src/runtime/student-adapter-converter.ts
+          cp ../../wicked/runtime/student-training-pipeline.ts packages/gui-plugins/src/runtime/student-training-pipeline.ts
+          cp ../../wicked/runtime/student-training-worker.ts packages/gui-plugins/src/runtime/student-training-worker.ts
+          cp ../../wicked/runtime/student-training-inference.ts packages/gui-plugins/src/runtime/student-training-inference.ts
+          cp ../../wicked/runtime/student-training-conversion-backend.ts packages/gui-plugins/src/runtime/student-training-conversion-backend.ts
+          cp ../../wicked/runtime/student-training-desktop-service.ts packages/gui-plugins/src/runtime/student-training-desktop-service.ts
+          cp ../../wicked/runtime/student-training-host.ts packages/gui-plugins/src/runtime/student-training-host.ts
+          cp ../../wicked/runtime/student-training-local-benchmark.ts packages/gui-plugins/src/runtime/student-training-local-benchmark.ts
+          cp ../../wicked/runtime/student-training-example-source.ts packages/gui-plugins/src/runtime/student-training-example-source.ts
+          cp ../../wicked/runtime/student-llama-server-manager.ts packages/gui-plugins/src/runtime/student-llama-server-manager.ts
+          cp ../../wicked/runtime/training-checkpoint-catalog.ts packages/gui-plugins/src/runtime/training-checkpoint-catalog.ts
           cp ../../wicked/runtime/teacher-llama-server-manager.ts packages/gui-plugins/src/runtime/teacher-llama-server-manager.ts
           cp ../../wicked/runtime/teacher-resource-scheduler.ts packages/gui-plugins/src/runtime/teacher-resource-scheduler.ts
           cp ../../wicked/runtime/install-state.ts packages/gui-plugins/src/runtime/install-state.ts
