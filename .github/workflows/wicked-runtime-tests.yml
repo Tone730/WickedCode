@@ -173,6 +173,7 @@ jobs:
           cp ../../wicked/runtime/student-training-inference.ts packages/gui-plugins/src/runtime/student-training-inference.ts
           cp ../../wicked/runtime/student-training-conversion-backend.ts packages/gui-plugins/src/runtime/student-training-conversion-backend.ts
           cp ../../wicked/runtime/student-training-desktop-service.ts packages/gui-plugins/src/runtime/student-training-desktop-service.ts
+          cp ../../wicked/runtime/student-training-checkpoint-service.ts packages/gui-plugins/src/runtime/student-training-checkpoint-service.ts
           cp ../../wicked/runtime/student-training-host.ts packages/gui-plugins/src/runtime/student-training-host.ts
           cp ../../wicked/runtime/student-training-local-benchmark.ts packages/gui-plugins/src/runtime/student-training-local-benchmark.ts
           cp ../../wicked/runtime/student-training-example-source.ts packages/gui-plugins/src/runtime/student-training-example-source.ts
