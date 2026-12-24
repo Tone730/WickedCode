@@ -62,9 +62,8 @@ export function createStudentCheckpointDownloadService(
   });
   const publish = (next: Omit<StudentCheckpointDownloadStatus, "updatedAt">) => {
     status = { ...next, updatedAt: now() };
-    const value = snapshot();
     for (const listener of listeners) {
-      try { listener(value); } catch { /* observers cannot interrupt download lifecycle */ }
+      try { listener(snapshot()); } catch { /* observers cannot interrupt download lifecycle */ }
     }
   };
 
