@@ -171,7 +171,7 @@ export async function convertStudentAdapterToGguf(
         ...plan.environment,
       },
       stdio: ["ignore", "ignore", "pipe"],
-    }) as ChildProcessWithoutNullStreams;
+    }) as unknown as ChildProcessWithoutNullStreams;
     let settled = false;
     let timedOut = false;
     let diagnostics = Buffer.alloc(0);
