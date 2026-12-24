@@ -735,7 +735,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
   const stopActiveBackgroundTeachersForStudentTraining = async (): Promise<boolean> => {
     const current = backgroundTeacherService;
     const shouldRestart = Boolean(current?.getStatus().running && !current.getStatus().paused);
-    if (shouldRestart && current) {
+    if (current) {
       await current.stop();
       if (backgroundTeacherService === current) backgroundTeacherService = undefined;
       notifyTeacherStatus();
