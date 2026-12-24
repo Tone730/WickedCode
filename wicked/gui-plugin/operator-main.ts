@@ -35,6 +35,13 @@ import { isManagedProcessAlive, terminateManagedProcess } from "../runtime/manag
 import { createBackgroundTeacherPreferencesStore } from "../runtime/background-teacher-preferences-store";
 import { createRecommendedBackgroundTeacherPreferences } from "../runtime/background-teacher-preferences";
 import { createBackgroundTeacherDesktopService } from "../runtime/background-teacher-desktop-service";
+import { PersistentStudentAdapterStore } from "../runtime/student-adapter-store";
+import { createStudentLlamaServerManager } from "../runtime/student-llama-server-manager";
+import { createStudentTrainingDesktopService, type StudentTrainingDesktopService } from "../runtime/student-training-desktop-service";
+import { createCatalogStudentTrainingBackend } from "../runtime/student-training-host";
+import { createStudentTrainingLocalBenchmark } from "../runtime/student-training-local-benchmark";
+import { loadApprovedTeacherTrainingExamples } from "../runtime/student-training-example-source";
+import { LLAMA_CPP_LORA_CONVERTER_REVISION } from "../runtime/student-adapter-conversion";
 
 let llamaServerProcess: ChildProcess | undefined;
 let llamaServerState = { running: false, port: 8080, modelId: "", executable: "", log: "" };
@@ -559,6 +566,232 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
     }
     notifyTeacherStatus();
     return backgroundTeacherService;
+  };
+
+  const studentTrainingRoot = join(configuredOpenCodeConfigDirectory(), "wicked-code", "training");
+  const studentTrainingWorkerDirectory = join(studentTrainingRoot, "peft-worker");
+  const studentTrainingPythonDirectory = join(studentTrainingRoot, "python-env");
+  const studentTrainingPythonExecutable = join(studentTrainingPythonDirectory,
+    process.platform === "win32" ? "Scripts" : "bin",
+    process.platform === "win32" ? "python.exe" : "python");
+  const studentTrainingCheckpointId = "qwen2.5-coder-1.5b-instruct";
+  const studentTrainingCheckpointDirectory = join(studentTrainingRoot, "checkpoints");
+  const studentTrainingConverterDirectory = join(studentTrainingRoot, "llama.cpp");
+  const studentTrainingConversionDirectory = join(studentTrainingRoot, "conversion-output");
+  const studentTrainingKnowledgePath = join(configuredOpenCodeConfigDirectory(), "wicked-code", "knowledge", "approved-lessons.jsonl");
+  const studentTrainingModelPath = join(configuredModelDirectory(), "qwen2.5-coder-1.5b-instruct-q4_k_m.gguf");
+  const studentTrainingPort = 8091;
+  let studentTrainingService: StudentTrainingDesktopService | undefined;
+  let studentTrainingInference: ReturnType<typeof createStudentLlamaServerManager> | undefined;
+  let unsubscribeStudentTrainingStatus: (() => void) | undefined;
+  let studentTrainingStartupError: string | undefined;
+  let notifyStudentTrainingStatus = () => {};
+
+  const readStudentTrainingExamples = async () =>
+    loadApprovedTeacherTrainingExamples(studentTrainingKnowledgePath, { minimumQualityScore: 0.85, maximumExamples: 2_000 });
+
+  const createStudentTrainingService = async (): Promise<StudentTrainingDesktopService> => {
+    await mkdir(studentTrainingRoot, { recursive: true, mode: 0o700 });
+    await mkdir(studentTrainingCheckpointDirectory, { recursive: true, mode: 0o700 });
+    await mkdir(studentTrainingConversionDirectory, { recursive: true, mode: 0o700 });
+
+    const requireFile = async (path: string, message: string, requireNonEmpty = false) => {
+      try {
+        const info = await lstat(path);
+        if (!info.isFile() || info.isSymbolicLink() || (requireNonEmpty && info.size <= 0)) throw new Error(message);
+      } catch (error) {
+        if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") throw new Error(message);
+        throw error;
+      }
+    };
+    const requireDirectory = async (path: string, message: string) => {
+      try {
+        const info = await lstat(path);
+        if (!info.isDirectory() || info.isSymbolicLink()) throw new Error(message);
+      } catch (error) {
+        if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") throw new Error(message);
+        throw error;
+      }
+    };
+    await requireFile(join(studentTrainingWorkerDirectory, "worker.py"), "The bundled offline student-training worker is missing. Repair or reinstall Wicked Code.");
+    await requireDirectory(studentTrainingPythonDirectory, "Student training needs a separately provisioned local Python environment at wicked-code/training/python-env. No packages are installed automatically.");
+    await requireFile(studentTrainingPythonExecutable, "Student training needs the Python interpreter inside wicked-code/training/python-env.");
+    await requireDirectory(studentTrainingConverterDirectory, "The pinned offline llama.cpp LoRA converter is missing. Set up the exact converter revision described in the student-training guide.");
+    await requireFile(join(studentTrainingConverterDirectory, "convert_lora_to_gguf.py"), "The pinned llama.cpp converter script is missing from wicked-code/training/llama.cpp.");
+    await requireFile(studentTrainingModelPath, "The bundled Qwen2.5-Coder GGUF base model is missing from the local model directory.", true);
+
+    const gitExecutable = await resolveTool("git", studentTrainingRoot);
+    const converterProbe = new AbortController();
+    const converterProbeTimer = setTimeout(() => converterProbe.abort(), 10_000);
+    try {
+      const revision = await runProcess(gitExecutable, ["-C", studentTrainingConverterDirectory, "rev-parse", "--verify", "HEAD"], studentTrainingConverterDirectory, converterProbe.signal);
+      if (revision.exitCode !== 0 || revision.stdout.trim() !== LLAMA_CPP_LORA_CONVERTER_REVISION) {
+        throw new Error("The local llama.cpp checkout must be at pinned revision " + LLAMA_CPP_LORA_CONVERTER_REVISION + ".");
+      }
+    } finally {
+      clearTimeout(converterProbeTimer);
+    }
+    const ggufPackageDirectory = join(studentTrainingConverterDirectory, "gguf-py");
+    const ggufPackageInfo = await lstat(ggufPackageDirectory);
+    if (!ggufPackageInfo.isDirectory() || ggufPackageInfo.isSymbolicLink()) {
+      throw new Error("The pinned converter's gguf-py package directory is missing.");
+    }
+    const ggufProbe = new AbortController();
+    const ggufProbeTimer = setTimeout(() => ggufProbe.abort(), 10_000);
+    try {
+      const imported = await runProcess(studentTrainingPythonExecutable, ["-I", "-c", "import gguf,sys; sys.stdout.write(gguf.__file__ or '')"], studentTrainingConverterDirectory, ggufProbe.signal);
+      if (imported.exitCode !== 0 || !imported.stdout.trim()) {
+        throw new Error("Install the pinned converter's gguf-py package into wicked-code/training/python-env before training.");
+      }
+      const packageRoot = await realpath(ggufPackageDirectory);
+      const importedPath = await realpath(imported.stdout.trim());
+      const packageRelative = relative(packageRoot, importedPath);
+      if (packageRelative === ".." || packageRelative.startsWith(".." + sep) || isAbsolute(packageRelative)) {
+        throw new Error("The active Python environment is importing gguf from outside the pinned local converter checkout.");
+      }
+    } finally {
+      clearTimeout(ggufProbeTimer);
+    }
+    const cpuExecutable = await resolveBundledLlamaServer(studentTrainingRoot, false);
+    const vulkanAvailable = hasBundledVulkanDevice();
+    const executable = vulkanAvailable
+      ? await resolveBundledLlamaServer(studentTrainingRoot, true)
+      : cpuExecutable;
+
+    let inference: ReturnType<typeof createStudentLlamaServerManager> | undefined;
+    try {
+      const host = await createCatalogStudentTrainingBackend({
+        appDataDirectory: studentTrainingRoot,
+        pythonEnvironmentDirectory: studentTrainingPythonDirectory,
+        workerPackageDirectory: studentTrainingWorkerDirectory,
+        pythonExecutable: studentTrainingPythonExecutable,
+        checkpointStorageDirectory: studentTrainingCheckpointDirectory,
+        checkpointId: studentTrainingCheckpointId,
+        onProgress: (progress) => { studentTrainingService?.reportProgress(progress); },
+      });
+      const store = new PersistentStudentAdapterStore(host.artifactRoot);
+      inference = createStudentLlamaServerManager({
+        executable,
+        cpuExecutable,
+        modelPath: studentTrainingModelPath,
+        adapterDirectory: host.artifactRoot,
+        store,
+        expectedBaseModel: host.expectedBaseModel,
+        port: studentTrainingPort,
+        contextSize: 4096,
+        gpuLayers: vulkanAvailable ? 20 : 0,
+      });
+      const benchmark = createStudentTrainingLocalBenchmark({
+        inference,
+        adapters: store,
+        port: studentTrainingPort,
+      });
+      const service = createStudentTrainingDesktopService({
+        trainer: host.backend,
+        store,
+        expectedBaseModel: host.expectedBaseModel,
+        benchmark,
+        inference,
+        minimumExamples: 20,
+        maximumExamples: 2_000,
+        minimumQualityScore: 0.85,
+        conversionRequestFor: (adapter) => ({
+          adapterDirectory: join(host.artifactRoot, adapter.id),
+          baseConfigDirectory: join(studentTrainingCheckpointDirectory, studentTrainingCheckpointId),
+          converterCheckout: studentTrainingConverterDirectory,
+          pythonExecutable: studentTrainingPythonExecutable,
+          gitExecutable,
+          outputPath: join(studentTrainingConversionDirectory, adapter.id + "-" + randomUUID() + ".gguf"),
+          outputType: "f16",
+        }),
+      });
+      studentTrainingInference = inference;
+      studentTrainingService = service;
+      unsubscribeStudentTrainingStatus = service.subscribe(() => notifyStudentTrainingStatus());
+      studentTrainingStartupError = undefined;
+      return service;
+    } catch (error) {
+      if (inference) await inference.close().catch(() => undefined);
+      throw error;
+    }
+  };
+
+  let studentTrainingServicePromise: Promise<StudentTrainingDesktopService> | undefined;
+  let studentTrainingCompletionPromise: Promise<void> | undefined;
+  let studentTrainingClosing = false;
+  const ensureStudentTrainingService = async (): Promise<StudentTrainingDesktopService> => {
+    if (studentTrainingClosing) throw new Error("Student training desktop host is shutting down.");
+    if (studentTrainingService) return studentTrainingService;
+    if (studentTrainingServicePromise) return studentTrainingServicePromise;
+    const creating = createStudentTrainingService();
+    studentTrainingServicePromise = creating;
+    try {
+      return await creating;
+    } finally {
+      if (studentTrainingServicePromise === creating) studentTrainingServicePromise = undefined;
+    }
+  };
+
+  const stopBackgroundTeacherResourcesForStudentTraining = async (): Promise<boolean> => {
+    const current = backgroundTeacherService;
+    const shouldRestart = Boolean(current?.getStatus().running && !current.getStatus().paused);
+    if (current) {
+      await current.stop();
+      if (backgroundTeacherService === current) backgroundTeacherService = undefined;
+      notifyTeacherStatus();
+    }
+    return shouldRestart;
+  };
+
+  const restartBackgroundTeachersAfterStudentTraining = async (shouldRestart: boolean) => {
+    if (!shouldRestart || studentTrainingClosing || backgroundTeacherService !== undefined) return;
+    try {
+      const latestPreferences = await teacherPreferencesStore.load();
+      if (latestPreferences.enabled && !latestPreferences.paused) await rebuildTeacherService(latestPreferences);
+    } catch (error) {
+      ctx.log.write("warn", "Unable to resume autonomous teachers after student training", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  };
+
+  const assertTeachersCanStart = () => {
+    const phase = studentTrainingService?.getStatus().phase;
+    if (phase === "checking" || phase === "training" || phase === "cancelling") {
+      throw new Error("Autonomous teachers cannot be started while a student-training readiness check or training run is active.");
+    }
+  };
+
+  const studentTrainingStatusJson = async () => {
+    let examples: Awaited<ReturnType<typeof readStudentTrainingExamples>> = { examples: [], rejected: 0, bytesRead: 0, filePresent: false };
+    let examplesError: string | undefined;
+    try { examples = await readStudentTrainingExamples(); }
+    catch (error) {
+      examplesError = error instanceof Error ? error.message.slice(0, 500) : String(error).slice(0, 500);
+      studentTrainingStartupError = examplesError;
+    }
+    try {
+      const service = await ensureStudentTrainingService();
+      if ((service.getStatus().phase === "completed" || service.getStatus().phase === "failed") && studentTrainingCompletionPromise) {
+        await studentTrainingCompletionPromise;
+      }
+      return JSON.stringify({
+        configured: true,
+        setupError: examplesError ?? null,
+        examples: { available: examples.examples.length, rejected: examples.rejected, filePresent: examples.filePresent },
+        lifecycle: service.getStatus(),
+        inference: studentTrainingInference?.getStatus(),
+      });
+    } catch (error) {
+      const setupError = error instanceof Error ? error.message.slice(0, 500) : String(error).slice(0, 500);
+      studentTrainingStartupError = setupError;
+      return JSON.stringify({
+        configured: false,
+        setupError,
+        examples: { available: examples.examples.length, rejected: examples.rejected, filePresent: examples.filePresent },
+        lifecycle: { phase: "idle", updatedAt: Date.now(), ...(studentTrainingStartupError ? { error: studentTrainingStartupError } : {}) },
+      });
+    }
   };
 
   const provider = ctx.provide(OperatorIpc, {
@@ -1336,6 +1569,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
     },
 
     configureRecommendedBackgroundTeachers: async () => {
+      assertTeachersCanStart();
       const current = await teacherPreferencesStore.load();
       if (current.enabled || current.teachers.length > 0 || current.evaluatorModelId) {
         throw new Error("Custom teacher settings already exist. Save or clear them before applying the recommended setup.");
@@ -1351,6 +1585,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
     },
     getBackgroundTeacherPreferences: async () => JSON.stringify(await teacherPreferencesStore.load()),
     saveBackgroundTeacherPreferences: async (input) => {
+      assertTeachersCanStart();
       let raw: unknown;
       try { raw = JSON.parse(input.serialized) as unknown; }
       catch { throw new Error("Background teacher settings must be valid JSON."); }
@@ -1376,6 +1611,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       return JSON.stringify(status);
     },
     startBackgroundTeachers: async () => {
+      assertTeachersCanStart();
       const current = await teacherPreferencesStore.load();
       const saved = await teacherPreferencesStore.save({ ...current, enabled: true, paused: false });
       await rebuildTeacherService(saved);
@@ -1389,6 +1625,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       return JSON.stringify(backgroundTeacherService?.getStatus() ?? { enabled: saved.enabled, running: false, paused: true });
     },
     resumeBackgroundTeachers: async () => {
+      assertTeachersCanStart();
       const current = await teacherPreferencesStore.load();
       const saved = await teacherPreferencesStore.save({ ...current, paused: false, enabled: true });
       if (backgroundTeacherService) backgroundTeacherService.resume();
@@ -1411,9 +1648,98 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
         inference: { running: false, modelId: "", gpuLayers: 0 }, teachers: [], lastResourceDecisions: [],
       });
     },
+    getStudentTrainingStatus: async () => studentTrainingStatusJson(),
+    checkStudentTrainingReadiness: async () => {
+      const service = await ensureStudentTrainingService();
+      const restartTeachers = await stopBackgroundTeacherResourcesForStudentTraining();
+      try {
+        const readiness = await service.checkReadiness();
+        const examples = await readStudentTrainingExamples();
+        notifyStudentTrainingStatus();
+        return JSON.stringify({
+          readiness,
+          lifecycle: service.getStatus(),
+          examples: { available: examples.examples.length, rejected: examples.rejected, filePresent: examples.filePresent },
+          inference: studentTrainingInference?.getStatus(),
+        });
+      } finally {
+        await restartBackgroundTeachersAfterStudentTraining(restartTeachers);
+      }
+    },
+    startStudentTraining: async () => {
+      const service = await ensureStudentTrainingService();
+      const examples = await readStudentTrainingExamples();
+      if (examples.examples.length < 20) {
+        throw new Error("Student training needs at least 20 approved synthetic teacher lessons. Current approved examples: " + examples.examples.length + ".");
+      }
+      const current = service.getStatus();
+      if (current.phase !== "ready" || current.readiness?.ready !== true) {
+        throw new Error("Run the student-training readiness check and resolve every hardware/runtime blocker before starting.");
+      }
+      const confirmationOptions = {
+        type: "warning" as const,
+        title: "Start local student-model training?",
+        message: "Train the local student adapter using approved synthetic teacher lessons?",
+        detail: "This is separate from the autonomous teacher loop. It uses only evaluator-approved synthetic lessons, runs locally, and changes the active model only if conversion, benchmark, and verification gates all pass. No chats, workspace files, or terminal output are collected. Training can use substantial RAM, VRAM, disk, and power. The worker runs as the current OS user and is not OS-sandboxed; only fixed local paths and shell-free arguments are used. Hardware checks and a run timeout are enforced, but there is no OS-level memory quota.",
+        buttons: ["Start training", "Cancel"],
+        defaultId: 1,
+        cancelId: 1,
+        noLink: true,
+      };
+      const parent = ctx.windows.focused();
+      const confirmation = parent
+        ? await dialog.showMessageBox(parent, confirmationOptions)
+        : await dialog.showMessageBox(confirmationOptions);
+      if (confirmation.response !== 0) {
+        return JSON.stringify({ started: false, cancelled: true, lifecycle: service.getStatus() });
+      }
+      if (studentTrainingCompletionPromise) await studentTrainingCompletionPromise.catch(() => undefined);
+      const restartTeachersAfterTraining = await stopBackgroundTeacherResourcesForStudentTraining();
+      try {
+        const freshReadiness = await service.checkReadiness();
+        if (!freshReadiness.ready) {
+          throw new Error("Student training became unavailable after releasing teacher resources: " +
+            (freshReadiness.reason ?? freshReadiness.backend) + ".");
+        }
+      } catch (error) {
+        await restartBackgroundTeachersAfterStudentTraining(restartTeachersAfterTraining);
+        notifyStudentTrainingStatus();
+        throw error;
+      }
+      const run = service.start(examples.examples, true);
+      const completion = run.catch((error) => {
+        ctx.log.write("warn", "Local student training did not complete", {
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }).then(async () => {
+        await restartBackgroundTeachersAfterStudentTraining(restartTeachersAfterTraining);
+        notifyStudentTrainingStatus();
+        notifyTeacherStatus();
+      });
+      studentTrainingCompletionPromise = completion;
+      void completion.then(() => {
+        if (studentTrainingCompletionPromise === completion) studentTrainingCompletionPromise = undefined;
+      }, () => {
+        if (studentTrainingCompletionPromise === completion) studentTrainingCompletionPromise = undefined;
+      });
+      notifyStudentTrainingStatus();
+      return JSON.stringify({
+        started: true,
+        lifecycle: service.getStatus(),
+        examples: { available: examples.examples.length, rejected: examples.rejected, filePresent: examples.filePresent },
+      });
+    },
+    cancelStudentTraining: async () => {
+      if (!studentTrainingService) return false;
+      const cancelled = await studentTrainingService.cancel();
+      if (studentTrainingCompletionPromise) await studentTrainingCompletionPromise;
+      notifyStudentTrainingStatus();
+      return cancelled;
+    },
   });
 
   notifyTeacherStatus = () => provider.changed();
+  notifyStudentTrainingStatus = () => provider.changed();
   void (async () => {
     const preferences = await teacherPreferencesStore.load();
     if (preferences.enabled) {
@@ -1435,6 +1761,24 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
     // aborts any foreground-hotkey wait or UIA helper still running.
     revokeWindowsUiaPermission();
     await taskProvider.close();
+    studentTrainingClosing = true;
+    if (studentTrainingServicePromise) {
+      try { await studentTrainingServicePromise; } catch { /* Startup failure is already reported through the setup status. */ }
+    }
+    unsubscribeStudentTrainingStatus?.();
+    if (studentTrainingService) {
+      try { await studentTrainingService.close(); }
+      catch (error) { ctx.log.write("error", "Unable to stop student training service during shutdown", { error: error instanceof Error ? error.message : String(error) }); }
+      studentTrainingService = undefined;
+    }
+    if (studentTrainingCompletionPromise) {
+      try { await studentTrainingCompletionPromise; } catch { /* Completion errors are logged by the run observer. */ }
+    }
+    if (studentTrainingInference) {
+      try { await studentTrainingInference.close(); }
+      catch (error) { ctx.log.write("error", "Unable to stop student inference server during shutdown", { error: error instanceof Error ? error.message : String(error) }); }
+      studentTrainingInference = undefined;
+    }
     if (backgroundTeacherService) {
       try { await backgroundTeacherService.close(); }
       catch (error) { ctx.log.write("error", "Unable to stop background teacher service during shutdown", { error: error instanceof Error ? error.message : String(error) }); }

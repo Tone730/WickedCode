@@ -91,6 +91,7 @@ function installWickedCodePayload() {
   const source = path.join(process.resourcesPath, "wicked-code")
   const pluginSource = path.join(source, "plugins", "wicked-code")
   const agentsSource = path.join(source, "agents")
+  const trainingWorkerSource = path.join(source, "training", "peft-worker")
   const configRoot = process.env.OPENCODE_CONFIG_DIR
     ? path.resolve(process.env.OPENCODE_CONFIG_DIR)
     : process.env.XDG_CONFIG_HOME
@@ -105,6 +106,8 @@ function installWickedCodePayload() {
     throw new Error("Wicked Code plugin runtime dependency is missing from the desktop installation")
   if (!existsSync(path.join(agentsSource, "reviewer.md")))
     throw new Error("Wicked Code specialist agent payload is missing from the desktop installation")
+  if (!existsSync(path.join(trainingWorkerSource, "worker.py")) || !existsSync(path.join(trainingWorkerSource, "requirements.txt")))
+    throw new Error("Wicked Code offline student-training worker payload is missing from the desktop installation")
   const runtimeSource = path.join(source, "runtime", "win-x64")
   const vulkanRuntimeSource = path.join(source, "runtime", "win-x64-vulkan")
   const modelsSource = path.join(source, "models")
@@ -131,16 +134,19 @@ function installWickedCodePayload() {
   const vulkanRuntimeDestination = path.join(configRoot, "wicked-code", "runtime", "win-x64-vulkan")
   const modelsDestination = path.join(configRoot, "models")
   const licensesDestination = path.join(configRoot, "wicked-code", "licenses")
+  const trainingWorkerDestination = path.join(configRoot, "wicked-code", "training", "peft-worker")
   mkdirSync(path.dirname(pluginDestination), { recursive: true })
   mkdirSync(path.dirname(agentsDestination), { recursive: true })
   mkdirSync(runtimeDestination, { recursive: true })
   mkdirSync(vulkanRuntimeDestination, { recursive: true })
   mkdirSync(modelsDestination, { recursive: true })
   mkdirSync(licensesDestination, { recursive: true })
+  mkdirSync(trainingWorkerDestination, { recursive: true })
   cpSync(pluginSource, pluginDestination, { recursive: true, force: true, dereference: true })
   cpSync(runtimeSource, runtimeDestination, { recursive: true, force: true, dereference: true })
   cpSync(vulkanRuntimeSource, vulkanRuntimeDestination, { recursive: true, force: true, dereference: true })
   cpSync(licensesSource, licensesDestination, { recursive: true, force: true, dereference: true })
+  cpSync(trainingWorkerSource, trainingWorkerDestination, { recursive: true, force: true, dereference: true })
   // Seed every bundled offline model without overwriting a user's existing model files.
   for (const entry of readdirSync(modelsSource, { withFileTypes: true })) {
     if (!entry.isFile() || !entry.name.toLowerCase().endsWith(".gguf")) continue
@@ -203,7 +209,9 @@ try {
     (Join-Path $repoRoot "wicked\plugin\dist\server.js"),
     (Join-Path $repoRoot "wicked\plugin\dist\gui-experimental.js"),
     (Join-Path $repoRoot "wicked\plugin\node_modules\effect\package.json"),
-    (Join-Path $repoRoot "wicked\plugin\agents\reviewer.md")
+    (Join-Path $repoRoot "wicked\plugin\agents\reviewer.md"),
+    (Join-Path $repoRoot "training\peft-worker\worker.py"),
+    (Join-Path $repoRoot "training\peft-worker\requirements.txt")
   )) {
     if (-not (Test-Path -LiteralPath $required -PathType Leaf)) { throw "Wicked desktop payload input is missing: $required" }
   }
@@ -236,7 +244,7 @@ try {
 
   Write-Host "Wicked Code desktop installer created:"
   Write-Host "  $destination"
-  Write-Host "This build packages the branded Electron host, Wicked Code plugin/agents, three offline keyless GGUF models, and llama.cpp CPU/Vulkan runtimes. Additional catalog models remain available through the model hub."
+  Write-Host "This build packages the branded Electron host, Wicked Code plugin/agents, the offline PEFT worker source, three offline keyless GGUF models, and llama.cpp CPU/Vulkan runtimes. Additional catalog models remain available through the model hub."
   Write-Host "A graphical Windows smoke test is still required before public release."
 } finally {
   Remove-Item Env:OPENCODE_CHANNEL -ErrorAction SilentlyContinue

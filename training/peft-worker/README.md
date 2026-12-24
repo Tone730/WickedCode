@@ -19,8 +19,11 @@ The executable, arguments, working directory, checkpoint identity, and artifact
 root must be fixed by the trusted desktop host, not derived from a prompt.
 
 Install PyTorch separately using the official PyTorch selector for the exact
-platform and accelerator. The package version must be recorded by the host's
-environment manifest. Do not silently substitute a CUDA wheel for ROCm or CPU.
+platform and accelerator. Install the converter helper package from the pinned
+checkout's \`gguf-py\` directory into the same environment:
+\`pip install -e <llama.cpp-checkout>/gguf-py\`. The package version must be
+recorded by the host's environment manifest. Do not silently substitute a CUDA
+wheel for ROCm or CPU.
 
 ## Hardware behavior
 

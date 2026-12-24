@@ -9,6 +9,7 @@ import type {
   StudentTrainingExample,
   StudentTrainingResult,
   StudentTrainingBackendReadiness,
+  StudentBenchmark,
 } from "./student-training-pipeline";
 
 export type StudentTrainingDesktopPhase = "idle" | "checking" | "ready" | "training" | "cancelling" | "completed" | "failed" | "closed";
@@ -23,6 +24,7 @@ export interface StudentTrainingDesktopStatus {
 export interface StudentTrainingDesktopServiceOptions extends Omit<ConvertedStudentTrainingBackendOptions, "trainer"> {
   trainer: ConvertedStudentTrainingBackendOptions["trainer"];
   inference: Pick<StudentLlamaServerManager, "activateAdapter">;
+  benchmark: StudentBenchmark;
   minimumExamples?: number;
   maximumExamples?: number;
   minimumQualityScore?: number;

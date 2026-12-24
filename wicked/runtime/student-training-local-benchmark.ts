@@ -47,8 +47,8 @@ function validateCases(cases: readonly StudentTrainingBenchmarkCase[]): void {
         !/^[a-z0-9][a-z0-9._-]{0,31}$/i.test(item.category) ||
         typeof item.prompt !== "string" || !item.prompt.trim() || item.prompt.length > 2_000 ||
         !Array.isArray(item.required) || item.required.length === 0 ||
-        item.required.some((pattern) => !(pattern instanceof RegExp)) ||
-        (item.forbidden !== undefined && (!Array.isArray(item.forbidden) || item.forbidden.some((pattern) => !(pattern instanceof RegExp))))) {
+        item.required.some((pattern: RegExp) => !(pattern instanceof RegExp)) ||
+        (item.forbidden !== undefined && (!Array.isArray(item.forbidden) || item.forbidden.some((pattern: RegExp) => !(pattern instanceof RegExp))))) {
       throw new TypeError("Student benchmark contains an invalid or duplicate case.");
     }
     ids.add(item.id);
