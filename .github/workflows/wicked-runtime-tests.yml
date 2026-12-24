@@ -179,6 +179,7 @@ jobs:
           cp ../../wicked/runtime/student-training-example-source.ts packages/gui-plugins/src/runtime/student-training-example-source.ts
           cp ../../wicked/runtime/student-llama-server-manager.ts packages/gui-plugins/src/runtime/student-llama-server-manager.ts
           cp ../../wicked/runtime/training-checkpoint-catalog.ts packages/gui-plugins/src/runtime/training-checkpoint-catalog.ts
+          cp ../../wicked/runtime/training-checkpoint-downloader.ts packages/gui-plugins/src/runtime/training-checkpoint-downloader.ts
           cp ../../wicked/runtime/teacher-llama-server-manager.ts packages/gui-plugins/src/runtime/teacher-llama-server-manager.ts
           cp ../../wicked/runtime/teacher-resource-scheduler.ts packages/gui-plugins/src/runtime/teacher-resource-scheduler.ts
           cp ../../wicked/runtime/install-state.ts packages/gui-plugins/src/runtime/install-state.ts
