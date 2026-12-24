@@ -1695,6 +1695,17 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       }
       if (studentTrainingCompletionPromise) await studentTrainingCompletionPromise.catch(() => undefined);
       const restartTeachersAfterTraining = await stopActiveBackgroundTeachersForStudentTraining();
+      try {
+        const freshReadiness = await service.checkReadiness();
+        if (!freshReadiness.ready) {
+          throw new Error("Student training became unavailable after releasing teacher resources: " +
+            (freshReadiness.reason ?? freshReadiness.backend) + ".");
+        }
+      } catch (error) {
+        await restartBackgroundTeachersAfterStudentTraining(restartTeachersAfterTraining);
+        notifyStudentTrainingStatus();
+        throw error;
+      }
       const run = service.start(examples.examples, true);
       const completion = run.catch((error) => {
         ctx.log.write("warn", "Local student training did not complete", {
