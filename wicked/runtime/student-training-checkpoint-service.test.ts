@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { createStudentCheckpointDownloadService } from "./student-training-checkpoint-service";
-import type { InstalledTrainingCheckpoint, TrainingCheckpointFetch } from "./training-checkpoint-downloader";
+import type { InstalledTrainingCheckpoint } from "./training-checkpoint-downloader";
 import { createHash } from "node:crypto";
 
 const bytes = new TextEncoder().encode("weights");
@@ -8,31 +8,6 @@ const sha = createHash("sha256").update(bytes).digest("hex");
 const blob = createHash("sha1").update("blob " + bytes.length + "\\0").update(bytes).digest("hex");
 const revision = "2e1fd397ee46e1388853d2af2c993145b0f1098a";
 const repo = "Qwen/Qwen2.5-Coder-1.5B-Instruct";
-
-function fetcher(waitForAbort?: boolean): TrainingCheckpointFetch {
-  return async (url, init) => {
-    if (url.includes("/api/models/")) {
-      return new Response(JSON.stringify({
-        id: repo, sha: revision, private: false, gated: false,
-        tags: ["license:apache-2.0"],
-        siblings: [
-          { rfilename: "model.safetensors", size: bytes.length, blobId: blob,
-            lfs: { size: bytes.length, oid: "sha256:" + sha } },
-          { rfilename: "config.json", size: 2, blobId: createHash("sha1").update("blob 2\\0{}").digest("hex") },
-        ],
-      }), { status: 200 });
-    }
-    if (waitForAbort) {
-      return await new Promise<Response>((_resolve, reject) => {
-        const signal = init.signal;
-        if (signal?.aborted) reject(new DOMException("Aborted", "AbortError"));
-        else signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), { once: true });
-      });
-    }
-    const payload = url.endsWith("model.safetensors") ? bytes : new TextEncoder().encode("{}");
-    return new Response(payload, { status: 200, headers: { "content-length": String(payload.length) } });
-  };
-}
 
 describe("student checkpoint download lifecycle", () => {
   test("publishes completed download state and isolates observer mutation", async () => {
