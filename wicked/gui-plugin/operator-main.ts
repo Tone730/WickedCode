@@ -732,7 +732,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
     }
   };
 
-  const stopActiveBackgroundTeachersForStudentTraining = async (): Promise<boolean> => {
+  const stopBackgroundTeacherResourcesForStudentTraining = async (): Promise<boolean> => {
     const current = backgroundTeacherService;
     const shouldRestart = Boolean(current?.getStatus().running && !current.getStatus().paused);
     if (current) {
@@ -1651,7 +1651,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
     getStudentTrainingStatus: async () => studentTrainingStatusJson(),
     checkStudentTrainingReadiness: async () => {
       const service = await ensureStudentTrainingService();
-      const restartTeachers = await stopActiveBackgroundTeachersForStudentTraining();
+      const restartTeachers = await stopBackgroundTeacherResourcesForStudentTraining();
       try {
         const readiness = await service.checkReadiness();
         const examples = await readStudentTrainingExamples();
@@ -1694,7 +1694,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
         return JSON.stringify({ started: false, cancelled: true, lifecycle: service.getStatus() });
       }
       if (studentTrainingCompletionPromise) await studentTrainingCompletionPromise.catch(() => undefined);
-      const restartTeachersAfterTraining = await stopActiveBackgroundTeachersForStudentTraining();
+      const restartTeachersAfterTraining = await stopBackgroundTeacherResourcesForStudentTraining();
       try {
         const freshReadiness = await service.checkReadiness();
         if (!freshReadiness.ready) {
