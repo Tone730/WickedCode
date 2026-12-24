@@ -20,10 +20,11 @@ The Operator panel exposes teacher/evaluator selection, independent daily budget
 - Requires a minimum dataset size before invoking a trainer.
 - Evaluates the current adapter and candidate against the same held-out benchmark suite.
 - Requires the candidate adapter to use a safe relative path, a unique ID/path, and a valid SHA-256; the adapter store must verify the active and candidate artifact bytes against SHA-256 before benchmarking or promotion.
-- Requires the baseline and candidate to report exactly the same held-out metric set and sample count.\n- Promotes only when overall score improves and no tracked metric regresses beyond the configured threshold.
+- Requires the baseline and candidate to report exactly the same held-out metric set and sample count.
+- Promotes only when overall score improves and no tracked metric regresses beyond the configured threshold.
 - Leaves the active adapter untouched on failed evaluation and restores the previous adapter if promotion fails.
 
-The training backend, benchmark suite, and adapter store are injected. `PersistentStudentAdapterStore` now provides immutable version directories, staged writes, SHA-256 verification, symlink/path containment checks, and an atomic active-version pointer with rollback support. Artifact verification is mandatory; production integrations must use this store (or an equivalent implementation) to verify active and candidate bytes before evaluation. A real local, resource-bounded LoRA training backend is still a separate missing component: this store manages adapter files but does not train weights, download/upload models, or make lesson storage alter base-model weights. Every training backend must implement a fresh capability preflight and report their backend, device, available RAM/VRAM, and required RAM/VRAM. The pipeline defers before benchmarking or training when that report is invalid or the declared memory budget is not met; it never guesses that a GPU can fit a job.
+The training backend, benchmark suite, and adapter store are injected. `PersistentStudentAdapterStore` now provides immutable version directories, staged writes, SHA-256 verification, symlink/path containment checks, and an atomic active-version pointer with rollback support. Artifact verification is mandatory; production integrations must use this store (or an equivalent implementation) to verify active and candidate bytes before evaluation. The local PEFT LoRA worker and process-backed host transport are implemented as a separate, opt-in component. They require a user-provisioned pinned Python environment, approved training checkpoint, and compatible runtime; this adapter store itself only manages verified artifacts and does not train weights, download/upload models, or make lesson storage alter base-model weights. Every training backend must implement a fresh capability preflight and report their backend, device, available RAM/VRAM, and required RAM/VRAM. The pipeline defers before benchmarking or training when that report is invalid or the declared memory budget is not met; it never guesses that a GPU can fit a job.
 
 ## Resource policy
 
@@ -60,7 +61,7 @@ Configuration alone does not start inference. The user must press **Start** to o
 
 The app's bundled GGUF models are for local inference and are not the source format used by common Transformers/PEFT/Unsloth fine-tuning workflows. The optional training checkpoint catalog in `wicked/runtime/training-checkpoint-catalog.ts` therefore lists separate Apache-2.0 Safetensors snapshots for Qwen2.5-Coder 1.5B Instruct and SmolLM2 1.7B Instruct. Each entry uses an immutable Hugging Face commit, disables remote model code, and limits downloads to weights plus tokenizer/config assets. These checkpoints are not bundled or downloaded automatically; they require a future explicit download-manager flow with disk-space checks, cancellation, integrity verification, and user confirmation. Catalog byte estimates are planning hints, not authoritative transfer sizes.
 
-The catalog is metadata only. It does not install Python, PyTorch, ROCm, CUDA, Unsloth, or start training. The actual trainer still needs a pinned, tested worker implementation and fresh hardware readiness checks before it can run.
+The catalog is metadata only. It does not install Python, PyTorch, ROCm, CUDA, Unsloth, or start training. The worker package is versioned and covered by protocol/privacy tests, but actual training still requires the pinned local dependencies and a fresh hardware readiness check; CI does not claim physical AMD/NVIDIA training hardware has been exercised.
 
 
 ### Pinned training-checkpoint downloads
@@ -76,4 +77,17 @@ Downloads are explicit and opt-in; no Python, PyTorch, ROCm, CUDA, Unsloth, or t
 `loadApprovedTeacherTrainingExamples` is the only built-in example source for the desktop student-training path. It reads the local append-only JSONL written by the autonomous teachers' independent evaluator, then revalidates the teacher/topic identity, allowed curriculum category, title, content, quality score, and timestamp. It accepts only lessons above the configured quality floor (0.85 by default), rejects malformed or duplicate records, secrets, emails, local user paths, symlinks, oversized files, and oversized lines, and labels every emitted example as `approved-synthetic`.
 
 This source does not read user chats, workspace files, terminal output, or arbitrary user datasets. It does not upload lesson content, start training, or mutate model weights. Student training remains a separate explicit user action and still requires a fresh hardware readiness probe, the minimum approved-example count, worker-side privacy validation, GGUF conversion, a held-out benchmark gate, and rollback-safe inference activation.
+
+### Desktop training setup and hardware gates
+
+The desktop installer now includes the offline PEFT worker source under the Wicked Code config payload. It deliberately does not bundle or silently install Python, PyTorch, Transformers, PEFT, a training checkpoint, or the converter checkout. Git must also be available in the trusted system PATH so the desktop can verify the converter commit without a shell. The Python environment must also include the converter helper package installed from the checkout's \`gguf-py\` directory (\`pip install -e <llama.cpp-checkout>/gguf-py\`). The optional local setup expects:
+
+- `wicked-code/training/python-env`: a dedicated local Python environment with the pinned worker dependencies installed.
+- `wicked-code/training/checkpoints/qwen2.5-coder-1.5b-instruct`: the immutable Safetensors checkpoint from the training checkpoint catalog.
+- `wicked-code/training/llama.cpp`: a local llama.cpp checkout at converter revision `6a72ead8115d17ffe8d37bd32d49cd1135548f96`.
+- The bundled `qwen2.5-coder-1.5b-instruct-q4_k_m.gguf` base model and CPU/Vulkan inference runtime.
+
+The Model Hub's Local student-model training section reports missing setup, approved-example counts, a fresh PyTorch/device readiness result, RAM/VRAM requirements, training phase and worker progress. Start is unavailable until setup is valid, at least 20 approved synthetic examples exist, and a readiness probe succeeds. The desktop then shows a second confirmation before starting and repeats the readiness probe after stopping any existing teacher inference service, so the final memory check reflects the resources available to training. Teacher inference is restarted afterward only if it had been running and the latest saved preferences still enable it and do not pause it; a previously paused service remains stopped. Cancellation waits for worker shutdown.
+
+The current worker requires at least 24 GiB available RAM for CPU training, or at least 8 GiB VRAM and 6 GiB available system RAM for a supported GPU backend. Native Windows Vulkan inference is not ROCm training support; AMD GPU training is enabled only if the installed PyTorch runtime actually reports a supported backend. A machine that does not meet these checks remains blocked instead of attempting an unsafe run.
 

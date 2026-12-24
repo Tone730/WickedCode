@@ -39,6 +39,11 @@ export default {
       filter: ["package.json", "README.md", "dist/**/*", "node_modules/effect/**/*"],
     },
     {
+      from: path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../training/peft-worker"),
+      to: "wicked-code/training/peft-worker",
+      filter: ["worker.py", "requirements.txt", "README.md"],
+    },
+    {
       from: path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../plugin/agents"),
       to: "wicked-code/agents",
       filter: ["*.md"],

@@ -56,7 +56,7 @@ function isWithin(root: string, path: string): boolean {
 
 async function runCapture(executable: string, args: string[], cwd: string, launch: typeof spawn, signal: AbortSignal): Promise<string> {
   if (signal.aborted) throw new Error("GGUF conversion was cancelled.");
-  const child = launch(executable, args, { cwd, shell: false, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] }) as ChildProcessWithoutNullStreams;
+  const child = launch(executable, args, { cwd, shell: false, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] }) as unknown as ChildProcessWithoutNullStreams;
   return await new Promise<string>((resolvePromise, rejectPromise) => {
     let output = "";
     let settled = false;

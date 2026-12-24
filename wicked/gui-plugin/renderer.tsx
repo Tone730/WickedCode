@@ -116,6 +116,20 @@ export function ModelHubPage(props: {
   const mediaRenderHistoryStore = ctx.stores.mediaRenderHistory;
   const operator = ctx.main(OperatorIpc);
   type TeacherStatus = { enabled: boolean; configured: boolean; running: boolean; paused: boolean; completed: number; rejected: number; lastRunAt: number; lastError?: string; inference: { running: boolean; modelId: string; gpuLayers: number; lastError?: string }; teachers: Array<{ id: string; role: string; lessonsToday: number; dailyLimit: number }>; lastResourceDecisions: Array<{ teacherId: string; mode: string; reason?: string }> };
+  type StudentTrainingPanelStatus = {
+    configured: boolean;
+    setupError?: string | null;
+    examples: { available: number; rejected: number; filePresent: boolean };
+    lifecycle: {
+      phase: string;
+      updatedAt: number;
+      error?: string;
+      readiness?: { ready: boolean; backend: string; device: string; availableRamMiB: number; requiredRamMiB: number; availableVramMiB: number; requiredVramMiB: number; reason?: string };
+      progress?: { phase: string; completedSteps: number; totalSteps: number; message: string };
+      result?: { status?: string; reason?: string };
+    };
+    inference?: { running: boolean; adapterId: string | null; gpuLayers: number; lastError?: string };
+  };
 
   const getRouter = () => ctx.client.rpc(AgentRouterRpc) as unknown as {
     getOperatorPolicyMode(input: Record<string, never>): Promise<{ mode: OperatorPolicyMode }>;
@@ -266,6 +280,102 @@ export function ModelHubPage(props: {
       setTeacherBusy(false);
     }
   };
+
+  const [studentTrainingStatus, setStudentTrainingStatus] = createSignal<StudentTrainingPanelStatus>();
+  const [studentTrainingBusy, setStudentTrainingBusy] = createSignal(false);
+  const [studentTrainingMessage, setStudentTrainingMessage] = createSignal("");
+  const refreshStudentTrainingPanel = async () => {
+    if (studentTrainingBusy()) return;
+    setStudentTrainingBusy(true);
+    try {
+      const previousPhase = studentTrainingStatus()?.lifecycle.phase;
+      const next = JSON.parse(await operator.getStudentTrainingStatus()) as StudentTrainingPanelStatus;
+      setStudentTrainingStatus(next);
+      setStudentTrainingMessage("");
+      if ((previousPhase === "training" || previousPhase === "cancelling") &&
+          next.lifecycle.phase !== "training" && next.lifecycle.phase !== "cancelling") {
+        void refreshTeacherPanel();
+      }
+    } catch (error) {
+      setStudentTrainingMessage(error instanceof Error ? error.message : String(error));
+    } finally {
+      setStudentTrainingBusy(false);
+    }
+  };
+  const checkStudentTrainingReadiness = async () => {
+    setStudentTrainingBusy(true);
+    try {
+      const result = JSON.parse(await operator.checkStudentTrainingReadiness()) as {
+        readiness: NonNullable<StudentTrainingPanelStatus["lifecycle"]["readiness"]>;
+        lifecycle: StudentTrainingPanelStatus["lifecycle"];
+        examples: StudentTrainingPanelStatus["examples"];
+        inference?: StudentTrainingPanelStatus["inference"];
+      };
+      setStudentTrainingStatus((current) => ({
+        configured: true,
+        setupError: null,
+        examples: result.examples,
+        lifecycle: result.lifecycle,
+        inference: result.inference,
+      }));
+      setStudentTrainingMessage(result.readiness.ready
+        ? "Local training backend passed its fresh hardware and runtime readiness check."
+        : "Training is blocked by the current hardware or runtime readiness result.");
+      void refreshTeacherPanel();
+    } catch (error) {
+      setStudentTrainingMessage(error instanceof Error ? error.message : String(error));
+      try { setStudentTrainingStatus(JSON.parse(await operator.getStudentTrainingStatus()) as StudentTrainingPanelStatus); } catch { /* keep the last known setup state */ }
+    } finally {
+      setStudentTrainingBusy(false);
+    }
+  };
+  const startStudentTraining = async () => {
+    setStudentTrainingBusy(true);
+    try {
+      const result = JSON.parse(await operator.startStudentTraining()) as {
+        started: boolean;
+        cancelled?: boolean;
+        lifecycle?: StudentTrainingPanelStatus["lifecycle"];
+        examples?: StudentTrainingPanelStatus["examples"];
+      };
+      if (result.lifecycle) {
+        setStudentTrainingStatus((current) => ({
+          configured: current?.configured ?? true,
+          setupError: current?.setupError ?? null,
+          examples: result.examples ?? current?.examples ?? { available: 0, rejected: 0, filePresent: false },
+          lifecycle: result.lifecycle!,
+          inference: current?.inference,
+        }));
+      }
+      setStudentTrainingMessage(result.cancelled ? "Training start was cancelled." : result.started ? "Local student training started." : "Training did not start.");
+      void refreshTeacherPanel();
+    } catch (error) {
+      setStudentTrainingMessage(error instanceof Error ? error.message : String(error));
+      try { setStudentTrainingStatus(JSON.parse(await operator.getStudentTrainingStatus()) as StudentTrainingPanelStatus); } catch { /* keep the last known setup state */ }
+    } finally {
+      setStudentTrainingBusy(false);
+    }
+  };
+  const cancelStudentTraining = async () => {
+    setStudentTrainingBusy(true);
+    try {
+      const cancelled = await operator.cancelStudentTraining();
+      setStudentTrainingMessage(cancelled ? "Cancellation requested; waiting for the worker to shut down safely." : "No active student-training run to cancel.");
+      setStudentTrainingStatus(JSON.parse(await operator.getStudentTrainingStatus()) as StudentTrainingPanelStatus);
+      void refreshTeacherPanel();
+    } catch (error) {
+      setStudentTrainingMessage(error instanceof Error ? error.message : String(error));
+    } finally {
+      setStudentTrainingBusy(false);
+    }
+  };
+  onMount(() => { void refreshStudentTrainingPanel(); });
+  createEffect(() => {
+    const phase = studentTrainingStatus()?.lifecycle.phase;
+    if (phase !== "training" && phase !== "cancelling") return;
+    const timer = setInterval(() => { if (!studentTrainingBusy()) void refreshStudentTrainingPanel(); }, 1_500);
+    onCleanup(() => clearInterval(timer));
+  });
 
   const selectBackgroundTheme = (theme: "cyberpunk" | "wicked-fire" | "wicked-mono") => {
     setBackgroundThemeState(theme);
@@ -3170,9 +3280,9 @@ export function ModelHubPage(props: {
         <div class="wicked-hub-tool-actions">
           <ctx.ui.Button variant="submit" disabled={teacherBusy() || teacherStatus()?.configured} onClick={() => void configureRecommendedTeachers()}>Set up bundled teachers</ctx.ui.Button>
           <ctx.ui.Button variant="neutral" busy={teacherBusy()} onClick={() => void refreshTeacherPanel()}>Refresh teacher status</ctx.ui.Button>
-          <ctx.ui.Button variant="submit" disabled={teacherBusy() || !teacherStatus()?.configured} onClick={() => void runTeacherAction("start")}>Start</ctx.ui.Button>
-          <ctx.ui.Button variant="neutral" disabled={teacherBusy() || !teacherStatus()?.running} onClick={() => void runTeacherAction("pause")}>Pause</ctx.ui.Button>
-          <ctx.ui.Button variant="neutral" disabled={teacherBusy() || !teacherStatus()?.paused} onClick={() => void runTeacherAction("resume")}>Resume</ctx.ui.Button>
+          <ctx.ui.Button variant="submit" disabled={teacherBusy() || studentTrainingBusy() || !teacherStatus()?.configured || teacherStatus()?.running || teacherStatus()?.paused || studentTrainingStatus()?.lifecycle.phase === "training" || studentTrainingStatus()?.lifecycle.phase === "cancelling"} onClick={() => void runTeacherAction("start")}>Start</ctx.ui.Button>
+          <ctx.ui.Button variant="neutral" disabled={teacherBusy() || !teacherStatus()?.enabled || teacherStatus()?.paused || (!teacherStatus()?.running && studentTrainingStatus()?.lifecycle.phase !== "training" && studentTrainingStatus()?.lifecycle.phase !== "cancelling")} onClick={() => void runTeacherAction("pause")}>Pause</ctx.ui.Button>
+          <ctx.ui.Button variant="neutral" disabled={teacherBusy() || !teacherStatus()?.paused || studentTrainingStatus()?.lifecycle.phase === "training" || studentTrainingStatus()?.lifecycle.phase === "cancelling"} onClick={() => void runTeacherAction("resume")}>Resume</ctx.ui.Button>
           <ctx.ui.Button variant="ghost" disabled={teacherBusy()} onClick={() => void runTeacherAction("stop")}>Stop</ctx.ui.Button>
         </div>
         <Show when={teacherStatus()}>{(status) => (
@@ -3193,6 +3303,44 @@ export function ModelHubPage(props: {
           <ctx.ui.Button variant="ghost" disabled={teacherBusy()} onClick={() => void refreshTeacherPanel()}>Reload saved JSON</ctx.ui.Button>
         </div>
         <Show when={teacherMessage()}><p class="wicked-hub-runtime-status" role="status">{teacherMessage()}</p></Show>
+      </ctx.ui.SettingsSection>
+      <ctx.ui.SettingsSection title="Local student-model training" footer="Student training is separate from the autonomous background teachers. Active teachers are temporarily stopped for readiness checks and training to release memory and get accurate hardware readings, then restarted afterward if they are still enabled and not paused. It only uses evaluator-approved synthetic lessons, requires a fresh readiness check and a second confirmation, and promotes an adapter only after conversion, benchmark, and verification gates pass.">
+        <div class="wicked-hub-tool-actions">
+          <ctx.ui.Button variant="neutral" busy={studentTrainingBusy()} onClick={() => void refreshStudentTrainingPanel()}>Refresh training setup</ctx.ui.Button>
+          <ctx.ui.Button variant="neutral" disabled={studentTrainingBusy() || !studentTrainingStatus()?.configured || studentTrainingStatus()?.lifecycle.phase === "training" || studentTrainingStatus()?.lifecycle.phase === "cancelling"} onClick={() => void checkStudentTrainingReadiness()}>Check hardware and runtime</ctx.ui.Button>
+          <ctx.ui.Button variant="submit" disabled={studentTrainingBusy() || !studentTrainingStatus()?.configured || studentTrainingStatus()?.lifecycle.phase !== "ready" || studentTrainingStatus()?.lifecycle.readiness?.ready !== true || (studentTrainingStatus()?.examples.available ?? 0) < 20} onClick={() => void startStudentTraining()}>Start student training</ctx.ui.Button>
+          <ctx.ui.Button variant="ghost" disabled={studentTrainingBusy() || studentTrainingStatus()?.lifecycle.phase !== "training"} onClick={() => void cancelStudentTraining()}>Cancel training</ctx.ui.Button>
+        </div>
+        <Show when={studentTrainingStatus()}>{(status) => (
+          <div class="wicked-hub-tool-card">
+            <div class="wicked-hub-role-heading">
+              <strong>{status().lifecycle.phase}</strong>
+              <span>{status().configured ? "Training setup detected" : "Setup incomplete"}</span>
+            </div>
+            <p>{status().examples.available} approved synthetic lessons available · {status().examples.rejected} rejected · minimum 20 required</p>
+            <Show when={status().setupError}><p role="alert">{status().setupError}</p></Show>
+            <Show when={status().lifecycle.readiness}>{(readiness) => (
+              <p>
+                {readiness().ready ? "Ready" : "Blocked"} · {readiness().backend} · {readiness().device}
+                {" · RAM "}{(readiness().availableRamMiB / 1024).toFixed(1)} / {(readiness().requiredRamMiB / 1024).toFixed(1)} GiB
+                {" · VRAM "}{(readiness().availableVramMiB / 1024).toFixed(1)} / {(readiness().requiredVramMiB / 1024).toFixed(1)} GiB
+                {readiness().reason ? " · " + readiness().reason : ""}
+              </p>
+            )}</Show>
+            <Show when={status().lifecycle.progress}>{(progress) => (
+              <p>
+                {progress().phase} · {progress().completedSteps}/{progress().totalSteps || "—"} · {progress().message}
+              </p>
+            )}</Show>
+            <Show when={status().inference?.running}><p>Student inference active · adapter {status().inference?.adapterId ?? "base"} · GPU layers {status().inference?.gpuLayers}</p></Show>
+            <Show when={status().lifecycle.result?.status}><p>Training result: {status().lifecycle.result?.status}</p></Show>
+            <Show when={status().configured && status().lifecycle.error}><p role="alert">{status().lifecycle.error}</p></Show>
+            <Show when={status().inference?.lastError}><p role="alert">{status().inference?.lastError}</p></Show>
+          </div>
+        )}</Show>
+        <p>Setup locations: <code>wicked-code/training/python-env</code> for the Python environment, <code>wicked-code/training/checkpoints/qwen2.5-coder-1.5b-instruct</code> for the pinned Safetensors checkpoint, and <code>wicked-code/training/llama.cpp</code> for the exact pinned offline LoRA converter. The worker source is bundled with the desktop installer; Python packages, the checkpoint, and converter checkout are not installed or downloaded automatically. Git must be available in the trusted system PATH, and the Python environment must have the pinned converter's `gguf-py` package installed. The worker runs with the current OS user permissions and is not OS-sandboxed; there is no OS-level memory quota.</p>
+        <p>Important hardware note: Vulkan support is for inference and does not prove AMD GPU training support. The worker probes the actual PyTorch backend. CPU training currently requires at least 24 GiB available RAM, so a 16 GiB system may be blocked rather than silently attempting an unsafe run.</p>
+        <Show when={studentTrainingMessage()}><p class="wicked-hub-runtime-status" role="status">{studentTrainingMessage()}</p></Show>
       </ctx.ui.SettingsSection>
       <ctx.ui.SettingsSection title="Wicked Code backgrounds" footer="Background selection is local to this settings view. Your default cyberpunk appearance remains available at all times.">
         <div class="wicked-theme-options">
