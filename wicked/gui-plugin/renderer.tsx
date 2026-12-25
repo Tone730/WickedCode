@@ -116,7 +116,7 @@ export function ModelHubPage(props: {
   const mediaRenderHistoryStore = ctx.stores.mediaRenderHistory;
   const operator = ctx.main(OperatorIpc);
   type TeacherStatus = { enabled: boolean; configured: boolean; running: boolean; paused: boolean; completed: number; rejected: number; lastRunAt: number; lastError?: string; inference: { running: boolean; modelId: string; gpuLayers: number; lastError?: string }; teachers: Array<{ id: string; role: string; lessonsToday: number; dailyLimit: number }>; lastResourceDecisions: Array<{ teacherId: string; mode: string; reason?: string }> };
-  type StudentCheckpointCatalogEntry = { id: string; displayName: string; repository: string; revision: string; estimatedDownloadBytes: number; license: string; format: string; trainingProfile: string };
+  type StudentCheckpointCatalogEntry = { id: string; displayName: string; repository: string; revision: string; estimatedDownloadBytes: number; license: string; format: string; trainingProfile: string; modelType: string; baseModelStatus: "verified-base-registered" | "matching-base-required" };
   type StudentCheckpointDownloadStatus = {
     phase: "idle" | "downloading" | "cancelling" | "completed" | "cancelled" | "failed" | "closed";
     updatedAt: number;
@@ -3379,7 +3379,7 @@ export function ModelHubPage(props: {
         <div class="wicked-hub-tool-actions">
           <label><span>Training checkpoint</span>
             <select value={selectedStudentCheckpointId()} onChange={(event) => setSelectedStudentCheckpointId(event.currentTarget.value)}>
-              <For each={studentCheckpointCatalog()}>{(checkpoint) => <option value={checkpoint.id}>{checkpoint.displayName} · {(checkpoint.estimatedDownloadBytes / 1_000_000_000).toFixed(1)} GB</option>}</For>
+              <For each={studentCheckpointCatalog()}>{(checkpoint) => <option value={checkpoint.id}>{checkpoint.displayName} · {(checkpoint.estimatedDownloadBytes / 1_000_000_000).toFixed(1)} GB · {checkpoint.baseModelStatus === "verified-base-registered" ? "base registered" : "base required"}</option>}</For>
             </select>
           </label>
           <ctx.ui.Button variant="neutral" busy={studentCheckpointBusy()} onClick={() => void refreshStudentCheckpointDownloads()}>Refresh checkpoint catalog</ctx.ui.Button>
@@ -3396,8 +3396,8 @@ export function ModelHubPage(props: {
         )}</Show>
         <Show when={studentCheckpointMessage()}><p class="wicked-hub-runtime-status" role="status">{studentCheckpointMessage()}</p></Show>
       </ctx.ui.SettingsSection>
-      <Show when={selectedStudentCheckpointId() !== "qwen2.5-coder-1.5b-instruct"}>
-        <p class="wicked-hub-runtime-status" role="status">This checkpoint can be downloaded and verified, but student training is currently enabled only for Qwen2.5-Coder 1.5B because that is the only catalog checkpoint with a matching bundled GGUF inference base. Training on a different base is blocked to prevent applying an adapter to the wrong model.</p>
+      <Show when={studentCheckpointCatalog().find((checkpoint) => checkpoint.id === selectedStudentCheckpointId())?.baseModelStatus === "matching-base-required"}>
+        <p class="wicked-hub-runtime-status" role="status">This checkpoint is available for download and verification, but training remains disabled until a matching GGUF inference base is registered and verified. Wicked Code will not reuse another model family's base or adapter.</p>
       </Show>
       <ctx.ui.SettingsSection title="Local student-model training" footer="Student training is separate from the autonomous background teachers. Active teachers are temporarily stopped for readiness checks and training to release memory and get accurate hardware readings, then restarted afterward if they are still enabled and not paused. It only uses evaluator-approved synthetic lessons, requires a fresh readiness check and a second confirmation, and promotes an adapter only after conversion, benchmark, and verification gates pass.">
         <div class="wicked-hub-tool-actions">
