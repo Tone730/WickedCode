@@ -33,7 +33,10 @@ export interface StudentCheckpointDownloadService {
 function validProgress(value: TrainingCheckpointProgress, checkpointId: string): boolean {
   return value.checkpointId === checkpointId &&
     typeof value.file === "string" && value.file.length <= 512 &&
-    !/[\\u0000-\\u001f\\u007f]/.test(value.file) &&
+    !Array.from(value.file).some((character) => {
+      const code = character.charCodeAt(0);
+      return code < 32 || code === 127;
+    }) &&
     Number.isSafeInteger(value.filesCompleted) && value.filesCompleted >= 0 &&
     Number.isSafeInteger(value.filesTotal) && value.filesTotal > 0 &&
     value.filesCompleted <= value.filesTotal &&
