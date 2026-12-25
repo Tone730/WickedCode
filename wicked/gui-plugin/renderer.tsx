@@ -424,7 +424,23 @@ export function ModelHubPage(props: {
       setStudentTrainingBusy(false);
     }
   };
-  onMount(() => { void refreshStudentTrainingPanel(); });
+  onMount(() => {
+    void refreshStudentTrainingPanel();
+    void refreshStudentCheckpointDownloads();
+  });
+  createEffect(() => {
+    const phase = studentCheckpointDownloadStatus()?.phase;
+    if (phase !== "downloading" && phase !== "cancelling") return;
+    const timer = setInterval(() => {
+      if (studentCheckpointBusy()) return;
+      void operator.getStudentCheckpointDownloadStatus().then((raw) => {
+        setStudentCheckpointDownloadStatus(JSON.parse(raw) as StudentCheckpointDownloadStatus);
+      }).catch((error) => {
+        setStudentCheckpointMessage(error instanceof Error ? error.message : String(error));
+      });
+    }, 1_000);
+    onCleanup(() => clearInterval(timer));
+  });
   createEffect(() => {
     const phase = studentTrainingStatus()?.lifecycle.phase;
     if (phase !== "training" && phase !== "cancelling") return;
@@ -3380,11 +3396,14 @@ export function ModelHubPage(props: {
         )}</Show>
         <Show when={studentCheckpointMessage()}><p class="wicked-hub-runtime-status" role="status">{studentCheckpointMessage()}</p></Show>
       </ctx.ui.SettingsSection>
+      <Show when={selectedStudentCheckpointId() !== "qwen2.5-coder-1.5b-instruct"}>
+        <p class="wicked-hub-runtime-status" role="status">This checkpoint can be downloaded and verified, but student training is currently enabled only for Qwen2.5-Coder 1.5B because that is the only catalog checkpoint with a matching bundled GGUF inference base. Training on a different base is blocked to prevent applying an adapter to the wrong model.</p>
+      </Show>
       <ctx.ui.SettingsSection title="Local student-model training" footer="Student training is separate from the autonomous background teachers. Active teachers are temporarily stopped for readiness checks and training to release memory and get accurate hardware readings, then restarted afterward if they are still enabled and not paused. It only uses evaluator-approved synthetic lessons, requires a fresh readiness check and a second confirmation, and promotes an adapter only after conversion, benchmark, and verification gates pass.">
         <div class="wicked-hub-tool-actions">
           <ctx.ui.Button variant="neutral" busy={studentTrainingBusy()} onClick={() => void refreshStudentTrainingPanel()}>Refresh training setup</ctx.ui.Button>
           <ctx.ui.Button variant="neutral" disabled={studentTrainingBusy() || !studentTrainingStatus()?.configured || studentTrainingStatus()?.lifecycle.phase === "training" || studentTrainingStatus()?.lifecycle.phase === "cancelling"} onClick={() => void checkStudentTrainingReadiness()}>Check hardware and runtime</ctx.ui.Button>
-          <ctx.ui.Button variant="submit" disabled={studentTrainingBusy() || !studentTrainingStatus()?.configured || studentTrainingStatus()?.lifecycle.phase !== "ready" || studentTrainingStatus()?.lifecycle.readiness?.ready !== true || (studentTrainingStatus()?.examples.available ?? 0) < 20} onClick={() => void startStudentTraining()}>Start student training</ctx.ui.Button>
+          <ctx.ui.Button variant="submit" disabled={studentTrainingBusy() || selectedStudentCheckpointId() !== "qwen2.5-coder-1.5b-instruct" || !studentTrainingStatus()?.configured || studentTrainingStatus()?.lifecycle.phase !== "ready" || studentTrainingStatus()?.lifecycle.readiness?.ready !== true || (studentTrainingStatus()?.examples.available ?? 0) < 20} onClick={() => void startStudentTraining()}>Start student training</ctx.ui.Button>
           <ctx.ui.Button variant="ghost" disabled={studentTrainingBusy() || studentTrainingStatus()?.lifecycle.phase !== "training"} onClick={() => void cancelStudentTraining()}>Cancel training</ctx.ui.Button>
         </div>
         <Show when={studentTrainingStatus()}>{(status) => (
