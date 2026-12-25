@@ -116,6 +116,14 @@ export function ModelHubPage(props: {
   const mediaRenderHistoryStore = ctx.stores.mediaRenderHistory;
   const operator = ctx.main(OperatorIpc);
   type TeacherStatus = { enabled: boolean; configured: boolean; running: boolean; paused: boolean; completed: number; rejected: number; lastRunAt: number; lastError?: string; inference: { running: boolean; modelId: string; gpuLayers: number; lastError?: string }; teachers: Array<{ id: string; role: string; lessonsToday: number; dailyLimit: number }>; lastResourceDecisions: Array<{ teacherId: string; mode: string; reason?: string }> };
+  type StudentCheckpointCatalogEntry = { id: string; displayName: string; repository: string; revision: string; estimatedDownloadBytes: number; license: string; format: string; trainingProfile: string };
+  type StudentCheckpointDownloadStatus = {
+    phase: "idle" | "downloading" | "cancelling" | "completed" | "cancelled" | "failed" | "closed";
+    updatedAt: number;
+    progress?: { checkpointId: string; file: string; filesCompleted: number; filesTotal: number; bytesReceived: number; totalBytes: number; progress: number };
+    result?: { checkpointId: string; directory: string; files: number; bytes: number };
+    error?: string;
+  };
   type StudentTrainingPanelStatus = {
     configured: boolean;
     setupError?: string | null;
@@ -281,6 +289,53 @@ export function ModelHubPage(props: {
     }
   };
 
+  const [studentCheckpointCatalog, setStudentCheckpointCatalog] = createSignal<StudentCheckpointCatalogEntry[]>([]);
+  const [selectedStudentCheckpointId, setSelectedStudentCheckpointId] = createSignal("qwen2.5-coder-1.5b-instruct");
+  const [studentCheckpointDownloadStatus, setStudentCheckpointDownloadStatus] = createSignal<StudentCheckpointDownloadStatus>();
+  const [studentCheckpointBusy, setStudentCheckpointBusy] = createSignal(false);
+  const [studentCheckpointMessage, setStudentCheckpointMessage] = createSignal("");
+  const refreshStudentCheckpointDownloads = async () => {
+    setStudentCheckpointBusy(true);
+    try {
+      const [catalog, status] = await Promise.all([
+        operator.listStudentTrainingCheckpoints(),
+        operator.getStudentCheckpointDownloadStatus(),
+      ]);
+      const entries = JSON.parse(catalog) as StudentCheckpointCatalogEntry[];
+      setStudentCheckpointCatalog(entries);
+      if (!entries.some((entry) => entry.id === selectedStudentCheckpointId()) && entries[0]) setSelectedStudentCheckpointId(entries[0].id);
+      setStudentCheckpointDownloadStatus(JSON.parse(status) as StudentCheckpointDownloadStatus);
+      setStudentCheckpointMessage("");
+    } catch (error) {
+      setStudentCheckpointMessage(error instanceof Error ? error.message : String(error));
+    } finally {
+      setStudentCheckpointBusy(false);
+    }
+  };
+  const startStudentCheckpointDownload = async () => {
+    setStudentCheckpointBusy(true);
+    try {
+      const raw = await operator.startStudentCheckpointDownload({ checkpointId: selectedStudentCheckpointId() });
+      setStudentCheckpointDownloadStatus(JSON.parse(raw) as StudentCheckpointDownloadStatus);
+      setStudentCheckpointMessage("Checkpoint download started. You can continue using the Model Hub while it runs.");
+    } catch (error) {
+      setStudentCheckpointMessage(error instanceof Error ? error.message : String(error));
+    } finally {
+      setStudentCheckpointBusy(false);
+    }
+  };
+  const cancelStudentCheckpointDownload = async () => {
+    setStudentCheckpointBusy(true);
+    try {
+      const cancelled = await operator.cancelStudentCheckpointDownload();
+      setStudentCheckpointDownloadStatus(JSON.parse(await operator.getStudentCheckpointDownloadStatus()) as StudentCheckpointDownloadStatus);
+      setStudentCheckpointMessage(cancelled ? "Checkpoint download cancellation requested." : "There is no active checkpoint download to cancel.");
+    } catch (error) {
+      setStudentCheckpointMessage(error instanceof Error ? error.message : String(error));
+    } finally {
+      setStudentCheckpointBusy(false);
+    }
+  };
   const [studentTrainingStatus, setStudentTrainingStatus] = createSignal<StudentTrainingPanelStatus>();
   const [studentTrainingBusy, setStudentTrainingBusy] = createSignal(false);
   const [studentTrainingMessage, setStudentTrainingMessage] = createSignal("");
@@ -3303,6 +3358,27 @@ export function ModelHubPage(props: {
           <ctx.ui.Button variant="ghost" disabled={teacherBusy()} onClick={() => void refreshTeacherPanel()}>Reload saved JSON</ctx.ui.Button>
         </div>
         <Show when={teacherMessage()}><p class="wicked-hub-runtime-status" role="status">{teacherMessage()}</p></Show>
+      </ctx.ui.SettingsSection>
+      <ctx.ui.SettingsSection title="Student training checkpoints" footer="Downloads are explicit and cancellable. Only catalogued public Apache-2.0 Safetensors checkpoints at immutable revisions are accepted. Files are integrity-checked and installed atomically under Wicked Code's local training directory.">
+        <div class="wicked-hub-tool-actions">
+          <label><span>Training checkpoint</span>
+            <select value={selectedStudentCheckpointId()} onChange={(event) => setSelectedStudentCheckpointId(event.currentTarget.value)}>
+              <For each={studentCheckpointCatalog()}>{(checkpoint) => <option value={checkpoint.id}>{checkpoint.displayName} · {(checkpoint.estimatedDownloadBytes / 1_000_000_000).toFixed(1)} GB</option>}</For>
+            </select>
+          </label>
+          <ctx.ui.Button variant="neutral" busy={studentCheckpointBusy()} onClick={() => void refreshStudentCheckpointDownloads()}>Refresh checkpoint catalog</ctx.ui.Button>
+          <ctx.ui.Button variant="submit" disabled={studentCheckpointBusy() || !studentCheckpointCatalog().length || studentCheckpointDownloadStatus()?.phase === "downloading" || studentCheckpointDownloadStatus()?.phase === "cancelling"} onClick={() => void startStudentCheckpointDownload()}>Download checkpoint</ctx.ui.Button>
+          <ctx.ui.Button variant="ghost" disabled={studentCheckpointBusy() || (studentCheckpointDownloadStatus()?.phase !== "downloading" && studentCheckpointDownloadStatus()?.phase !== "cancelling")} onClick={() => void cancelStudentCheckpointDownload()}>Cancel download</ctx.ui.Button>
+        </div>
+        <Show when={studentCheckpointDownloadStatus()}>{(download) => (
+          <div class="wicked-hub-tool-card">
+            <div class="wicked-hub-role-heading"><strong>{download().phase}</strong><span>{download().progress ? download().progress!.progress.toFixed(1) + "%" : "No transfer progress yet"}</span></div>
+            <Show when={download().progress}>{(progress) => <p>{progress().checkpointId} · {progress().file || "Finalizing"} · {progress().filesCompleted}/{progress().filesTotal} files · {(progress().bytesReceived / 1_000_000_000).toFixed(2)}/{(progress().totalBytes / 1_000_000_000).toFixed(2)} GB</p>}</Show>
+            <Show when={download().error}><p role="alert">{download().error}</p></Show>
+            <Show when={download().result}><p>Verified checkpoint installed: {download().result!.checkpointId} · {download().result!.files} files · {(download().result!.bytes / 1_000_000_000).toFixed(2)} GB</p></Show>
+          </div>
+        )}</Show>
+        <Show when={studentCheckpointMessage()}><p class="wicked-hub-runtime-status" role="status">{studentCheckpointMessage()}</p></Show>
       </ctx.ui.SettingsSection>
       <ctx.ui.SettingsSection title="Local student-model training" footer="Student training is separate from the autonomous background teachers. Active teachers are temporarily stopped for readiness checks and training to release memory and get accurate hardware readings, then restarted afterward if they are still enabled and not paused. It only uses evaluator-approved synthetic lessons, requires a fresh readiness check and a second confirmation, and promotes an adapter only after conversion, benchmark, and verification gates pass.">
         <div class="wicked-hub-tool-actions">
