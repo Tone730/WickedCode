@@ -44,6 +44,7 @@ import { loadApprovedTeacherTrainingExamples } from "../runtime/student-training
 import { LLAMA_CPP_LORA_CONVERTER_REVISION } from "../runtime/student-adapter-conversion";
 import { createStudentCheckpointDownloadService, type StudentCheckpointDownloadService } from "../runtime/student-training-checkpoint-service";
 import { listTrainingCheckpoints } from "../runtime/training-checkpoint-catalog";
+import { assertStudentBaseModelIdentity, getStudentBaseModelIdentity } from "../runtime/student-base-model-identity";
 
 let llamaServerProcess: ChildProcess | undefined;
 let llamaServerState = { running: false, port: 8080, modelId: "", executable: "", log: "" };
@@ -660,6 +661,16 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       if (packageRelative === ".." || packageRelative.startsWith(".." + sep) || isAbsolute(packageRelative)) {
         throw new Error("The active Python environment is importing gguf from outside the pinned local converter checkout.");
       }
+      const metadataScript = "import gguf,json,sys; r=gguf.GGUFReader(sys.argv[1]); a=r.get_field('general.architecture'); n=r.get_field('general.name'); assert a is not None and n is not None; print(json.dumps({'architecture':a.contents(),'name':n.contents()}))";
+      const metadataResult = await runProcess(studentTrainingPythonExecutable, ["-I", "-c", metadataScript, studentTrainingModelPath], studentTrainingConverterDirectory, ggufProbe.signal);
+      if (metadataResult.exitCode !== 0) {
+        throw new Error("Unable to read the bundled student GGUF architecture and model identity metadata.");
+      }
+      let metadata: unknown;
+      try { metadata = JSON.parse(metadataResult.stdout); }
+      catch { throw new Error("The bundled student GGUF returned invalid identity metadata."); }
+      const identity = getStudentBaseModelIdentity(studentTrainingCheckpointId);
+      assertStudentBaseModelIdentity(metadata as { architecture: string; name: string }, identity);
     } finally {
       clearTimeout(ggufProbeTimer);
     }
