@@ -1670,7 +1670,11 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
         inference: { running: false, modelId: "", gpuLayers: 0 }, teachers: [], lastResourceDecisions: [],
       });
     },
-    listStudentTrainingCheckpoints: async () => JSON.stringify(listTrainingCheckpoints().map(({ id, displayName, repository, revision, estimatedDownloadBytes, license, format, trainingProfile }) => ({ id, displayName, repository, revision, estimatedDownloadBytes, license, format, trainingProfile }))),
+    listStudentTrainingCheckpoints: async () => JSON.stringify(listTrainingCheckpoints().map(({ id, displayName, repository, revision, estimatedDownloadBytes, license, format, trainingProfile, modelType }) => {
+      let baseModelStatus: "verified-base-registered" | "matching-base-required" = "matching-base-required";
+      try { getStudentBaseModelIdentity(id); baseModelStatus = "verified-base-registered"; } catch { /* Keep unsupported checkpoints visible as download-only. */ }
+      return { id, displayName, repository, revision, estimatedDownloadBytes, license, format, trainingProfile, modelType, baseModelStatus };
+    })),
     getStudentCheckpointDownloadStatus: async () => JSON.stringify(ensureStudentCheckpointDownloadService().getStatus()),
     startStudentCheckpointDownload: async (input) => {
       const service = ensureStudentCheckpointDownloadService();
