@@ -23,7 +23,7 @@ async function fixture() {
   await Promise.all([
     writeFile(join(python, "python"), ""),
     writeFile(join(worker, "worker.py"), "# pinned worker"),
-    writeFile(join(checkpoint, "config.json"), "{}"),
+    writeFile(join(checkpoint, "config.json"), JSON.stringify({ model_type: "qwen2" })),
     writeFile(join(checkpoint, "model.safetensors"), "weights"),
   ]);
   return { appData, python, worker, checkpoints, checkpoint, executable: join(python, "python") };
@@ -48,6 +48,19 @@ describe("catalog-pinned student training host", () => {
     assert.equal(result.expectedBaseModel.revision, "2e1fd397ee46e1388853d2af2c993145b0f1098a");
     assert.equal(result.artifactRoot, join(f.appData, "student-adapters"));
     assert.ok(result.backend);
+  });
+
+  it("rejects a checkpoint whose config model family disagrees with the catalog", async () => {
+    const f = await fixture();
+    await writeFile(join(f.checkpoint, "config.json"), JSON.stringify({ model_type: "llama" }));
+    await assert.rejects(() => createCatalogStudentTrainingBackend({
+      appDataDirectory: f.appData,
+      pythonEnvironmentDirectory: f.python,
+      workerPackageDirectory: f.worker,
+      pythonExecutable: f.executable,
+      checkpointStorageDirectory: f.checkpoints,
+      checkpointId: "qwen2.5-coder-1.5b-instruct",
+    }), /model_type does not match/);
   });
 
   it("rejects unknown checkpoint IDs before starting a process", async () => {

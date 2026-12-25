@@ -23,7 +23,7 @@ test("catalog training session composes the worker lifecycle but remains disable
     await Promise.all([
       writeFile(join(python, "python.exe"), "test interpreter"),
       writeFile(join(worker, "worker.py"), "# test worker"),
-      writeFile(join(checkpoint, "config.json"), "{}"),
+      writeFile(join(checkpoint, "config.json"), JSON.stringify({ model_type: "qwen2" })),
       writeFile(join(checkpoint, "model.safetensors"), "test weights"),
     ]);
 

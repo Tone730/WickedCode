@@ -159,6 +159,13 @@ export const OperatorIpc = Ipc.define({
     pauseBackgroundTeachers: { output: Schema.String },
     resumeBackgroundTeachers: { output: Schema.String },
     stopBackgroundTeachers: { output: Schema.String },
+    listStudentTrainingCheckpoints: { output: Schema.String },
+    getStudentCheckpointDownloadStatus: { output: Schema.String },
+    startStudentCheckpointDownload: {
+      input: Schema.Struct({ checkpointId: Schema.String }),
+      output: Schema.String,
+    },
+    cancelStudentCheckpointDownload: { output: Schema.Boolean },
     getStudentTrainingStatus: { output: Schema.String },
     checkStudentTrainingReadiness: { output: Schema.String },
     startStudentTraining: { output: Schema.String },

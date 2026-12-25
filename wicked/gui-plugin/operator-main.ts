@@ -42,6 +42,9 @@ import { createCatalogStudentTrainingBackend } from "../runtime/student-training
 import { createStudentTrainingLocalBenchmark } from "../runtime/student-training-local-benchmark";
 import { loadApprovedTeacherTrainingExamples } from "../runtime/student-training-example-source";
 import { LLAMA_CPP_LORA_CONVERTER_REVISION } from "../runtime/student-adapter-conversion";
+import { createStudentCheckpointDownloadService, type StudentCheckpointDownloadService } from "../runtime/student-training-checkpoint-service";
+import { listTrainingCheckpoints } from "../runtime/training-checkpoint-catalog";
+import { assertStudentBaseModelIdentity, getStudentBaseModelIdentity } from "../runtime/student-base-model-identity";
 
 let llamaServerProcess: ChildProcess | undefined;
 let llamaServerState = { running: false, port: 8080, modelId: "", executable: "", log: "" };
@@ -581,6 +584,15 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
   const studentTrainingKnowledgePath = join(configuredOpenCodeConfigDirectory(), "wicked-code", "knowledge", "approved-lessons.jsonl");
   const studentTrainingModelPath = join(configuredModelDirectory(), "qwen2.5-coder-1.5b-instruct-q4_k_m.gguf");
   const studentTrainingPort = 8091;
+  let studentCheckpointDownloadService: StudentCheckpointDownloadService | undefined;
+  let unsubscribeStudentCheckpointStatus: (() => void) | undefined;
+  let notifyStudentCheckpointStatus = () => {};
+  const ensureStudentCheckpointDownloadService = () => {
+    if (studentCheckpointDownloadService) return studentCheckpointDownloadService;
+    studentCheckpointDownloadService = createStudentCheckpointDownloadService({ storageDirectory: studentTrainingCheckpointDirectory });
+    unsubscribeStudentCheckpointStatus = studentCheckpointDownloadService.subscribe(() => notifyStudentCheckpointStatus());
+    return studentCheckpointDownloadService;
+  };
   let studentTrainingService: StudentTrainingDesktopService | undefined;
   let studentTrainingInference: ReturnType<typeof createStudentLlamaServerManager> | undefined;
   let unsubscribeStudentTrainingStatus: (() => void) | undefined;
@@ -649,6 +661,16 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       if (packageRelative === ".." || packageRelative.startsWith(".." + sep) || isAbsolute(packageRelative)) {
         throw new Error("The active Python environment is importing gguf from outside the pinned local converter checkout.");
       }
+      const metadataScript = "import gguf,json,sys; r=gguf.GGUFReader(sys.argv[1]); a=r.get_field('general.architecture'); n=r.get_field('general.name'); assert a is not None and n is not None; print(json.dumps({'architecture':a.contents(),'name':n.contents()}))";
+      const metadataResult = await runProcess(studentTrainingPythonExecutable, ["-I", "-c", metadataScript, studentTrainingModelPath], studentTrainingConverterDirectory, ggufProbe.signal);
+      if (metadataResult.exitCode !== 0) {
+        throw new Error("Unable to read the bundled student GGUF architecture and model identity metadata.");
+      }
+      let metadata: unknown;
+      try { metadata = JSON.parse(metadataResult.stdout); }
+      catch { throw new Error("The bundled student GGUF returned invalid identity metadata."); }
+      const identity = getStudentBaseModelIdentity(studentTrainingCheckpointId);
+      assertStudentBaseModelIdentity(metadata as { architecture: string; name: string }, identity);
     } finally {
       clearTimeout(ggufProbeTimer);
     }
@@ -1648,6 +1670,23 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
         inference: { running: false, modelId: "", gpuLayers: 0 }, teachers: [], lastResourceDecisions: [],
       });
     },
+    listStudentTrainingCheckpoints: async () => JSON.stringify(listTrainingCheckpoints().map(({ id, displayName, repository, revision, estimatedDownloadBytes, license, format, trainingProfile, modelType }) => {
+      let baseModelStatus: "verified-base-registered" | "matching-base-required" = "matching-base-required";
+      try { getStudentBaseModelIdentity(id); baseModelStatus = "verified-base-registered"; } catch { /* Keep unsupported checkpoints visible as download-only. */ }
+      return { id, displayName, repository, revision, estimatedDownloadBytes, license, format, trainingProfile, modelType, baseModelStatus };
+    })),
+    getStudentCheckpointDownloadStatus: async () => JSON.stringify(ensureStudentCheckpointDownloadService().getStatus()),
+    startStudentCheckpointDownload: async (input) => {
+      const service = ensureStudentCheckpointDownloadService();
+      if (service.getStatus().phase === "downloading" || service.getStatus().phase === "cancelling") {
+        throw new Error("A student checkpoint download is already active.");
+      }
+      void service.start(input.checkpointId).catch((error) => {
+        ctx.log.write("warn", "Student checkpoint download did not complete", { checkpointId: input.checkpointId, error: error instanceof Error ? error.message : String(error) });
+      });
+      return JSON.stringify(service.getStatus());
+    },
+    cancelStudentCheckpointDownload: async () => ensureStudentCheckpointDownloadService().cancel(),
     getStudentTrainingStatus: async () => studentTrainingStatusJson(),
     checkStudentTrainingReadiness: async () => {
       const service = await ensureStudentTrainingService();
@@ -1764,6 +1803,12 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
     studentTrainingClosing = true;
     if (studentTrainingServicePromise) {
       try { await studentTrainingServicePromise; } catch { /* Startup failure is already reported through the setup status. */ }
+    }
+    unsubscribeStudentCheckpointStatus?.();
+    if (studentCheckpointDownloadService) {
+      try { await studentCheckpointDownloadService.close(); }
+      catch (error) { ctx.log.write("error", "Unable to stop student checkpoint download during shutdown", { error: error instanceof Error ? error.message : String(error) }); }
+      studentCheckpointDownloadService = undefined;
     }
     unsubscribeStudentTrainingStatus?.();
     if (studentTrainingService) {

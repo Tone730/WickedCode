@@ -14,6 +14,8 @@ export interface TrainingCheckpointDefinition {
   revision: string;
   license: "apache-2.0";
   format: "safetensors";
+  /** Expected Transformers config.json model_type for checkpoint identity validation. */
+  modelType: "qwen2" | "llama";
   estimatedDownloadBytes: number;
   gated: false;
   trustRemoteCode: false;
@@ -42,6 +44,7 @@ export const TRAINING_CHECKPOINT_CATALOG: readonly TrainingCheckpointDefinition[
     revision: "2e1fd397ee46e1388853d2af2c993145b0f1098a",
     license: "apache-2.0",
     format: "safetensors",
+    modelType: "qwen2",
     estimatedDownloadBytes: 3_100_000_000,
     gated: false,
     trustRemoteCode: false,
@@ -55,6 +58,7 @@ export const TRAINING_CHECKPOINT_CATALOG: readonly TrainingCheckpointDefinition[
     revision: "31b70e2e869a7173562077fd711b654946d38674",
     license: "apache-2.0",
     format: "safetensors",
+    modelType: "llama",
     estimatedDownloadBytes: 3_422_777_952,
     gated: false,
     trustRemoteCode: false,
@@ -73,6 +77,7 @@ function assertCatalogEntry(entry: TrainingCheckpointDefinition): void {
       !REVISION_PATTERN.test(entry.revision) ||
       entry.license !== "apache-2.0" ||
       entry.format !== "safetensors" ||
+      !["qwen2", "llama"].includes(entry.modelType) ||
       entry.gated !== false ||
       entry.trustRemoteCode !== false ||
       !Number.isSafeInteger(entry.estimatedDownloadBytes) ||

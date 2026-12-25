@@ -1,4 +1,4 @@
-import { lstat, mkdir, readdir, realpath } from "node:fs/promises";
+import { lstat, mkdir, readdir, readFile, realpath } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { getTrainingCheckpoint } from "./training-checkpoint-catalog";
 import type { ExpectedStudentAdapterBase } from "./student-adapter-manifest";
@@ -44,7 +44,7 @@ async function existingFile(path: string, label: string, root: string): Promise<
   return canonical;
 }
 
-async function validateCheckpoint(directory: string): Promise<void> {
+async function validateCheckpoint(directory: string, expectedModelType: string): Promise<void> {
   const pending = [directory];
   let files = 0;
   let hasWeights = false;
@@ -66,6 +66,16 @@ async function validateCheckpoint(directory: string): Promise<void> {
     }
   }
   if (!hasWeights || !hasConfig) throw new Error("Pinned training checkpoint is incomplete; install it with the verified checkpoint downloader first.");
+  let config: unknown;
+  try {
+    config = JSON.parse(await readFile(join(directory, "config.json"), "utf8")) as unknown;
+  } catch {
+    throw new Error("Training checkpoint config.json is missing, invalid, or unreadable.");
+  }
+  if (!config || typeof config !== "object" || Array.isArray(config) ||
+      !("model_type" in config) || config.model_type !== expectedModelType) {
+    throw new Error("Training checkpoint model_type does not match its immutable catalog identity.");
+  }
 }
 
 /**
@@ -86,7 +96,7 @@ export async function createCatalogStudentTrainingBackend(
 
   const checkpointDirectory = await existingDirectory(join(checkpointRoot, checkpoint.id), "Pinned checkpoint directory");
   if (!within(checkpointRoot, checkpointDirectory)) throw new Error("Pinned checkpoint resolves outside checkpoint storage.");
-  await validateCheckpoint(checkpointDirectory);
+  await validateCheckpoint(checkpointDirectory, checkpoint.modelType);
 
   const pythonExecutable = await existingFile(resolve(options.pythonExecutable), "Python executable", pythonRoot);
   const workerScript = await existingFile(join(workerRoot, "worker.py"), "Training worker script", workerRoot);
