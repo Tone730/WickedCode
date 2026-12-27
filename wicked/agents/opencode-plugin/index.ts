@@ -622,6 +622,38 @@ export default definePlugin({
         if (value?.query !== undefined && (typeof value.query !== "string" || value.query.length > 256)) throw new Error("Skill search query is invalid.");
         return { skills: skillLibrary.list({ scope: value.scope as "builtin" | "user" | "project" | undefined, query: value.query as string | undefined }) };
       },
+      searchSkillMarketplace: async (input: unknown) => {
+        const value = input as { query?: unknown; limit?: unknown };
+        if (typeof value?.query !== "string" || !value.query.trim() || value.query.length > 128 ||
+            (value.limit !== undefined && (!Number.isInteger(value.limit) || Number(value.limit) < 1 || Number(value.limit) > 25))) {
+          throw new Error("Marketplace search query or result limit is invalid.");
+        }
+        return skillLibrary.searchMarketplace(value.query, value.limit as number | undefined);
+      },
+      listMarketplaceSkills: async (input: unknown) => {
+        const value = input as { repository?: unknown };
+        if (typeof value?.repository !== "string" || value.repository.length > 201) throw new Error("GitHub repository is required.");
+        return skillLibrary.listMarketplaceSkills(value.repository);
+      },
+      inspectMarketplaceSkill: async (input: unknown) => {
+        const value = input as { repository?: unknown; path?: unknown };
+        if (typeof value?.repository !== "string" || typeof value.path !== "string" || value.repository.length > 201 || value.path.length > 512) {
+          throw new Error("GitHub repository and skill path are required.");
+        }
+        return skillLibrary.inspectMarketplaceSkill(value.repository, value.path);
+      },
+      installMarketplaceSkill: async (input: unknown) => {
+        const value = input as { repository?: unknown; path?: unknown; revision?: unknown; scope?: unknown };
+        if (typeof value?.repository !== "string" || typeof value.path !== "string" ||
+            typeof value.revision !== "string" || !/^[a-f0-9]{40}$/.test(value.revision) ||
+            (value.scope !== "user" && value.scope !== "project")) {
+          throw new Error("Install requires a repository, skill path, immutable source revision, and destination scope.");
+        }
+        const skill = await skillLibrary.installMarketplaceSkill({
+          repository: value.repository, path: value.path, revision: value.revision, scope: value.scope,
+        });
+        return { saved: true, skill };
+      },
       resolveSkill: async (input: unknown) => {
         const value = input as { id?: unknown };
         if (typeof value?.id !== "string" || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(value.id)) throw new Error("Skill ID is invalid.");
