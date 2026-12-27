@@ -434,6 +434,10 @@ export const AgentRouterRpc = {
       input: { type: "object", additionalProperties: false, properties: { repository: { type: "string", minLength: 3, maxLength: 201 } }, required: ["repository"] },
       output: { type: "object", additionalProperties: false, properties: { repository: { type: "object", additionalProperties: true }, revision: { type: "string", pattern: "^[a-f0-9]{40}$" }, skills: { type: "array", maxItems: 200, items: { type: "object", additionalProperties: true } } }, required: ["repository", "revision", "skills"] },
     },
+    listMarketplaceSkillHistory: {
+      input: { type: "object", additionalProperties: false, properties: { repository: { type: "string", minLength: 3, maxLength: 201 }, path: { type: "string", minLength: 1, maxLength: 512 }, limit: { type: "integer", minimum: 1, maximum: 20 } }, required: ["repository", "path"] },
+      output: { type: "object", additionalProperties: false, properties: { revisions: { type: "array", maxItems: 20, items: { type: "object", additionalProperties: false, properties: { revision: { type: "string", pattern: "^[a-f0-9]{40}$" }, date: { type: "string" }, message: { type: "string", maxLength: 500 }, url: { type: "string" } }, required: ["revision", "date", "message", "url"] } } }, required: ["revisions"] },
+    },
     inspectMarketplaceSkill: {
       input: { type: "object", additionalProperties: false, properties: { repository: { type: "string", minLength: 3, maxLength: 201 }, path: { type: "string", minLength: 1, maxLength: 512 } }, required: ["repository", "path"] },
       output: { type: "object", additionalProperties: false, properties: { repository: { type: "object", additionalProperties: true }, path: { type: "string" }, revision: { type: "string", pattern: "^[a-f0-9]{40}$" }, license: { type: "string" }, licenseUrl: { type: ["string", "null"] }, content: { type: "string", maxLength: 64000 }, contentSha: { type: "string" }, warning: { type: "string" } }, required: ["repository", "path", "revision", "license", "content", "warning"] },
