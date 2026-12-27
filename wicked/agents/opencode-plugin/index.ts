@@ -1976,7 +1976,7 @@ export default definePlugin({
           ? "project-instructions"
           : typeof metadata.wickedAgentRoleTemplate === "string" || typeof metadata.wickedCustomAgentProfile === "string"
             ? "agent-role"
-            : "provider-protocol";
+            : "system-unattributed";
         sections.push({
           id: "system-" + index,
           kind,
@@ -1984,7 +1984,7 @@ export default definePlugin({
             ? "Project instructions"
             : kind === "agent-role"
               ? "Agent role instructions"
-              : "Combined system/provider instructions",
+              : "System instructions (source not separately exposed)",
           content: part.text,
           ...(Array.isArray(metadata.files) ? { sourcePath: "Project instruction files" } : {}),
         });
