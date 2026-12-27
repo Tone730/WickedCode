@@ -3,6 +3,7 @@ import type { Plugin } from "@opencode/plugin/gui";
 import { OperatorIpc } from "./operator-ipc";
 import { AgentRouterRpc } from "./rpc-contract";
 import { buildScreenVisionAttachment } from "../operator/vision-attachment";
+import { taskPlanToWorkerTasks } from "../operator/task-plan-worker-bridge";
 import type { AccessibilityNode, AccessibilitySnapshot } from "../operator/desktop-accessibility";
 import { filterWindowsUiaControlOptions, type UiaControlOption } from "../operator/windows-uia-control-filter";
 import type { definition } from "./definition";
@@ -141,6 +142,37 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Worker dispatch failed.");
     } finally { setBusy(false); }
+  };
+
+  const dispatchPreparedTaskPlan = async () => {
+    let plan: unknown;
+    try { plan = JSON.parse(preparedTaskPlan()); }
+    catch { setError("Load or prepare a valid saved task plan before dispatching workers."); return; }
+    if (!plan || typeof plan !== "object" || !Array.isArray((plan as { steps?: unknown }).steps)) {
+      setError("The selected document is not a valid task plan.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    setWorkerDispatchReport("");
+    try {
+      const converted = taskPlanToWorkerTasks(plan as Parameters<typeof taskPlanToWorkerTasks>[0]);
+      if (!converted.tasks.length) {
+        setWorkerDispatchReport(JSON.stringify({ status: "not-started", diagnostics: converted.diagnostics }, null, 2));
+        setOutput("No AI-suitable task steps are ready. Native command steps remain in the regular task runner.");
+        return;
+      }
+      const result = await router().dispatchWorkerTasks({ tasks: converted.tasks, maxParallel: 3 });
+      setWorkerDispatchReport(JSON.stringify({
+        ...result,
+        diagnostics: [...converted.diagnostics, ...result.diagnostics],
+      }, null, 2));
+      setOutput("AI task-plan dispatch " + result.status + " · " + result.results.length + " worker results. Review results before continuing the saved plan.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not dispatch the task plan to AI workers.");
+    } finally {
+      setBusy(false);
+    }
   };
 
   const refreshAgentAssignments = async () => {
@@ -827,7 +859,10 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
           <Button variant="neutral" busy={busy()} disabled={busy() || !taskTemplateJson().trim() || !taskTemplateId().trim()} onClick={() => void saveTaskTemplateToLibrary()}>Save to library</Button>
           <Button variant="neutral" busy={busy()} disabled={busy() || !workspace() || !taskTemplateJson().trim()} onClick={() => void prepareTaskPlanFromTemplate()}>Prepare task plan</Button>
         </div>
-        <Show when={preparedTaskPlan()}><pre class="wicked-operator-output">{preparedTaskPlan()}</pre></Show>
+                <Show when={preparedTaskPlan()}>
+          <pre class="wicked-operator-output">{preparedTaskPlan()}</pre>
+          <Button variant="neutral" busy={busy()} disabled={busy() || !workspace()} onClick={() => void dispatchPreparedTaskPlan()}>Dispatch ready AI steps</Button>
+        </Show>
       <div class="wicked-operator-llama">
         <div class="wicked-operator-llama-heading">
           <div><strong>Saved task plans</strong><p>Local progress history · approvals never survive restart</p></div>
