@@ -300,3 +300,6 @@ Source: https://oobliterated.com/changelog/
 ### SkidHub name verification
 
 A public search for **SkidHub**, **Skid-Hub**, and **SkidHub AI** did not identify a verifiable AI assistant or coding harness. The surfaced results were Roblox script hubs and game-specific utilities, which are unrelated to Wicked Code's purpose. Do not infer that these are the user's intended reference and do not adopt their code or behavior. Revisit this section when the user supplies the exact website, repository, or product screenshot.
+
+
+- [PR #64](https://github.com/Tone730/WickedCode/pull/64) adds a tested, source-aware Prompt Inspector foundation with explicit instruction precedence, trust labels, display-only credential redaction, and host-enforced tool policy shown outside prompt text. It is not yet mounted in the desktop UI or connected to live dispatch.
