@@ -6,6 +6,7 @@ import { buildScreenVisionAttachment } from "../operator/vision-attachment";
 import type { AccessibilityNode, AccessibilitySnapshot } from "../operator/desktop-accessibility";
 import { filterWindowsUiaControlOptions, type UiaControlOption } from "../operator/windows-uia-control-filter";
 import type { definition } from "./definition";
+import { ModelSettingsPanel } from "./model-settings-panel";
 
 type Context = Parameters<Plugin.Setup<typeof definition>>[0];
 
@@ -827,6 +828,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
           </div>
         )}</For>
       </div>
+      <ModelSettingsPanel ctx={ctx} />
       <div class="wicked-operator-workspace">
         <div><strong>Workspace</strong><p>{workspace() || "No project selected"}</p></div>
         <Button variant="neutral" onClick={() => void chooseWorkspace()}>Choose workspace</Button>
