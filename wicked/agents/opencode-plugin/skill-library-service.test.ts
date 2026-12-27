@@ -48,11 +48,15 @@ describe("skill library service", () => {
     const service = await createSkillLibraryService({ load: async () => [], save: async () => {} });
     const builtins = service.list({ scope: "builtin" });
     expect(builtins.map((item) => item.id)).toEqual([
+      "api-integration-engineering",
       "design-taste-frontend",
       "engineering-workflow",
+      "game-development-workflow",
+      "image-generation-art-direction",
       "privacy-safe-agent-memory",
       "react-performance-review",
       "test-quality-and-browser-e2e",
+      "video-production-workflow",
     ]);
     expect(builtins.every((item) => item.trust === "untrusted")).toBe(true);
     expect(builtins.find((item) => item.id === "design-taste-frontend")?.instructions).toContain("wide desktop viewport");
