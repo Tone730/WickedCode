@@ -164,7 +164,7 @@ export function scheduleMultiAgentTasks(
     if (!task || typeof task.id !== "string" || !task.id.trim() || task.id.length > 160 ||
         !["planning", "specialist", "review", "validation"].includes(task.stage) ||
         !["orchestrator", "planner", "coder", "reviewer", "debugger", "researcher", "tester", "documentation", "game-developer", "roblox-luau", "fivem", "game-security"].includes(task.role) ||
-        !Array.isArray(task.dependsOn) || task.dependsOn.some((id) => typeof id !== "string" || !id.trim())) {
+        !Array.isArray(task.dependsOn) || task.dependsOn.some((id: string) => typeof id !== "string" || !id.trim())) {
       throw new Error("Multi-agent task contains invalid fields.");
     }
     if (byId.has(task.id)) throw new Error("Multi-agent task IDs must be unique.");
@@ -184,7 +184,7 @@ export function scheduleMultiAgentTasks(
   const waves: MultiAgentExecutionWave[] = [];
   while (completed.size < tasks.length) {
     const ready = tasks
-      .filter((task) => !completed.has(task.id) && task.dependsOn.every((id) => completed.has(id)))
+      .filter((task) => !completed.has(task.id) && task.dependsOn.every((id: string) => completed.has(id)))
       .slice(0, maxParallel);
     if (!ready.length) throw new Error("Multi-agent task dependencies contain a cycle.");
     const taskIds = ready.map((task) => task.id);
