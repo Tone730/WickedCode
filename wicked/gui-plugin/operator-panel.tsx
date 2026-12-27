@@ -131,6 +131,14 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
       setError(cause instanceof Error ? cause.message : "Could not load task-board model assignments.");
     }
   };
+  const assignedModelLabel = (role: string) => {
+    const reference = agentAssignments()[role]?.primary;
+    return reference ? reference.provider + " / " + reference.modelId : "Not assigned";
+  };
+  const leadModelLabel = () => {
+    const lead = agentAssignments().orchestrator?.primary ?? agentAssignments().planner?.primary;
+    return lead ? lead.provider + " / " + lead.modelId : "Not assigned";
+  };
 
   const refreshRobloxMcp = async () => {
     try { setRobloxMcpEnabled((await router().getRobloxStudioMcp({})).enabled); }
@@ -811,11 +819,9 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
             <Button variant="neutral" busy={busy()} onClick={() => void refreshAgentAssignments()}>Refresh team</Button>
           </div>
           <div class="wicked-operator-llama-actions">
-            <span><strong>Lead:</strong> {(agentAssignments().orchestrator ?? agentAssignments().planner)?.primary
-              ? ((agentAssignments().orchestrator ?? agentAssignments().planner)!.primary.provider + " / " + (agentAssignments().orchestrator ?? agentAssignments().planner)!.primary.modelId)
-              : "Not assigned"}</span>
-            <span><strong>Worker:</strong> {agentAssignments().coder?.primary ? agentAssignments().coder!.primary.provider + " / " + agentAssignments().coder!.primary.modelId : "Not assigned"}</span>
-            <span><strong>Reviewer:</strong> {agentAssignments().reviewer?.primary ? agentAssignments().reviewer!.primary.provider + " / " + agentAssignments().reviewer!.primary.modelId : "Not assigned"}</span>
+            <span><strong>Lead:</strong> {leadModelLabel()}</span>
+            <span><strong>Worker:</strong> {assignedModelLabel("coder")}</span>
+            <span><strong>Reviewer:</strong> {assignedModelLabel("reviewer")}</span>
           </div>
           <p class="wicked-operator-note">The lead/planner, coder worker, and reviewer are resolved through the same saved role assignments as chat agents. This board currently displays the configured team; autonomous model-backed worker dispatch is still gated behind the next task-runner integration milestone.</p>
         </div>
