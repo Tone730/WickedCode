@@ -93,7 +93,7 @@ export async function inspectGithubSkill(repository: string, path: string): Prom
   if (file.encoding !== "base64" || typeof file.content !== "string") throw new Error("GitHub did not return a supported text file.");
   const markdown = decodeBase64(file.content);
   if (markdown.length > 64_000) throw new Error("Selected skill exceeds 64 KB.");
-  const licenseData = license.license ?? repo.license;
+  const licenseData = (license as { license?: GithubRepo["license"] }).license ?? repo.license;
   const licenseName = licenseData?.spdx_id || licenseData?.name || "NOASSERTION";
   return {
     repository: toRepository(repository, repo), path, revision, license: licenseName,
