@@ -39,6 +39,9 @@ const Assignments = {
     "roblox-luau": Assignment,
     fivem: Assignment,
     "game-security": Assignment,
+    explorer: Assignment,
+    refactor: Assignment,
+    executor: Assignment,
   },
 } as const;
 
@@ -421,6 +424,29 @@ export const AgentRouterRpc = {
     getAssignments: {
       input: { type: "object", additionalProperties: false, properties: {} },
       output: Document,
+    },
+    getModelInventory: {
+      input: { type: "object", additionalProperties: false, properties: {} },
+      output: { type: "object", additionalProperties: false, properties: {
+        models: { type: "array", items: { type: "object", additionalProperties: false, properties: {
+          providerID: { type: "string" }, id: { type: "string" }, enabled: { type: "boolean" },
+          tools: { type: "boolean" }, context: { type: "integer", minimum: 0 },
+        }, required: ["providerID", "id", "enabled", "tools", "context"] } },
+      }, required: ["models"] },
+    },
+    getAgentRoleTemplates: {
+      input: { type: "object", additionalProperties: false, properties: {} },
+      output: { type: "object", additionalProperties: false, properties: {
+        templates: { type: "array", items: { type: "object", additionalProperties: false, properties: {
+          id: { type: "string" }, name: { type: "string" }, description: { type: "string" }, prompt: { type: "string" }, defaultTemperature: { type: "number" },
+        }, required: ["id", "name", "description", "prompt"] } },
+      }, required: ["templates"] },
+    },
+    getPromptInspection: {
+      input: { type: "object", additionalProperties: false, properties: {} },
+      output: { type: "object", additionalProperties: false, properties: {
+        inspection: { type: "string" },
+      }, required: ["inspection"] },
     },
     listCustomAgents: {
       input: { type: "object", additionalProperties: false, properties: {

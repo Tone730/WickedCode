@@ -1,0 +1,60 @@
+.wicked-model-settings {
+  display: grid;
+  gap: 12px;
+  margin: 12px 0 18px;
+  padding: 14px;
+  border: 1px solid var(--border-subtle, #34343b);
+  border-radius: 12px;
+  background: var(--surface-secondary, rgba(20, 20, 28, .55));
+}
+.wicked-model-settings__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.wicked-model-settings__header p,
+.wicked-model-settings__note {
+  margin: 4px 0 0;
+  color: var(--text-muted, #aaa);
+  font-size: 12px;
+}
+.wicked-model-settings__provider-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.wicked-model-settings__provider-list span {
+  padding: 5px 8px;
+  border: 1px solid var(--border-subtle, #34343b);
+  border-radius: 7px;
+  font-size: 12px;
+}
+.wicked-model-settings__roles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+.wicked-model-settings__role {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--border-subtle, #34343b);
+  border-radius: 8px;
+}
+.wicked-model-settings__role label {
+  display: grid;
+  gap: 4px;
+}
+.wicked-model-settings__role select {
+  min-width: 0;
+  width: 100%;
+}
+.wicked-model-settings__error {
+  margin: 0;
+  color: var(--status-danger, #ef7777);
+}
+.wicked-model-settings__notice {
+  margin: 0;
+  color: var(--status-success, #7bd7a5);
+}

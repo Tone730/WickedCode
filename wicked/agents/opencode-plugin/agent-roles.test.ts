@@ -8,7 +8,7 @@ describe("default OpenCode agent role mapping", () => {
       build: "coder",
       plan: "planner",
       general: "orchestrator",
-      explore: "researcher",
+      explore: "explorer",
       reviewer: "reviewer",
       debugger: "debugger",
       tester: "tester",
@@ -17,6 +17,9 @@ describe("default OpenCode agent role mapping", () => {
       "roblox-luau": "roblox-luau",
       fivem: "fivem",
       "game-security": "game-security",
+      explorer: "explorer",
+      refactor: "refactor",
+      executor: "executor",
       "web-development": "coder",
       "frontend-ui": "coder",
       "nui-imgui": "coder",
@@ -56,7 +59,7 @@ describe("Ollie-inspired work modes", () => {
   test("maps plan, build, and explore to explicit Wicked roles", () => {
     expect(WICKED_WORK_MODES.plan.role).toBe("planner");
     expect(WICKED_WORK_MODES.build.role).toBe("coder");
-    expect(WICKED_WORK_MODES.explore.role).toBe("researcher");
+    expect(WICKED_WORK_MODES.explore.role).toBe("explorer");
   });
 
   test("keeps plan and explore read-only and build under native permissions", () => {

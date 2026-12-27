@@ -6,10 +6,24 @@ import { buildScreenVisionAttachment } from "../operator/vision-attachment";
 import type { AccessibilityNode, AccessibilitySnapshot } from "../operator/desktop-accessibility";
 import { filterWindowsUiaControlOptions, type UiaControlOption } from "../operator/windows-uia-control-filter";
 import type { definition } from "./definition";
+import { ModelSettingsPanel } from "./model-settings-panel";
 
 type Context = Parameters<Plugin.Setup<typeof definition>>[0];
 
 type UiaAction = UiaControlOption["action"];
+type PromptInspection = {
+  includedSectionCount: number;
+  estimatedTokens: number;
+  redactedValues: number;
+  promptPreview: string;
+  tokenEstimateNote: string;
+  sections: Array<{
+    title: string; kind: string; trust: string; includedInPrompt: boolean;
+    excludedReason?: string; characterCount: number;
+  }>;
+};
+type AgentRoleTemplate = { id: string; name: string; description: string; prompt: string; defaultTemperature?: number };
+
 
 function getUiaControlOptions(snapshotJson: string): UiaControlOption[] {
   if (!snapshotJson) return [];
@@ -48,6 +62,8 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     setRobloxStudioMcp(input: { enabled: boolean }, options?: { signal?: AbortSignal }): Promise<{ enabled: boolean; message: string }>;
     getUnrealMcp(input: Record<string, never>): Promise<{ enabled: boolean; port: number }>;
     setUnrealMcp(input: { enabled: boolean; port: number }, options?: { signal?: AbortSignal }): Promise<{ enabled: boolean; port: number; message: string }>;
+    getPromptInspection(input: Record<string, never>): Promise<{ inspection: string }>;
+    getAgentRoleTemplates(input: Record<string, never>): Promise<{ templates: AgentRoleTemplate[] }>;
   };
   const SettingsSection = ctx.ui.SettingsSection;
   const Button = ctx.ui.Button;
@@ -117,9 +133,26 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [teacherRoleToAdd, setTeacherRoleToAdd] = createSignal<"code" | "reasoning" | "vision" | "general">("code");
   const [teacherEvaluatorModel, setTeacherEvaluatorModel] = createSignal("");
   const [teacherMessage, setTeacherMessage] = createSignal("");
+  const [promptInspection, setPromptInspection] = createSignal<PromptInspection>();
+  const [agentRoleTemplates, setAgentRoleTemplates] = createSignal<AgentRoleTemplate[]>([]);
+  const [promptInspectionMessage, setPromptInspectionMessage] = createSignal("");
 
 
-  onMount(() => { void refreshRobloxMcp(); void refreshUnrealMcp(); void refreshLlamaRuntime().then(() => refreshBackgroundTeachers()); void refreshActionHistory(); void refreshScreenDisplays(); void refreshVisionSessions(); void refreshUiaControlState(); void refreshTaskTemplates(); void refreshSavedTaskPlans(); });
+  onMount(() => { void refreshRobloxMcp(); void refreshUnrealMcp(); void refreshLlamaRuntime().then(() => refreshBackgroundTeachers()); void refreshActionHistory(); void refreshScreenDisplays(); void refreshVisionSessions(); void refreshUiaControlState(); void refreshTaskTemplates(); void refreshSavedTaskPlans(); void refreshPromptInspector(); });
+
+  const refreshPromptInspector = async () => {
+    setPromptInspectionMessage("");
+    try {
+      const [inspectionResult, templateResult] = await Promise.all([
+        router().getPromptInspection({}),
+        router().getAgentRoleTemplates({}),
+      ]);
+      setPromptInspection(JSON.parse(inspectionResult.inspection) as PromptInspection);
+      setAgentRoleTemplates(templateResult.templates);
+    } catch (cause) {
+      setPromptInspectionMessage(cause instanceof Error ? cause.message : "Could not load prompt inspection.");
+    }
+  };
 
   const refreshRobloxMcp = async () => {
     try { setRobloxMcpEnabled((await router().getRobloxStudioMcp({})).enabled); }
@@ -764,6 +797,38 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
 
   return (
     <SettingsSection title="Wicked Operator" footer="Read-only inspection can run directly. Builds, edits, installs, and network operations show a native approval prompt. Commands run without a shell and are limited to the selected workspace.">
+
+      <div class="wicked-operator-attachments">
+        <div class="wicked-operator-llama-heading">
+          <div><strong>Prompt Inspector</strong><p>Latest assembled request · display-only redaction · approximate token count</p></div>
+          <Button variant="neutral" busy={busy()} onClick={() => void refreshPromptInspector()}>Refresh inspection</Button>
+        </div>
+        <Show when={promptInspection()} fallback={<p class="wicked-operator-note">Send a message in a project session, then refresh to inspect the last assembled model context.</p>}>
+          <div class="wicked-operator-llama-actions">
+            <span>{promptInspection()?.includedSectionCount ?? 0} included sections</span>
+            <span>{(promptInspection()?.estimatedTokens ?? 0).toLocaleString()} estimated tokens</span>
+            <span>{promptInspection()?.redactedValues ?? 0} redactions</span>
+          </div>
+          <For each={promptInspection()?.sections ?? []}>{(section) => (
+            <div>
+              <strong>{section.title}</strong>
+              <small>{section.kind} · {section.trust} · {section.includedInPrompt ? "included" : section.excludedReason ?? "excluded"} · {section.characterCount.toLocaleString()} chars</small>
+            </div>
+          )}</For>
+          <pre class="wicked-operator-output">{promptInspection()?.promptPreview ?? ""}</pre>
+          <small>{promptInspection()?.tokenEstimateNote}</small>
+        </Show>
+        <Show when={promptInspectionMessage()}><p class="wicked-operator-error">{promptInspectionMessage()}</p></Show>
+        <strong>Reusable agent-role templates</strong>
+        <p class="wicked-operator-note">These role prompts are added to the live agent context. They do not grant tools or override host permissions, provider protocols, or safety instructions.</p>
+        <For each={agentRoleTemplates()}>{(template) => (
+          <div>
+            <strong>{template.name}</strong>
+            <small>{template.id} · {template.description}</small>
+          </div>
+        )}</For>
+      </div>
+      <ModelSettingsPanel ctx={ctx} />
       <div class="wicked-operator-workspace">
         <div><strong>Workspace</strong><p>{workspace() || "No project selected"}</p></div>
         <Button variant="neutral" onClick={() => void chooseWorkspace()}>Choose workspace</Button>

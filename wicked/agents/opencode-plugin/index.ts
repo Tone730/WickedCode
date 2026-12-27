@@ -61,6 +61,8 @@ import { searchKlipyMedia } from "../../runtime/klipy";
 import { createKlipyFavoritesLibrary } from "../../runtime/klipy-favorites";
 import { createFasterWhisperCommand } from "../../runtime/faster-whisper";
 import { parseWhisperWordTimestamps } from "../../runtime/filler-word-cuts";
+import { formatAgentRoleTemplate, listAgentRoleTemplates } from "../../runtime/agent-role-templates";
+import { inspectPromptPipeline, type PromptSectionInput } from "../../runtime/prompt-inspector";
 import { createSmartCutAnalysisPlan, createSmartCutSegments, parseSilenceDetectionLog } from "../../runtime/smart-cut";
 
 
@@ -124,6 +126,11 @@ function readConfig(value: unknown): RouterOptions | undefined {
 export default definePlugin({
   id: "wicked.agent-router",
   async setup(ctx) {
+    let latestPromptInspection = JSON.stringify({
+      sections: [], promptPreview: "", sectionCount: 0, includedSectionCount: 0,
+      totalCharacters: 0, includedCharacters: 0, estimatedTokens: 0, redactedValues: 0,
+      tokenEstimateNote: "The prompt inspector will populate after the next model request.",
+    });
     const config = readConfig(ctx.options);
     if (!config) {
       console.warn("[wicked.agent-router] Invalid or missing agentRoles; routing is disabled.");
@@ -607,6 +614,17 @@ export default definePlugin({
         return { saved: true, level };
       },
       getAssignments: async () => ({ assignments: assignmentState.read() }),
+      getModelInventory: async () => ({
+        models: ((await ctx.model.list()).data ?? []).map((model) => ({
+          providerID: model.providerID,
+          id: model.id,
+          enabled: model.enabled !== false,
+          tools: model.capabilities?.tools === true,
+          context: Number.isSafeInteger(model.limit?.context) ? model.limit!.context! : 0,
+        })),
+      }),
+      getAgentRoleTemplates: async () => ({ templates: listAgentRoleTemplates() }),
+      getPromptInspection: async () => ({ inspection: latestPromptInspection }),
       listCustomAgents: async (input: unknown) => {
         const value = input as { mode?: unknown; includeDisabled?: unknown };
         if (value?.mode !== undefined && !["primary", "subagent", "all"].includes(String(value.mode))) {
@@ -1774,7 +1792,7 @@ export default definePlugin({
       const shouldCheckCustomModel = customProfile && !customProfile.disabled &&
         customProfile.model && (customProfile.mode === "all" || customProfile.mode === event.kind);
       if (shouldCheckCustomModel) {
-        const models = await ctx.model.list();
+        const models = (await ctx.model.list()).data ?? [];
         const selected = resolveCustomAgentModel(
           customProfile,
           event.kind,
@@ -1787,7 +1805,7 @@ export default definePlugin({
         }
       }
       if (event.kind !== "primary" || Object.keys(assignments).length === 0) return;
-      const models = await ctx.model.list();
+      const models = (await ctx.model.list()).data ?? [];
       const routing: OpenCodeAgentRoutingConfig = { ...config, assignments };
       const result = resolveOpenCodeAgentRoute({
         agent: event.agent,
@@ -1940,11 +1958,80 @@ export default definePlugin({
         });
         if (customProfile.temperature !== undefined) event.options.temperature = customProfile.temperature;
       }
+      // Reusable role prompts are additive and never replace provider or platform instructions.
+      const role = config.agentRoles[event.agent];
+      if (role && !event.system.some((part) =>
+        part.type === "text" && part.metadata?.wickedAgentRoleTemplate === role
+      )) {
+        event.system.push({
+          type: "text",
+          text: formatAgentRoleTemplate(role),
+          metadata: { wickedAgentRoleTemplate: role },
+        });
+      }
       const assignments = assignmentState.read();
       const routing: OpenCodeAgentRoutingConfig = { ...config, assignments };
       const options = openCodeGenerationOptions(event.agent, routing);
       if (options.temperature !== undefined) event.options.temperature = options.temperature;
       if (options.maxTokens !== undefined) event.options.maxTokens = options.maxTokens;
+
+      // Capture the actual assembled context at the last plugin-visible boundary.
+      // The inspector returns display-only redacted previews; no raw prompt is persisted.
+      const sections: PromptSectionInput[] = [];
+      event.system.forEach((part, index) => {
+        if (part.type !== "text" || typeof part.text !== "string" || !part.text.trim()) return;
+        const metadata = part.metadata ?? {};
+        const kind = metadata.wickedProjectInstructions === true
+          ? "project-instructions"
+          : typeof metadata.wickedAgentRoleTemplate === "string" || typeof metadata.wickedCustomAgentProfile === "string"
+            ? "agent-role"
+            : "system-unattributed";
+        sections.push({
+          id: "system-" + index,
+          kind,
+          title: kind === "project-instructions"
+            ? "Project instructions"
+            : kind === "agent-role"
+              ? "Agent role instructions"
+              : "System instructions (source not separately exposed)",
+          content: part.text,
+          ...(Array.isArray(metadata.files) ? { sourcePath: "Project instruction files" } : {}),
+        });
+      });
+      const messages = event.messages as unknown as Array<Record<string, unknown>>;
+      const lastUser = [...messages].reverse().find((message) => {
+        const info = message.info && typeof message.info === "object" ? message.info as Record<string, unknown> : undefined;
+        return (info?.role ?? message.role) === "user";
+      });
+      if (lastUser) {
+        const content = lastUser.content;
+        const parts = Array.isArray(lastUser.parts) ? lastUser.parts : Array.isArray(content) ? content : [];
+        const text = typeof content === "string"
+          ? content
+          : parts.map((part) => {
+              if (typeof part === "string") return part;
+              if (!part || typeof part !== "object") return "";
+              const item = part as Record<string, unknown>;
+              return item.type === "text" && typeof item.text === "string" ? item.text : "";
+            }).filter(Boolean).join("\\n");
+        if (text) sections.push({ id: "user-request", kind: "user-request", title: "Latest user request", content: text });
+      }
+      sections.push({
+        id: "host-tool-policy",
+        kind: "tool-policy",
+        title: "Host-enforced tool permissions",
+        content: "Tool availability, filesystem boundaries, network policy, and approvals are enforced by OpenCode and Wicked Code outside prompt text.",
+      });
+      try {
+        latestPromptInspection = JSON.stringify(inspectPromptPipeline(sections, { preserveInputOrder: true }));
+      } catch {
+        latestPromptInspection = JSON.stringify({
+          sections: [], promptPreview: "Prompt inspection unavailable for this request.",
+          sectionCount: 0, includedSectionCount: 0, totalCharacters: 0, includedCharacters: 0,
+          estimatedTokens: 0, redactedValues: 0,
+          tokenEstimateNote: "The assembled context exceeded inspector validation limits.",
+        });
+      }
     });
 
     return async () => {

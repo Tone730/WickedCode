@@ -27,7 +27,7 @@ export const WICKED_WORK_MODES: Readonly<Record<WickedWorkMode, WickedWorkModePr
   },
   explore: {
     id: "explore",
-    role: "researcher",
+    role: "explorer",
     intent: "Read and explain the codebase, trace behavior, and identify relevant files without changing project files.",
     mutationPolicy: "read-only",
   },
@@ -43,7 +43,7 @@ export const DEFAULT_AGENT_ROLES = {
   build: "coder",
   plan: "planner",
   general: "orchestrator",
-  explore: "researcher",
+  explore: "explorer",
   reviewer: "reviewer",
   debugger: "debugger",
   tester: "tester",
@@ -52,6 +52,9 @@ export const DEFAULT_AGENT_ROLES = {
   "roblox-luau": "roblox-luau",
   fivem: "fivem",
   "game-security": "game-security",
+  explorer: "explorer",
+  refactor: "refactor",
+  executor: "executor",
   "web-development": "coder",
   "frontend-ui": "coder",
   "nui-imgui": "coder",
@@ -73,10 +76,10 @@ export const DEFAULT_AGENT_ROLES = {
 const roles = new Set<AgentRole>([
   "orchestrator", "planner", "coder", "reviewer",
   "debugger", "researcher", "tester", "documentation",
-  "game-developer", "roblox-luau", "fivem", "game-security",
+  "game-developer", "roblox-luau", "fivem", "game-security", "explorer", "refactor", "executor",
 ]);
 
-/** Uses the pinned OpenCode built-ins plus all eight profiles shipped by Wicked Code. */
+/** Uses the pinned OpenCode built-ins plus all specialist profiles shipped by Wicked Code. */
 export function resolveAgentRoles(value: unknown): Record<string, AgentRole> | undefined {
   if (value === undefined || value === null) return { ...DEFAULT_AGENT_ROLES };
   if (typeof value !== "object" || Array.isArray(value)) return undefined;
