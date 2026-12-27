@@ -2,6 +2,8 @@
 param(
   [ValidateSet("x64", "arm64")]
   [string]$Architecture = "x64",
+  [string]$Version,
+  [switch]$PublishRelease,
   [string]$OutputDirectory
 )
 
@@ -35,6 +37,10 @@ $OutputDirectory = [System.IO.Path]::GetFullPath($OutputDirectory)
 $manifest = Get-Content -LiteralPath (Join-Path $repoRoot "wicked\desktop\version.json") -Raw | ConvertFrom-Json
 if ([string]::IsNullOrWhiteSpace([string]$manifest.version)) {
   throw "Wicked desktop version manifest is invalid."
+}
+$releaseVersion = if ([string]::IsNullOrWhiteSpace($Version)) { [string]$manifest.version } else { $Version.Trim() }
+if ($releaseVersion -notmatch '^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$') {
+  throw "Version must be a valid semantic version without a leading v: $releaseVersion"
 }
 
 # The upstream desktop host compiles its own app name and Windows AppUserModelID
@@ -192,9 +198,16 @@ function Invoke-Bun {
   }
 }
 
-$env:OPENCODE_CHANNEL = "dev"
+$publishMode = "never"
+$previousGhToken = $env:GH_TOKEN
+if ($PublishRelease) {
+  if ([string]::IsNullOrWhiteSpace($env:GITHUB_TOKEN)) { throw "GITHUB_TOKEN is required for a tagged release build." }
+  $env:GH_TOKEN = $env:GITHUB_TOKEN
+  $publishMode = "always"
+}
+$env:OPENCODE_CHANNEL = "prod"
 $env:OPENCODE_TARGET = if ($Architecture -eq "arm64") { "windows-arm64" } else { "windows-x64" }
-$env:OPENCODE_VERSION = [string]$manifest.version
+$env:OPENCODE_VERSION = $releaseVersion
 $env:CSC_IDENTITY_AUTO_DISCOVERY = "false"
 
 try {
@@ -215,13 +228,28 @@ try {
   )) {
     if (-not (Test-Path -LiteralPath $required -PathType Leaf)) { throw "Wicked desktop payload input is missing: $required" }
   }
+  # The desktop selects the baseline x64 CLI package. Build that exact target first,
+  # then restore the desktop target name expected by packages/desktop/script/utils.ts.
+  $cliRoot = Join-Path $upstreamRoot "packages\cli"
+  if (-not (Test-Path -LiteralPath (Join-Path $cliRoot "package.json") -PathType Leaf)) {
+    throw "Pinned OpenCode CLI package is missing: $cliRoot"
+  }
+  $desktopTarget = $env:OPENCODE_TARGET
+  $env:OPENCODE_TARGET = if ($Architecture -eq "arm64") { "windows-arm64" } else { "windows-x64-baseline" }
+  Invoke-Bun -Arguments @("run", "build") -WorkingDirectory $cliRoot
+  $env:OPENCODE_TARGET = $desktopTarget
+  $expectedCliPackage = if ($Architecture -eq "arm64") { "cli-windows-arm64" } else { "cli-windows-x64-baseline" }
+  $expectedCliPath = Join-Path $cliRoot ("dist\{0}\package.json" -f $expectedCliPackage)
+  if (-not (Test-Path -LiteralPath $expectedCliPath -PathType Leaf)) {
+    throw "Expected production CLI package was not generated: $expectedCliPath"
+  }
   Invoke-Bun -Arguments @("run", "build") -WorkingDirectory $desktopRoot
 
   Push-Location $desktopRoot
   try {
     $archFlag = if ($Architecture -eq "arm64") { "--arm64" } else { "--x64" }
     $configRelative = "..\..\..\..\wicked\desktop\electron-builder.config.ts"
-    & bunx electron-builder --win $archFlag --publish never --config $configRelative
+    & bunx electron-builder --win $archFlag --publish $publishMode --config $configRelative
     if ($LASTEXITCODE -ne 0) {
       throw "electron-builder failed ($LASTEXITCODE)."
     }
@@ -229,7 +257,18 @@ try {
     Pop-Location
   }
 
-  $artifact = Join-Path $desktopRoot ("dist\WickedCode-{0}-{1}.exe" -f $manifest.version, $Architecture)
+  $updateConfig = Join-Path $desktopRoot "dist\win-unpacked\resources\app-update.yml"
+  if (-not (Test-Path -LiteralPath $updateConfig -PathType Leaf)) {
+    throw "Wicked Code update feed was not embedded in the packaged app: $updateConfig"
+  }
+  $updateConfigText = Get-Content -LiteralPath $updateConfig -Raw
+  foreach ($requiredSetting in @("provider: github", "owner: Tone730", "repo: WickedCode")) {
+    if (-not $updateConfigText.Contains($requiredSetting)) {
+      throw "Packaged update feed is missing the expected Wicked Code setting: $requiredSetting"
+    }
+  }
+
+  $artifact = Join-Path $desktopRoot ("dist\WickedCode-{0}-{1}.exe" -f $releaseVersion, $Architecture)
   if (-not (Test-Path -LiteralPath $artifact -PathType Leaf)) {
     throw "Expected installer was not produced: $artifact"
   }
@@ -239,8 +278,19 @@ try {
   }
 
   New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
-  $destination = Join-Path $OutputDirectory ("WickedCode-Setup-{0}-{1}.exe" -f $manifest.version, $Architecture)
+  $destination = Join-Path $OutputDirectory ("WickedCode-Setup-{0}-{1}.exe" -f $releaseVersion, $Architecture)
   Copy-Item -LiteralPath $artifact -Destination $destination -Force
+
+  # Preserve electron-builder's exact asset names because latest.yml references them.
+  Copy-Item -LiteralPath $artifact -Destination (Join-Path $OutputDirectory (Split-Path -Leaf $artifact)) -Force
+  $updateMetadata = Join-Path $desktopRoot "dist\latest.yml"
+  if (Test-Path -LiteralPath $updateMetadata -PathType Leaf) {
+    Copy-Item -LiteralPath $updateMetadata -Destination (Join-Path $OutputDirectory "latest.yml") -Force
+  }
+  $blockmap = "$artifact.blockmap"
+  if (Test-Path -LiteralPath $blockmap -PathType Leaf) {
+    Copy-Item -LiteralPath $blockmap -Destination (Join-Path $OutputDirectory (Split-Path -Leaf $blockmap)) -Force
+  }
 
   Write-Host "Wicked Code desktop installer created:"
   Write-Host "  $destination"
@@ -251,4 +301,8 @@ try {
   Remove-Item Env:OPENCODE_TARGET -ErrorAction SilentlyContinue
   Remove-Item Env:OPENCODE_VERSION -ErrorAction SilentlyContinue
   Remove-Item Env:CSC_IDENTITY_AUTO_DISCOVERY -ErrorAction SilentlyContinue
+  if ($PublishRelease) {
+    if ([string]::IsNullOrWhiteSpace($previousGhToken)) { Remove-Item Env:GH_TOKEN -ErrorAction SilentlyContinue }
+    else { $env:GH_TOKEN = $previousGhToken }
+  }
 }

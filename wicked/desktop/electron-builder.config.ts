@@ -61,7 +61,9 @@ export default {
     name: "Wicked Code",
     schemes: ["wickedcode"],
   },
-  publish: [],
+  // The desktop updater reads app-update.yml from the packaged resources. Release assets are published by the
+  // tag workflow; ordinary CI builds still use --publish never and never create a release.
+  publish: [{ provider: "github", owner: "Tone730", repo: "WickedCode", releaseType: "release" }],
   win: {
     ...upstream.win,
     target: ["nsis"],
