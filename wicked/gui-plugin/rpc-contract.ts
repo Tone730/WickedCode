@@ -430,6 +430,12 @@ export const AgentRouterRpc = {
         }, required: ["id", "name", "description", "prompt"] } },
       }, required: ["templates"] },
     },
+    getPromptInspection: {
+      input: { type: "object", additionalProperties: false, properties: {} },
+      output: { type: "object", additionalProperties: false, properties: {
+        inspection: { type: "string" },
+      }, required: ["inspection"] },
+    },
     listCustomAgents: {
       input: { type: "object", additionalProperties: false, properties: {
         mode: { type: "string", enum: ["primary", "subagent", "all"] },
