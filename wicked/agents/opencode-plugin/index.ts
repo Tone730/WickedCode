@@ -11,6 +11,8 @@ import { realpath, stat } from "node:fs/promises";
 import { AgentRouterRpc } from "../../gui-plugin/rpc-contract";
 import { createAgentAssignmentController } from "./assignment-rpc";
 import { createSkillLibraryService } from "./skill-library-service";
+import { createNodeSkillDiscoveryFileSystem } from "../../runtime/node-skill-discovery-filesystem";
+import { formatActiveSkillContext } from "../../runtime/skill-context";
 import {
   openCodeGenerationOptions,
   resolveOpenCodeAgentRoute,
@@ -73,6 +75,7 @@ class WickedLoopToolError extends Schema.TaggedError<WickedLoopToolError>()("Too
 
 const STORAGE_KEY = "agent-model-assignments";
 const SKILL_LIBRARY_STORAGE_KEY = "wicked-skill-library";
+const ACTIVE_SKILL_IDS_STORAGE_KEY = "wicked-active-skill-ids";
 const GENERATION_HISTORY_STORAGE_KEY = "wicked-generation-history";
 const ROBLOX_MCP_STORAGE_KEY = "roblox-studio-mcp-enabled";
 const UNREAL_MCP_STORAGE_KEY = "unreal-mcp-settings";
@@ -633,6 +636,28 @@ export default definePlugin({
         }
         const skill = await skillLibrary.importMarkdown(value.markdown, value.scope, value.sourcePath);
         return { saved: true, skill };
+      },
+      discoverProjectSkills: async (input: unknown) => {
+        if (input !== undefined && (typeof input !== "object" || input === null || Object.keys(input).length !== 0)) {
+          throw new Error("Project skill discovery does not accept a caller-supplied path.");
+        }
+        const projectDirectory = await realpath(ctx.location.project.directory);
+        return skillLibrary.discoverProjectSkills(projectDirectory, createNodeSkillDiscoveryFileSystem());
+      },
+      getActiveSkills: async () => {
+        const saved = await ctx.storage.get(ACTIVE_SKILL_IDS_STORAGE_KEY);
+        return { ids: Array.isArray(saved) ? saved.filter((id): id is string => typeof id === "string" && /^[a-z0-9][a-z0-9-]{0,63}$/.test(id)).slice(0, 8) : [] };
+      },
+      setActiveSkills: async (input: unknown) => {
+        const value = input as { ids?: unknown };
+        if (!Array.isArray(value?.ids) || value.ids.length > 8 || value.ids.some((id) => typeof id !== "string" || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(id))) {
+          throw new Error("Select no more than 8 valid skill IDs.");
+        }
+        const ids = [...new Set(value.ids as string[])];
+        const missing = ids.filter((id) => !skillLibrary.resolve(id));
+        if (missing.length) throw new Error("Unknown skill IDs: " + missing.join(", "));
+        await ctx.storage.set(ACTIVE_SKILL_IDS_STORAGE_KEY, ids);
+        return { ids };
       },
       removeSkill: async (input: unknown) => {
         const value = input as { scope?: unknown; id?: unknown };
@@ -1942,6 +1967,20 @@ export default definePlugin({
           text: queuedAuditBrief,
           metadata: { wickedBinaryAuditBrief: true },
         });
+      }
+      // Only skills explicitly enabled by the user are added to model context. The skill bodies
+      // are bounded and marked untrusted; they never change host permissions or tool policy.
+      try {
+        const savedActiveSkills = await ctx.storage.get(ACTIVE_SKILL_IDS_STORAGE_KEY);
+        const activeIds = Array.isArray(savedActiveSkills)
+          ? savedActiveSkills.filter((id): id is string => typeof id === "string" && /^[a-z0-9][a-z0-9-]{0,63}$/.test(id)).slice(0, 8)
+          : [];
+        const activeContext = formatActiveSkillContext(activeIds, (id) => skillLibrary.resolve(id));
+        if (activeContext.text && !event.system.some((part) => part.type === "text" && part.metadata?.wickedActiveSkills === true)) {
+          event.system.push({ type: "text", text: activeContext.text, metadata: { wickedActiveSkills: true, skillIds: activeContext.included } });
+        }
+      } catch (error) {
+        console.warn("[wicked.agent-router] Active skill context was skipped:", error);
       }
       // OpenCode supplies the active directory and canonical project root for this plugin scope.
       // Workspace instruction files are re-read for each request so edits take effect immediately.

@@ -47,11 +47,24 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     getRobloxStudioMcp(input: Record<string, never>): Promise<{ enabled: boolean }>;
     setRobloxStudioMcp(input: { enabled: boolean }, options?: { signal?: AbortSignal }): Promise<{ enabled: boolean; message: string }>;
     getUnrealMcp(input: Record<string, never>): Promise<{ enabled: boolean; port: number }>;
+    discoverProjectSkills(input: Record<string, never>): Promise<{ discovered: number; imported: number; scannedFiles: number; issues: Array<{ directory: string; path?: string; reason: string }> }>;
+    listSkills(input: { scope?: "builtin" | "user" | "project"; query?: string }): Promise<{ skills: Array<{ id: string; name: string; description: string; scope: "builtin" | "user" | "project"; sourcePath: string; instructions: string; tags: string[]; modelHint?: string; trust: "untrusted" }> }>;
+    getActiveSkills(input: Record<string, never>): Promise<{ ids: string[] }>;
+    setActiveSkills(input: { ids: string[] }): Promise<{ ids: string[] }>;
+    removeSkill(input: { scope: "user" | "project"; id: string }): Promise<{ removed: boolean }>;
+    importSkillMarkdown(input: { markdown: string; scope: "user" | "project"; sourcePath: string }): Promise<{ saved: boolean; skill: { id: string } }>;
     setUnrealMcp(input: { enabled: boolean; port: number }, options?: { signal?: AbortSignal }): Promise<{ enabled: boolean; port: number; message: string }>;
   };
   const SettingsSection = ctx.ui.SettingsSection;
   const Button = ctx.ui.Button;
   const [workspace, setWorkspace] = createSignal(operator.state()?.workspaceRoot ?? "");
+  const [skillDiscoveryReport, setSkillDiscoveryReport] = createSignal<{ discovered: number; imported: number; scannedFiles: number; issues: Array<{ directory: string; path?: string; reason: string }> }>();
+  const [skills, setSkills] = createSignal<Array<{ id: string; name: string; description: string; scope: "builtin" | "user" | "project"; sourcePath: string; instructions: string; tags: string[]; modelHint?: string; trust: "untrusted" }>>([]);
+  const [selectedSkillId, setSelectedSkillId] = createSignal("");
+  const [activeSkillIds, setActiveSkillIds] = createSignal<string[]>([]);
+  const [skillMarkdown, setSkillMarkdown] = createSignal("");
+  const [skillSourcePath, setSkillSourcePath] = createSignal("skills/custom/SKILL.md");
+  const [skillImportScope, setSkillImportScope] = createSignal<"user" | "project">("user");
   const [files, setFiles] = createSignal<string[]>([]);
   const [textFilePath, setTextFilePath] = createSignal("");
   const [textFileContent, setTextFileContent] = createSignal("");
@@ -330,6 +343,81 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     } finally {
       setBusy(false);
     }
+  };
+
+  const refreshSkills = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const [result, active] = await Promise.all([router().listSkills({}), router().getActiveSkills({})]);
+      setSkills(result.skills);
+      const validActiveIds = active.ids.filter((id) => result.skills.some((skill) => skill.id === id));
+      if (validActiveIds.length !== active.ids.length) await router().setActiveSkills({ ids: validActiveIds });
+      setActiveSkillIds(validActiveIds);
+      if (!result.skills.some((skill) => skill.id === selectedSkillId())) setSelectedSkillId(result.skills[0]?.id ?? "");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not load the skill library.");
+    } finally { setBusy(false); }
+  };
+
+  const saveActiveSkills = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const result = await router().setActiveSkills({ ids: activeSkillIds() });
+      setActiveSkillIds(result.ids);
+      setOutput("Saved " + result.ids.length + " active skills. They will be included as untrusted guidance in subsequent model requests.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not save active skills.");
+    } finally { setBusy(false); }
+  };
+
+  const importSkillMarkdown = async () => {
+    if (!skillMarkdown().trim()) { setError("Paste a SKILL.md document before importing."); return; }
+    setBusy(true);
+    setError("");
+    try {
+      const result = await router().importSkillMarkdown({
+        markdown: skillMarkdown(),
+        scope: skillImportScope(),
+        sourcePath: skillSourcePath(),
+      });
+      const refreshed = await router().listSkills({});
+      setSkills(refreshed.skills);
+      setSelectedSkillId(result.skill.id);
+      setSkillMarkdown("");
+      setOutput("Imported skill: " + result.skill.id);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not import the skill document.");
+    } finally { setBusy(false); }
+  };
+
+  const removeSelectedSkill = async () => {
+    const skill = skills().find((entry) => entry.id === selectedSkillId());
+    if (!skill || skill.scope === "builtin") return;
+    setBusy(true);
+    setError("");
+    try {
+      await router().removeSkill({ scope: skill.scope, id: skill.id });
+      const [result, active] = await Promise.all([router().listSkills({}), router().getActiveSkills({})]);
+      const validActiveIds = active.ids.filter((id) => result.skills.some((entry) => entry.id === id));
+      await router().setActiveSkills({ ids: validActiveIds });
+      setSkills(result.skills);
+      setActiveSkillIds(validActiveIds);
+      setSelectedSkillId(result.skills[0]?.id ?? "");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not remove the skill.");
+    } finally { setBusy(false); }
+  };
+
+  const discoverProjectSkills = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      setSkillDiscoveryReport(await router().discoverProjectSkills({}));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not discover project skills.");
+    } finally { setBusy(false); }
   };
 
   const chooseWorkspace = async () => {
@@ -769,6 +857,51 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
         <Button variant="neutral" onClick={() => void chooseWorkspace()}>Choose workspace</Button>
         <ctx.ui.Button variant="neutral" disabled={!workspace()} onClick={() => void refreshFiles()}>Refresh files</ctx.ui.Button>
         <ctx.ui.Button variant="neutral" busy={busy()} disabled={!workspace()} onClick={() => void attach()}>Attach files</ctx.ui.Button>
+      </div>
+      <div class="wicked-operator-attachments">
+        <div><strong>Project skill discovery</strong><p>Scan the active OpenCode project for SKILL.md files in .wicked/skills, .agents/skills, .claude/skills, and .opencode/skills. Imported instructions remain untrusted and cannot grant tools or permissions.</p></div>
+        <div class="wicked-operator-llama-actions">
+          <Button variant="neutral" busy={busy()} disabled={busy()} onClick={() => void discoverProjectSkills()}>Discover project skills</Button>
+        </div>
+        <Show when={skillDiscoveryReport()}>
+          <p class="wicked-operator-note">Scanned {skillDiscoveryReport()!.scannedFiles} skill files · {skillDiscoveryReport()!.imported} imported · {skillDiscoveryReport()!.issues.length} issues.</p>
+          <For each={skillDiscoveryReport()!.issues.slice(0, 10)}>{(issue) => <small>{issue.path ? issue.path + ": " : ""}{issue.reason}</small>}</For>
+        </Show>
+      </div>
+      <div class="wicked-operator-attachments">
+        <div><strong>Skill library</strong><p>Browse skills and explicitly enable up to 8 for model context. Enabled skill instructions are added as bounded, untrusted guidance; they cannot change tool permissions.</p></div>
+        <div class="wicked-operator-llama-actions">
+          <Button variant="neutral" busy={busy()} onClick={() => void refreshSkills()}>Refresh skills</Button>
+          <Show when={skills().some((skill) => skill.id === selectedSkillId() && skill.scope !== "builtin")}>
+            <Button variant="ghost" busy={busy()} onClick={() => void removeSelectedSkill()}>Remove selected</Button>
+          </Show>
+        </div>
+        <Show when={skills().length > 0} fallback={<p class="wicked-operator-note">No skills loaded yet. Discover project skills or refresh the library.</p>}>
+          <div class="wicked-operator-llama-actions">
+            <Button variant="neutral" busy={busy()} disabled={busy() || activeSkillIds().length > 8} onClick={() => void saveActiveSkills()}>Save active skills ({activeSkillIds().length}/8)</Button>
+          </div>
+          <div class="wicked-operator-skill-active-list">
+            <For each={skills()}>{(skill) => <label><input type="checkbox" checked={activeSkillIds().includes(skill.id)} disabled={busy() || (!activeSkillIds().includes(skill.id) && activeSkillIds().length >= 8)} onChange={(event) => setActiveSkillIds((current) => event.currentTarget.checked ? [...new Set([...current, skill.id])] : current.filter((id) => id !== skill.id))} /><span>{skill.name} · {skill.scope}</span></label>}</For>
+          </div>
+          <select value={selectedSkillId()} onChange={(event) => setSelectedSkillId(event.currentTarget.value)} disabled={busy()}>
+            <For each={skills()}>{(skill) => <option value={skill.id}>{skill.name} · {skill.scope}</option>}</For>
+          </select>
+          <Show when={skills().find((skill) => skill.id === selectedSkillId())} keyed>
+            {(skill) => <>
+              <p class="wicked-operator-note">{skill.description} · {skill.sourcePath} · {skill.trust}</p>
+              <pre class="wicked-operator-output">{skill.instructions}</pre>
+            </>}
+          </Show>
+        </Show>
+        <label><span>Import SKILL.md scope</span>
+          <select value={skillImportScope()} onChange={(event) => setSkillImportScope(event.currentTarget.value as "user" | "project")} disabled={busy()}>
+            <option value="user">User</option>
+            <option value="project">Project</option>
+          </select>
+        </label>
+        <label><span>Relative source path</span><input value={skillSourcePath()} onInput={(event) => setSkillSourcePath(event.currentTarget.value)} disabled={busy()} /></label>
+        <label><span>SKILL.md contents</span><textarea rows={6} value={skillMarkdown()} onInput={(event) => setSkillMarkdown(event.currentTarget.value)} placeholder={"---\nname: my-skill\ndescription: What this skill does\ntags: [typescript]\n---\n\nInstructions..."} disabled={busy()} /></label>
+        <Button variant="neutral" busy={busy()} disabled={busy() || !skillMarkdown().trim() || !skillSourcePath().trim()} onClick={() => void importSkillMarkdown()}>Import skill</Button>
       </div>
       <div class="wicked-operator-attachments">
         <div><strong>Reusable task templates</strong><p>Save portable workflow JSON, load it later, and prepare a fresh task plan for the selected workspace. Imported plans never run automatically.</p></div>
