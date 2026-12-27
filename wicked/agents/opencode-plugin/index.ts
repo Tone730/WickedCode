@@ -10,6 +10,7 @@ import { join, resolve, relative, isAbsolute } from "node:path";
 import { realpath, stat } from "node:fs/promises";
 import { AgentRouterRpc } from "../../gui-plugin/rpc-contract";
 import { createAgentAssignmentController } from "./assignment-rpc";
+import { createSkillLibraryService } from "./skill-library-service";
 import {
   openCodeGenerationOptions,
   resolveOpenCodeAgentRoute,
@@ -71,6 +72,7 @@ class WickedLoopToolError extends Schema.TaggedError<WickedLoopToolError>()("Too
 }) {}
 
 const STORAGE_KEY = "agent-model-assignments";
+const SKILL_LIBRARY_STORAGE_KEY = "wicked-skill-library";
 const GENERATION_HISTORY_STORAGE_KEY = "wicked-generation-history";
 const ROBLOX_MCP_STORAGE_KEY = "roblox-studio-mcp-enabled";
 const UNREAL_MCP_STORAGE_KEY = "unreal-mcp-settings";
@@ -133,6 +135,10 @@ export default definePlugin({
     const assignmentState = await createAgentAssignmentController({
       load: () => ctx.storage.get(STORAGE_KEY),
       save: async (value) => ctx.storage.set(STORAGE_KEY, JSON.parse(JSON.stringify(value))),
+    });
+    const skillLibrary = await createSkillLibraryService({
+      load: () => ctx.storage.get(SKILL_LIBRARY_STORAGE_KEY),
+      save: async (skills) => ctx.storage.set(SKILL_LIBRARY_STORAGE_KEY, JSON.parse(JSON.stringify(skills))),
     });
     // Register cloud providers through OpenCode's native integration and provider registries.
     // API keys are stored by OpenCode's credential manager, never in Wicked project storage.
@@ -607,6 +613,35 @@ export default definePlugin({
         return { saved: true, level };
       },
       getAssignments: async () => ({ assignments: assignmentState.read() }),
+      listSkills: async (input: unknown) => {
+        const value = input as { scope?: unknown; query?: unknown };
+        if (value?.scope !== undefined && !["builtin", "user", "project"].includes(String(value.scope))) throw new Error("Skill scope is invalid.");
+        if (value?.query !== undefined && (typeof value.query !== "string" || value.query.length > 256)) throw new Error("Skill search query is invalid.");
+        return { skills: skillLibrary.list({ scope: value.scope as "builtin" | "user" | "project" | undefined, query: value.query as string | undefined }) };
+      },
+      resolveSkill: async (input: unknown) => {
+        const value = input as { id?: unknown };
+        if (typeof value?.id !== "string" || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(value.id)) throw new Error("Skill ID is invalid.");
+        return { skill: skillLibrary.resolve(value.id) };
+      },
+      importSkillMarkdown: async (input: unknown) => {
+        const value = input as { markdown?: unknown; scope?: unknown; sourcePath?: unknown };
+        if (typeof value?.markdown !== "string" || value.markdown.length > 64000 ||
+            (value.scope !== "user" && value.scope !== "project") ||
+            typeof value.sourcePath !== "string" || value.sourcePath.length > 1024) {
+          throw new Error("Skill Markdown, scope, and source path are required.");
+        }
+        const skill = await skillLibrary.importMarkdown(value.markdown, value.scope, value.sourcePath);
+        return { saved: true, skill };
+      },
+      removeSkill: async (input: unknown) => {
+        const value = input as { scope?: unknown; id?: unknown };
+        if ((value.scope !== "user" && value.scope !== "project") ||
+            typeof value.id !== "string" || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(value.id)) {
+          throw new Error("Skill scope and ID are invalid.");
+        }
+        return { removed: await skillLibrary.remove(value.scope, value.id) };
+      },
       listCustomAgents: async (input: unknown) => {
         const value = input as { mode?: unknown; includeDisabled?: unknown };
         if (value?.mode !== undefined && !["primary", "subagent", "all"].includes(String(value.mode))) {
