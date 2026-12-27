@@ -157,9 +157,8 @@ export function selectModelRoute(
   });
   const selected = eligible[0];
   if (!selected) return undefined;
-  const preferredCandidateCount = eligible.filter((candidate) => preferred.has(candidate.modelId)).length;
-  const selectedWasPreferred = preferred.has(selected.modelId);
-  const fallback = !selectedWasPreferred || selected !== eligible.find((candidate) => preferred.has(candidate.modelId));
+  const primaryPreference = request.preferredModelIds?.[0];
+  const fallback = primaryPreference !== undefined && selected.modelId !== primaryPreference;
   if (fallback && request.allowFallback === false) return undefined;
   return { selected: { ...selected }, considered: candidates.length, skipped, fallback };
 }
