@@ -36,6 +36,33 @@ describe("OpenCode routing adapter", () => {
     });
   });
 
+  test("skips an exhausted primary model and routes to its same-provider fallback", () => {
+    const result = resolveOpenCodeAgentRoute({
+      agent: "build",
+      current: { providerID: "ollama", id: "default" },
+      config,
+      models,
+      isModelAvailable: (_provider, modelId) => modelId !== "qwen-coder",
+    });
+    expect(result).toMatchObject({
+      routed: true,
+      model: { providerID: "ollama", id: "deepseek-coder" },
+      selectedFrom: "fallback",
+    });
+  });
+
+  test("does not dispatch a model when every configured same-provider option is exhausted", () => {
+    const result = resolveOpenCodeAgentRoute({
+      agent: "build",
+      current: { providerID: "ollama", id: "default" },
+      config,
+      models,
+      isModelAvailable: () => false,
+    });
+    expect(result.routed).toBe(false);
+    expect(result.model).toBeUndefined();
+  });
+
   test("does not route across providers even when that model is available", () => {
     const crossProvider: OpenCodeAgentRoutingConfig = {
       agentRoles: { build: "coder" },
