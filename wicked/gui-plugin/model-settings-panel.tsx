@@ -25,6 +25,7 @@ const ROLES = [
   { id: "researcher", label: "Research specialist" },
   { id: "explorer", label: "Codebase explorer" },
   { id: "refactor", label: "Refactoring specialist" },
+  { id: "executor", label: "Execution specialist" },
 ] as const;
 
 function modelKey(model: Pick<ModelRecord, "providerID" | "id">): string {
