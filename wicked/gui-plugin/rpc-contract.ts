@@ -426,6 +426,18 @@ export const AgentRouterRpc = {
       input: { type: "object", additionalProperties: false, properties: { scope: { type: "string", enum: ["builtin", "user", "project"] }, query: { type: "string", maxLength: 256 } } },
       output: { type: "object", additionalProperties: false, properties: { skills: { type: "array", maxItems: 500, items: { type: "object", additionalProperties: true } } }, required: ["skills"] },
     },
+    listGitHubWorkflows: {
+      input: { type: "object", additionalProperties: false, properties: { repository: { type: "string", minLength: 3, maxLength: 201 } }, required: ["repository"] },
+      output: { type: "object", additionalProperties: false, properties: { repository: { type: "string" }, workflows: { type: "array", maxItems: 100, items: { type: "object", additionalProperties: false, properties: { id: { type: "integer" }, name: { type: "string" }, path: { type: "string" }, state: { type: "string" }, url: { type: "string" } }, required: ["id", "name", "path", "state", "url"] } } }, required: ["repository", "workflows"] },
+    },
+    listGitHubWorkflowRuns: {
+      input: { type: "object", additionalProperties: false, properties: { repository: { type: "string", minLength: 3, maxLength: 201 }, perPage: { type: "integer", minimum: 1, maximum: 50 }, page: { type: "integer", minimum: 1, maximum: 100 }, branch: { type: "string", maxLength: 200 } }, required: ["repository"] },
+      output: { type: "object", additionalProperties: false, properties: { repository: { type: "string" }, totalCount: { type: "integer" }, runs: { type: "array", maxItems: 50, items: { type: "object", additionalProperties: true } } }, required: ["repository", "totalCount", "runs"] },
+    },
+    listGitHubWorkflowJobs: {
+      input: { type: "object", additionalProperties: false, properties: { repository: { type: "string", minLength: 3, maxLength: 201 }, runId: { type: "integer", minimum: 1 } }, required: ["repository", "runId"] },
+      output: { type: "object", additionalProperties: false, properties: { repository: { type: "string" }, runId: { type: "integer" }, jobs: { type: "array", maxItems: 100, items: { type: "object", additionalProperties: true } } }, required: ["repository", "runId", "jobs"] },
+    },
     searchSkillMarketplace: {
       input: { type: "object", additionalProperties: false, properties: { query: { type: "string", minLength: 1, maxLength: 128 }, limit: { type: "integer", minimum: 1, maximum: 25 } }, required: ["query"] },
       output: { type: "object", additionalProperties: false, properties: { repositories: { type: "array", maxItems: 25, items: { type: "object", additionalProperties: true } } }, required: ["repositories"] },
