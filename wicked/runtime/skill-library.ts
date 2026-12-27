@@ -46,7 +46,7 @@ export function parseSkillMarkdown(markdown: string, scope: SkillScope, sourcePa
   }
   if (!["builtin", "user", "project"].includes(scope)) throw new Error("Unsupported skill scope.");
   const safePath = normalizePath(sourcePath);
-  const match = markdown.match(/^---\\r?\\n([\\s\\S]*?)\\r?\\n---\\r?\\n?([\\s\\S]*)$/);
+  const match = markdown.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
   if (!match || match[1].length > MAX_FRONTMATTER_LENGTH) {
     throw new Error("Skill document must start with a bounded YAML frontmatter block.");
   }
@@ -54,14 +54,14 @@ export function parseSkillMarkdown(markdown: string, scope: SkillScope, sourcePa
   const metadata: Record<string, string> = {};
   let activeList: string | null = null;
   const tags: string[] = [];
-  for (const rawLine of match[1].split(/\\r?\\n/)) {
+  for (const rawLine of match[1].split(/\r?\n/)) {
     const line = rawLine.trim();
     if (!line || line.startsWith("#")) continue;
     if (line.startsWith("-") && activeList === "tags") {
       tags.push(unquote(line.slice(1)));
       continue;
     }
-    const entry = rawLine.match(/^([a-zA-Z][a-zA-Z0-9_-]*):\\s*(.*)$/);
+    const entry = rawLine.match(/^([a-zA-Z][a-zA-Z0-9_-]*):\s*(.*)$/);
     if (!entry) throw new Error("Skill frontmatter contains unsupported YAML syntax.");
     const key = entry[1].toLowerCase();
     const value = entry[2].trim();
