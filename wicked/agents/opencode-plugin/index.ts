@@ -1849,7 +1849,7 @@ export default definePlugin({
       const shouldCheckCustomModel = customProfile && !customProfile.disabled &&
         customProfile.model && (customProfile.mode === "all" || customProfile.mode === event.kind);
       if (shouldCheckCustomModel) {
-        const models = await ctx.model.list();
+        const models = (await ctx.model.list()).data ?? [];
         const selected = resolveCustomAgentModel(
           customProfile,
           event.kind,
@@ -1862,7 +1862,7 @@ export default definePlugin({
         }
       }
       if (event.kind !== "primary" || Object.keys(assignments).length === 0) return;
-      const models = await ctx.model.list();
+      const models = (await ctx.model.list()).data ?? [];
       const routing: OpenCodeAgentRoutingConfig = { ...config, assignments };
       const result = resolveOpenCodeAgentRoute({
         agent: event.agent,
