@@ -10,6 +10,8 @@ import { join, resolve, relative, isAbsolute } from "node:path";
 import { realpath, stat } from "node:fs/promises";
 import { AgentRouterRpc } from "../../gui-plugin/rpc-contract";
 import { createAgentAssignmentController } from "./assignment-rpc";
+import { dispatchAgentWorkerTasks, type AgentWorkerTask } from "../worker-session-dispatch";
+import { createOpenCodeWorkerSessionHost } from "./worker-session-host";
 import {
   openCodeGenerationOptions,
   resolveOpenCodeAgentRoute,
@@ -607,6 +609,42 @@ export default definePlugin({
         return { saved: true, level };
       },
       getAssignments: async () => ({ assignments: assignmentState.read() }),
+      dispatchWorkerTasks: async (input: unknown) => {
+        const value = input as { tasks?: unknown; maxParallel?: unknown };
+        if (!Array.isArray(value?.tasks) || value.tasks.length < 1 || value.tasks.length > 64) {
+          throw new Error("Worker dispatch requires between 1 and 64 tasks.");
+        }
+        if (value.maxParallel !== undefined && (!Number.isSafeInteger(value.maxParallel) || (value.maxParallel as number) < 1 || (value.maxParallel as number) > 8)) {
+          throw new Error("maxParallel must be an integer between 1 and 8.");
+        }
+        const models = await ctx.model.list() as unknown as Array<{
+          providerID: string; id: string; enabled?: boolean;
+          capabilities?: { tools?: boolean; vision?: boolean }; limit?: { context?: number };
+        }>;
+        const getCapabilities = (reference: { provider: string; modelId: string }) => {
+          const model = models.find((item) => item.providerID === reference.provider && item.id === reference.modelId);
+          if (!model || model.enabled === false) return undefined;
+          return {
+            available: true,
+            toolCalling: model.capabilities?.tools === true,
+            vision: model.capabilities?.vision === true,
+            contextLength: model.limit?.context ?? 0,
+          };
+        };
+        const host = createOpenCodeWorkerSessionHost({
+          session: ctx.session,
+          permission: ctx.permission,
+          projectDirectory: ctx.location.directory,
+          resolveAgent: (role) => Object.entries(config.agentRoles).find(([, assignedRole]) => assignedRole === role)?.[0],
+        });
+        return await dispatchAgentWorkerTasks(
+          value.tasks as AgentWorkerTask[],
+          assignmentState.read(),
+          getCapabilities,
+          host,
+          { maxParallel: value.maxParallel as number | undefined },
+        );
+      },
       listCustomAgents: async (input: unknown) => {
         const value = input as { mode?: unknown; includeDisabled?: unknown };
         if (value?.mode !== undefined && !["primary", "subagent", "all"].includes(String(value.mode))) {
