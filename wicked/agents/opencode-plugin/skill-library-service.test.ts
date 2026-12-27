@@ -54,7 +54,7 @@ describe("skill library service", () => {
     expect(ids).toContain("ui-component-system");
     expect(ids).toContain("deployment-and-release-engineering");
     expect(ids).toContain("mcp-server-development");
-    expect(ids.length).toBeGreaterThanOrEqual(40);
+    expect(ids.length).toBeGreaterThanOrEqual(59);
     expect(builtins.every((item) => item.trust === "untrusted")).toBe(true);
     expect(builtins.find((item) => item.id === "design-taste-frontend")?.instructions).toContain("wide desktop viewport");
   });
