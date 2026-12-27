@@ -23,7 +23,7 @@ const gui = await Bun.build({
   entrypoints: [guiEntry],
   outdir,
   naming: {
-    entry: "gui-experimental.js",
+    entry: "gui-experimental-[hash].js",
     chunk: "chunks/[name]-[hash].js",
     asset: "assets/[name]-[hash].[ext]",
   },
@@ -36,6 +36,10 @@ if (!gui.success) {
   for (const log of gui.logs) console.error(log);
   process.exit(1);
 }
+const guiEntryOutputs = gui.outputs.filter((output) => output.kind === "entry-point" && output.path.endsWith(".js"));
+if (guiEntryOutputs.length === 0) throw new Error("Wicked GUI build did not emit a JavaScript entrypoint.");
+const guiEntryOutput = guiEntryOutputs.reduce((largest, current) => current.size > largest.size ? current : largest);
+await copyFile(guiEntryOutput.path, join(outdir, "gui-experimental.js"));
 
 await copyFile(join(root, "../operator/windows-uia-snapshot.ps1"), join(outdir, "windows-uia-snapshot.ps1"));
 await copyFile(join(root, "../operator/windows-uia-action.ps1"), join(outdir, "windows-uia-action.ps1"));
