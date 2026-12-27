@@ -10,6 +10,15 @@ export type WickedSkill = {
   tags: string[];
   modelHint?: string;
   trust: "untrusted";
+  source?: {
+    provider: "github";
+    repository: string;
+    path: string;
+    revision: string;
+    license: string;
+    licenseUrl?: string;
+    contentSha: string;
+  };
 };
 
 const MAX_SKILLS = 500;
