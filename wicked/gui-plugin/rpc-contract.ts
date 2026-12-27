@@ -456,6 +456,14 @@ export const AgentRouterRpc = {
       input: { type: "object", additionalProperties: false, properties: {} },
       output: Document,
     },
+    getModelInventory: {
+      input: { type: "object", additionalProperties: false, properties: {} },
+      output: { type: "object", additionalProperties: false, properties: {
+        models: { type: "array", items: { type: "object", additionalProperties: false, properties: {
+          providerID: { type: "string" }, id: { type: "string" }, enabled: { type: "boolean" },
+        }, required: ["providerID", "id", "enabled"] } },
+      }, required: ["models"] },
+    },
     getModelUsageSummary: {
       input: { type: "object", additionalProperties: false, properties: {} },
       output: { type: "object", additionalProperties: false, properties: {
