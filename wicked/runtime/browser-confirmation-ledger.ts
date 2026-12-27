@@ -1,0 +1,96 @@
+import { evaluateBrowserAction, type BrowserActionRequest, type BrowserAutomationPolicy } from "./browser-automation-policy";
+
+export interface BrowserActionConfirmation {
+  id: string;
+  action: BrowserActionRequest["action"];
+  canonicalUrl: string;
+  expiresAt: number;
+}
+
+interface PendingConfirmation extends BrowserActionConfirmation {}
+
+const MAX_PENDING = 128;
+const MAX_TTL_MS = 120_000;
+const HIGH_IMPACT = new Set<BrowserActionRequest["action"]>([
+  "submit-form", "download", "upload", "purchase", "account-change",
+]);
+
+function canonicalize(url: string): string | undefined {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "https:" || parsed.username || parsed.password) return undefined;
+    return parsed.href;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Short-lived, single-use confirmation tickets for consequential browser actions.
+ * The host must call issue() only after a visible, direct user confirmation.
+ * Keep this ledger in the privileged host process, never in renderer-controlled storage.
+ */
+export class BrowserConfirmationLedger {
+  private readonly pending = new Map<string, PendingConfirmation>();
+
+  constructor(
+    private readonly createId: () => string,
+    private readonly ttlMs = 60_000,
+  ) {
+    if (!Number.isFinite(ttlMs) || ttlMs < 1 || ttlMs > MAX_TTL_MS) {
+      throw new Error("Browser confirmation lifetime must be between 1 ms and 120 seconds.");
+    }
+  }
+
+  issue(
+    policy: BrowserAutomationPolicy,
+    request: BrowserActionRequest,
+    nowMs = Date.now(),
+  ): BrowserActionConfirmation | undefined {
+    if (!HIGH_IMPACT.has(request.action) || request.confirmed === true) return undefined;
+    const url = canonicalize(request.url);
+    if (!url) return undefined;
+    const evaluation = evaluateBrowserAction(policy, { ...request, url, confirmed: false });
+    if (evaluation.decision !== "confirm" || !evaluation.requiresFreshConfirmation) return undefined;
+
+    const id = this.createId();
+    if (!id || id.length > 128 || this.pending.has(id)) return undefined;
+    while (this.pending.size >= MAX_PENDING) {
+      const oldest = this.pending.keys().next().value;
+      if (oldest === undefined) break;
+      this.pending.delete(oldest);
+    }
+    const ticket = { id, action: request.action, canonicalUrl: url, expiresAt: nowMs + this.ttlMs };
+    this.pending.set(id, ticket);
+    return { ...ticket };
+  }
+
+  consume(
+    ticket: BrowserActionConfirmation,
+    request: BrowserActionRequest,
+    nowMs = Date.now(),
+  ): BrowserActionRequest | undefined {
+    if (!ticket || typeof ticket.id !== "string") return undefined;
+    const stored = this.pending.get(ticket.id);
+    // Burn the ticket on every attempted use, including mismatches and expired tickets.
+    this.pending.delete(ticket.id);
+    if (!stored || stored.expiresAt <= nowMs) return undefined;
+    if (
+      ticket.action !== stored.action ||
+      ticket.canonicalUrl !== stored.canonicalUrl ||
+      ticket.expiresAt !== stored.expiresAt ||
+      request.action !== stored.action ||
+      canonicalize(request.url) !== stored.canonicalUrl ||
+      request.confirmed === true
+    ) return undefined;
+    return { ...request, url: stored.canonicalUrl, confirmed: true };
+  }
+
+  clear(): void {
+    this.pending.clear();
+  }
+
+  get size(): number {
+    return this.pending.size;
+  }
+}
