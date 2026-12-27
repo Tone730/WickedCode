@@ -36,6 +36,7 @@ export type PromptInspection = {
   sectionCount: number;
   includedSectionCount: number;
   totalCharacters: number;
+  includedCharacters: number;
   estimatedTokens: number;
   redactedValues: number;
   tokenEstimateNote: string;
@@ -169,6 +170,7 @@ export function inspectPromptPipeline(input: readonly PromptSectionInput[]): Pro
     .sort((a, b) => a.order - b.order || a.index - b.index)
     .map((entry) => entry.result);
   const included = sections.filter((section) => section.includedInPrompt);
+  const includedCharacters = included.reduce((sum, section) => sum + section.characterCount, 0);
 
   return {
     sections,
@@ -176,7 +178,8 @@ export function inspectPromptPipeline(input: readonly PromptSectionInput[]): Pro
     sectionCount: sections.length,
     includedSectionCount: included.length,
     totalCharacters,
-    estimatedTokens: Math.ceil(totalCharacters / 4),
+    includedCharacters,
+    estimatedTokens: Math.ceil(includedCharacters / 4),
     redactedValues: sections.reduce((sum, section) => sum + section.redactedValues, 0),
     tokenEstimateNote: "Approximate only (characters divided by four); actual token counts depend on the selected provider and tokenizer.",
   };
