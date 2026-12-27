@@ -95,3 +95,61 @@
   .wicked-model-hub__toolbar { grid-template-columns: 1fr; }
   .wicked-model-hub__header { align-items: start; flex-direction: column; }
 }
+
+
+.wicked-model-hub__usage {
+  display: grid;
+  gap: 12px;
+  margin: 18px 0;
+  padding: 16px;
+  border: 1px solid var(--border-subtle, #34343b);
+  border-radius: 12px;
+  background: var(--surface-secondary, rgba(20, 20, 28, .55));
+}
+.wicked-model-hub__usage-table {
+  display: grid;
+  gap: 1px;
+  overflow-x: auto;
+  border: 1px solid var(--border-subtle, #34343b);
+  border-radius: 8px;
+}
+.wicked-model-hub__usage-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 1.3fr) minmax(130px, 1.3fr) repeat(5, minmax(76px, .7fr));
+  gap: 10px;
+  align-items: center;
+  min-width: 760px;
+  padding: 9px 11px;
+  background: var(--surface-base, rgba(12, 12, 18, .72));
+  font-size: 12px;
+}
+.wicked-model-hub__usage-row--header {
+  color: var(--text-muted, #aaa);
+  font-weight: 700;
+  background: var(--surface-tertiary, rgba(36, 36, 46, .9));
+}
+.wicked-model-hub__quota {
+  display: grid;
+  gap: 8px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border-subtle, #34343b);
+}
+.wicked-model-hub__quota-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+  align-items: end;
+}
+.wicked-model-hub__quota-fields label {
+  display: grid;
+  gap: 4px;
+}
+.wicked-model-hub__quota-fields input {
+  min-width: 0;
+  width: 100%;
+}
+.wicked-model-hub__note {
+  margin: 0;
+  color: var(--text-muted, #aaa);
+  font-size: 12px;
+}
