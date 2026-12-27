@@ -45,6 +45,8 @@ describe("agent model assignments", () => {
       fivem: { primary: { provider: "ollama", modelId: "qwen-lua" } },
       "game-developer": { primary: { provider: "openrouter", modelId: "game-coder" } },
       "game-security": { primary: { provider: "ollama", modelId: "security-coder" } },
+      explorer: { primary: { provider: "ollama", modelId: "qwen-explorer" } },
+      refactor: { primary: { provider: "ollama", modelId: "qwen-refactor" } },
     })).toEqual([]);
   });
 
