@@ -19,6 +19,7 @@ describe("default OpenCode agent role mapping", () => {
       "game-security": "game-security",
       explorer: "explorer",
       refactor: "refactor",
+      executor: "executor",
       "web-development": "coder",
       "frontend-ui": "coder",
       "nui-imgui": "coder",
