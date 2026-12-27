@@ -135,7 +135,7 @@ export function parseProviderUsageText(text: string): Omit<ModelUsageRecord, "id
   for (const payload of usagePayloads(text)) {
     const next = parseProviderUsagePayload(payload);
     if (!next) continue;
-    merged = { ...merged, ...next };
+    merged = { ...(merged ?? {}), ...next };
   }
   return merged;
 }
