@@ -22,7 +22,11 @@ if (!server.success) {
 const gui = await Bun.build({
   entrypoints: [guiEntry],
   outdir,
-  naming: "gui-experimental.js",
+  naming: {
+    entry: "gui-experimental.js",
+    chunk: "chunks/[name]-[hash].js",
+    asset: "assets/[name]-[hash].[ext]",
+  },
   target: "node",
   format: "cjs",
   jsx: { runtime: "automatic", importSource: "solid-js" },
