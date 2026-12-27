@@ -6,12 +6,23 @@ import { buildScreenVisionAttachment } from "../operator/vision-attachment";
 import type { AccessibilityNode, AccessibilitySnapshot } from "../operator/desktop-accessibility";
 import { filterWindowsUiaControlOptions, type UiaControlOption } from "../operator/windows-uia-control-filter";
 import type { definition } from "./definition";
-import type { PromptInspection } from "../runtime/prompt-inspector";
-import type { AgentRoleTemplate } from "../runtime/agent-role-templates";
 
 type Context = Parameters<Plugin.Setup<typeof definition>>[0];
 
 type UiaAction = UiaControlOption["action"];
+type PromptInspection = {
+  includedSectionCount: number;
+  estimatedTokens: number;
+  redactedValues: number;
+  promptPreview: string;
+  tokenEstimateNote: string;
+  sections: Array<{
+    title: string; kind: string; trust: string; includedInPrompt: boolean;
+    excludedReason?: string; characterCount: number;
+  }>;
+};
+type AgentRoleTemplate = { id: string; name: string; description: string; prompt: string; defaultTemperature?: number };
+
 
 function getUiaControlOptions(snapshotJson: string): UiaControlOption[] {
   if (!snapshotJson) return [];
