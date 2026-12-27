@@ -327,7 +327,7 @@ Source: https://skid-hub.7q9k.eu/ (homepage, product features, and updates secti
 
 
 
-- [PR #64](https://github.com/Tone730/WickedCode/pull/64) adds a tested, source-aware Prompt Inspector foundation with explicit instruction precedence, trust labels, display-only credential redaction, and host-enforced tool policy shown outside prompt text. It is not yet mounted in the desktop UI or connected to live dispatch.
+- [PR #64](https://github.com/Tone730/WickedCode/pull/64) adds the source-aware Prompt Inspector in Wicked Operator, with explicit instruction precedence, trust labels, display-only credential redaction, and host-enforced tool policy shown outside prompt text.
 
 - [PR #62](https://github.com/Tone730/WickedCode/pull/62) now adds live same-provider model resolution with persisted token-usage capture and per-model quota gates; cross-provider account switching remains constrained by the pinned OpenCode model.resolve API.
 - [PR #64](https://github.com/Tone730/WickedCode/pull/64) now captures a redacted live prompt preview and applies reusable lead/planner/coder/reviewer/tester/researcher/debugger/documentation role prompts.
