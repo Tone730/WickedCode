@@ -21,7 +21,6 @@ export interface OpenCodeWorkerPermissionApi {
     action: string;
     resources: string[];
     save: string[];
-    message: string;
     metadata: Record<string, unknown>;
   }): Promise<void>;
 }
