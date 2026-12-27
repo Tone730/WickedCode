@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from "bun:test";
+import { describe, expect, it, vi } from "vitest";
 import { createOpenCodeWorkerSessionHost } from "./worker-session-host";
 import type { AgentWorkerTask } from "../worker-session-dispatch";
 
@@ -29,7 +29,7 @@ function createSession() {
 }
 
 describe("createOpenCodeWorkerSessionHost", () => {
-  test("creates a parent and real child session, prompts, waits, and captures the result", async () => {
+  it("creates a parent and real child session, prompts, waits, and captures the result", async () => {
     const mock = createSession();
     const host = createOpenCodeWorkerSessionHost({
       session: mock.session,
@@ -50,7 +50,7 @@ describe("createOpenCodeWorkerSessionHost", () => {
     expect(mock.session.wait).toHaveBeenCalledWith({ sessionID: "worker-session" });
   });
 
-  test("uses a task-scoped native permission assertion for mutating work", async () => {
+  it("uses a task-scoped native permission assertion for mutating work", async () => {
     const mock = createSession();
     const host = createOpenCodeWorkerSessionHost({
       session: mock.session, permission: mock.permission,
@@ -64,7 +64,7 @@ describe("createOpenCodeWorkerSessionHost", () => {
     }));
   });
 
-  test("fails closed when the native approval is rejected", async () => {
+  it("fails closed when the native approval is rejected", async () => {
     const mock = createSession();
     mock.permission.assert.mockRejectedValue(new Error("denied"));
     const host = createOpenCodeWorkerSessionHost({
@@ -74,7 +74,7 @@ describe("createOpenCodeWorkerSessionHost", () => {
     expect(await host.requestApproval({ ...task, access: "mutating" }, model)).toBe(false);
   });
 
-  test("does not start a child after cancellation", async () => {
+  it("does not start a child after cancellation", async () => {
     const mock = createSession();
     const host = createOpenCodeWorkerSessionHost({
       session: mock.session, permission: mock.permission,
