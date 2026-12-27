@@ -401,6 +401,51 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     } finally { setBusy(false); }
   };
 
+  const searchMarketplace = async () => {
+    setBusy(true); setError(""); setMarketplacePreview(undefined); setMarketplaceFiles([]);
+    try {
+      const result = await router().searchSkillMarketplace({ query: marketplaceQuery(), limit: 20 });
+      setMarketplaceRepositories(result.repositories);
+      setOutput("Found " + result.repositories.length + " GitHub repositories. Browse one to inspect its skill files.");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Marketplace search failed."); }
+    finally { setBusy(false); }
+  };
+
+  const browseMarketplaceRepository = async (repository: string) => {
+    setBusy(true); setError(""); setMarketplaceRepository(repository); setMarketplacePreview(undefined);
+    try {
+      const result = await router().listMarketplaceSkills({ repository });
+      setMarketplaceFiles(result.skills);
+      setOutput("Found " + result.skills.length + " skill documents in " + repository + " at revision " + result.revision.slice(0, 12) + ".");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not inspect repository skills."); }
+    finally { setBusy(false); }
+  };
+
+  const reviewMarketplaceSkill = async (path: string) => {
+    setBusy(true); setError(""); setMarketplacePreview(undefined);
+    try {
+      const result = await router().inspectMarketplaceSkill({ repository: marketplaceRepository(), path });
+      setMarketplacePreview({ repository: result.repository.repository, path: result.path, revision: result.revision, license: result.license, licenseUrl: result.licenseUrl, content: result.content, warning: result.warning });
+      setOutput("Review the complete skill contents and license before installing. Imported scripts are never executed.");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not load skill contents."); }
+    finally { setBusy(false); }
+  };
+
+  const installReviewedMarketplaceSkill = async () => {
+    const preview = marketplacePreview();
+    if (!preview) return;
+    setBusy(true); setError("");
+    try {
+      const result = await router().installMarketplaceSkill({ repository: preview.repository, path: preview.path, revision: preview.revision, scope: skillImportScope() });
+      const refreshed = await router().listSkills({});
+      setSkills(refreshed.skills);
+      setSelectedSkillId(result.skill.id);
+      setOutput("Installed " + result.skill.id + " from " + preview.repository + " at " + preview.revision.slice(0, 12) + ". No scripts were executed.");
+      setMarketplacePreview(undefined);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not install reviewed skill."); }
+    finally { setBusy(false); }
+  };
+
   const removeSelectedSkill = async () => {
     const skill = skills().find((entry) => entry.id === selectedSkillId());
     if (!skill || skill.scope === "builtin") return;
