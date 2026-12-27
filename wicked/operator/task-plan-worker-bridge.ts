@@ -14,21 +14,24 @@ export interface TaskPlanWorkerBridgeResult {
 export function taskPlanToWorkerTasks(plan: TaskPlan): TaskPlanWorkerBridgeResult {
   const diagnostics: string[] = [];
   const byId = new Map(plan.steps.map((step) => [step.id, step]));
-  const eligible = new Set<string>();
   const supported = (step: TaskStep) =>
     step.kind === "inspect" || step.kind === "edit" || step.kind === "review" || step.kind === "report";
-
-  for (const step of plan.steps) {
-    if (step.status !== "pending" || !supported(step)) continue;
-    const blocked = step.dependsOn.filter((id) => {
-      const dependency = byId.get(id);
-      return dependency && dependency.status !== "completed" && !eligible.has(id) && !supported(dependency);
-    });
-    if (blocked.length) {
-      diagnostics.push(step.id + " remains queued until non-AI prerequisite(s) finish: " + blocked.join(", "));
-      continue;
+  const eligible = new Set(plan.steps.filter((step) => step.status === "pending" && supported(step)).map((step) => step.id));
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const step of plan.steps) {
+      if (!eligible.has(step.id)) continue;
+      const blocked = step.dependsOn.some((id) => {
+        const dependency = byId.get(id);
+        return !dependency || (dependency.status !== "completed" && !eligible.has(id));
+      });
+      if (blocked) {
+        eligible.delete(step.id);
+        diagnostics.push(step.id + " remains queued until its non-AI or blocked prerequisite(s) finish.");
+        changed = true;
+      }
     }
-    eligible.add(step.id);
   }
 
   const tasks: AgentWorkerTask[] = [];
