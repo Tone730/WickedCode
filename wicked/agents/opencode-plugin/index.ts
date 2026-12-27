@@ -620,7 +620,6 @@ export default definePlugin({
           id: model.id,
           enabled: model.enabled !== false,
           tools: model.capabilities?.tools === true,
-          vision: model.capabilities?.vision === true,
           context: Number.isSafeInteger(model.limit?.context) ? model.limit!.context! : 0,
         })),
       }),
