@@ -120,12 +120,13 @@ describe("OpenCode routing adapter", () => {
   });
 
   test("routes dedicated explorer and refactor roles", () => {
-    const roles = ["explorer", "refactor"] as const;
+    const roles = ["explorer", "refactor", "executor"] as const;
     const config: OpenCodeAgentRoutingConfig = {
-      agentRoles: { explorer: "explorer", refactor: "refactor" },
+      agentRoles: { explorer: "explorer", refactor: "refactor", executor: "executor" },
       assignments: {
         explorer: { primary: { provider: "ollama", modelId: "explorer" } },
         refactor: { primary: { provider: "ollama", modelId: "refactor" } },
+        executor: { primary: { provider: "ollama", modelId: "executor" } },
       },
     };
     const models = roles.map((role) => ({ providerID: "ollama", id: role, capabilities: { tools: true }, limit: { context: 8192 } }));
