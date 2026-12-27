@@ -422,6 +422,22 @@ export const AgentRouterRpc = {
       input: { type: "object", additionalProperties: false, properties: {} },
       output: Document,
     },
+    listSkills: {
+      input: { type: "object", additionalProperties: false, properties: { scope: { type: "string", enum: ["builtin", "user", "project"] }, query: { type: "string", maxLength: 256 } } },
+      output: { type: "object", additionalProperties: false, properties: { skills: { type: "array", maxItems: 500, items: { type: "object", additionalProperties: true } } }, required: ["skills"] },
+    },
+    resolveSkill: {
+      input: { type: "object", additionalProperties: false, properties: { id: { type: "string", minLength: 1, maxLength: 64 } }, required: ["id"] },
+      output: { type: "object", additionalProperties: false, properties: { skill: { anyOf: [{ type: "object", additionalProperties: true }, { type: "null" }] } }, required: ["skill"] },
+    },
+    importSkillMarkdown: {
+      input: { type: "object", additionalProperties: false, properties: { markdown: { type: "string", minLength: 1, maxLength: 64000 }, scope: { type: "string", enum: ["user", "project"] }, sourcePath: { type: "string", minLength: 1, maxLength: 1024 } }, required: ["markdown", "scope", "sourcePath"] },
+      output: { type: "object", additionalProperties: false, properties: { saved: { type: "boolean" }, skill: { type: "object", additionalProperties: true } }, required: ["saved", "skill"] },
+    },
+    removeSkill: {
+      input: { type: "object", additionalProperties: false, properties: { scope: { type: "string", enum: ["user", "project"] }, id: { type: "string", minLength: 1, maxLength: 64 } }, required: ["scope", "id"] },
+      output: { type: "object", additionalProperties: false, properties: { removed: { type: "boolean" } }, required: ["removed"] },
+    },
     listCustomAgents: {
       input: { type: "object", additionalProperties: false, properties: {
         mode: { type: "string", enum: ["primary", "subagent", "all"] },
