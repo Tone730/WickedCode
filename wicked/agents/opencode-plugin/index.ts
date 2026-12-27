@@ -647,7 +647,7 @@ export default definePlugin({
           source: "user-configured",
         };
         const saved = modelQuotaLedger.update(snapshot);
-        await ctx.storage.set(MODEL_QUOTA_STORAGE_KEY, { quotas: modelQuotaLedger.snapshot() });
+        await ctx.storage.set(MODEL_QUOTA_STORAGE_KEY, { quotas: JSON.parse(JSON.stringify(modelQuotaLedger.snapshot())) });
         return { saved: true, quota: saved };
       },
       listCustomAgents: async (input: unknown) => {
