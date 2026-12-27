@@ -43,7 +43,7 @@ describe("scoped skill library", () => {
   test("does not permit a skill to claim trusted status or exceed the catalog limit", () => {
     const skill = parseSkillMarkdown(doc(), "user", "skills/test/SKILL.md");
     const library = createSkillLibrary();
-    expect(() => library.save({ ...skill, trust: "trusted" as "untrusted" })).toThrow("untrusted");
+    expect(() => library.save({ ...skill, trust: "trusted" as unknown as "untrusted" })).toThrow("untrusted");
     expect(() => createSkillLibrary(Array.from({ length: 501 }, (_, i) => ({ ...skill, id: `skill-${i}`, name: `skill-${i}` })))).toThrow("500 skill");
   });
 });
