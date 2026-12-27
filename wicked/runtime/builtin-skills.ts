@@ -1,4 +1,5 @@
 import type { WickedSkill } from "./skill-library";
+import { listExtendedBuiltinSkills } from "./extended-builtin-skills";
 
 /**
  * First-party, independently authored skill packs.
@@ -137,5 +138,5 @@ export const BUILTIN_SKILLS: WickedSkill[] = [
 ];
 
 export function listBuiltinSkills(): WickedSkill[] {
-  return BUILTIN_SKILLS.map((skill) => ({ ...skill, tags: [...skill.tags] }));
+  return [...BUILTIN_SKILLS, ...listExtendedBuiltinSkills()].map((skill) => ({ ...skill, tags: [...skill.tags] }));
 }
