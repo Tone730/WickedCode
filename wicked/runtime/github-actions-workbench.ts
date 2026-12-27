@@ -1,6 +1,6 @@
 const API = "https://api.github.com";
 const MAX_BODY = 1_000_000;
-const SAFE_REPOSITORY = /^[A-Za-z0-9_.-]{1,100}\\/[A-Za-z0-9_.-]{1,100}$/;
+const SAFE_REPOSITORY = /^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/;
 
 export type GitHubWorkflow = {
   id: number; name: string; path: string; state: string; url: string;
