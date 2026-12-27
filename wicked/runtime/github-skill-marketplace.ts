@@ -80,7 +80,7 @@ export async function inspectGithubSkill(repository: string, path: string): Prom
   const repo = await githubJson<GithubRepo>(`/repos/${encodedRepo}`);
   const [commit, license] = await Promise.all([
     githubJson<{ sha?: string }>(`/repos/${encodedRepo}/commits/${encodeURIComponent(repo.default_branch ?? "main")}`),
-    githubJson<{ license?: { spdx_id?: string | null; name?: string; url?: string | null } | null }>(`/repos/${encodedRepo}/license`).catch(() => ({})),
+    githubJson<{ license?: { spdx_id?: string | null; name?: string; url?: string | null } | null }>(`/repos/${encodedRepo}/license`).catch((): { license?: { spdx_id?: string | null; name?: string; url?: string | null } | null } => ({})),
   ]);
   const revision = commit.sha ?? "";
   if (!SAFE_REVISION.test(revision)) throw new Error("GitHub did not return a verifiable commit revision.");
