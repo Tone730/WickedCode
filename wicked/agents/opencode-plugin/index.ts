@@ -62,6 +62,7 @@ import { createKlipyFavoritesLibrary } from "../../runtime/klipy-favorites";
 import { createFasterWhisperCommand } from "../../runtime/faster-whisper";
 import { parseWhisperWordTimestamps } from "../../runtime/filler-word-cuts";
 import { formatAgentRoleTemplate, listAgentRoleTemplates } from "../../runtime/agent-role-templates";
+import { inspectPromptPipeline, type PromptSectionInput } from "../../runtime/prompt-inspector";
 import { createSmartCutAnalysisPlan, createSmartCutSegments, parseSilenceDetectionLog } from "../../runtime/smart-cut";
 
 
@@ -125,6 +126,11 @@ function readConfig(value: unknown): RouterOptions | undefined {
 export default definePlugin({
   id: "wicked.agent-router",
   async setup(ctx) {
+    let latestPromptInspection = JSON.stringify({
+      sections: [], promptPreview: "", sectionCount: 0, includedSectionCount: 0,
+      totalCharacters: 0, includedCharacters: 0, estimatedTokens: 0, redactedValues: 0,
+      tokenEstimateNote: "The prompt inspector will populate after the next model request.",
+    });
     const config = readConfig(ctx.options);
     if (!config) {
       console.warn("[wicked.agent-router] Invalid or missing agentRoles; routing is disabled.");
@@ -609,6 +615,7 @@ export default definePlugin({
       },
       getAssignments: async () => ({ assignments: assignmentState.read() }),
       getAgentRoleTemplates: async () => ({ templates: listAgentRoleTemplates() }),
+      getPromptInspection: async () => ({ inspection: latestPromptInspection }),
       listCustomAgents: async (input: unknown) => {
         const value = input as { mode?: unknown; includeDisabled?: unknown };
         if (value?.mode !== undefined && !["primary", "subagent", "all"].includes(String(value.mode))) {
@@ -1958,6 +1965,61 @@ export default definePlugin({
       const options = openCodeGenerationOptions(event.agent, routing);
       if (options.temperature !== undefined) event.options.temperature = options.temperature;
       if (options.maxTokens !== undefined) event.options.maxTokens = options.maxTokens;
+
+      // Capture the actual assembled context at the last plugin-visible boundary.
+      // The inspector returns display-only redacted previews; no raw prompt is persisted.
+      const sections: PromptSectionInput[] = [];
+      event.system.forEach((part, index) => {
+        if (part.type !== "text" || typeof part.text !== "string" || !part.text.trim()) return;
+        const metadata = part.metadata ?? {};
+        const kind = metadata.wickedProjectInstructions === true
+          ? "project-instructions"
+          : typeof metadata.wickedAgentRoleTemplate === "string" || typeof metadata.wickedCustomAgentProfile === "string"
+            ? "agent-role"
+            : "provider-protocol";
+        sections.push({
+          id: "system-" + index,
+          kind,
+          title: kind === "project-instructions"
+            ? "Project instructions"
+            : kind === "agent-role"
+              ? "Agent role instructions"
+              : "Combined system/provider instructions",
+          content: part.text,
+          ...(Array.isArray(metadata.files) ? { sourcePath: "Project instruction files" } : {}),
+        });
+      });
+      const messages = event.messages as unknown as Array<Record<string, unknown>>;
+      const lastUser = [...messages].reverse().find((message) => {
+        const info = message.info && typeof message.info === "object" ? message.info as Record<string, unknown> : undefined;
+        return (info?.role ?? message.role) === "user";
+      });
+      if (lastUser) {
+        const parts = Array.isArray(lastUser.parts) ? lastUser.parts : Array.isArray(lastUser.content) ? lastUser.content : [];
+        const text = parts.map((part) => {
+          if (typeof part === "string") return part;
+          if (!part || typeof part !== "object") return "";
+          const item = part as Record<string, unknown>;
+          return item.type === "text" && typeof item.text === "string" ? item.text : "";
+        }).filter(Boolean).join("\\n");
+        if (text) sections.push({ id: "user-request", kind: "user-request", title: "Latest user request", content: text });
+      }
+      sections.push({
+        id: "host-tool-policy",
+        kind: "tool-policy",
+        title: "Host-enforced tool permissions",
+        content: "Tool availability, filesystem boundaries, network policy, and approvals are enforced by OpenCode and Wicked Code outside prompt text.",
+      });
+      try {
+        latestPromptInspection = JSON.stringify(inspectPromptPipeline(sections));
+      } catch {
+        latestPromptInspection = JSON.stringify({
+          sections: [], promptPreview: "Prompt inspection unavailable for this request.",
+          sectionCount: 0, includedSectionCount: 0, totalCharacters: 0, includedCharacters: 0,
+          estimatedTokens: 0, redactedValues: 0,
+          tokenEstimateNote: "The assembled context exceeded inspector validation limits.",
+        });
+      }
     });
 
     return async () => {
