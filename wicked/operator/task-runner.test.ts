@@ -37,6 +37,61 @@ describe("reviewed task runner", () => {
     expect(result.plan.steps.find((step) => step.id === "edit")?.approved).toBe(true);
   });
 
+  test("runs independent read-only inspections concurrently with a strict worker limit", async () => {
+    const plan = makePlan();
+    for (let index = 1; index <= 5; index += 1) {
+      plan.steps.splice(index, 0, {
+        id: "inspect-" + index,
+        kind: "inspect",
+        title: "Inspect independent area " + index,
+        status: "pending",
+        requiresApproval: false,
+        dependsOn: [],
+        operation: { type: "inspect", target: "file-list", path: "src" },
+      });
+    }
+    let active = 0;
+    let maximumActive = 0;
+    const result = await runTaskPlan(plan, hostFor(async () => true, async (step) => {
+      if (step.kind === "inspect") {
+        active += 1;
+        maximumActive = Math.max(maximumActive, active);
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        active -= 1;
+      }
+      return "done:" + step.id;
+    }));
+    expect(result.outcome).toBe("completed");
+    expect(maximumActive).toBeGreaterThan(1);
+    expect(maximumActive).toBeLessThanOrEqual(3);
+    expect(result.plan.steps.every((step) => step.status === "completed")).toBe(true);
+  });
+
+  test("does not start dependent edits until the entire parallel inspection batch succeeds", async () => {
+    const plan = makePlan();
+    plan.steps.splice(1, 0, {
+      id: "inspect-extra",
+      kind: "inspect",
+      title: "Inspect another area",
+      status: "pending",
+      requiresApproval: false,
+      dependsOn: [],
+      operation: { type: "inspect", target: "file-list", path: "tests" },
+    });
+    const started: string[] = [];
+    const result = await runTaskPlan(plan, hostFor(async () => true, async (step) => {
+      started.push(step.id);
+      if (step.id === "inspect-extra") throw new Error("read failed");
+      return "ok";
+    }));
+    expect(result.outcome).toBe("failed");
+    expect(result.plan.steps.find((step) => step.id === "inspect-extra")?.status).toBe("failed");
+    expect(result.plan.steps.find((step) => step.id === "edit")?.status).toBe("pending");
+    expect(started).toContain("inspect");
+    expect(started).toContain("inspect-extra");
+    expect(started).not.toContain("edit");
+  });
+
   test("pauses before executing a step when approval is declined", async () => {
     const executed: string[] = [];
     const result = await runTaskPlan(makePlan(), hostFor(async () => false, async (step) => { executed.push(step.id); return "ok"; }));
