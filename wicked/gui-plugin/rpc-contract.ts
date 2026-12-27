@@ -422,6 +422,15 @@ export const AgentRouterRpc = {
       input: { type: "object", additionalProperties: false, properties: {} },
       output: Document,
     },
+    getModelInventory: {
+      input: { type: "object", additionalProperties: false, properties: {} },
+      output: { type: "object", additionalProperties: false, properties: {
+        models: { type: "array", items: { type: "object", additionalProperties: false, properties: {
+          providerID: { type: "string" }, id: { type: "string" }, enabled: { type: "boolean" },
+          tools: { type: "boolean" }, vision: { type: "boolean" }, context: { type: "integer", minimum: 0 },
+        }, required: ["providerID", "id", "enabled", "tools", "vision", "context"] } },
+      }, required: ["models"] },
+    },
     getAgentRoleTemplates: {
       input: { type: "object", additionalProperties: false, properties: {} },
       output: { type: "object", additionalProperties: false, properties: {
