@@ -12,6 +12,7 @@ export interface OpenCodeWorkerSessionApi {
   prompt(input: { sessionID: string; text: string }): Promise<unknown>;
   wait(input: { sessionID: string }): Promise<unknown>;
   context(input: { sessionID: string }): Promise<unknown>;
+  interrupt(input: { sessionID: string }): Promise<unknown>;
 }
 
 export interface OpenCodeWorkerPermissionApi {
@@ -108,6 +109,8 @@ export function createOpenCodeWorkerSessionHost(
         "Work only on this objective. Follow the active OpenCode agent's native tool permissions and approval prompts.",
         "When finished, report a concise result, key findings, checks run, and changed file paths. Do not claim checks passed unless you ran them.",
       ].join("\n");
+      const interrupt = () => { void options.session.interrupt({ sessionID: child.id }).catch(() => undefined); };
+      signal?.addEventListener("abort", interrupt, { once: true });
       try {
         await options.session.prompt({ sessionID: child.id, text: prompt });
         await options.session.wait({ sessionID: child.id });
@@ -121,6 +124,8 @@ export function createOpenCodeWorkerSessionHost(
           summary: error instanceof Error ? error.message.slice(0, 4_000) : "OpenCode worker session failed.",
           sessionID: child.id,
         };
+      } finally {
+        signal?.removeEventListener("abort", interrupt);
       }
     },
   };
