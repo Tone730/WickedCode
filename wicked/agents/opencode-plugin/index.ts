@@ -615,7 +615,7 @@ export default definePlugin({
       },
       getAssignments: async () => ({ assignments: assignmentState.read() }),
       getModelInventory: async () => ({
-        models: (await ctx.model.list()).map((model) => ({
+        models: ((await ctx.model.list()).data ?? []).map((model) => ({
           providerID: model.providerID,
           id: model.id,
           enabled: model.enabled !== false,
