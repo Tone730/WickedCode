@@ -614,6 +614,16 @@ export default definePlugin({
         return { saved: true, level };
       },
       getAssignments: async () => ({ assignments: assignmentState.read() }),
+      getModelInventory: async () => ({
+        models: (await ctx.model.list()).map((model) => ({
+          providerID: model.providerID,
+          id: model.id,
+          enabled: model.enabled !== false,
+          tools: model.capabilities?.tools === true,
+          vision: model.capabilities?.vision === true,
+          context: Number.isSafeInteger(model.limit?.context) ? model.limit!.context! : 0,
+        })),
+      }),
       getAgentRoleTemplates: async () => ({ templates: listAgentRoleTemplates() }),
       getPromptInspection: async () => ({ inspection: latestPromptInspection }),
       listCustomAgents: async (input: unknown) => {
