@@ -77,13 +77,11 @@ export async function searchGithubSkillRepositories(query: string, limit = 20) {
 export async function inspectGithubSkill(repository: string, path: string): Promise<MarketplaceSkillPreview> {
   const encodedRepo = repoPath(repository);
   const encodedPath = normalizeSkillPath(path);
-  const [repo, commit, license, content] = await Promise.all([
-    githubJson<GithubRepo>(`/repos/${encodedRepo}`),
-    githubJson<{ sha?: string }>(`/repos/${encodedRepo}/commits/${encodeURIComponent("HEAD")}`),
+  const repo = await githubJson<GithubRepo>(`/repos/${encodedRepo}`);
+  const [commit, license] = await Promise.all([
+    githubJson<{ sha?: string }>(`/repos/${encodedRepo}/commits/${encodeURIComponent(repo.default_branch ?? "main")}`),
     githubJson<{ license?: { spdx_id?: string | null; name?: string; url?: string | null } | null }>(`/repos/${encodedRepo}/license`).catch(() => ({})),
-    Promise.resolve(null),
   ]);
-  void content;
   const revision = commit.sha ?? "";
   if (!SAFE_REVISION.test(revision)) throw new Error("GitHub did not return a verifiable commit revision.");
   const tree = await githubJson<GithubTree>(`/repos/${encodedRepo}/git/trees/${revision}?recursive=1`);
@@ -138,10 +136,8 @@ export async function installReviewedGithubSkill(
 
 export async function listGithubSkillFiles(repository: string) {
   const encodedRepo = repoPath(repository);
-  const [repo, commit] = await Promise.all([
-    githubJson<GithubRepo>(`/repos/${encodedRepo}`),
-    githubJson<{ sha?: string }>(`/repos/${encodedRepo}/commits/HEAD`),
-  ]);
+  const repo = await githubJson<GithubRepo>(`/repos/${encodedRepo}`);
+  const commit = await githubJson<{ sha?: string }>(`/repos/${encodedRepo}/commits/${encodeURIComponent(repo.default_branch ?? "main")}`);
   const revision = commit.sha ?? "";
   if (!SAFE_REVISION.test(revision)) throw new Error("GitHub did not return a verifiable commit revision.");
   const tree = await githubJson<GithubTree>(`/repos/${encodedRepo}/git/trees/${revision}?recursive=1`);
