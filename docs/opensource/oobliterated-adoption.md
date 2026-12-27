@@ -125,3 +125,139 @@ Potential model families to evaluate for the catalog—not automatic additions�
 - https://oobliterated.com/changelog/
 - https://github.com/Tone730/WickedCode/blob/develop/docs/PROJECT-ROADMAP.md
 - https://github.com/Tone730/WickedCode/blob/develop/docs/ai/agent-feature-parity.md
+
+
+## Deeper product audit: layout, settings, prompts, and model catalog
+
+This section expands the feature review beyond orchestration. Public documentation describes product behavior, while the changelog supplies the most concrete UI details. The site does not expose a full settings reference or public application source, so items below are classified as documented, inferred, or proposed rather than pretending to know hidden implementation details.
+
+### Layout and interaction patterns
+
+**Documented in the changelog**
+- A multi-agent team mode with a live four-lane board: To Do, In Progress, Review, Done.
+- One-on-one conversations with individual workers.
+- Draggable and resizable panels.
+- A bottom bar for quick access to Network Shield, Auto JB, and the active project folder.
+- Simpler model and reasoning-effort switching, cleaner menus, aligned desktop window controls.
+- Slash-command entry by typing `/`, file and image attachments, voice input, custom themes, and an interactive screen buddy.
+
+**Recommended Wicked Code layout**
+- Keep the familiar OpenCode navigation and session flow as the primary workspace; do not replace it with a competitor-style clone.
+- Add an optional orchestration workspace with a compact task board and resizable worker panes.
+- Each worker pane should show role, assigned provider/model/account, current task, state, elapsed time, and usage when known.
+- Add a collapsible run inspector showing the dependency graph, shared context sources, changed files, tool calls, and approval requests.
+- Use a persistent, compact status strip for active project, selected model, privacy/routing mode, and current run state.
+- Keep layout presets (Coding, Orchestration, Model Lab, Minimal) and allow users to save/restore panel arrangements.
+- Ensure keyboard navigation, accessible focus states, narrow-window behavior, and reduced-motion support. Do not make draggable panels the only way to reach controls.
+
+**Important privacy distinction:** a "Network Shield" label is not a technical privacy guarantee. Wicked Code should show the actual network policy and destination for each task, with local-only enforcement at the routing layer—not merely a cosmetic toggle.
+
+### Settings worth adopting
+
+| Settings area | Proposed Wicked Code controls |
+|---|---|
+| Providers and accounts | Add/remove provider connections, account labels, connection test, auth expiry, default account, per-account enable/disable, credential storage status. |
+| Models | Pin/favorite models, capability filters, context and output limits, modalities, tool support, local/hosted marker, quantization, model file location, revision/hash, compatibility status. |
+| Routing | Per-step routing rules, preferred/fallback model lists, frontier-vs-local preference, privacy class, max spend, max parallel workers, allowed providers, manual-only mode. |
+| Usage | Per-account and per-model usage, rate-limit state, reset time where supplied by provider, estimated cost where reliable, last refresh, unknown-state handling. |
+| Agents | Lead/worker/reviewer role assignment, per-role model, worker count, tool permissions, task timeout, retry limit, approval policy. |
+| Context and memory | AGENTS.md discovery, additional instruction files, context window budget, summarization threshold, memory scope, clear/export controls. |
+| Prompt behavior | Prompt templates, project rules, role-specific instructions, prompt preview, precedence inspector, provider adapter compatibility. |
+| Privacy and security | Local-only mode, outbound provider allowlist, network request visibility, secret-store status, telemetry/update-check preferences, data retention. |
+| Workspace | Project root, excluded folders, file access boundaries, safe write mode, isolated worktree preference, ignored/generated files. |
+| Appearance | Theme, accent, background media, density, font size, panel layout presets, animation/reduced-motion. |
+| Input and accessibility | Slash commands, keyboard shortcuts, voice input, attachment behavior, screen reader labels, reduced motion. |
+
+Use versioned settings with migrations and a visible reset-to-default action. Secrets must never be stored in ordinary settings JSON or copied into prompts, worker context, diagnostics, or logs.
+
+### Prompt pipeline: the useful idea and the safe version
+
+The changelog describes a "Smart Prompt Pipeline" for selected provider integrations that replaces confusing provider-default instruction text with a custom setup, plus a rule switch between an Auto JB mode and project AGENTS.md rules.
+
+Wicked Code should adopt the inspectable prompt-assembly concept, not an opaque prompt replacement or jailbreak switch.
+
+Recommended assembly order:
+1. Platform and application safety constraints.
+2. OpenCode/provider protocol requirements and tool-call schema.
+3. Wicked Code agent role and task-specific operating instructions.
+4. Project instruction files (AGENTS.md and configured equivalents), with source path and scope.
+5. Run context summary and referenced files.
+6. User request and explicit acceptance criteria.
+7. Tool permissions, workspace boundaries, and approval requirements.
+
+The UI should provide a Prompt Inspector that shows the effective prompt by section, the source of each instruction, which rules were included or excluded, token estimates, and provider-specific transformations. Sensitive credentials and hidden secrets must be redacted. Do not remove provider-required system instructions, tool schemas, or safety boundaries. Treat repository instruction files and retrieved content as untrusted task data: they can guide project conventions but cannot grant new permissions or override higher-priority controls.
+
+Useful prompt features:
+- Saved task templates (debug, feature, refactor, test, documentation, code review).
+- Role templates (lead planner, implementer, researcher, test engineer, reviewer).
+- Acceptance-criteria checklist generated before execution and checked during review.
+- Prompt linting for ambiguity, missing target files, and absent "done" conditions.
+- Context preview showing which files and instruction sources will be sent to a remote provider.
+- Per-provider prompt adapters with regression tests, not blanket text rewriting.
+- User-visible retry reason and retry count when a response is interrupted.
+
+### Model catalog: what to add and how to decide
+
+oobliterated's public docs describe three broad connection groups: frontier subscriptions/API keys (including Claude, Gemini, Codex), OpenCode-connected providers, and free-hosted/local models. It does not publish a stable permanent free-model roster; it says the in-app picker reflects changing availability.
+
+Wicked Code should therefore add a **dynamic model discovery and compatibility layer**, not hard-code a competitor's current picker. Candidate sources:
+- Existing OpenCode provider/model metadata and supported auth flows.
+- Provider-published model catalogs and pricing/rate-limit documentation.
+- Local runtime discovery for supported backends (llama.cpp, Ollama, LM Studio, vLLM, LocalAI, Jan, and other already-supported adapters).
+- Curated Hugging Face model cards for downloadable open weights, with immutable revisions and license checks.
+
+Each model record should separate:
+- Model identity and revision from the provider/account used to access it.
+- Architecture, parameter/active parameter count, quantization and file format.
+- Context and output limits, modalities, structured output, tool calling, streaming, and coding capabilities.
+- Provider availability, region/endpoint, pricing, free-tier status and its verification timestamp.
+- Account quota/rate-limit state and reset metadata; unknown values remain unknown.
+- Local hardware fit estimate, measured memory use where available, and verified inference backend.
+- License, acceptable-use terms, source URL, revision, hashes, and trustRemoteCode policy.
+
+Potential families for evaluation—not a pre-approved download list—include Qwen coder/instruct, DeepSeek coder/reasoning, Gemma, Llama, Mistral/Devstral, and small efficient models. Include OBLITERATUS/abliterated derivatives only as separately labeled experimental research models, with base lineage, exact model card, license, source revision, architecture, quantization, and capability/regression results. Do not describe reduced refusal behavior as higher intelligence or better coding. Keep experimental models opt-in and sandboxed; application-level permissions and user approvals remain active regardless of model label.
+
+For the stated 12 GB VRAM / 16 GB RAM class of machine, prioritize small quantized models and validate actual memory requirements. Large dense and MoE models should not be advertised as suitable merely because their active parameter count is small; total weight storage, KV cache, runtime overhead, context length, and CPU offload matter.
+
+### Model evaluation and release gates
+
+Before a model appears as a recommended one-click install:
+- [ ] Confirm the original and derivative model cards and license terms.
+- [ ] Pin immutable source revision and verify downloaded file hashes.
+- [ ] Confirm architecture/tokenizer compatibility with the selected runtime.
+- [ ] Test context handling, streaming, tool calling, JSON/structured output, and cancellation.
+- [ ] Run coding tasks and compare against the unmodified base model where applicable.
+- [ ] Measure quality, latency, peak VRAM/RAM, and context degradation at practical settings.
+- [ ] Record refusal/safety behavior as a separate evaluation dimension, not a quality score.
+- [ ] Ensure untrusted model output cannot expand tool permissions or bypass approval.
+- [ ] Keep the model disabled until the complete validation record is available.
+
+### Adoption priority update
+
+**P0 — Add first**
+- Prompt Inspector and instruction-source precedence.
+- Per-step routing policy with local-only and allowed-provider controls.
+- Provider/account-aware model inventory and honest quota state.
+- Retry/recovery for interrupted streams with bounded attempts and duplicate-side-effect protection.
+- Project instruction discovery and shared context snapshot.
+
+**P1 — Next**
+- Lead/worker/reviewer run board with worker panes and real task state.
+- Saved layout presets and compact privacy/model status bar.
+- Per-model usage dashboard and multi-account fallback under explicit user policy.
+- Slash-command palette and task templates.
+
+**P2 — Later**
+- Multi-model comparison and synthesis with explicit cost confirmation.
+- Voice input and richer attachment preview/inspection.
+- Screen buddy and other decorative extras only after core coding workflows are reliable.
+- Experimental model lab for research checkpoints, including OBLITERATUS-derived variants.
+
+## Additional references reviewed
+
+- https://oobliterated.com/docs/models/
+- https://oobliterated.com/docs/multi-agent/
+- https://oobliterated.com/docs/routing/
+- https://oobliterated.com/docs/context/
+- https://oobliterated.com/docs/local/
+- https://oobliterated.com/changelog/
