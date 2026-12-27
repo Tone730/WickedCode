@@ -55,6 +55,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     importSkillMarkdown(input: { markdown: string; scope: "user" | "project"; sourcePath: string }): Promise<{ saved: boolean; skill: { id: string } }>;
     searchSkillMarketplace(input: { query: string; limit?: number }): Promise<{ repositories: Array<{ repository: string; description: string; url: string; stars: number; forks: number; updatedAt: string; license: string; defaultBranch: string }> }>;
     listMarketplaceSkills(input: { repository: string }): Promise<{ repository: { repository: string; license: string; url: string }; revision: string; skills: Array<{ path: string; size: number }> }>;
+    listMarketplaceSkillHistory(input: { repository: string; path: string; limit?: number }): Promise<{ revisions: Array<{ revision: string; date: string; message: string; url: string }> }>;
     inspectMarketplaceSkill(input: { repository: string; path: string }): Promise<{ repository: { repository: string; license: string; url: string }; path: string; revision: string; license: string; licenseUrl?: string | null; content: string; contentSha: string; warning: string }>;
     installMarketplaceSkill(input: { repository: string; path: string; revision: string; scope: "user" | "project" }): Promise<{ saved: boolean; skill: { id: string } }>;
     setUnrealMcp(input: { enabled: boolean; port: number }, options?: { signal?: AbortSignal }): Promise<{ enabled: boolean; port: number; message: string }>;
@@ -74,6 +75,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [marketplaceRepository, setMarketplaceRepository] = createSignal("");
   const [marketplaceFiles, setMarketplaceFiles] = createSignal<Array<{ path: string; size: number }>>([]);
   const [marketplacePreview, setMarketplacePreview] = createSignal<{ repository: string; path: string; revision: string; license: string; licenseUrl?: string | null; content: string; warning: string }>();
+  const [marketplaceHistory, setMarketplaceHistory] = createSignal<Array<{ revision: string; date: string; message: string; url: string }>>([]);
   const [files, setFiles] = createSignal<string[]>([]);
   const [textFilePath, setTextFilePath] = createSignal("");
   const [textFileContent, setTextFileContent] = createSignal("");
@@ -428,6 +430,16 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
       setMarketplacePreview({ repository: result.repository.repository, path: result.path, revision: result.revision, license: result.license, licenseUrl: result.licenseUrl, content: result.content, warning: result.warning });
       setOutput("Review the complete skill contents and license before installing. Imported scripts are never executed.");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not load skill contents."); }
+    finally { setBusy(false); }
+  };
+
+  const loadMarketplaceSkillHistory = async (repository: string, path: string) => {
+    setBusy(true); setError(""); setMarketplaceHistory([]);
+    try {
+      const result = await router().listMarketplaceSkillHistory({ repository, path, limit: 20 });
+      setMarketplaceHistory(result.revisions);
+      setOutput("Loaded " + result.revisions.length + " pinned revisions. Updates are never installed automatically.");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not load skill revision history."); }
     finally { setBusy(false); }
   };
 
@@ -975,6 +987,12 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
           <p class="wicked-operator-note">Skill files in {marketplaceRepository()}</p>
           <For each={marketplaceFiles()}>{(file) => <div class="wicked-operator-llama-actions"><span>{file.path} · {Math.ceil(file.size / 1024)} KB</span><Button variant="neutral" busy={busy()} disabled={busy()} onClick={() => void reviewMarketplaceSkill(file.path)}>Review contents</Button></div>}</For>
           <Show when={marketplaceFiles().length === 0}><p class="wicked-operator-note">No SKILL.md files were found in this repository.</p></Show>
+        </Show>
+        <Show when={marketplacePreview()}>
+          <Button variant="neutral" busy={busy()} disabled={busy()} onClick={() => void loadMarketplaceSkillHistory(marketplacePreview()!.repository, marketplacePreview()!.path)}>View revision history</Button>
+          <Show when={marketplaceHistory().length > 0}>
+            <div class="wicked-operator-skill-active-list"><For each={marketplaceHistory()}>{(revision) => <div><strong>{revision.revision.slice(0, 12)} · {revision.date || "date unavailable"}</strong><p>{revision.message}</p><a href={revision.url} target="_blank" rel="noreferrer">Open source revision</a></div>}</For></div>
+          </Show>
         </Show>
         <Show when={marketplacePreview()} keyed>
           {(preview) => <>
