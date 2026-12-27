@@ -23,6 +23,17 @@ describe("inspectPromptPipeline", () => {
     expect(result.promptPreview.indexOf("Keep permissions enforced")).toBeLessThan(result.promptPreview.indexOf("Use Bun"));
   });
 
+  test("can preserve the exact order supplied by the live context hook", () => {
+    const result = inspectPromptPipeline([
+      { id: "system", kind: "system-unattributed", title: "System", content: "A" },
+      { id: "project", kind: "project-instructions", title: "Project", content: "B" },
+      { id: "role", kind: "agent-role", title: "Role", content: "C" },
+      { id: "request", kind: "user-request", title: "Request", content: "D" },
+    ], { preserveInputOrder: true });
+    expect(result.sections.map((section) => section.id)).toEqual(["system", "project", "role", "request"]);
+    expect(result.promptPreview).toBe("A\\n\\nB\\n\\nC\\n\\nD");
+  });
+
   test("redacts common credential formats from previews without returning raw content", () => {
     const result = inspectPromptPipeline([
       {
