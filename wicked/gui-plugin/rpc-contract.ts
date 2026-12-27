@@ -422,6 +422,14 @@ export const AgentRouterRpc = {
       input: { type: "object", additionalProperties: false, properties: {} },
       output: Document,
     },
+    getAgentRoleTemplates: {
+      input: { type: "object", additionalProperties: false, properties: {} },
+      output: { type: "object", additionalProperties: false, properties: {
+        templates: { type: "array", items: { type: "object", additionalProperties: false, properties: {
+          id: { type: "string" }, name: { type: "string" }, description: { type: "string" }, prompt: { type: "string" }, defaultTemperature: { type: "number" },
+        }, required: ["id", "name", "description", "prompt"] } },
+      }, required: ["templates"] },
+    },
     listCustomAgents: {
       input: { type: "object", additionalProperties: false, properties: {
         mode: { type: "string", enum: ["primary", "subagent", "all"] },
