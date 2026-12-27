@@ -26,7 +26,6 @@ describe("skill library service", () => {
     await expect(service.importMarkdown(skill("built-in"), "builtin", "builtin/SKILL.md")).rejects.toThrow(/application/);
     await expect(service.remove("builtin", "review")).rejects.toThrow(/cannot be removed/);
   });
-});
 
   it("discovers project skills only from the supplied project root and persists them", async () => {
     let saved: unknown;
@@ -43,3 +42,5 @@ describe("skill library service", () => {
     const restored = await createSkillLibraryService(persistence);
     expect(restored.resolve("workspace-helper")?.scope).toBe("project");
   });
+
+});
