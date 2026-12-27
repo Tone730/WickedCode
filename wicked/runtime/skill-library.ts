@@ -117,7 +117,7 @@ export function parseSkillMarkdown(markdown: string, scope: SkillScope, sourcePa
 export function createSkillLibrary(initial: readonly WickedSkill[] = []) {
   if (!Array.isArray(initial) || initial.length > MAX_SKILLS) throw new Error("Skill library exceeds the 500 skill limit.");
   const entries = new Map<string, WickedSkill>();
-  const clone = (skill: WickedSkill): WickedSkill => ({ ...skill, tags: [...skill.tags] });
+  const clone = (skill: WickedSkill): WickedSkill => ({ ...skill, tags: [...skill.tags], ...(skill.source ? { source: { ...skill.source } } : {}) });
   for (const skill of initial) {
     const key = `${skill.scope}:${skill.id}`;
     if (entries.has(key)) throw new Error("Skill IDs must be unique within a scope.");
@@ -146,6 +146,14 @@ export function createSkillLibrary(initial: readonly WickedSkill[] = []) {
       const safePath = normalizePath(skill.sourcePath);
       if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(skill.id) || skill.id !== skill.name) throw new Error("Skill ID must match its lowercase name.");
       if (skill.trust !== "untrusted") throw new Error("Skills must remain untrusted prompt content.");
+      if (skill.source && (skill.source.provider !== "github" ||
+          !/^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/.test(skill.source.repository) ||
+          !/^[a-f0-9]{40}$/.test(skill.source.revision) ||
+          typeof skill.source.path !== "string" || skill.source.path.length > 512 ||
+          typeof skill.source.license !== "string" || skill.source.license.length > 128 ||
+          typeof skill.source.contentSha !== "string" || skill.source.contentSha.length > 128)) {
+        throw new Error("Marketplace source provenance is invalid.");
+      }
       const saved = clone({ ...skill, sourcePath: safePath });
       entries.set(key, saved);
       return clone(saved);
