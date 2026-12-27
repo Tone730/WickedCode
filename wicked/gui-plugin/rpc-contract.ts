@@ -427,7 +427,7 @@ const ModelQuotaSnapshot = {
     used: { type: "number", minimum: 0 },
     resetAt: { type: "integer", minimum: 0 },
     observedAt: { type: "integer", minimum: 0 },
-    source: { type: "string", enum: ["user-configured"] },
+    source: { type: "string", enum: ["provider", "local-policy", "user-configured"] },
   },
   required: ["provider", "accountId", "modelId", "observedAt", "source"],
 } as const;
