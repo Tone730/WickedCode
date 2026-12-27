@@ -6,6 +6,7 @@ import { buildScreenVisionAttachment } from "../operator/vision-attachment";
 import type { AccessibilityNode, AccessibilitySnapshot } from "../operator/desktop-accessibility";
 import { filterWindowsUiaControlOptions, type UiaControlOption } from "../operator/windows-uia-control-filter";
 import type { definition } from "./definition";
+import { ModelUsagePanel } from "./model-usage-panel";
 
 type Context = Parameters<Plugin.Setup<typeof definition>>[0];
 
@@ -764,6 +765,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
 
   return (
     <SettingsSection title="Wicked Operator" footer="Read-only inspection can run directly. Builds, edits, installs, and network operations show a native approval prompt. Commands run without a shell and are limited to the selected workspace.">
+      <ModelUsagePanel ctx={ctx} />
       <div class="wicked-operator-workspace">
         <div><strong>Workspace</strong><p>{workspace() || "No project selected"}</p></div>
         <Button variant="neutral" onClick={() => void chooseWorkspace()}>Choose workspace</Button>
