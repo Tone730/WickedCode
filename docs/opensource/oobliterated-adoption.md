@@ -261,3 +261,7 @@ Before a model appears as a recommended one-click install:
 - https://oobliterated.com/docs/context/
 - https://oobliterated.com/docs/local/
 - https://oobliterated.com/changelog/
+
+## Naming clarification
+
+This review concerns **oobliterated**, the desktop AI harness at https://oobliterated.com/. It does not treat the separate **OBLITERATUS** project or individual "OBLITERATED" model checkpoints as the same product. OBLITERATUS-derived checkpoints are mentioned only as optional model-catalog research candidates; they are not a substitute for adopting the oobliterated app's orchestration, routing, prompt-inspection, settings, and layout ideas.
