@@ -77,7 +77,7 @@ function makeWaves(tasks: readonly AgentWorkerTask[], maxParallel: number): Agen
     const ready = tasks.filter((task) => !done.has(task.id) && task.dependsOn.every((id) => done.has(id)));
     if (!ready.length) throw new Error("Worker task dependencies contain a cycle.");
     // A mutating task is always isolated, even if the plan lists other ready work.
-    const readOnly = ready.filter((task) => task.access === "read-only").slice(0, maxParallel);
+    const readOnly = ready.filter((task) => task.access === "read-only" && task.requiresApproval !== true).slice(0, maxParallel);
     const wave = readOnly.length ? readOnly : [ready[0]!];
     waves.push(wave);
     for (const task of wave) done.add(task.id);
@@ -132,9 +132,12 @@ export async function dispatchAgentWorkerTasks(
       }
       try {
         const result = await host.runTask(structuredClone(task), structuredClone(model), options.signal);
+        if (!result || !["completed", "failed", "cancelled"].includes(result.status) || typeof result.summary !== "string") {
+          return { taskId: task.id, role: task.role, model, error: "Worker adapter returned an invalid result." };
+        }
         const safeResult: AgentWorkerResult = {
           status: result.status,
-          summary: String(result.summary ?? "").slice(0, MAX_SUMMARY_CHARS),
+          summary: result.summary.slice(0, MAX_SUMMARY_CHARS),
           ...(Array.isArray(result.changedFiles) ? { changedFiles: result.changedFiles.slice(0, MAX_CHANGED_FILES).map((path) => String(path).slice(0, 512)) } : {}),
         };
         return { taskId: task.id, role: task.role, model, result: safeResult };
