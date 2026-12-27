@@ -25,8 +25,8 @@ Wicked-owned product metadata lives in `wicked/desktop/`; upstream submodule fil
 | Wicked server/GUI plugin bundled into desktop installer | Implemented; Windows CI builds and uploads integrated installer |
 | Agent profiles and plugin runtime dependencies bundled | Implemented; managed plugin refresh and non-destructive profile seeding |
 | First-run local model/runtime setup | Bundled runtimes and all bundled GGUF models are seeded non-destructively into the active OpenCode config; guided setup is still incomplete |
-| Wicked update feed and signed update manifests | Pending |
-| Clean-machine install, upgrade, repair, rollback, uninstall tests | Pending; requires graphical Windows smoke testing |
+| Wicked-owned GitHub update feed | Configured; release publishing and clean-machine update still require end-to-end validation |
+| Clean-machine install, upgrade, repair, rollback, uninstall tests | Pending; requires graphical Windows smoke testing, including an in-app update |
 | AMD/NVIDIA hardware acceleration validation | Pending on physical hardware |
 
 The existing `scripts/install-windows.ps1` remains a plugin-overlay installer for an existing OpenCode installation. The desktop installer does not yet bundle that overlay. The app shell identity is Wicked Code and the installer includes the server plugin, GUI extension, runtime dependency, specialist agent profiles, pinned llama.cpp CPU/Vulkan runtimes, and three offline Apache-2.0 GGUF models:
@@ -48,4 +48,19 @@ On Windows with Bun installed and the submodule initialized:
 .\scripts\build-windows-desktop.ps1 -Architecture x64
 ```
 
-The script uses the pinned upstream dependency lockfile and does not update the submodule revision. Builds are unsigned and do not configure an update endpoint. Public release signing and a Wicked-owned update service are separate release tasks.
+The script uses the pinned upstream dependency lockfile and does not update the submodule revision. Builds are unsigned. The packaged desktop now uses the Wicked Code GitHub Releases feed and the pinned OpenCode host's built-in Electron updater. Production code signing and end-to-end graphical update validation remain separate release gates.
+
+
+## In-app update behavior
+
+The pinned desktop host already includes a first-party Electron updater and a built-in **Settings → General → Updates** page. Wicked Code enables that updater only for packaged builds that contain the generated `app-update.yml`; it never inherits the OpenCode update endpoint.
+
+- **Check for updates:** users can manually check from Settings. The same action is exposed through the desktop's update menu command.
+- **Notifications:** automatic checks run at launch and every ten minutes while the default `Check automatically` preference is enabled. When an update is staged, the host shows an update notification and a title-bar update action.
+- **Install:** downloaded updates are staged first. Users can choose to restart into the update, or enable the optional install-on-quit preference. The default is to wait for the user's explicit restart.
+- **Release channel:** stable GitHub Releases for `Tone730/WickedCode`; prereleases are not automatically installed.
+- **Integrity:** electron-builder writes SHA-512 update metadata and the release workflow publishes the exact installer filename, blockmap, and `latest.yml` referenced by that metadata. The updater verifies the downloaded artifact against the published metadata.
+- **Publishing:** pushing a version tag such as `v0.1.1` runs `.github/workflows/wicked-code-release.yml`, builds the Windows x64 installer, and publishes the update assets. Ordinary CI builds do not publish releases.
+- **First updater-enabled upgrade:** existing installs created before the Wicked update feed was enabled do not contain `app-update.yml`; they need one final installer upgrade before in-app updates can be used. Subsequent stable releases are offered in the app.
+
+This is a configured release path, not yet a claim that a public update has been exercised on a clean Windows machine. Code signing and graphical upgrade/rollback smoke tests remain outstanding.
