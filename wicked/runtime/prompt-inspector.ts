@@ -1,5 +1,6 @@
 export type PromptSectionKind =
   | "platform-safety"
+  | "system-unattributed"
   | "provider-protocol"
   | "agent-role"
   | "project-instructions"
@@ -21,7 +22,7 @@ export type PromptInspectionSection = {
   kind: PromptSectionKind;
   title: string;
   sourcePath?: string;
-  trust: "application-controlled" | "provider-controlled" | "project-controlled" | "user-controlled" | "host-enforced";
+  trust: "application-controlled" | "provider-controlled" | "project-controlled" | "user-controlled" | "host-enforced" | "unattributed";
   includedInPrompt: boolean;
   excludedReason?: "disabled" | "empty" | "enforced-outside-prompt";
   characterCount: number;
@@ -44,6 +45,7 @@ export type PromptInspection = {
 
 const ORDER: readonly PromptSectionKind[] = [
   "platform-safety",
+  "system-unattributed",
   "provider-protocol",
   "agent-role",
   "project-instructions",
@@ -64,6 +66,8 @@ function trustFor(kind: PromptSectionKind): PromptInspectionSection["trust"] {
       return "application-controlled";
     case "provider-protocol":
       return "provider-controlled";
+    case "system-unattributed":
+      return "unattributed";
     case "project-instructions":
       return "project-controlled";
     case "run-context":
