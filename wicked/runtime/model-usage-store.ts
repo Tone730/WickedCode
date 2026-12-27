@@ -175,7 +175,7 @@ export function createModelUsageStore(persistence: ModelUsagePersistence, option
 
   const persist = () => {
     const snapshot = records.map((record) => ({ ...record }));
-    writes = writes.then(() => persistence.save(snapshot));
+    writes = writes.catch(() => undefined).then(() => persistence.save(snapshot));
     return writes;
   };
 
