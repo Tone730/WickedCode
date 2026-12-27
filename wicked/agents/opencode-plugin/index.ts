@@ -1968,7 +1968,21 @@ export default definePlugin({
           metadata: { wickedBinaryAuditBrief: true },
         });
       }
-      // Only skills explicitly enabled by the user are added to model context. The skill bodies\n      // are bounded and marked untrusted; they never change host permissions or tool policy.\n      try {\n        const savedActiveSkills = await ctx.storage.get(ACTIVE_SKILL_IDS_STORAGE_KEY);\n        const activeIds = Array.isArray(savedActiveSkills)\n          ? savedActiveSkills.filter((id): id is string => typeof id === "string" && /^[a-z0-9][a-z0-9-]{0,63}$/.test(id)).slice(0, 8)\n          : [];\n        const activeContext = formatActiveSkillContext(activeIds, (id) => skillLibrary.resolve(id));\n        if (activeContext.text && !event.system.some((part) => part.type === "text" && part.metadata?.wickedActiveSkills === true)) {\n          event.system.push({ type: "text", text: activeContext.text, metadata: { wickedActiveSkills: true, skillIds: activeContext.included } });\n        }\n      } catch (error) {\n        console.warn("[wicked.agent-router] Active skill context was skipped:", error);\n      }\n      // OpenCode supplies the active directory and canonical project root for this plugin scope.
+      // Only skills explicitly enabled by the user are added to model context. The skill bodies
+      // are bounded and marked untrusted; they never change host permissions or tool policy.
+      try {
+        const savedActiveSkills = await ctx.storage.get(ACTIVE_SKILL_IDS_STORAGE_KEY);
+        const activeIds = Array.isArray(savedActiveSkills)
+          ? savedActiveSkills.filter((id): id is string => typeof id === "string" && /^[a-z0-9][a-z0-9-]{0,63}$/.test(id)).slice(0, 8)
+          : [];
+        const activeContext = formatActiveSkillContext(activeIds, (id) => skillLibrary.resolve(id));
+        if (activeContext.text && !event.system.some((part) => part.type === "text" && part.metadata?.wickedActiveSkills === true)) {
+          event.system.push({ type: "text", text: activeContext.text, metadata: { wickedActiveSkills: true, skillIds: activeContext.included } });
+        }
+      } catch (error) {
+        console.warn("[wicked.agent-router] Active skill context was skipped:", error);
+      }
+      // OpenCode supplies the active directory and canonical project root for this plugin scope.
       // Workspace instruction files are re-read for each request so edits take effect immediately.
       let projectInstructions;
       try {
