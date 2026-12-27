@@ -10,6 +10,11 @@ describe("reusable agent role templates", () => {
     expect(roles.length).toBeGreaterThanOrEqual(8);
   });
 
+  test("provides a template for every supported agent role", () => {
+    const roles = ["orchestrator", "planner", "coder", "reviewer", "debugger", "researcher", "tester", "documentation", "game-developer", "roblox-luau", "fivem", "game-security"] as const;
+    for (const role of roles) expect(() => getAgentRoleTemplate(role)).not.toThrow();
+  });
+
   test("formats an additive reviewer prompt with explicit safety boundary", () => {
     const prompt = formatAgentRoleTemplate("reviewer");
     expect(prompt).toContain("independent reviewer");
