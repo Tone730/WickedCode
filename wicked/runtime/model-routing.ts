@@ -1,0 +1,165 @@
+export type ModelTask = "coding" | "reasoning" | "general" | "vision";
+export type RoutePrivacy = "local-only" | "approved-hosted" | "any-configured";
+
+export interface ModelRouteCandidate {
+  provider: string;
+  accountId: string;
+  modelId: string;
+  tasks: readonly ModelTask[];
+  locality: "local" | "hosted";
+  enabled: boolean;
+  /** A provider cooldown is independent from model/account quota. */
+  providerAvailable: boolean;
+}
+
+export interface ModelQuotaSnapshot {
+  provider: string;
+  accountId: string;
+  modelId: string;
+  /** Omit when the provider does not expose a reliable limit. */
+  limit?: number;
+  /** Omit when usage is unknown. */
+  used?: number;
+  /** Provider-supplied reset timestamp in epoch milliseconds. */
+  resetAt?: number;
+  observedAt: number;
+  source: "provider" | "local-policy";
+}
+
+export interface RouteRequest {
+  task: ModelTask;
+  privacy: RoutePrivacy;
+  /** Explicit provider allowlist; omitted means any configured provider allowed by privacy. */
+  allowedProviders?: readonly string[];
+  /** Preferred model IDs in priority order. */
+  preferredModelIds?: readonly string[];
+  /** Fallback is opt-in; false means only the first eligible preference is returned. */
+  allowFallback?: boolean;
+}
+
+export interface ModelRouteDecision {
+  selected: ModelRouteCandidate;
+  considered: number;
+  skipped: Array<{ provider: string; accountId: string; modelId: string; reason: string }>;
+  fallback: boolean;
+}
+
+function assertIdentifier(value: string, label: string): string {
+  if (typeof value !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,159}$/.test(value)) {
+    throw new Error(label + " must be a safe 1–160 character identifier.");
+  }
+  return value;
+}
+
+function quotaKey(value: Pick<ModelQuotaSnapshot, "provider" | "accountId" | "modelId">): string {
+  return JSON.stringify([
+    assertIdentifier(value.provider, "Provider ID"),
+    assertIdentifier(value.accountId, "Account ID"),
+    assertIdentifier(value.modelId, "Model ID"),
+  ]);
+}
+
+function validateQuota(value: ModelQuotaSnapshot): ModelQuotaSnapshot {
+  const normalized = {
+    provider: assertIdentifier(value.provider, "Provider ID"),
+    accountId: assertIdentifier(value.accountId, "Account ID"),
+    modelId: assertIdentifier(value.modelId, "Model ID"),
+    observedAt: value.observedAt,
+    source: value.source,
+    ...(value.limit === undefined ? {} : { limit: value.limit }),
+    ...(value.used === undefined ? {} : { used: value.used }),
+    ...(value.resetAt === undefined ? {} : { resetAt: value.resetAt }),
+  };
+  if (!Number.isSafeInteger(normalized.observedAt) || normalized.observedAt < 0) throw new Error("Quota observation time is invalid.");
+  if (normalized.limit !== undefined && (!Number.isFinite(normalized.limit) || normalized.limit < 0)) throw new Error("Quota limit is invalid.");
+  if (normalized.used !== undefined && (!Number.isFinite(normalized.used) || normalized.used < 0)) throw new Error("Quota usage is invalid.");
+  if (normalized.resetAt !== undefined && (!Number.isSafeInteger(normalized.resetAt) || normalized.resetAt < 0)) throw new Error("Quota reset time is invalid.");
+  if (normalized.source !== "provider" && normalized.source !== "local-policy") throw new Error("Quota source is invalid.");
+  if (normalized.limit !== undefined && normalized.used !== undefined && normalized.used > normalized.limit) {
+    normalized.used = normalized.limit;
+  }
+  return normalized;
+}
+
+/**
+ * Tracks quota independently for each provider/account/model tuple.
+ * Missing provider data remains unknown; this ledger never invents a free-tier
+ * limit, reset time, or exhaustion state. Persistence belongs to the host.
+ */
+export function createModelQuotaLedger(now: () => number = Date.now) {
+  const entries = new Map<string, ModelQuotaSnapshot>();
+  return {
+    update(raw: ModelQuotaSnapshot): ModelQuotaSnapshot {
+      const value = validateQuota(raw);
+      const key = quotaKey(value);
+      const previous = entries.get(key);
+      if (previous && value.observedAt < previous.observedAt) return { ...previous };
+      entries.set(key, value);
+      return { ...value };
+    },
+    get(identity: Pick<ModelQuotaSnapshot, "provider" | "accountId" | "modelId">) {
+      const value = entries.get(quotaKey(identity));
+      if (!value) return { status: "unknown" as const };
+      if (value.resetAt !== undefined && value.resetAt <= now()) {
+        return { status: "unknown" as const, snapshot: { ...value }, reason: "Provider quota window may have reset; refresh provider data." };
+      }
+      if (value.limit === undefined || value.used === undefined) {
+        return { status: "unknown" as const, snapshot: { ...value } };
+      }
+      const remaining = Math.max(0, value.limit - value.used);
+      return {
+        status: remaining === 0 ? "exhausted" as const : "available" as const,
+        remaining,
+        snapshot: { ...value },
+      };
+    },
+    remove(identity: Pick<ModelQuotaSnapshot, "provider" | "accountId" | "modelId">): boolean {
+      return entries.delete(quotaKey(identity));
+    },
+    snapshot(): ModelQuotaSnapshot[] {
+      return [...entries.values()].map((value) => ({ ...value }));
+    },
+  };
+}
+
+export function selectModelRoute(
+  candidates: readonly ModelRouteCandidate[],
+  request: RouteRequest,
+  quotas: ReturnType<typeof createModelQuotaLedger>,
+): ModelRouteDecision | undefined {
+  const preferred = new Map((request.preferredModelIds ?? []).map((id, index) => [id, index]));
+  const allowed = request.allowedProviders ? new Set(request.allowedProviders) : undefined;
+  const skipped: ModelRouteDecision["skipped"] = [];
+  const eligible: ModelRouteCandidate[] = [];
+
+  for (const candidate of candidates) {
+    const identity = {
+      provider: assertIdentifier(candidate.provider, "Provider ID"),
+      accountId: assertIdentifier(candidate.accountId, "Account ID"),
+      modelId: assertIdentifier(candidate.modelId, "Model ID"),
+    };
+    let reason: string | undefined;
+    if (!candidate.enabled) reason = "disabled";
+    else if (!candidate.tasks.includes(request.task)) reason = "task-not-supported";
+    else if (allowed && !allowed.has(candidate.provider)) reason = "provider-not-allowed";
+    else if (request.privacy === "local-only" && candidate.locality !== "local") reason = "local-only-policy";
+    else if (request.privacy === "approved-hosted" && candidate.locality === "hosted" && (!allowed || !allowed.has(candidate.provider))) reason = "hosted-provider-not-explicitly-allowed";
+    else if (!candidate.providerAvailable) reason = "provider-cooldown";
+    else if (quotas.get(identity).status === "exhausted") reason = "model-account-quota-exhausted";
+    if (reason) skipped.push({ ...identity, reason });
+    else eligible.push(candidate);
+  }
+
+  eligible.sort((a, b) => {
+    const aRank = preferred.get(a.modelId) ?? Number.MAX_SAFE_INTEGER;
+    const bRank = preferred.get(b.modelId) ?? Number.MAX_SAFE_INTEGER;
+    return aRank - bRank;
+  });
+  const selected = eligible[0];
+  if (!selected) return undefined;
+  const preferredCandidateCount = eligible.filter((candidate) => preferred.has(candidate.modelId)).length;
+  const selectedWasPreferred = preferred.has(selected.modelId);
+  const fallback = !selectedWasPreferred || selected !== eligible.find((candidate) => preferred.has(candidate.modelId));
+  if (fallback && request.allowFallback === false) return undefined;
+  return { selected: { ...selected }, considered: candidates.length, skipped, fallback };
+}
