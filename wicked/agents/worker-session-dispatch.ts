@@ -56,7 +56,7 @@ function validateTasks(tasks: readonly AgentWorkerTask[]): string[] {
         !["read-only", "mutating"].includes(task.access) ||
         !["planning", "specialist", "review", "validation"].includes(task.stage) ||
         !Array.isArray(task.dependsOn) || task.dependsOn.length > MAX_TASKS ||
-        task.dependsOn.some((id) => typeof id !== "string" || !id.trim()) ||
+        task.dependsOn.some((id: string) => typeof id !== "string" || !id.trim()) ||
         (task.requiresApproval !== undefined && typeof task.requiresApproval !== "boolean")) {
       return ["Worker task contains invalid or out-of-bounds fields."];
     }
