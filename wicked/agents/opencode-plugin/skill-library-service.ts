@@ -1,4 +1,5 @@
 import { createSkillLibrary, parseSkillMarkdown, type SkillScope, type WickedSkill } from "../../runtime/skill-library";
+import { discoverSkillsFromRoots, projectSkillRoots, type SkillDiscoveryFileSystem } from "../../runtime/skill-discovery";
 
 export interface SkillLibraryPersistence {
   load(): Promise<unknown>;
@@ -29,6 +30,32 @@ export async function createSkillLibraryService(persistence: SkillLibraryPersist
       const saved = library.save(skill);
       await persist();
       return saved;
+    },
+    async discoverProjectSkills(projectDirectory: string, fileSystem: SkillDiscoveryFileSystem) {
+      const roots = projectSkillRoots(projectDirectory);
+      const issues: Array<{ directory: string; path?: string; reason: string }> = [];
+      const seen = new Set<string>();
+      let scannedFiles = 0;
+      let discovered = 0;
+      let imported = 0;
+      for (const root of roots) {
+        const result = await discoverSkillsFromRoots([root], fileSystem);
+        scannedFiles += result.scannedFiles;
+        issues.push(...result.issues);
+        for (const skill of result.skills) {
+          discovered++;
+          if (seen.has(skill.id)) {
+            issues.push({ directory: root.directory, path: skill.sourcePath, reason: "A different project skill directory already defines this skill ID." });
+            continue;
+          }
+          seen.add(skill.id);
+          const prefix = root.directory.slice(projectDirectory.replace(/[\\\\/]+$/, "").length).replace(/^[\\\\/]+/, "").replace(/\\\\/g, "/");
+          library.save({ ...skill, sourcePath: prefix + "/" + skill.sourcePath });
+          imported++;
+        }
+      }
+      if (imported > 0) await persist();
+      return { discovered, imported, scannedFiles, issues: issues.slice(0, 100) };
     },
     async remove(scope: SkillScope, id: string) {
       if (scope === "builtin") throw new Error("Built-in skills cannot be removed.");
