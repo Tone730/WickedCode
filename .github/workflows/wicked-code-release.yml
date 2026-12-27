@@ -29,9 +29,11 @@ jobs:
 
       - name: Build updater-enabled Windows installer
         shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $version = $env:GITHUB_REF_NAME -replace '^v', ''
-          ./scripts/build-windows-desktop.ps1 -Architecture x64 -Version $version
+          ./scripts/build-windows-desktop.ps1 -Architecture x64 -Version $version -PublishRelease
           $installer = "dist/desktop/WickedCode-$version-x64.exe"
           $blockmap = "$installer.blockmap"
           $metadata = "dist/desktop/latest.yml"
@@ -42,15 +44,16 @@ jobs:
           }
           Get-FileHash -Algorithm SHA256 $installer | Format-List
 
-      - name: Publish release assets for in-app updates
-        uses: softprops/action-gh-release@v2
-        with:
-          name: Wicked Code ${{ github.ref_name }}
-          tag_name: ${{ github.ref_name }}
-          generate_release_notes: true
-          make_latest: true
-          fail_on_unmatched_files: true
-          files: |
-            dist/desktop/WickedCode-*-x64.exe
-            dist/desktop/WickedCode-*-x64.exe.blockmap
-            dist/desktop/latest.yml
+      - name: Verify published release metadata
+        shell: pwsh
+        run: |
+          $version = $env:GITHUB_REF_NAME -replace '^v', ''
+          $installer = "dist/desktop/WickedCode-$version-x64.exe"
+          $blockmap = "$installer.blockmap"
+          $metadata = "dist/desktop/latest.yml"
+          foreach ($path in @($installer, $blockmap, $metadata)) {
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
+              throw "Required auto-update asset was not generated and published: $path"
+            }
+          }
+          Get-FileHash -Algorithm SHA256 $installer | Format-List
