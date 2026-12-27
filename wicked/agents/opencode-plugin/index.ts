@@ -11,6 +11,7 @@ import { realpath, stat } from "node:fs/promises";
 import { AgentRouterRpc } from "../../gui-plugin/rpc-contract";
 import { createAgentAssignmentController } from "./assignment-rpc";
 import { createSkillLibraryService } from "./skill-library-service";
+import { listGitHubWorkflows, listGitHubWorkflowRuns, listGitHubWorkflowJobs } from "../../runtime/github-actions-workbench";
 import { createNodeSkillDiscoveryFileSystem } from "../../runtime/node-skill-discovery-filesystem";
 import { formatActiveSkillContext } from "../../runtime/skill-context";
 import {
@@ -621,6 +622,24 @@ export default definePlugin({
         if (value?.scope !== undefined && !["builtin", "user", "project"].includes(String(value.scope))) throw new Error("Skill scope is invalid.");
         if (value?.query !== undefined && (typeof value.query !== "string" || value.query.length > 256)) throw new Error("Skill search query is invalid.");
         return { skills: skillLibrary.list({ scope: value.scope as "builtin" | "user" | "project" | undefined, query: value.query as string | undefined }) };
+      },
+      listGitHubWorkflows: async (input: unknown) => {
+        const value = input as { repository?: unknown };
+        if (typeof value?.repository !== "string" || value.repository.length > 201) throw new Error("GitHub owner/repository is required.");
+        return listGitHubWorkflows(value.repository);
+      },
+      listGitHubWorkflowRuns: async (input: unknown) => {
+        const value = input as { repository?: unknown; perPage?: unknown; page?: unknown; branch?: unknown };
+        if (typeof value?.repository !== "string" || value.repository.length > 201 ||
+            (value.perPage !== undefined && (!Number.isInteger(value.perPage) || Number(value.perPage) < 1 || Number(value.perPage) > 50)) ||
+            (value.page !== undefined && (!Number.isInteger(value.page) || Number(value.page) < 1 || Number(value.page) > 100)) ||
+            (value.branch !== undefined && (typeof value.branch !== "string" || value.branch.length > 200))) throw new Error("GitHub workflow run query is invalid.");
+        return listGitHubWorkflowRuns(value.repository, { perPage: value.perPage as number | undefined, page: value.page as number | undefined, branch: value.branch as string | undefined });
+      },
+      listGitHubWorkflowJobs: async (input: unknown) => {
+        const value = input as { repository?: unknown; runId?: unknown };
+        if (typeof value?.repository !== "string" || value.repository.length > 201 || !Number.isSafeInteger(value.runId) || Number(value.runId) < 1) throw new Error("GitHub repository and workflow run ID are required.");
+        return listGitHubWorkflowJobs(value.repository, Number(value.runId));
       },
       searchSkillMarketplace: async (input: unknown) => {
         const value = input as { query?: unknown; limit?: unknown };

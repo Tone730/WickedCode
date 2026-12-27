@@ -61,6 +61,20 @@ The developer catalog includes GitLab CLI/MCP and Gitea/Forgejo CLI discovery. A
 
 **Boundary:** a configured MCP server is not proof that OAuth completed or that write tools are available. Local Git operations and GitHub MCP are separate paths; each remote write remains subject to the host's permissions and approval flow.
 
+## GitHub Actions workbench
+
+The Operator panel includes a read-only Actions inspector for public GitHub repositories:
+
+- List up to 100 workflow definitions.
+- Inspect the latest 20 workflow runs, including branch, event, status, conclusion, commit SHA, and GitHub links.
+- Open a run to inspect job status and the names of failed steps.
+- Bound API responses to 1 MB, use request timeouts, validate repository/run identifiers, and keep API response objects out of the renderer.
+- No token is requested or stored by this public API reader. Private repository access requires the separately configured authenticated GitHub MCP connection.
+
+The Actions reader deliberately does not dispatch workflows, rerun or cancel jobs, push commits, publish releases, or deploy applications. Those operations need a separate authenticated, approval-aware workflow with a fresh repository/branch confirmation and an explicit user action. CI status is informational; it does not mark a local task complete or certify a release.
+
+Coverage: `wicked/runtime/github-actions-workbench.test.ts`.
+
 ## Local repository dashboard data layer
 
 The repository dashboard's local workspace snapshot is normalized by `wicked/runtime/github-workspace.ts`:
