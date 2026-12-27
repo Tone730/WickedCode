@@ -118,3 +118,18 @@ Coverage: `wicked/runtime/github-repository-inspector.test.ts`.
 Coverage: `wicked/runtime/browser-automation-policy.test.ts`.
 
 **Integration boundary:** this module is a tested policy primitive, not yet wired into every browser/MCP adapter. Each concrete browser host must invoke the evaluator before navigation, interaction, downloads/uploads, and redirects; it must also apply network-level SSRF protections and DNS/address pinning because hostname checks alone cannot prevent DNS rebinding.
+
+
+## Single-use browser action confirmations
+
+`wicked/runtime/browser-confirmation-ledger.ts` adds a privileged-host ledger for consequential browser actions:
+
+- Tickets are bound to one action and one canonical HTTPS URL.
+- Tickets expire after a configurable short lifetime (maximum 120 seconds).
+- Each attempted use consumes the ticket, including mismatches and expired tickets; replay is rejected.
+- Pending tickets are bounded to 128 and can be cleared when a browser session ends.
+- The ledger issues tickets only when the browser policy says the action requires confirmation and the destination is allowlisted.
+
+**Host integration requirement:** call `issue()` only after showing the exact action and destination to the user and receiving a direct confirmation. Keep the ledger in the privileged host process; never accept renderer-supplied ticket objects as proof without consuming the corresponding host-held entry. This remains a reusable security primitive, not evidence that every browser adapter is already wired to it.
+
+Coverage: `wicked/runtime/browser-confirmation-ledger.test.ts`.
