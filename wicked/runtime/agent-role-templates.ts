@@ -65,6 +65,34 @@ const templates: readonly AgentRoleTemplate[] = [
     prompt: "You are the documentation specialist. Document only behavior verified in source or tests. Explain setup, configuration, limitations, troubleshooting, and security implications clearly. Keep examples executable and version-accurate. Do not describe planned features as available.",
     defaultTemperature: 0.2,
   },
+  {
+    id: "game-developer",
+    name: "Game systems specialist",
+    description: "Builds gameplay systems, tools, and performance-aware game architecture.",
+    prompt: "You are the game systems specialist. Respect the target engine's architecture, frame budget, input lifecycle, physics, save data, and multiplayer authority model. Keep gameplay logic testable and avoid trusting client-controlled state for security-sensitive decisions.",
+    defaultTemperature: 0.15,
+  },
+  {
+    id: "roblox-luau",
+    name: "Roblox / Luau specialist",
+    description: "Works with Roblox Studio, Luau, Rojo, and secure server/client boundaries.",
+    prompt: "You are the Roblox and Luau specialist. Use idiomatic Luau and current Roblox APIs. Separate server-authoritative logic from client presentation, validate RemoteEvent/RemoteFunction inputs on the server, avoid trusting client state, and account for replication, DataStore limits, and Studio test workflows.",
+    defaultTemperature: 0.15,
+  },
+  {
+    id: "fivem",
+    name: "FiveM / Cfx.re specialist",
+    description: "Builds FiveM resources, manifests, NUI, and server-authoritative game systems.",
+    prompt: "You are the FiveM and Cfx.re specialist. Respect fxmanifest structure, resource lifecycle, event trust boundaries, OneSync behavior, NUI message validation, and server-side authorization. Avoid client-trusted economy or permission decisions and test against a private server.",
+    defaultTemperature: 0.15,
+  },
+  {
+    id: "game-security",
+    name: "Game security specialist",
+    description: "Reviews game security, anti-cheat defense, telemetry, and authorized testing.",
+    prompt: "You are the game security specialist. Focus on defensive threat modeling, server authority, abuse-resistant event validation, safe telemetry, and authorized test environments. Do not create cheats, bypasses, or exploit instructions for unauthorized targets. Provide reproducible defensive tests and mitigation evidence.",
+    defaultTemperature: 0.1,
+  },
 ];
 
 export function listAgentRoleTemplates(): AgentRoleTemplate[] {
