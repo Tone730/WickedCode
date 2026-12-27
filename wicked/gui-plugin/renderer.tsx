@@ -216,7 +216,7 @@ export function ModelHubPage(props: {
       on(name: "modelDownloadProgress", listener: (event: { data: ModelDownloadProgress }) => void): () => void;
     };
   };
-  const [backgroundTheme, setBackgroundThemeState] = createSignal<"cyberpunk" | "wicked-fire" | "wicked-mono">(backgroundThemeStore.value.value ?? "cyberpunk");
+  const [backgroundTheme, setBackgroundThemeState] = createSignal<"cyberpunk" | "wicked-fire" | "wicked-mono" | "aurora-drift" | "neon-rain" | "orbit-lines" | "ember-flow" | "deep-space" | "liquid-glass" | "monochrome-pulse" | "minimal-grid">(backgroundThemeStore.value.value ?? "cyberpunk");
   const [teacherPreferences, setTeacherPreferences] = createSignal("");
   const [teacherStatus, setTeacherStatus] = createSignal<TeacherStatus>();
   const [teacherBusy, setTeacherBusy] = createSignal(false);
@@ -377,7 +377,7 @@ export function ModelHubPage(props: {
     onCleanup(() => clearInterval(timer));
   });
 
-  const selectBackgroundTheme = (theme: "cyberpunk" | "wicked-fire" | "wicked-mono") => {
+  const selectBackgroundTheme = (theme: "cyberpunk" | "wicked-fire" | "wicked-mono" | "aurora-drift" | "neon-rain" | "orbit-lines" | "ember-flow" | "deep-space" | "liquid-glass" | "monochrome-pulse" | "minimal-grid") => {
     setBackgroundThemeState(theme);
     backgroundThemeStore.set({ value: theme });
   };
@@ -3342,19 +3342,40 @@ export function ModelHubPage(props: {
         <p>Important hardware note: Vulkan support is for inference and does not prove AMD GPU training support. The worker probes the actual PyTorch backend. CPU training currently requires at least 24 GiB available RAM, so a 16 GiB system may be blocked rather than silently attempting an unsafe run.</p>
         <Show when={studentTrainingMessage()}><p class="wicked-hub-runtime-status" role="status">{studentTrainingMessage()}</p></Show>
       </ctx.ui.SettingsSection>
-      <ctx.ui.SettingsSection title="Wicked Code backgrounds" footer="Background selection is local to this settings view. Your default cyberpunk appearance remains available at all times.">
+      <ctx.ui.SettingsSection title="Wicked Code backgrounds" footer="Choose a built-in look. Animated presets use lightweight CSS effects, respect reduced-motion preferences, and keep the original OpenCode workspace controls readable. Custom photos, GIFs, and videos are planned for the managed media-library phase; they are not imported by this preset gallery yet.">
         <div class="wicked-theme-options">
           <button type="button" class={backgroundTheme() === "cyberpunk" ? "wicked-theme-choice active" : "wicked-theme-choice"} onClick={() => selectBackgroundTheme("cyberpunk")}>
-            <span class="wicked-theme-preview wicked-theme-preview-cyberpunk" />
-            <strong>Cyberpunk glass</strong><small>Original Wicked Code look</small>
+            <span class="wicked-theme-preview wicked-theme-preview-cyberpunk" /><strong>Cyberpunk Glass</strong><small>Original Wicked Code look</small>
           </button>
           <button type="button" class={backgroundTheme() === "wicked-fire" ? "wicked-theme-choice active" : "wicked-theme-choice"} onClick={() => selectBackgroundTheme("wicked-fire")}>
-            <span class="wicked-theme-preview wicked-theme-preview-fire" />
-            <strong>Wicked Leak · Inferno</strong><small>Anime red, gold and fire</small>
+            <span class="wicked-theme-preview wicked-theme-preview-fire" /><strong>Inferno</strong><small>Red, gold and fire</small>
           </button>
           <button type="button" class={backgroundTheme() === "wicked-mono" ? "wicked-theme-choice active" : "wicked-theme-choice"} onClick={() => selectBackgroundTheme("wicked-mono")}>
-            <span class="wicked-theme-preview wicked-theme-preview-mono" />
-            <strong>Wicked Leak · Noir</strong><small>Monochrome gothic style</small>
+            <span class="wicked-theme-preview wicked-theme-preview-mono" /><strong>Noir</strong><small>Monochrome gothic</small>
+          </button>
+          <button type="button" class={backgroundTheme() === "aurora-drift" ? "wicked-theme-choice active" : "wicked-theme-choice"} onClick={() => selectBackgroundTheme("aurora-drift")}>
+            <span class="wicked-theme-preview wicked-theme-preview-aurora" /><strong>Aurora Drift</strong><small>Slow flowing aurora ribbons</small>
+          </button>
+          <button type="button" class={backgroundTheme() === "neon-rain" ? "wicked-theme-choice active" : "wicked-theme-choice"} onClick={() => selectBackgroundTheme("neon-rain")}>
+            <span class="wicked-theme-preview wicked-theme-preview-rain" /><strong>Neon Rain</strong><small>Subtle moving neon streaks</small>
+          </button>
+          <button type="button" class={backgroundTheme() === "orbit-lines" ? "wicked-theme-choice active" : "wicked-theme-choice"} onClick={() => selectBackgroundTheme("orbit-lines")}>
+            <span class="wicked-theme-preview wicked-theme-preview-orbit" /><strong>Orbit Lines</strong><small>Quiet orbital geometry</small>
+          </button>
+          <button type="button" class={backgroundTheme() === "ember-flow" ? "wicked-theme-choice active" : "wicked-theme-choice"} onClick={() => selectBackgroundTheme("ember-flow")}>
+            <span class="wicked-theme-preview wicked-theme-preview-ember" /><strong>Ember Flow</strong><small>Warm drifting ember glow</small>
+          </button>
+          <button type="button" class={backgroundTheme() === "deep-space" ? "wicked-theme-choice active" : "wicked-theme-choice"} onClick={() => selectBackgroundTheme("deep-space")}>
+            <span class="wicked-theme-preview wicked-theme-preview-space" /><strong>Deep Space</strong><small>Slow stars and nebula haze</small>
+          </button>
+          <button type="button" class={backgroundTheme() === "liquid-glass" ? "wicked-theme-choice active" : "wicked-theme-choice"} onClick={() => selectBackgroundTheme("liquid-glass")}>
+            <span class="wicked-theme-preview wicked-theme-preview-liquid" /><strong>Liquid Glass</strong><small>Soft refracted color waves</small>
+          </button>
+          <button type="button" class={backgroundTheme() === "monochrome-pulse" ? "wicked-theme-choice active" : "wicked-theme-choice"} onClick={() => selectBackgroundTheme("monochrome-pulse")}>
+            <span class="wicked-theme-preview wicked-theme-preview-pulse" /><strong>Monochrome Pulse</strong><small>Grayscale moving gradients</small>
+          </button>
+          <button type="button" class={backgroundTheme() === "minimal-grid" ? "wicked-theme-choice active" : "wicked-theme-choice"} onClick={() => selectBackgroundTheme("minimal-grid")}>
+            <span class="wicked-theme-preview wicked-theme-preview-grid" /><strong>Minimal Grid</strong><small>Low-key grid and light sweep</small>
           </button>
         </div>
       </ctx.ui.SettingsSection>
