@@ -61,6 +61,7 @@ import { searchKlipyMedia } from "../../runtime/klipy";
 import { createKlipyFavoritesLibrary } from "../../runtime/klipy-favorites";
 import { createFasterWhisperCommand } from "../../runtime/faster-whisper";
 import { parseWhisperWordTimestamps } from "../../runtime/filler-word-cuts";
+import { formatAgentRoleTemplate, listAgentRoleTemplates } from "../../runtime/agent-role-templates";
 import { createSmartCutAnalysisPlan, createSmartCutSegments, parseSilenceDetectionLog } from "../../runtime/smart-cut";
 
 
@@ -607,6 +608,7 @@ export default definePlugin({
         return { saved: true, level };
       },
       getAssignments: async () => ({ assignments: assignmentState.read() }),
+      getAgentRoleTemplates: async () => ({ templates: listAgentRoleTemplates() }),
       listCustomAgents: async (input: unknown) => {
         const value = input as { mode?: unknown; includeDisabled?: unknown };
         if (value?.mode !== undefined && !["primary", "subagent", "all"].includes(String(value.mode))) {
@@ -1939,6 +1941,17 @@ export default definePlugin({
           metadata: { wickedCustomAgentProfile: customProfile.name },
         });
         if (customProfile.temperature !== undefined) event.options.temperature = customProfile.temperature;
+      }
+      // Reusable role prompts are additive and never replace provider or platform instructions.
+      const role = config.agentRoles[event.agent];
+      if (role && !event.system.some((part) =>
+        part.type === "text" && part.metadata?.wickedAgentRoleTemplate === role
+      )) {
+        event.system.push({
+          type: "text",
+          text: formatAgentRoleTemplate(role),
+          metadata: { wickedAgentRoleTemplate: role },
+        });
       }
       const assignments = assignmentState.read();
       const routing: OpenCodeAgentRoutingConfig = { ...config, assignments };
