@@ -426,6 +426,15 @@ export const AgentRouterRpc = {
       input: { type: "object", additionalProperties: false, properties: { scope: { type: "string", enum: ["builtin", "user", "project"] }, query: { type: "string", maxLength: 256 } } },
       output: { type: "object", additionalProperties: false, properties: { skills: { type: "array", maxItems: 500, items: { type: "object", additionalProperties: true } } }, required: ["skills"] },
     },
+    inspectGitHubRepository: {
+      input: { type: "object", additionalProperties: false, properties: { repository: { type: "string", minLength: 3, maxLength: 201 } }, required: ["repository"] },
+      output: { type: "object", additionalProperties: false, properties: {
+        summary: { type: "object", additionalProperties: true },
+        branches: { type: "array", maxItems: 20, items: { type: "object", additionalProperties: true } },
+        commits: { type: "array", maxItems: 10, items: { type: "object", additionalProperties: true } },
+        readOnly: { type: "boolean" },
+      }, required: ["summary", "branches", "commits", "readOnly"] },
+    },
     listGitHubWorkflows: {
       input: { type: "object", additionalProperties: false, properties: { repository: { type: "string", minLength: 3, maxLength: 201 } }, required: ["repository"] },
       output: { type: "object", additionalProperties: false, properties: { repository: { type: "string" }, workflows: { type: "array", maxItems: 100, items: { type: "object", additionalProperties: false, properties: { id: { type: "integer" }, name: { type: "string" }, path: { type: "string" }, state: { type: "string" }, url: { type: "string" } }, required: ["id", "name", "path", "state", "url"] } } }, required: ["repository", "workflows"] },
