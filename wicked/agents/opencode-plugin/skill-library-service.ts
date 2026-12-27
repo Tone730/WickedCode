@@ -1,4 +1,5 @@
 import { createSkillLibrary, parseSkillMarkdown, type SkillScope, type WickedSkill } from "../../runtime/skill-library";
+import { listBuiltinSkills } from "../../runtime/builtin-skills";
 import { discoverSkillsFromRoots, projectSkillRoots, type SkillDiscoveryFileSystem } from "../../runtime/skill-discovery";
 
 export interface SkillLibraryPersistence {
@@ -9,9 +10,11 @@ export interface SkillLibraryPersistence {
 /** Server-owned, persisted skill catalog. Imported instructions remain untrusted prompt content. */
 export async function createSkillLibraryService(persistence: SkillLibraryPersistence) {
   const stored = await persistence.load();
-  const library = createSkillLibrary();
+  const library = createSkillLibrary(listBuiltinSkills());
   if (Array.isArray(stored)) {
     for (const item of stored.slice(0, 500)) {
+      // Built-ins are application-owned and must never be overridden by mutable storage.
+      if (!item || typeof item !== "object" || (item as { scope?: unknown }).scope === "builtin") continue;
       try { library.save(item as WickedSkill); } catch { /* Skip invalid or duplicate persisted entries. */ }
     }
   }
