@@ -54,6 +54,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     removeSkill(input: { scope: "user" | "project"; id: string }): Promise<{ removed: boolean }>;
     importSkillMarkdown(input: { markdown: string; scope: "user" | "project"; sourcePath: string }): Promise<{ saved: boolean; skill: { id: string } }>;
     searchSkillMarketplace(input: { query: string; limit?: number }): Promise<{ repositories: Array<{ repository: string; description: string; url: string; stars: number; forks: number; updatedAt: string; license: string; defaultBranch: string }> }>;
+    inspectGitHubRepository(input: { repository: string }): Promise<{ summary: { repository: string; description: string; url: string; visibility: string; defaultBranch: string; stars: number; forks: number; openIssues: number; watchers: number; license: string; createdAt: string; updatedAt: string; pushedAt: string; archived: boolean; disabled: boolean }; branches: Array<{ name: string; protected: boolean; commitSha: string; commitUrl: string }>; commits: Array<{ sha: string; message: string; author: string; date: string; url: string }>; readOnly: boolean }>;
     listGitHubWorkflows(input: { repository: string }): Promise<{ repository: string; workflows: Array<{ id: number; name: string; path: string; state: string; url: string }> }>;
     listGitHubWorkflowRuns(input: { repository: string; perPage?: number; page?: number; branch?: string }): Promise<{ repository: string; totalCount: number; runs: Array<{ id: number; runNumber: number; name: string; workflowName: string; event: string; status: string; conclusion: string | null; branch: string; commitSha: string; createdAt: string; updatedAt: string; url: string; jobsUrl: string }> }>;
     listGitHubWorkflowJobs(input: { repository: string; runId: number }): Promise<{ repository: string; runId: number; jobs: Array<{ id: number; name: string; status: string; conclusion: string | null; startedAt: string | null; completedAt: string | null; url: string; failedSteps: string[] }> }>;
@@ -81,6 +82,10 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [marketplacePreview, setMarketplacePreview] = createSignal<{ repository: string; path: string; revision: string; license: string; licenseUrl?: string | null; content: string; warning: string }>();
   const [marketplaceHistory, setMarketplaceHistory] = createSignal<Array<{ revision: string; date: string; message: string; url: string }>>([]);
   const [githubRepository, setGithubRepository] = createSignal("");
+  const [githubRepositorySummary, setGithubRepositorySummary] = createSignal<{ repository: string; description: string; url: string; visibility: string; defaultBranch: string; stars: number; forks: number; openIssues: number; watchers: number; license: string; createdAt: string; updatedAt: string; pushedAt: string; archived: boolean; disabled: boolean }>();
+  const [githubRepositoryBranches, setGithubRepositoryBranches] = createSignal<Array<{ name: string; protected: boolean; commitSha: string; commitUrl: string }>>([]);
+  const [githubRepositoryCommits, setGithubRepositoryCommits] = createSignal<Array<{ sha: string; message: string; author: string; date: string; url: string }>>([]);
+
   const [githubWorkflows, setGithubWorkflows] = createSignal<Array<{ id: number; name: string; path: string; state: string; url: string }>>([]);
   const [githubWorkflowRuns, setGithubWorkflowRuns] = createSignal<Array<{ id: number; runNumber: number; name: string; workflowName: string; event: string; status: string; conclusion: string | null; branch: string; commitSha: string; createdAt: string; updatedAt: string; url: string; jobsUrl: string }>>([]);
   const [selectedGithubRun, setSelectedGithubRun] = createSignal(0);
@@ -411,6 +416,20 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not import the skill document.");
     } finally { setBusy(false); }
+  };
+
+  const inspectGithubRepository = async () => {
+    const repository = githubRepository().trim();
+    if (!repository) return;
+    setBusy(true); setError("");
+    try {
+      const result = await router().inspectGitHubRepository({ repository });
+      setGithubRepositorySummary(result.summary);
+      setGithubRepositoryBranches(result.branches);
+      setGithubRepositoryCommits(result.commits);
+      setOutput("Inspected " + result.summary.repository + ": " + result.branches.length + " branches and " + result.commits.length + " recent commits. Read-only.");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not inspect GitHub repository."); }
+    finally { setBusy(false); }
   };
 
   const loadGithubActions = async () => {
@@ -1008,6 +1027,17 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
       </div>
       <div class="wicked-operator-attachments">
       <div class="wicked-operator-attachments">
+        <div><strong>GitHub Repository Inspector</strong><p>Read-only repository overview with license, activity, branches, protection flags, and recent commits.</p></div>
+        <div class="wicked-operator-llama-actions"><Button variant="neutral" busy={busy()} disabled={busy() || !githubRepository().trim()} onClick={() => void inspectGithubRepository()}>Inspect repository</Button></div>
+        <Show when={githubRepositorySummary()}>
+          <div class="wicked-operator-skill-active-list">
+            <div><strong>{githubRepositorySummary()!.repository}</strong><p>{githubRepositorySummary()!.description || "No description"} · {githubRepositorySummary()!.visibility} · {githubRepositorySummary()!.license}</p><p>★ {githubRepositorySummary()!.stars} · Forks {githubRepositorySummary()!.forks} · Open issues {githubRepositorySummary()!.openIssues} · Default: {githubRepositorySummary()!.defaultBranch}</p><Show when={githubRepositorySummary()!.url}><a href={githubRepositorySummary()!.url} target="_blank" rel="noreferrer">Open repository</a></Show></div>
+          </div>
+          <strong>Branches ({githubRepositoryBranches().length})</strong>
+          <div class="wicked-operator-skill-active-list"><For each={githubRepositoryBranches()}>{(branch) => <div><strong>{branch.name}</strong><p>{branch.protected ? "Protected" : "Not marked protected"} · {branch.commitSha.slice(0, 10)}</p></div>}</For></div>
+          <strong>Recent commits ({githubRepositoryCommits().length})</strong>
+          <div class="wicked-operator-skill-active-list"><For each={githubRepositoryCommits()}>{(commit) => <div><strong>{commit.message}</strong><p>{commit.author} · {commit.sha.slice(0, 10)} · {commit.date}</p><Show when={commit.url}><a href={commit.url} target="_blank" rel="noreferrer">Open commit</a></Show></div>}</For></div>
+        </Show>
         <div><strong>GitHub Actions Workbench</strong><p>Inspect public repository workflows, recent CI runs, job status, and failed step names. This panel is read-only; private repositories require authenticated GitHub MCP. It does not dispatch, rerun, cancel, push, or deploy.</p></div>
         <label><span>GitHub repository (owner/repository)</span><input value={githubRepository()} onInput={(event) => setGithubRepository(event.currentTarget.value)} placeholder="Tone730/WickedCode" disabled={busy()} /></label>
         <div class="wicked-operator-llama-actions"><Button variant="neutral" busy={busy()} disabled={busy() || !githubRepository().trim()} onClick={() => void loadGithubActions()}>Load workflows and CI runs</Button></div>

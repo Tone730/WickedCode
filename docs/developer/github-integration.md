@@ -87,3 +87,18 @@ The repository dashboard's local workspace snapshot is normalized by `wicked/run
 The parser is deliberately separate from command execution and UI state. The host adapter remains responsible for running Git in a canonical, user-approved workspace and for applying native confirmation to writes. The dashboard must never infer that a push, pull, commit, or merge succeeded from a planned command; refresh the repository snapshot after the host reports completion.
 
 Coverage: `wicked/runtime/github-workspace.test.ts`. The repository CI run for the parser addition is tracked at [Actions run 50537600241](https://github.com/Tone730/WickedCode/actions/runs/50537600241).
+
+
+## GitHub repository inspector
+
+The Operator panel also includes a read-only repository inspector for public GitHub repositories:
+
+- Repository visibility, description, default branch, license, stars, forks, open issues, watchers, and activity timestamps.
+- Up to 20 branch summaries, including the branch protection flag and latest commit SHA.
+- Up to 10 recent commit summaries with first-line message, author, timestamp, and GitHub commit link.
+- Strict `owner/repository` validation, 12-second request timeout, 1 MB response cap, and normalized records that omit arbitrary API fields.
+- Private repositories require the separately authenticated GitHub MCP connection; this public reader never asks for or stores credentials.
+
+This dashboard is strictly read-only: it does not clone, checkout, create branches, write files, push, merge, change protection, or deploy. The API's branch protection flag is informational and is not a complete ruleset audit.
+
+Coverage: `wicked/runtime/github-repository-inspector.test.ts`.

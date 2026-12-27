@@ -12,6 +12,7 @@ import { AgentRouterRpc } from "../../gui-plugin/rpc-contract";
 import { createAgentAssignmentController } from "./assignment-rpc";
 import { createSkillLibraryService } from "./skill-library-service";
 import { listGitHubWorkflows, listGitHubWorkflowRuns, listGitHubWorkflowJobs } from "../../runtime/github-actions-workbench";
+import { inspectGitHubRepository } from "../../runtime/github-repository-inspector";
 import { createNodeSkillDiscoveryFileSystem } from "../../runtime/node-skill-discovery-filesystem";
 import { formatActiveSkillContext } from "../../runtime/skill-context";
 import {
@@ -622,6 +623,11 @@ export default definePlugin({
         if (value?.scope !== undefined && !["builtin", "user", "project"].includes(String(value.scope))) throw new Error("Skill scope is invalid.");
         if (value?.query !== undefined && (typeof value.query !== "string" || value.query.length > 256)) throw new Error("Skill search query is invalid.");
         return { skills: skillLibrary.list({ scope: value.scope as "builtin" | "user" | "project" | undefined, query: value.query as string | undefined }) };
+      },
+      inspectGitHubRepository: async (input: unknown) => {
+        const value = input as { repository?: unknown };
+        if (typeof value?.repository !== "string" || value.repository.length > 201) throw new Error("GitHub owner/repository is required.");
+        return inspectGitHubRepository(value.repository);
       },
       listGitHubWorkflows: async (input: unknown) => {
         const value = input as { repository?: unknown };
