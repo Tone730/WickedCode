@@ -43,4 +43,19 @@ describe("skill library service", () => {
     expect(restored.resolve("workspace-helper")?.scope).toBe("project");
   });
 
+
+  it("ships curated first-party skills in the built-in scope", async () => {
+    const service = await createSkillLibraryService({ load: async () => [], save: async () => {} });
+    const builtins = service.list({ scope: "builtin" });
+    expect(builtins.map((item) => item.id)).toEqual([
+      "design-taste-frontend",
+      "engineering-workflow",
+      "privacy-safe-agent-memory",
+      "react-performance-review",
+      "test-quality-and-browser-e2e",
+    ]);
+    expect(builtins.every((item) => item.trust === "untrusted")).toBe(true);
+    expect(builtins.find((item) => item.id === "design-taste-frontend")?.instructions).toContain("wide desktop viewport");
+  });
+
 });
