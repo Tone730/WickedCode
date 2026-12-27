@@ -1,5 +1,14 @@
-import type { AgentWorkerTask } from "../agents/worker-session-dispatch";
 import type { TaskPlan, TaskStep } from "./task-plan";
+
+type AgentWorkerTask = {
+  id: string;
+  role: "orchestrator" | "planner" | "coder" | "reviewer" | "debugger" | "researcher" | "tester" | "documentation" | "game-developer" | "roblox-luau" | "fivem" | "game-security";
+  stage: "planning" | "specialist" | "review" | "validation";
+  dependsOn: string[];
+  objective: string;
+  access: "read-only" | "mutating";
+  requiresApproval?: boolean;
+};
 
 export interface TaskPlanWorkerBridgeResult {
   tasks: AgentWorkerTask[];
