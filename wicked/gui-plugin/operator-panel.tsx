@@ -48,6 +48,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     setRobloxStudioMcp(input: { enabled: boolean }, options?: { signal?: AbortSignal }): Promise<{ enabled: boolean; message: string }>;
     getUnrealMcp(input: Record<string, never>): Promise<{ enabled: boolean; port: number }>;
     setUnrealMcp(input: { enabled: boolean; port: number }, options?: { signal?: AbortSignal }): Promise<{ enabled: boolean; port: number; message: string }>;
+    getAssignments(input: Record<string, never>): Promise<{ assignments: Record<string, { primary: { provider: string; modelId: string }; fallback?: { provider: string; modelId: string } }> }>;
   };
   const SettingsSection = ctx.ui.SettingsSection;
   const Button = ctx.ui.Button;
@@ -71,6 +72,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [preparedTaskPlan, setPreparedTaskPlan] = createSignal("");
   const [savedTaskPlans, setSavedTaskPlans] = createSignal<Array<{ id: string; goal: string; status: string; stepCount: number; completedSteps: number; updatedAt: string }>>([]);
   const [selectedSavedTaskPlan, setSelectedSavedTaskPlan] = createSignal("");
+  const [agentAssignments, setAgentAssignments] = createSignal<Record<string, { primary?: { provider: string; modelId: string }; fallback?: { provider: string; modelId: string } }>>({});
   const [screenDisplays, setScreenDisplays] = createSignal<Array<{ id: string; label: string; width: number; height: number; primary: boolean }>>([]);
   const [accessibilitySnapshot, setAccessibilitySnapshot] = createSignal("");
   const [uiaControlEnabled, setUiaControlEnabled] = createSignal(false);
@@ -119,7 +121,16 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [teacherMessage, setTeacherMessage] = createSignal("");
 
 
-  onMount(() => { void refreshRobloxMcp(); void refreshUnrealMcp(); void refreshLlamaRuntime().then(() => refreshBackgroundTeachers()); void refreshActionHistory(); void refreshScreenDisplays(); void refreshVisionSessions(); void refreshUiaControlState(); void refreshTaskTemplates(); void refreshSavedTaskPlans(); });
+  onMount(() => { void refreshRobloxMcp(); void refreshUnrealMcp(); void refreshLlamaRuntime().then(() => refreshBackgroundTeachers()); void refreshActionHistory(); void refreshScreenDisplays(); void refreshVisionSessions(); void refreshUiaControlState(); void refreshTaskTemplates(); void refreshSavedTaskPlans(); void refreshAgentAssignments(); });
+
+  const refreshAgentAssignments = async () => {
+    try {
+      const result = await router().getAssignments({});
+      setAgentAssignments(result.assignments);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not load task-board model assignments.");
+    }
+  };
 
   const refreshRobloxMcp = async () => {
     try { setRobloxMcpEnabled((await router().getRobloxStudioMcp({})).enabled); }
@@ -794,6 +805,21 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
           <div><strong>Saved task plans</strong><p>Local progress history · approvals never survive restart</p></div>
           <Button variant="neutral" busy={busy()} onClick={() => void refreshSavedTaskPlans()}>Refresh</Button>
         </div>
+        <div class="wicked-operator-attachments">
+          <div class="wicked-operator-llama-heading">
+            <div><strong>AI team assignments</strong><p>Shared with Model Hub · changes take effect on subsequent model requests</p></div>
+            <Button variant="neutral" busy={busy()} onClick={() => void refreshAgentAssignments()}>Refresh team</Button>
+          </div>
+          <div class="wicked-operator-llama-actions">
+            <span><strong>Lead:</strong> {(agentAssignments().orchestrator ?? agentAssignments().planner)?.primary
+              ? ((agentAssignments().orchestrator ?? agentAssignments().planner)!.primary.provider + " / " + (agentAssignments().orchestrator ?? agentAssignments().planner)!.primary.modelId)
+              : "Not assigned"}</span>
+            <span><strong>Worker:</strong> {agentAssignments().coder?.primary ? agentAssignments().coder!.primary.provider + " / " + agentAssignments().coder!.primary.modelId : "Not assigned"}</span>
+            <span><strong>Reviewer:</strong> {agentAssignments().reviewer?.primary ? agentAssignments().reviewer!.primary.provider + " / " + agentAssignments().reviewer!.primary.modelId : "Not assigned"}</span>
+          </div>
+          <p class="wicked-operator-note">The lead/planner, coder worker, and reviewer are resolved through the same saved role assignments as chat agents. This board currently displays the configured team; autonomous model-backed worker dispatch is still gated behind the next task-runner integration milestone.</p>
+        </div>
+
         <Show when={savedTaskPlans().length > 0} fallback={<p class="wicked-operator-note">No saved task plans yet. Preparing a template automatically saves a reviewable plan here.</p>}>
           <div class="wicked-operator-llama-actions">
             <select value={selectedSavedTaskPlan()} onChange={(event) => setSelectedSavedTaskPlan(event.currentTarget.value)} disabled={busy()}>
