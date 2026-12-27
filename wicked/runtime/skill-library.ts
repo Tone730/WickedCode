@@ -15,7 +15,6 @@ export type WickedSkill = {
 const MAX_SKILLS = 500;
 const MAX_DOCUMENT_LENGTH = 64_000;
 const MAX_FRONTMATTER_LENGTH = 4_000;
-const MAX_NAME_LENGTH = 64;
 const MAX_DESCRIPTION_LENGTH = 500;
 const MAX_TAGS = 20;
 const SCOPE_PRIORITY: Record<SkillScope, number> = { builtin: 0, user: 1, project: 2 };
