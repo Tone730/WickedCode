@@ -41,6 +41,7 @@ const Assignments = {
     "game-security": Assignment,
     explorer: Assignment,
     refactor: Assignment,
+    executor: Assignment,
   },
 } as const;
 
