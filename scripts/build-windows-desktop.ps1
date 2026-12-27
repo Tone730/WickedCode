@@ -3,6 +3,7 @@ param(
   [ValidateSet("x64", "arm64")]
   [string]$Architecture = "x64",
   [string]$Version,
+  [switch]$PublishRelease,
   [string]$OutputDirectory
 )
 
@@ -197,6 +198,13 @@ function Invoke-Bun {
   }
 }
 
+$publishMode = "never"
+$previousGhToken = $env:GH_TOKEN
+if ($PublishRelease) {
+  if ([string]::IsNullOrWhiteSpace($env:GITHUB_TOKEN)) { throw "GITHUB_TOKEN is required for a tagged release build." }
+  $env:GH_TOKEN = $env:GITHUB_TOKEN
+  $publishMode = "always"
+}
 $env:OPENCODE_CHANNEL = "prod"
 $env:OPENCODE_TARGET = if ($Architecture -eq "arm64") { "windows-arm64" } else { "windows-x64" }
 $env:OPENCODE_VERSION = $releaseVersion
@@ -226,7 +234,7 @@ try {
   try {
     $archFlag = if ($Architecture -eq "arm64") { "--arm64" } else { "--x64" }
     $configRelative = "..\..\..\..\wicked\desktop\electron-builder.config.ts"
-    & bunx electron-builder --win $archFlag --publish never --config $configRelative
+    & bunx electron-builder --win $archFlag --publish $publishMode --config $configRelative
     if ($LASTEXITCODE -ne 0) {
       throw "electron-builder failed ($LASTEXITCODE)."
     }
@@ -278,4 +286,8 @@ try {
   Remove-Item Env:OPENCODE_TARGET -ErrorAction SilentlyContinue
   Remove-Item Env:OPENCODE_VERSION -ErrorAction SilentlyContinue
   Remove-Item Env:CSC_IDENTITY_AUTO_DISCOVERY -ErrorAction SilentlyContinue
+  if ($PublishRelease) {
+    if ([string]::IsNullOrWhiteSpace($previousGhToken)) { Remove-Item Env:GH_TOKEN -ErrorAction SilentlyContinue }
+    else { $env:GH_TOKEN = $previousGhToken }
+  }
 }
