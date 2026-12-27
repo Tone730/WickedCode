@@ -42,6 +42,7 @@ This is a gap assessment based on the repository roadmap and agent parity notes,
 ### Confirmed gaps from the current roadmap
 
 - Actual parallel agent dispatch is not yet implemented; the scheduler/planner does not launch workers itself.
+- A separate open implementation PR now adds bounded concurrency for independent read-only inspection steps (maximum three at a time). This is not yet parallel model-worker dispatch; edits, commands, reviews, and reports remain sequential.
 - Per-agent model assignment foundations are not yet fully wired into live OpenCode session routing.
 - Live role routing and fallback behavior still need verification.
 - Model Hub is not yet mounted into the actual upstream application navigation.
