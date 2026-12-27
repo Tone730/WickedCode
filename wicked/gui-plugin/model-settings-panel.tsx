@@ -174,7 +174,7 @@ export const ModelSettingsPanel: Component<{ ctx: Context }> = (props) => {
       </div>
       <Show when={error()}><p class="wicked-model-settings__error" role="alert">{error()}</p></Show>
       <Show when={notice()}><p class="wicked-model-settings__notice">{notice()}</p></Show>
-      <p class="wicked-model-settings__note">The current OpenCode model.resolve hook cannot switch providers mid-request. Cross-provider choices are shown in the inventory but are not offered as same-request fallbacks. Connect a separate provider instance for a separate account bucket.</p>
+      <p class="wicked-model-settings__note">The current OpenCode model.resolve hook cannot switch providers mid-request. A role's primary assignment is applied only when the active request already uses that provider; fallback choices are restricted to the same provider. Cross-provider session dispatch is a separate integration milestone.</p>
     </section>
   );
 };
