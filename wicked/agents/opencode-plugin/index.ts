@@ -141,15 +141,19 @@ export default definePlugin({
 
     // Persist measured provider token usage without storing prompts, responses, or credentials.
     const modelUsageStore = createModelUsageStore({
-      load: () => ctx.storage.get(MODEL_USAGE_STORAGE_KEY),
-      save: async (records) => ctx.storage.set(MODEL_USAGE_STORAGE_KEY, JSON.parse(JSON.stringify(records))),
+      load: async () => {
+        const stored = await ctx.storage.get(MODEL_USAGE_STORAGE_KEY) as { records?: unknown } | undefined;
+        return stored && typeof stored === "object" && Array.isArray(stored.records) ? stored.records : stored;
+      },
+      save: async (records) => ctx.storage.set(MODEL_USAGE_STORAGE_KEY, { records: JSON.parse(JSON.stringify(records)) }),
     });
     await modelUsageStore.load();
 
     // Provider limits are unknown until the user or provider supplies an actual snapshot.
     // User-configured limits are persisted independently for each provider/account/model tuple.
     const modelQuotaLedger = createModelQuotaLedger();
-    const savedQuotas = await ctx.storage.get(MODEL_QUOTA_STORAGE_KEY);
+    const savedQuotaState = await ctx.storage.get(MODEL_QUOTA_STORAGE_KEY) as { quotas?: unknown } | undefined;
+    const savedQuotas = savedQuotaState && typeof savedQuotaState === "object" ? savedQuotaState.quotas : undefined;
     if (Array.isArray(savedQuotas)) {
       try { modelQuotaLedger.restore(savedQuotas as ModelQuotaSnapshot[]); }
       catch { console.warn("[wicked.agent-router] Stored model quota settings were invalid and were ignored."); }
@@ -643,7 +647,7 @@ export default definePlugin({
           source: "user-configured",
         };
         const saved = modelQuotaLedger.update(snapshot);
-        await ctx.storage.set(MODEL_QUOTA_STORAGE_KEY, modelQuotaLedger.snapshot());
+        await ctx.storage.set(MODEL_QUOTA_STORAGE_KEY, { quotas: modelQuotaLedger.snapshot() });
         return { saved: true, quota: saved };
       },
       listCustomAgents: async (input: unknown) => {
