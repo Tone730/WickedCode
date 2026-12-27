@@ -31,7 +31,7 @@ describe("inspectPromptPipeline", () => {
       { id: "request", kind: "user-request", title: "Request", content: "D" },
     ], { preserveInputOrder: true });
     expect(result.sections.map((section) => section.id)).toEqual(["system", "project", "role", "request"]);
-    expect(result.promptPreview).toBe("A\\n\\nB\\n\\nC\\n\\nD");
+    expect(result.promptPreview).toBe(["A", "B", "C", "D"].join("\\n\\n"));
   });
 
   test("redacts common credential formats from previews without returning raw content", () => {
