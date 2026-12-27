@@ -231,6 +231,17 @@ try {
     Pop-Location
   }
 
+  $updateConfig = Join-Path $desktopRoot "dist\win-unpacked\resources\app-update.yml"
+  if (-not (Test-Path -LiteralPath $updateConfig -PathType Leaf)) {
+    throw "Wicked Code update feed was not embedded in the packaged app: $updateConfig"
+  }
+  $updateConfigText = Get-Content -LiteralPath $updateConfig -Raw
+  foreach ($requiredSetting in @("provider: github", "owner: Tone730", "repo: WickedCode")) {
+    if (-not $updateConfigText.Contains($requiredSetting)) {
+      throw "Packaged update feed is missing the expected Wicked Code setting: $requiredSetting"
+    }
+  }
+
   $artifact = Join-Path $desktopRoot ("dist\WickedCode-{0}-{1}.exe" -f $releaseVersion, $Architecture)
   if (-not (Test-Path -LiteralPath $artifact -PathType Leaf)) {
     throw "Expected installer was not produced: $artifact"
