@@ -422,6 +422,26 @@ export const AgentRouterRpc = {
       input: { type: "object", additionalProperties: false, properties: {} },
       output: Document,
     },
+    listSlashCommands: {
+      input: { type: "object", additionalProperties: false, properties: { includeBuiltIns: { type: "boolean" } } },
+      output: { type: "object", additionalProperties: false, properties: { commands: { type: "array", maxItems: 112, items: { type: "object", additionalProperties: true } } }, required: ["commands"] },
+    },
+    suggestSlashCommands: {
+      input: { type: "object", additionalProperties: false, properties: { input: { type: "string", maxLength: 16000 }, limit: { type: "integer", minimum: 1, maximum: 50 } }, required: ["input"] },
+      output: { type: "object", additionalProperties: false, properties: { suggestions: { type: "array", maxItems: 50, items: { type: "object", additionalProperties: true } } }, required: ["suggestions"] },
+    },
+    prepareSlashCommand: {
+      input: { type: "object", additionalProperties: false, properties: { input: { type: "string", maxLength: 16000 } }, required: ["input"] },
+      output: { type: "object", additionalProperties: false, properties: { invocation: { anyOf: [{ type: "object", additionalProperties: true }, { type: "null" }] } }, required: ["invocation"] },
+    },
+    saveSlashCommand: {
+      input: { type: "object", additionalProperties: false, properties: { command: { type: "object", additionalProperties: true } }, required: ["command"] },
+      output: { type: "object", additionalProperties: false, properties: { saved: { type: "boolean" }, command: { type: "object", additionalProperties: true } }, required: ["saved", "command"] },
+    },
+    removeSlashCommand: {
+      input: { type: "object", additionalProperties: false, properties: { name: { type: "string", minLength: 1, maxLength: 40 } }, required: ["name"] },
+      output: { type: "object", additionalProperties: false, properties: { removed: { type: "boolean" } }, required: ["removed"] },
+    },
     listCustomAgents: {
       input: { type: "object", additionalProperties: false, properties: {
         mode: { type: "string", enum: ["primary", "subagent", "all"] },
