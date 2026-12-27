@@ -54,6 +54,10 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     removeSkill(input: { scope: "user" | "project"; id: string }): Promise<{ removed: boolean }>;
     importSkillMarkdown(input: { markdown: string; scope: "user" | "project"; sourcePath: string }): Promise<{ saved: boolean; skill: { id: string } }>;
     searchSkillMarketplace(input: { query: string; limit?: number }): Promise<{ repositories: Array<{ repository: string; description: string; url: string; stars: number; forks: number; updatedAt: string; license: string; defaultBranch: string }> }>;
+    listGitHubWorkflows(input: { repository: string }): Promise<{ repository: string; workflows: Array<{ id: number; name: string; path: string; state: string; url: string }> }>;
+    listGitHubWorkflowRuns(input: { repository: string; perPage?: number; page?: number; branch?: string }): Promise<{ repository: string; totalCount: number; runs: Array<{ id: number; runNumber: number; name: string; workflowName: string; event: string; status: string; conclusion: string | null; branch: string; commitSha: string; createdAt: string; updatedAt: string; url: string; jobsUrl: string }> }>;
+    listGitHubWorkflowJobs(input: { repository: string; runId: number }): Promise<{ repository: string; runId: number; jobs: Array<{ id: number; name: string; status: string; conclusion: string | null; startedAt: string | null; completedAt: string | null; url: string; failedSteps: string[] }> }>;
+
     listMarketplaceSkills(input: { repository: string }): Promise<{ repository: { repository: string; license: string; url: string }; revision: string; skills: Array<{ path: string; size: number }> }>;
     listMarketplaceSkillHistory(input: { repository: string; path: string; limit?: number }): Promise<{ revisions: Array<{ revision: string; date: string; message: string; url: string }> }>;
     inspectMarketplaceSkill(input: { repository: string; path: string }): Promise<{ repository: { repository: string; license: string; url: string }; path: string; revision: string; license: string; licenseUrl?: string | null; content: string; contentSha: string; warning: string }>;
@@ -76,6 +80,12 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [marketplaceFiles, setMarketplaceFiles] = createSignal<Array<{ path: string; size: number }>>([]);
   const [marketplacePreview, setMarketplacePreview] = createSignal<{ repository: string; path: string; revision: string; license: string; licenseUrl?: string | null; content: string; warning: string }>();
   const [marketplaceHistory, setMarketplaceHistory] = createSignal<Array<{ revision: string; date: string; message: string; url: string }>>([]);
+  const [githubRepository, setGithubRepository] = createSignal("");
+  const [githubWorkflows, setGithubWorkflows] = createSignal<Array<{ id: number; name: string; path: string; state: string; url: string }>>([]);
+  const [githubWorkflowRuns, setGithubWorkflowRuns] = createSignal<Array<{ id: number; runNumber: number; name: string; workflowName: string; event: string; status: string; conclusion: string | null; branch: string; commitSha: string; createdAt: string; updatedAt: string; url: string; jobsUrl: string }>>([]);
+  const [selectedGithubRun, setSelectedGithubRun] = createSignal(0);
+  const [githubWorkflowJobs, setGithubWorkflowJobs] = createSignal<Array<{ id: number; name: string; status: string; conclusion: string | null; startedAt: string | null; completedAt: string | null; url: string; failedSteps: string[] }>>([]);
+
   const [files, setFiles] = createSignal<string[]>([]);
   const [textFilePath, setTextFilePath] = createSignal("");
   const [textFileContent, setTextFileContent] = createSignal("");
@@ -401,6 +411,32 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not import the skill document.");
     } finally { setBusy(false); }
+  };
+
+  const loadGithubActions = async () => {
+    const repository = githubRepository().trim();
+    if (!repository) return;
+    setBusy(true); setError(""); setGithubWorkflowJobs([]);
+    try {
+      const [workflows, runs] = await Promise.all([
+        router().listGitHubWorkflows({ repository }),
+        router().listGitHubWorkflowRuns({ repository, perPage: 20 }),
+      ]);
+      setGithubWorkflows(workflows.workflows);
+      setGithubWorkflowRuns(runs.runs);
+      setSelectedGithubRun(0);
+      setOutput("Loaded " + workflows.workflows.length + " workflows and " + runs.runs.length + " recent runs for " + repository + ". This view is read-only.");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not load GitHub Actions data."); }
+    finally { setBusy(false); }
+  };
+  const inspectGithubRun = async (runId: number) => {
+    setSelectedGithubRun(runId); setBusy(true); setError(""); setGithubWorkflowJobs([]);
+    try {
+      const result = await router().listGitHubWorkflowJobs({ repository: githubRepository().trim(), runId });
+      setGithubWorkflowJobs(result.jobs);
+      setOutput("Loaded " + result.jobs.length + " jobs for workflow run " + runId + ".");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not inspect workflow jobs."); }
+    finally { setBusy(false); }
   };
 
   const searchMarketplace = async () => {
@@ -971,6 +1007,31 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
         <Button variant="neutral" busy={busy()} disabled={busy() || !skillMarkdown().trim() || !skillSourcePath().trim()} onClick={() => void importSkillMarkdown()}>Import skill</Button>
       </div>
       <div class="wicked-operator-attachments">
+      <div class="wicked-operator-attachments">
+        <div><strong>GitHub Actions Workbench</strong><p>Inspect public repository workflows, recent CI runs, job status, and failed step names. This panel is read-only; private repositories require authenticated GitHub MCP. It does not dispatch, rerun, cancel, push, or deploy.</p></div>
+        <label><span>GitHub repository (owner/repository)</span><input value={githubRepository()} onInput={(event) => setGithubRepository(event.currentTarget.value)} placeholder="Tone730/WickedCode" disabled={busy()} /></label>
+        <div class="wicked-operator-llama-actions"><Button variant="neutral" busy={busy()} disabled={busy() || !githubRepository().trim()} onClick={() => void loadGithubActions()}>Load workflows and CI runs</Button></div>
+        <Show when={githubWorkflows().length > 0}>
+          <strong>Workflows ({githubWorkflows().length})</strong>
+          <div class="wicked-operator-skill-active-list"><For each={githubWorkflows()}>{(workflow) => <div><strong>{workflow.name}</strong><p>{workflow.path} · {workflow.state}</p><Show when={workflow.url}><a href={workflow.url} target="_blank" rel="noreferrer">Open workflow</a></Show></div>}</For></div>
+        </Show>
+        <Show when={githubWorkflowRuns().length > 0}>
+          <strong>Recent runs</strong>
+          <div class="wicked-operator-skill-active-list"><For each={githubWorkflowRuns()}>{(run) => <div>
+            <strong>#{run.runNumber} · {run.workflowName || run.name}</strong><p>{run.branch} · {run.event} · {run.status} / {run.conclusion || "pending"}</p>
+            <Show when={run.url}><a href={run.url} target="_blank" rel="noreferrer">Open run on GitHub</a></Show>
+            <Button variant="neutral" busy={busy()} disabled={busy()} onClick={() => void inspectGithubRun(run.id)}>Inspect jobs</Button>
+          </div>}</For></div>
+        </Show>
+        <Show when={selectedGithubRun() > 0 && githubWorkflowJobs().length > 0}>
+          <strong>Run jobs</strong>
+          <div class="wicked-operator-skill-active-list"><For each={githubWorkflowJobs()}>{(job) => <div>
+            <strong>{job.name}</strong><p>{job.status} / {job.conclusion || "pending"}</p>
+            <Show when={job.failedSteps.length > 0}><p>Failed steps: {job.failedSteps.join(", ")}</p></Show>
+            <Show when={job.url}><a href={job.url} target="_blank" rel="noreferrer">Open job</a></Show>
+          </div>}</For></div>
+        </Show>
+      </div>
         <div><strong>GitHub Skill Marketplace</strong><p>Search public GitHub repositories, browse SKILL.md files, inspect the pinned source revision and license, and read the full content before installing. Imported skills are untrusted instructions only; scripts and binaries are never executed.</p></div>
         <label><span>Search public skill repositories</span><input value={marketplaceQuery()} onInput={(event) => setMarketplaceQuery(event.currentTarget.value)} placeholder="agent skills, frontend, testing..." disabled={busy()} /></label>
         <div class="wicked-operator-llama-actions"><Button variant="neutral" busy={busy()} disabled={busy() || !marketplaceQuery().trim()} onClick={() => void searchMarketplace()}>Search GitHub</Button></div>
