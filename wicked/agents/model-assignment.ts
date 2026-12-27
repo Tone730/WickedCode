@@ -2,7 +2,7 @@
  * Provider-neutral model routing for Wicked Code's specialized agents.
  * Assignments are configuration only; runtime adapters check availability and capabilities before launch.
  */
-export type AgentRole = "orchestrator" | "planner" | "coder" | "reviewer" | "debugger" | "researcher" | "tester" | "documentation" | "game-developer" | "roblox-luau" | "fivem" | "game-security" | "explorer" | "refactor"
+export type AgentRole = "orchestrator" | "planner" | "coder" | "reviewer" | "debugger" | "researcher" | "tester" | "documentation" | "game-developer" | "roblox-luau" | "fivem" | "game-security" | "explorer" | "refactor" | "executor"
 export type ModelProvider = "ollama" | "lmstudio" | "llamacpp" | "openai" | "anthropic" | "openrouter" | "custom" | (string & {})
 
 export interface ModelReference {
@@ -20,7 +20,7 @@ export interface AgentModelAssignment {
 }
 export type AgentModelAssignments = Partial<Record<AgentRole, AgentModelAssignment>>
 
-const roles: readonly AgentRole[] = ["orchestrator", "planner", "coder", "reviewer", "debugger", "researcher", "tester", "documentation", "game-developer", "roblox-luau", "fivem", "game-security", "explorer", "refactor"]
+const roles: readonly AgentRole[] = ["orchestrator", "planner", "coder", "reviewer", "debugger", "researcher", "tester", "documentation", "game-developer", "roblox-luau", "fivem", "game-security", "explorer", "refactor", "executor"]
 
 export function validateModelReference(reference: ModelReference): string[] {
   const errors: string[] = []
