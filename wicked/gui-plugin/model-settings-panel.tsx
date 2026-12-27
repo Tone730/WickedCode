@@ -135,6 +135,7 @@ export const ModelSettingsPanel: Component<{ ctx: Context }> = (props) => {
         <div>
           <strong>Providers & model assignments</strong>
           <p>Live OpenCode inventory · saved on the server · no API keys are displayed here</p>
+          <small>Connect or authorize providers in OpenCode's Providers settings; use this panel to assign their available models to Wicked Code agents.</small>
         </div>
         <button type="button" disabled={busy()} onClick={() => void refresh()}>{busy() ? "Refreshing…" : "Refresh providers"}</button>
       </header>
