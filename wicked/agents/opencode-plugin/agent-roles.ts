@@ -43,7 +43,7 @@ export const DEFAULT_AGENT_ROLES = {
   build: "coder",
   plan: "planner",
   general: "orchestrator",
-  explore: "researcher",
+  explore: "explorer",
   reviewer: "reviewer",
   debugger: "debugger",
   tester: "tester",
