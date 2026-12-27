@@ -2,6 +2,11 @@ import { TaskOperationApprovalRequiredError } from "./task-errors";
 import { nextRunnableSteps, validateTaskPlan, type TaskPlan, type TaskStep } from "./task-plan";
 
 const MAX_STEP_RESULT_CHARS = 16_000;
+const MAX_PARALLEL_INSPECTIONS = 3;
+
+function isParallelReadOnlyInspection(step: TaskStep): boolean {
+  return step.kind === "inspect" && !step.requiresApproval && step.operation?.type === "inspect";
+}
 
 export interface TaskRunnerHost {
   /** Must present a fresh, explicit host-owned approval prompt for this exact step. */
@@ -21,9 +26,9 @@ function boundedResult(value: string): string {
 }
 
 /**
- * Execute a plan sequentially, one dependency-ready step at a time.
- * This engine does not execute commands itself: all side effects are delegated
- * to the trusted host adapter, which must retain its own path/command policies.
+ * Execute dependency-ready inspections in small parallel batches. Mutating edits,
+ * commands, reviews, and reports remain sequential so side effects and approval
+ * boundaries are not widened. The host retains all path/command policies.
  */
 export async function runTaskPlan(
   input: TaskPlan,
@@ -71,6 +76,69 @@ export async function runTaskPlan(
       plan.status = "completed";
       await checkpoint();
       return { plan, outcome: "completed", message: "All task steps completed." };
+    }
+
+    // Independent, dependency-ready inspections are read-only and may safely
+    // overlap. Keep the batch bounded; all mutations and commands stay serial.
+    if (isParallelReadOnlyInspection(runnable[0]!)) {
+      const batch = runnable.filter(isParallelReadOnlyInspection).slice(0, MAX_PARALLEL_INSPECTIONS);
+      if (batch.length > 1) {
+        for (const candidate of batch) {
+          const current = plan.steps.find((item) => item.id === candidate.id)!;
+          current.status = "running";
+        }
+        await checkpoint();
+
+        const outcomes = await Promise.all(batch.map(async (candidate) => {
+          try {
+            const result = await host.executeStep(structuredClone(candidate), {
+              workspace: plan.workspace,
+              planId: plan.id,
+              signal: options.signal,
+            });
+            return { id: candidate.id, result } as const;
+          } catch (error) {
+            return { id: candidate.id, error } as const;
+          }
+        }));
+
+        let approvalRequiredStep: TaskStep | undefined;
+        let failedStep: TaskStep | undefined;
+        for (const outcome of outcomes) {
+          const current = plan.steps.find((item) => item.id === outcome.id)!;
+          if (options.signal?.aborted) {
+            current.status = "cancelled";
+            current.result = "Cancelled while the inspection was running.";
+          } else if ("error" in outcome) {
+            if (outcome.error instanceof TaskOperationApprovalRequiredError) {
+              current.status = "waiting-approval";
+              current.approved = false;
+              current.result = boundedResult(outcome.error.message);
+              approvalRequiredStep ??= current;
+            } else {
+              current.status = "failed";
+              current.result = boundedResult(outcome.error instanceof Error ? outcome.error.message : "Inspection failed.");
+              failedStep ??= current;
+            }
+          } else {
+            current.status = "completed";
+            current.result = boundedResult(outcome.result);
+          }
+        }
+        await checkpoint();
+        if (options.signal?.aborted) continue;
+        if (approvalRequiredStep) {
+          plan.status = "paused";
+          await checkpoint();
+          return { plan, outcome: "paused", message: "Native approval is required to continue: " + approvalRequiredStep.title };
+        }
+        if (failedStep) {
+          plan.status = "failed";
+          await checkpoint();
+          return { plan, outcome: "failed", message: "Task inspection failed: " + failedStep.title };
+        }
+        continue;
+      }
     }
 
     const step = plan.steps.find((candidate) => candidate.id === runnable[0]!.id)!;
