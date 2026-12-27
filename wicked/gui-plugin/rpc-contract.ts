@@ -39,6 +39,8 @@ const Assignments = {
     "roblox-luau": Assignment,
     fivem: Assignment,
     "game-security": Assignment,
+    explorer: Assignment,
+    refactor: Assignment,
   },
 } as const;
 
