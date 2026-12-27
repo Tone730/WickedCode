@@ -142,12 +142,22 @@ export default definePlugin({
     // Persist measured provider token usage without storing prompts, responses, or credentials.
     const modelUsageStore = createModelUsageStore({
       load: async () => {
-        const stored = await ctx.storage.get(MODEL_USAGE_STORAGE_KEY) as { records?: unknown } | undefined;
-        return stored && typeof stored === "object" && Array.isArray(stored.records) ? stored.records : stored;
+        const stored = await ctx.storage.get(MODEL_USAGE_STORAGE_KEY) as { records?: unknown } | unknown[] | undefined;
+        if (Array.isArray(stored)) return stored;
+        if (stored && typeof stored === "object" && Array.isArray((stored as { records?: unknown }).records)) {
+          return (stored as { records: unknown[] }).records;
+        }
+        return [];
       },
       save: async (records) => ctx.storage.set(MODEL_USAGE_STORAGE_KEY, { records: JSON.parse(JSON.stringify(records)) }),
     });
-    await modelUsageStore.load();
+    try {
+      await modelUsageStore.load();
+    } catch {
+      console.warn("[wicked.agent-router] Stored model usage data was invalid; starting a clean usage ledger.");
+      await ctx.storage.set(MODEL_USAGE_STORAGE_KEY, { records: [] });
+      await modelUsageStore.load();
+    }
 
     // Provider limits are unknown until the user or provider supplies an actual snapshot.
     // User-configured limits are persisted independently for each provider/account/model tuple.
