@@ -265,3 +265,15 @@ Before a model appears as a recommended one-click install:
 ## Naming clarification
 
 This review concerns **oobliterated**, the desktop AI harness at https://oobliterated.com/. It does not treat the separate **OBLITERATUS** project or individual "OBLITERATED" model checkpoints as the same product. OBLITERATUS-derived checkpoints are mentioned only as optional model-catalog research candidates; they are not a substitute for adopting the oobliterated app's orchestration, routing, prompt-inspection, settings, and layout ideas.
+
+
+### Implementation checkpoint — account/model-aware routing foundation
+
+A separate implementation PR now adds a tested policy foundation for oobliterated-inspired routing:
+- Quota records are keyed by provider + account + model, so one exhausted model does not mark every model on the same account exhausted.
+- Missing or expired quota data remains unknown; no usage limits or reset times are fabricated.
+- Candidate selection checks task capability, provider allowlists, provider cooldown, and local-only policy.
+- Fallback is explicit and can be disabled; hosted routing under approved-hosted mode requires an explicit provider allowlist.
+- This is not yet connected to live model dispatch or persistent settings. Those integration steps remain separate so the app cannot silently change providers before the user-facing policy and consent path exists.
+
+Implementation: [PR #62](https://github.com/Tone730/WickedCode/pull/62), draft and unmerged.
