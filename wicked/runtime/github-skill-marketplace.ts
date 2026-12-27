@@ -103,6 +103,24 @@ export async function inspectGithubSkill(repository: string, path: string): Prom
   };
 }
 
+export type MarketplaceSkillRevision = { revision: string; date: string; message: string; url: string };
+
+/** Return a bounded, read-only revision history for one Markdown skill file. */
+export async function listGithubSkillRevisions(repository: string, path: string, limit = 20): Promise<MarketplaceSkillRevision[]> {
+  const encodedRepo = repoPath(repository);
+  const encodedPath = normalizeSkillPath(path);
+  if (!Number.isInteger(limit) || limit < 1 || limit > 20) throw new Error("Revision history limit must be from 1 to 20.");
+  const commits = await githubJson<Array<{ sha?: string; html_url?: string; commit?: { message?: string; author?: { date?: string } } }>>(
+    `/repos/${encodedRepo}/commits?path=${encodedPath}&per_page=${limit}`,
+  );
+  return (Array.isArray(commits) ? commits : []).slice(0, limit).flatMap((item) => {
+    if (!SAFE_REVISION.test(item.sha ?? "")) return [];
+    return [{ revision: item.sha!, date: typeof item.commit?.author?.date === "string" ? item.commit.author.date : "",
+      message: typeof item.commit?.message === "string" ? item.commit.message.slice(0, 500) : "Updated skill",
+      url: typeof item.html_url === "string" ? item.html_url : `https://github.com/${repository}/commits/HEAD/${path}` }];
+  });
+}
+
 export async function installReviewedGithubSkill(
   preview: { repository: string; path: string; revision: string; scope: "user" | "project" },
   save: (skill: WickedSkill) => Promise<WickedSkill>,
