@@ -332,3 +332,43 @@ Source: https://skid-hub.7q9k.eu/ (homepage, product features, and updates secti
 - [PR #62](https://github.com/Tone730/WickedCode/pull/62) now adds live same-provider model resolution with persisted token-usage capture and per-model quota gates; cross-provider account switching remains constrained by the pinned OpenCode model.resolve API.
 - [PR #64](https://github.com/Tone730/WickedCode/pull/64) now captures a redacted live prompt preview and applies reusable lead/planner/coder/reviewer/tester/researcher/debugger/documentation role prompts.
 - [PR #65](https://github.com/Tone730/WickedCode/pull/65) surfaces the current lead/worker/reviewer assignments in the task board; autonomous model-backed worker dispatch is still a separate milestone.
+
+
+## Additional coding-agent research: Penguin Code and Ollie Code (2026-12-26)
+
+### Penguin Code / WaddleAI
+
+The public project is [penguintechinc/waddleai](https://github.com/penguintechinc/waddleai), with Penguin Code documented as `services/penguincode/`. This is not only a coding chat UI: it combines a specialized multi-agent assistant with an optional self-hosted AI gateway/control plane.
+
+Documented assistant roles include Explorer, Executor, Planner, Reviewer, Tester, Debugger, Refactor, Researcher, and Docs. It supports local Ollama operation, standalone localhost gRPC, or remote gRPC with TLS/JWT. Its configuration supports a different model per specialist and an explicit security/autonomy level. The VS Code extension contributes workspace/active-file/selection context, streamed Markdown, secure credential storage, and token usage by model.
+
+WaddleAI's optional gateway is the strongest architectural idea to adapt: OpenAI- and Anthropic-compatible endpoints, centralized provider/model inventory, per-key and per-organization quotas, usage metering, local Ollama/llama.cpp plus hosted providers, circuit breakers, fallback, health checks, and an ordered request pipeline. The documented pipeline includes authentication, token budgets, input security, memory/context, cache, routing, dispatch, output security, and metering. It also describes personal vs organization-shared memory scopes and distinct user/admin MCP endpoints.
+
+**Wicked Code adoption:**
+- Add Explorer and Refactor as first-class, independently assignable model roles (in addition to current lead/planner/coder/reviewer/tester/researcher/debugger/docs and game-specialist roles).
+- Keep Executor's mutation authority in the host permission layer; never let a role prompt raise permissions.
+- Extend model routing toward a provider-neutral gateway interface with health/circuit-breaker state, explicit budgets, and local-first fallback. Keep the current pinned OpenCode dispatch boundary explicit.
+- Add optional OpenAI-compatible local gateway mode only after a lightweight desktop deployment path is designed; do not require Kubernetes, PostgreSQL, or a cloud account for a single-user Windows install.
+- Add per-model latency/reliability metrics and cache controls only where cache safety and privacy can be proven.
+- Reuse the personal/shared scope idea for Wicked730 community learning only with opt-in, sanitized contributions, review gates, and explicit data retention; never share raw chats by default.
+- Separate user and administrator MCP tool inventories before tools are exposed; do not rely on hiding tools in the UI.
+
+### Ollie Code (ollielabs/olliecode)
+
+The verified public repository is [ollielabs/olliecode](https://github.com/ollielabs/olliecode), an MIT-licensed TypeScript coding agent powered by Ollama. Its documented capabilities are local/private inference, autonomous file read/write/edit and command tools, Build/Plan/Explore modes, persistent session resume, `@file` references, slash commands, and selectable themes. It supports Ollama Cloud as an optional route, but Ollama remains a prerequisite for the local workflow.
+
+**Wicked Code adoption:**
+- Preserve and expose the Plan/Build/Explore mode distinction. Plan and Explore must remain read-only; Build uses native command/file permissions.
+- Add Explorer and Refactor role prompts and model assignments so these are selectable in the Model Hub and routing layer.
+- Bring over the useful `@path` context affordance, session resume, and command-palette workflow where the host does not already provide them.
+- Keep theme customization and local inference, but do not make Ollama a required dependency: Wicked Code continues to support its standalone local runtimes and other providers.
+
+A separate search result called `NoseyGames/olliecode` could not be verified as a currently accessible public repository (GitHub returned 404); implementation decisions here are based on the verifiable `ollielabs/olliecode` project rather than assuming those are the same fork.
+
+### Research-to-implementation checkpoint
+
+- [PR #64](https://github.com/Tone730/WickedCode/pull/64) now adds two more role templates: **Explorer** (strictly read-only repository navigation) and **Refactor** (behavior-preserving changes). Their roles are included in assignment validation, OpenCode routing, RPC schema, model settings UI, and tests. This expands the role set from 12 to 14; CI remains the acceptance gate.
+- [PR #64](https://github.com/Tone730/WickedCode/pull/64) retains the Ollie-inspired Plan/Build/Explore distinction. Explore now maps to the dedicated Explorer role rather than a generic Researcher role.
+- Penguin Code's gateway, remote gRPC, enterprise organization controls, and mem0/pgvector backend are research references only—not shipped desktop features. They require separate implementation and security review.
+- Skid-Hub's cloud sync is not enabled by default. A future sync feature must be opt-in, encrypt data in transit and at rest, provide account/device revocation and deletion/export, and never upload secrets or source trees without explicit user selection.
+- Skid-Hub's public game-offset API is a separate game tooling feature, not a coding-agent feature. Do not automatically fetch, execute, or integrate cheat-oriented offsets/decrypts or anti-cheat bypass data into Wicked Code.
