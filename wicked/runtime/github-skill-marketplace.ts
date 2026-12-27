@@ -133,7 +133,7 @@ export async function installReviewedGithubSkill(
   const repo = await githubJson<GithubRepo>(`/repos/${encodedRepo}`);
   const [commit, license, file] = await Promise.all([
     githubJson<{ sha?: string }>(`/repos/${encodedRepo}/commits/${preview.revision}`),
-    githubJson<{ license?: { spdx_id?: string | null; name?: string; url?: string | null } | null }>(`/repos/${encodedRepo}/license`).catch(() => ({})),
+    githubJson<{ license?: { spdx_id?: string | null; name?: string; url?: string | null } | null }>(`/repos/${encodedRepo}/license`).catch(() => ({ license: null } as { license?: { spdx_id?: string | null; name?: string; url?: string | null } | null })),
     githubJson<GithubContent & { sha?: string }>(`/repos/${encodedRepo}/contents/${encodedPath}?ref=${preview.revision}`),
   ]);
   if (commit.sha !== preview.revision) throw new Error("Pinned source revision could not be verified.");
