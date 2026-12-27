@@ -984,7 +984,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
             <p class="wicked-operator-note">{preview.warning}</p>
             <pre class="wicked-operator-output">{preview.content}</pre>
             <label><span>Install destination</span><select value={skillImportScope()} onChange={(event) => setSkillImportScope(event.currentTarget.value as "user" | "project")} disabled={busy()}><option value="user">User skills</option><option value="project">Current project</option></select></label>
-            <Button variant="primary" busy={busy()} disabled={busy()} onClick={() => void installReviewedMarketplaceSkill()}>Install reviewed skill</Button>
+            <Button variant="neutral" busy={busy()} disabled={busy()} onClick={() => void installReviewedMarketplaceSkill()}>Install reviewed skill</Button>
           </>}
         </Show>
       </div>
