@@ -4,6 +4,7 @@ import { AgentRouterRpc } from "./rpc-contract";
 import type { definition } from "./definition";
 
 type Context = Parameters<Plugin.Setup<typeof definition>>[0];
+type ModelRow = { providerID: string; id: string; enabled: boolean };
 type UsageRow = {
   provider: string; accountId: string; modelId: string; requestCount: number;
   inputTokens: number; outputTokens: number; cachedInputTokens: number; totalTokens: number;
@@ -17,6 +18,7 @@ type Draft = { limit: string; used: string; resetAt: string };
 
 export const ModelUsagePanel: Component<{ ctx: Context }> = (props) => {
   const [usage, setUsage] = createSignal<UsageRow[]>([]);
+  const [models, setModels] = createSignal<ModelRow[]>([]);
   const [quotas, setQuotas] = createSignal<QuotaRow[]>([]);
   const [drafts, setDrafts] = createSignal<Record<string, Draft>>({});
   const [busy, setBusy] = createSignal(false);
@@ -24,6 +26,7 @@ export const ModelUsagePanel: Component<{ ctx: Context }> = (props) => {
   const [notice, setNotice] = createSignal("");
 
   const router = () => props.ctx.client.rpc(AgentRouterRpc) as unknown as {
+    getModelInventory(input: Record<string, never>): Promise<{ models: ModelRow[] }>;
     getModelUsageSummary(input: Record<string, never>): Promise<{ models: UsageRow[] }>;
     getModelQuotas(input: Record<string, never>): Promise<{ quotas: QuotaRow[] }>;
     setModelQuota(input: QuotaRow): Promise<{ saved: boolean; quota: QuotaRow }>;
@@ -44,10 +47,12 @@ export const ModelUsagePanel: Component<{ ctx: Context }> = (props) => {
     setBusy(true);
     setError("");
     try {
-      const [usageResult, quotaResult] = await Promise.all([
+      const [inventoryResult, usageResult, quotaResult] = await Promise.all([
+        router().getModelInventory({}),
         router().getModelUsageSummary({}),
         router().getModelQuotas({}),
       ]);
+      setModels(inventoryResult.models.filter((model) => model.enabled));
       setUsage(usageResult.models);
       setQuotas(quotaResult.quotas);
     } catch (cause) {
@@ -115,16 +120,17 @@ export const ModelUsagePanel: Component<{ ctx: Context }> = (props) => {
       </Show>
       <strong>Optional per-model quota limits</strong>
       <p class="wicked-model-usage__note">Limits are never guessed. OpenCode exposes the provider instance ID as the current account bucket; separate provider instances are tracked separately.</p>
-      <For each={usage()}>{(row) => {
-        const draft = () => draftFor(row.provider, row.accountId, row.modelId);
+      <For each={models()}>{(model) => {
+        const accountId = model.providerID;
+        const draft = () => draftFor(model.providerID, accountId, model.id);
         return (
           <div class="wicked-model-usage__quota">
-            <strong>{row.provider} / {row.modelId}</strong>
+            <strong>{model.providerID} / {model.id}</strong>
             <div class="wicked-model-usage__fields">
-              <label><span>Limit</span><input type="number" min="0" step="1" value={draft().limit} onInput={(event) => updateDraft(row.provider, row.accountId, row.modelId, "limit", event.currentTarget.value)} /></label>
-              <label><span>Used</span><input type="number" min="0" step="1" value={draft().used} onInput={(event) => updateDraft(row.provider, row.accountId, row.modelId, "used", event.currentTarget.value)} /></label>
-              <label><span>Reset time (optional)</span><input type="datetime-local" value={draft().resetAt} onInput={(event) => updateDraft(row.provider, row.accountId, row.modelId, "resetAt", event.currentTarget.value)} /></label>
-              <button type="button" disabled={busy()} onClick={() => void saveQuota(row.provider, row.accountId, row.modelId)}>Save quota</button>
+              <label><span>Limit</span><input type="number" min="0" step="1" value={draft().limit} onInput={(event) => updateDraft(model.providerID, accountId, model.id, "limit", event.currentTarget.value)} /></label>
+              <label><span>Used</span><input type="number" min="0" step="1" value={draft().used} onInput={(event) => updateDraft(model.providerID, accountId, model.id, "used", event.currentTarget.value)} /></label>
+              <label><span>Reset time (optional)</span><input type="datetime-local" value={draft().resetAt} onInput={(event) => updateDraft(model.providerID, accountId, model.id, "resetAt", event.currentTarget.value)} /></label>
+              <button type="button" disabled={busy()} onClick={() => void saveQuota(model.providerID, accountId, model.id)}>Save quota</button>
             </div>
           </div>
         );
