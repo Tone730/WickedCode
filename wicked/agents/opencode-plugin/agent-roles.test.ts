@@ -8,7 +8,7 @@ describe("default OpenCode agent role mapping", () => {
       build: "coder",
       plan: "planner",
       general: "orchestrator",
-      explore: "researcher",
+      explore: "explorer",
       reviewer: "reviewer",
       debugger: "debugger",
       tester: "tester",
