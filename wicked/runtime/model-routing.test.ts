@@ -1,0 +1,64 @@
+import { describe, expect, test } from "bun:test";
+import { createModelQuotaLedger, selectModelRoute, type ModelRouteCandidate } from "./model-routing";
+
+const candidates: ModelRouteCandidate[] = [
+  { provider: "cloud-a", accountId: "acct-1", modelId: "large-coder", tasks: ["coding", "reasoning"], locality: "hosted", enabled: true, providerAvailable: true },
+  { provider: "cloud-a", accountId: "acct-1", modelId: "fast-coder", tasks: ["coding"], locality: "hosted", enabled: true, providerAvailable: true },
+  { provider: "local-llama", accountId: "local", modelId: "qwen-local", tasks: ["coding", "general"], locality: "local", enabled: true, providerAvailable: true },
+];
+
+describe("account and model aware routing", () => {
+  test("tracks quota separately for each model under the same account", () => {
+    const quota = createModelQuotaLedger(() => 100);
+    quota.update({ provider: "cloud-a", accountId: "acct-1", modelId: "large-coder", limit: 100, used: 100, observedAt: 50, source: "provider" });
+    quota.update({ provider: "cloud-a", accountId: "acct-1", modelId: "fast-coder", limit: 1000, used: 2, observedAt: 50, source: "provider" });
+    expect(quota.get({ provider: "cloud-a", accountId: "acct-1", modelId: "large-coder" }).status).toBe("exhausted");
+    expect(quota.get({ provider: "cloud-a", accountId: "acct-1", modelId: "fast-coder" })).toMatchObject({ status: "available", remaining: 998 });
+  });
+
+  test("falls back to another model when the preferred model quota is exhausted", () => {
+    const quota = createModelQuotaLedger(() => 100);
+    quota.update({ provider: "cloud-a", accountId: "acct-1", modelId: "large-coder", limit: 10, used: 10, observedAt: 50, source: "provider" });
+    const result = selectModelRoute(candidates, { task: "coding", privacy: "approved-hosted", allowedProviders: ["cloud-a"], preferredModelIds: ["large-coder", "fast-coder"] }, quota);
+    expect(result?.selected.modelId).toBe("fast-coder");
+    expect(result?.skipped[0].reason).toBe("model-account-quota-exhausted");
+  });
+
+  test("local-only routing never selects hosted models", () => {
+    const result = selectModelRoute(candidates, { task: "coding", privacy: "local-only" }, createModelQuotaLedger());
+    expect(result?.selected.modelId).toBe("qwen-local");
+    expect(result?.skipped.some((item) => item.reason === "local-only-policy")).toBe(true);
+  });
+
+  test("unknown quota remains eligible without inventing limits or resets", () => {
+    const quota = createModelQuotaLedger(() => 100);
+    expect(quota.get({ provider: "cloud-a", accountId: "acct-1", modelId: "large-coder" }).status).toBe("unknown");
+    const result = selectModelRoute(candidates, { task: "coding", privacy: "approved-hosted", allowedProviders: ["cloud-a"], preferredModelIds: ["large-coder"] }, quota);
+    expect(result?.selected.modelId).toBe("large-coder");
+    expect(result?.fallback).toBe(false);
+  });
+
+  test("does not use a quota snapshot older than the current observation", () => {
+    const quota = createModelQuotaLedger(() => 100);
+    quota.update({ provider: "cloud-a", accountId: "acct-1", modelId: "fast-coder", limit: 10, used: 3, observedAt: 80, source: "provider" });
+    quota.update({ provider: "cloud-a", accountId: "acct-1", modelId: "fast-coder", limit: 10, used: 10, observedAt: 70, source: "provider" });
+    expect(quota.get({ provider: "cloud-a", accountId: "acct-1", modelId: "fast-coder" })).toMatchObject({ status: "available", remaining: 7 });
+  });
+
+  test("treats expired quota snapshots as unknown until refreshed", () => {
+    const quota = createModelQuotaLedger(() => 500);
+    quota.update({ provider: "cloud-a", accountId: "acct-1", modelId: "fast-coder", limit: 10, used: 10, resetAt: 400, observedAt: 100, source: "provider" });
+    expect(quota.get({ provider: "cloud-a", accountId: "acct-1", modelId: "fast-coder" }).status).toBe("unknown");
+  });
+
+  test("rejects malformed quota identifiers and values", () => {
+    const quota = createModelQuotaLedger();
+    expect(() => quota.update({ provider: "../evil", accountId: "a", modelId: "m", limit: 1, used: 0, observedAt: 1, source: "provider" })).toThrow("safe");
+    expect(() => quota.update({ provider: "p", accountId: "a", modelId: "m", limit: -1, used: 0, observedAt: 1, source: "provider" })).toThrow("limit");
+  });
+
+  test("does not route hosted models in approved-hosted mode without explicit provider allowlist", () => {
+    const result = selectModelRoute(candidates, { task: "coding", privacy: "approved-hosted" }, createModelQuotaLedger());
+    expect(result?.selected.locality).toBe("local");
+  });
+});
