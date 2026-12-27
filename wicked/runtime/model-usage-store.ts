@@ -81,7 +81,12 @@ export function validateModelUsageRecord(value: unknown): ModelUsageRecord {
 export function parseProviderUsagePayload(payload: unknown): Omit<ModelUsageRecord, "id" | "provider" | "accountId" | "modelId" | "sessionId" | "requestKind" | "observedAt"> | undefined {
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) return undefined;
   const raw = payload as Record<string, unknown>;
-  const usage = (raw.usage && typeof raw.usage === "object" ? raw.usage : raw.usageMetadata) as Record<string, unknown> | undefined;
+  const nestedMessage = raw.message && typeof raw.message === "object" ? raw.message as Record<string, unknown> : undefined;
+  const usage = (raw.usage && typeof raw.usage === "object"
+    ? raw.usage
+    : raw.usageMetadata && typeof raw.usageMetadata === "object"
+      ? raw.usageMetadata
+      : nestedMessage?.usage) as Record<string, unknown> | undefined;
   if (!usage || typeof usage !== "object" || Array.isArray(usage)) return undefined;
 
   const first = (...values: unknown[]): number | undefined => {
@@ -93,8 +98,8 @@ export function parseProviderUsagePayload(payload: unknown): Omit<ModelUsageReco
   const cachedInputTokens = first(usage.cache_read_input_tokens, usage.cachedContentTokenCount, usage.cached_tokens);
   const totalTokens = first(usage.total_tokens, usage.totalTokenCount) ??
     (inputTokens === undefined && outputTokens === undefined ? undefined : (inputTokens ?? 0) + (outputTokens ?? 0));
-  const cost = first(usage.cost_usd, raw.cost_usd);
-  const costUsd = cost === undefined ? undefined : cost;
+  const costValue = usage.cost_usd ?? raw.cost_usd;
+  const costUsd = typeof costValue === "number" && Number.isFinite(costValue) && costValue >= 0 ? costValue : undefined;
   if (inputTokens === undefined && outputTokens === undefined && cachedInputTokens === undefined && totalTokens === undefined && costUsd === undefined) return undefined;
   return {
     ...(inputTokens === undefined ? {} : { inputTokens }),
