@@ -631,6 +631,13 @@ export default definePlugin({
         return { saved: true, level };
       },
       getAssignments: async () => ({ assignments: assignmentState.read() }),
+      getModelInventory: async () => ({
+        models: (await ctx.model.list()).map((model) => ({
+          providerID: model.providerID,
+          id: model.id,
+          enabled: model.enabled !== false,
+        })),
+      }),
       getModelUsageSummary: async () => ({ models: await modelUsageStore.summary() }),
       getModelQuotas: async () => ({ quotas: modelQuotaLedger.snapshot() }),
       setModelQuota: async (input: unknown) => {
