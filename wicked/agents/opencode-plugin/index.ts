@@ -635,6 +635,14 @@ export default definePlugin({
         if (typeof value?.repository !== "string" || value.repository.length > 201) throw new Error("GitHub repository is required.");
         return skillLibrary.listMarketplaceSkills(value.repository);
       },
+      listMarketplaceSkillHistory: async (input: unknown) => {
+        const value = input as { repository?: unknown; path?: unknown; limit?: unknown };
+        if (typeof value?.repository !== "string" || typeof value.path !== "string" || value.repository.length > 201 || value.path.length > 512 ||
+            (value.limit !== undefined && (!Number.isInteger(value.limit) || Number(value.limit) < 1 || Number(value.limit) > 20))) {
+          throw new Error("GitHub repository, Markdown skill path, and bounded history limit are required.");
+        }
+        return { revisions: await skillLibrary.listMarketplaceSkillHistory(value.repository, value.path, value.limit as number | undefined) };
+      },
       inspectMarketplaceSkill: async (input: unknown) => {
         const value = input as { repository?: unknown; path?: unknown };
         if (typeof value?.repository !== "string" || typeof value.path !== "string" || value.repository.length > 201 || value.path.length > 512) {
