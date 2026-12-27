@@ -2004,13 +2004,16 @@ export default definePlugin({
         return (info?.role ?? message.role) === "user";
       });
       if (lastUser) {
-        const parts = Array.isArray(lastUser.parts) ? lastUser.parts : Array.isArray(lastUser.content) ? lastUser.content : [];
-        const text = parts.map((part) => {
-          if (typeof part === "string") return part;
-          if (!part || typeof part !== "object") return "";
-          const item = part as Record<string, unknown>;
-          return item.type === "text" && typeof item.text === "string" ? item.text : "";
-        }).filter(Boolean).join("\\n");
+        const content = lastUser.content;
+        const parts = Array.isArray(lastUser.parts) ? lastUser.parts : Array.isArray(content) ? content : [];
+        const text = typeof content === "string"
+          ? content
+          : parts.map((part) => {
+              if (typeof part === "string") return part;
+              if (!part || typeof part !== "object") return "";
+              const item = part as Record<string, unknown>;
+              return item.type === "text" && typeof item.text === "string" ? item.text : "";
+            }).filter(Boolean).join("\\n");
         if (text) sections.push({ id: "user-request", kind: "user-request", title: "Latest user request", content: text });
       }
       sections.push({
