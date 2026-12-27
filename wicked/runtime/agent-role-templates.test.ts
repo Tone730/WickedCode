@@ -11,7 +11,7 @@ describe("reusable agent role templates", () => {
   });
 
   test("provides a template for every supported agent role", () => {
-    const roles = ["orchestrator", "planner", "coder", "reviewer", "debugger", "researcher", "tester", "documentation", "game-developer", "roblox-luau", "fivem", "game-security"] as const;
+    const roles = ["orchestrator", "planner", "coder", "reviewer", "debugger", "researcher", "tester", "documentation", "game-developer", "roblox-luau", "fivem", "game-security", "explorer", "refactor"] as const;
     for (const role of roles) expect(() => getAgentRoleTemplate(role)).not.toThrow();
   });
 
