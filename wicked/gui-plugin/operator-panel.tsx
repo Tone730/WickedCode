@@ -958,6 +958,36 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
         <Button variant="neutral" busy={busy()} disabled={busy() || !skillMarkdown().trim() || !skillSourcePath().trim()} onClick={() => void importSkillMarkdown()}>Import skill</Button>
       </div>
       <div class="wicked-operator-attachments">
+        <div><strong>GitHub Skill Marketplace</strong><p>Search public GitHub repositories, browse SKILL.md files, inspect the pinned source revision and license, and read the full content before installing. Imported skills are untrusted instructions only; scripts and binaries are never executed.</p></div>
+        <label><span>Search public skill repositories</span><input value={marketplaceQuery()} onInput={(event) => setMarketplaceQuery(event.currentTarget.value)} placeholder="agent skills, frontend, testing..." disabled={busy()} /></label>
+        <div class="wicked-operator-llama-actions"><Button variant="neutral" busy={busy()} disabled={busy() || !marketplaceQuery().trim()} onClick={() => void searchMarketplace()}>Search GitHub</Button></div>
+        <Show when={marketplaceRepositories().length > 0}>
+          <div class="wicked-operator-skill-active-list">
+            <For each={marketplaceRepositories()}>{(repo) => <div>
+              <strong>{repo.repository}</strong><p>{repo.description || "No repository description"} · ★ {repo.stars} · License: {repo.license} · Updated: {repo.updatedAt || "unknown"}</p>
+              <a href={repo.url} target="_blank" rel="noreferrer">{repo.url}</a>
+              <Button variant="neutral" busy={busy()} disabled={busy()} onClick={() => void browseMarketplaceRepository(repo.repository)}>Browse skills</Button>
+            </div>}</For>
+          </div>
+        </Show>
+        <Show when={marketplaceRepository()}>
+          <p class="wicked-operator-note">Skill files in {marketplaceRepository()}</p>
+          <For each={marketplaceFiles()}>{(file) => <div class="wicked-operator-llama-actions"><span>{file.path} · {Math.ceil(file.size / 1024)} KB</span><Button variant="neutral" busy={busy()} disabled={busy()} onClick={() => void reviewMarketplaceSkill(file.path)}>Review contents</Button></div>}</For>
+          <Show when={marketplaceFiles().length === 0}><p class="wicked-operator-note">No SKILL.md files were found in this repository.</p></Show>
+        </Show>
+        <Show when={marketplacePreview()} keyed>
+          {(preview) => <>
+            <strong>Skill review · {preview.path}</strong>
+            <p class="wicked-operator-note">Source: {preview.repository} · Commit: {preview.revision} · License: {preview.license}</p>
+            <Show when={preview.licenseUrl}><a href={preview.licenseUrl!} target="_blank" rel="noreferrer">View license</a></Show>
+            <p class="wicked-operator-note">{preview.warning}</p>
+            <pre class="wicked-operator-output">{preview.content}</pre>
+            <label><span>Install destination</span><select value={skillImportScope()} onChange={(event) => setSkillImportScope(event.currentTarget.value as "user" | "project")} disabled={busy()}><option value="user">User skills</option><option value="project">Current project</option></select></label>
+            <Button variant="primary" busy={busy()} disabled={busy()} onClick={() => void installReviewedMarketplaceSkill()}>Install reviewed skill</Button>
+          </>}
+        </Show>
+      </div>
+      <div class="wicked-operator-attachments">
         <div><strong>Reusable task templates</strong><p>Save portable workflow JSON, load it later, and prepare a fresh task plan for the selected workspace. Imported plans never run automatically.</p></div>
         <div class="wicked-operator-llama-actions">
           <Button variant="neutral" busy={busy()} onClick={() => void refreshTaskTemplates()}>Refresh library</Button>
