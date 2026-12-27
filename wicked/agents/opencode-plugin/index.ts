@@ -2023,7 +2023,7 @@ export default definePlugin({
         content: "Tool availability, filesystem boundaries, network policy, and approvals are enforced by OpenCode and Wicked Code outside prompt text.",
       });
       try {
-        latestPromptInspection = JSON.stringify(inspectPromptPipeline(sections));
+        latestPromptInspection = JSON.stringify(inspectPromptPipeline(sections, { preserveInputOrder: true }));
       } catch {
         latestPromptInspection = JSON.stringify({
           sections: [], promptPreview: "Prompt inspection unavailable for this request.",
