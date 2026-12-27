@@ -119,6 +119,23 @@ describe("OpenCode routing adapter", () => {
     }
   });
 
+  test("routes dedicated explorer and refactor roles", () => {
+    const roles = ["explorer", "refactor"] as const;
+    const config: OpenCodeAgentRoutingConfig = {
+      agentRoles: { explorer: "explorer", refactor: "refactor" },
+      assignments: {
+        explorer: { primary: { provider: "ollama", modelId: "explorer" } },
+        refactor: { primary: { provider: "ollama", modelId: "refactor" } },
+      },
+    };
+    const models = roles.map((role) => ({ providerID: "ollama", id: role, capabilities: { tools: true }, limit: { context: 8192 } }));
+    for (const role of roles) {
+      expect(resolveOpenCodeAgentRoute({ agent: role, current: { providerID: "ollama", id: "default" }, config, models })).toMatchObject({
+        routed: true, role, model: { providerID: "ollama", id: role },
+      });
+    }
+  });
+
   test("applies only configured generation overrides", () => {
     expect(openCodeGenerationOptions("build", config)).toEqual({
       temperature: 0.15,
