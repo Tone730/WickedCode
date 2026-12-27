@@ -53,6 +53,10 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     setActiveSkills(input: { ids: string[] }): Promise<{ ids: string[] }>;
     removeSkill(input: { scope: "user" | "project"; id: string }): Promise<{ removed: boolean }>;
     importSkillMarkdown(input: { markdown: string; scope: "user" | "project"; sourcePath: string }): Promise<{ saved: boolean; skill: { id: string } }>;
+    searchSkillMarketplace(input: { query: string; limit?: number }): Promise<{ repositories: Array<{ repository: string; description: string; url: string; stars: number; forks: number; updatedAt: string; license: string; defaultBranch: string }> }>;
+    listMarketplaceSkills(input: { repository: string }): Promise<{ repository: { repository: string; license: string; url: string }; revision: string; skills: Array<{ path: string; size: number }> }>;
+    inspectMarketplaceSkill(input: { repository: string; path: string }): Promise<{ repository: { repository: string; license: string; url: string }; path: string; revision: string; license: string; licenseUrl?: string | null; content: string; contentSha: string; warning: string }>;
+    installMarketplaceSkill(input: { repository: string; path: string; revision: string; scope: "user" | "project" }): Promise<{ saved: boolean; skill: { id: string } }>;
     setUnrealMcp(input: { enabled: boolean; port: number }, options?: { signal?: AbortSignal }): Promise<{ enabled: boolean; port: number; message: string }>;
   };
   const SettingsSection = ctx.ui.SettingsSection;
@@ -65,6 +69,11 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [skillMarkdown, setSkillMarkdown] = createSignal("");
   const [skillSourcePath, setSkillSourcePath] = createSignal("skills/custom/SKILL.md");
   const [skillImportScope, setSkillImportScope] = createSignal<"user" | "project">("user");
+  const [marketplaceQuery, setMarketplaceQuery] = createSignal("agent skills");
+  const [marketplaceRepositories, setMarketplaceRepositories] = createSignal<Array<{ repository: string; description: string; url: string; stars: number; forks: number; updatedAt: string; license: string; defaultBranch: string }>>([]);
+  const [marketplaceRepository, setMarketplaceRepository] = createSignal("");
+  const [marketplaceFiles, setMarketplaceFiles] = createSignal<Array<{ path: string; size: number }>>([]);
+  const [marketplacePreview, setMarketplacePreview] = createSignal<{ repository: string; path: string; revision: string; license: string; licenseUrl?: string | null; content: string; warning: string }>();
   const [files, setFiles] = createSignal<string[]>([]);
   const [textFilePath, setTextFilePath] = createSignal("");
   const [textFileContent, setTextFileContent] = createSignal("");
