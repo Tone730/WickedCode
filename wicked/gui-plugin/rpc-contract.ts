@@ -398,6 +398,40 @@ const Document = {
   required: ["assignments"],
 } as const;
 
+const ModelUsageSummary = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    provider: { type: "string" },
+    accountId: { type: "string" },
+    modelId: { type: "string" },
+    requestCount: { type: "integer", minimum: 0 },
+    inputTokens: { type: "integer", minimum: 0 },
+    outputTokens: { type: "integer", minimum: 0 },
+    cachedInputTokens: { type: "integer", minimum: 0 },
+    totalTokens: { type: "integer", minimum: 0 },
+    costUsd: { type: "number", minimum: 0 },
+    lastUsedAt: { type: "integer", minimum: 0 },
+  },
+  required: ["provider", "accountId", "modelId", "requestCount", "inputTokens", "outputTokens", "cachedInputTokens", "totalTokens", "costUsd", "lastUsedAt"],
+} as const;
+
+const ModelQuotaSnapshot = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    provider: { type: "string", minLength: 1, maxLength: 160 },
+    accountId: { type: "string", minLength: 1, maxLength: 160 },
+    modelId: { type: "string", minLength: 1, maxLength: 160 },
+    limit: { type: "number", minimum: 0 },
+    used: { type: "number", minimum: 0 },
+    resetAt: { type: "integer", minimum: 0 },
+    observedAt: { type: "integer", minimum: 0 },
+    source: { type: "string", enum: ["provider", "local-policy", "user-configured"] },
+  },
+  required: ["provider", "accountId", "modelId", "observedAt", "source"],
+} as const;
+
 /** Server-owned persistence bridge shared by the GUI and server plugin halves. */
 export const AgentRouterRpc = {
   id: "wicked.agent-router",
@@ -421,6 +455,32 @@ export const AgentRouterRpc = {
     getAssignments: {
       input: { type: "object", additionalProperties: false, properties: {} },
       output: Document,
+    },
+    getModelInventory: {
+      input: { type: "object", additionalProperties: false, properties: {} },
+      output: { type: "object", additionalProperties: false, properties: {
+        models: { type: "array", items: { type: "object", additionalProperties: false, properties: {
+          providerID: { type: "string" }, id: { type: "string" }, enabled: { type: "boolean" },
+        }, required: ["providerID", "id", "enabled"] } },
+      }, required: ["models"] },
+    },
+    getModelUsageSummary: {
+      input: { type: "object", additionalProperties: false, properties: {} },
+      output: { type: "object", additionalProperties: false, properties: {
+        models: { type: "array", items: ModelUsageSummary },
+      }, required: ["models"] },
+    },
+    getModelQuotas: {
+      input: { type: "object", additionalProperties: false, properties: {} },
+      output: { type: "object", additionalProperties: false, properties: {
+        quotas: { type: "array", items: ModelQuotaSnapshot },
+      }, required: ["quotas"] },
+    },
+    setModelQuota: {
+      input: ModelQuotaSnapshot,
+      output: { type: "object", additionalProperties: false, properties: {
+        saved: { type: "boolean" }, quota: ModelQuotaSnapshot,
+      }, required: ["saved", "quota"] },
     },
     listCustomAgents: {
       input: { type: "object", additionalProperties: false, properties: {

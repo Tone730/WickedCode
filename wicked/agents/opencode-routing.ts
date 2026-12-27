@@ -63,6 +63,8 @@ export function resolveOpenCodeAgentRoute(input: {
   current: OpenCodeModelSelection;
   config: OpenCodeAgentRoutingConfig;
   models: readonly OpenCodeModelRecord[];
+  /** Optional account/model quota gate applied before selecting primary or fallback. */
+  isModelAvailable?: (providerID: string, modelId: string) => boolean;
 }): OpenCodeRouteResult {
   const role = roleForAgent(input.agent, input.config.agentRoles);
   if (!role) return { routed: false, diagnostics: ["No Wicked role mapping exists for this OpenCode agent."] };
@@ -84,6 +86,7 @@ export function resolveOpenCodeAgentRoute(input: {
     if (providerID !== input.current.providerID) return undefined;
     const model = inventory.get(`${providerID}\u0000${reference.modelId}`);
     if (!model || model.enabled === false) return undefined;
+    if (input.isModelAvailable && !input.isModelAvailable(providerID, reference.modelId)) return undefined;
     return {
       available: true,
       toolCalling: model.capabilities?.tools === true,

@@ -47,6 +47,10 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     getRobloxStudioMcp(input: Record<string, never>): Promise<{ enabled: boolean }>;
     setRobloxStudioMcp(input: { enabled: boolean }, options?: { signal?: AbortSignal }): Promise<{ enabled: boolean; message: string }>;
     getUnrealMcp(input: Record<string, never>): Promise<{ enabled: boolean; port: number }>;
+    getModelInventory(input: Record<string, never>): Promise<{ models: Array<{ providerID: string; id: string; enabled: boolean }> }>;
+    getModelUsageSummary(input: Record<string, never>): Promise<{ models: Array<{ provider: string; accountId: string; modelId: string; requestCount: number; inputTokens: number; outputTokens: number; totalTokens: number; costUsd: number }> }>;
+    getModelQuotas(input: Record<string, never>): Promise<{ quotas: Array<{ provider: string; accountId: string; modelId: string; limit?: number; used?: number; resetAt?: number; observedAt: number; source: "provider" | "local-policy" | "user-configured" }> }>;
+    setModelQuota(input: { provider: string; accountId: string; modelId: string; limit: number; used: number; resetAt?: number; observedAt: number; source: "user-configured" }): Promise<{ saved: boolean }>;
     setUnrealMcp(input: { enabled: boolean; port: number }, options?: { signal?: AbortSignal }): Promise<{ enabled: boolean; port: number; message: string }>;
   };
   const SettingsSection = ctx.ui.SettingsSection;
@@ -71,6 +75,12 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [preparedTaskPlan, setPreparedTaskPlan] = createSignal("");
   const [savedTaskPlans, setSavedTaskPlans] = createSignal<Array<{ id: string; goal: string; status: string; stepCount: number; completedSteps: number; updatedAt: string }>>([]);
   const [selectedSavedTaskPlan, setSelectedSavedTaskPlan] = createSignal("");
+  const [modelUsageRows, setModelUsageRows] = createSignal<Array<{ provider: string; accountId: string; modelId: string; requestCount: number; inputTokens: number; outputTokens: number; totalTokens: number; costUsd: number }>>([]);
+  const [modelInventory, setModelInventory] = createSignal<Array<{ providerID: string; id: string; enabled: boolean }>>([]);
+  const [modelQuotas, setModelQuotas] = createSignal<Array<{ provider: string; accountId: string; modelId: string; limit?: number; used?: number; resetAt?: number; observedAt: number; source: "provider" | "local-policy" | "user-configured" }>>([]);
+  const [quotaDrafts, setQuotaDrafts] = createSignal<Record<string, { limit: string; used: string; resetAt: string }>>({});
+  const [modelUsageMessage, setModelUsageMessage] = createSignal("");
+
   const [screenDisplays, setScreenDisplays] = createSignal<Array<{ id: string; label: string; width: number; height: number; primary: boolean }>>([]);
   const [accessibilitySnapshot, setAccessibilitySnapshot] = createSignal("");
   const [uiaControlEnabled, setUiaControlEnabled] = createSignal(false);
@@ -119,7 +129,57 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [teacherMessage, setTeacherMessage] = createSignal("");
 
 
-  onMount(() => { void refreshRobloxMcp(); void refreshUnrealMcp(); void refreshLlamaRuntime().then(() => refreshBackgroundTeachers()); void refreshActionHistory(); void refreshScreenDisplays(); void refreshVisionSessions(); void refreshUiaControlState(); void refreshTaskTemplates(); void refreshSavedTaskPlans(); });
+  onMount(() => { void refreshRobloxMcp(); void refreshUnrealMcp(); void refreshLlamaRuntime().then(() => refreshBackgroundTeachers()); void refreshActionHistory(); void refreshScreenDisplays(); void refreshVisionSessions(); void refreshUiaControlState(); void refreshTaskTemplates(); void refreshSavedTaskPlans(); void refreshModelUsageSettings(); });
+
+
+  const modelQuotaKey = (provider: string, accountId: string, modelId: string) => JSON.stringify([provider, accountId, modelId]);
+  const modelQuotaDraft = (provider: string, accountId: string, modelId: string) => {
+    const key = modelQuotaKey(provider, accountId, modelId);
+    const quota = modelQuotas().find((item) => item.provider === provider && item.accountId === accountId && item.modelId === modelId);
+    return quotaDrafts()[key] ?? {
+      limit: quota?.limit === undefined ? "" : String(quota.limit),
+      used: quota?.used === undefined ? "" : String(quota.used),
+      resetAt: quota?.resetAt === undefined ? "" : new Date(quota.resetAt).toISOString().slice(0, 16),
+    };
+  };
+  const updateModelQuotaDraft = (provider: string, accountId: string, modelId: string, field: "limit" | "used" | "resetAt", value: string) => {
+    const key = modelQuotaKey(provider, accountId, modelId);
+    setQuotaDrafts((current) => ({ ...current, [key]: { ...modelQuotaDraft(provider, accountId, modelId), [field]: value } }));
+  };
+  const refreshModelUsageSettings = async () => {
+    setModelUsageMessage("");
+    try {
+      const [inventory, usage, quotas] = await Promise.all([
+        router().getModelInventory({}), router().getModelUsageSummary({}), router().getModelQuotas({}),
+      ]);
+      setModelInventory(inventory.models.filter((model) => model.enabled));
+      setModelUsageRows(usage.models);
+      setModelQuotas(quotas.quotas);
+    } catch (cause) {
+      setModelUsageMessage(cause instanceof Error ? cause.message : "Could not load model usage and quota settings.");
+    }
+  };
+  const saveModelQuota = async (provider: string, modelId: string) => {
+    const accountId = provider;
+    const draft = modelQuotaDraft(provider, accountId, modelId);
+    const limit = Number(draft.limit);
+    const used = Number(draft.used);
+    const resetAt = draft.resetAt ? Date.parse(draft.resetAt) : undefined;
+    if (!draft.limit || !draft.used || !Number.isFinite(limit) || !Number.isFinite(used) || limit < 0 || used < 0 ||
+        (resetAt !== undefined && !Number.isSafeInteger(resetAt))) {
+      setModelUsageMessage("Enter non-negative usage limit and used values, with a valid optional reset time.");
+      return;
+    }
+    setBusy(true);
+    setModelUsageMessage("");
+    try {
+      await router().setModelQuota({ provider, accountId, modelId, limit, used, ...(resetAt === undefined ? {} : { resetAt }), observedAt: Date.now(), source: "user-configured" });
+      await refreshModelUsageSettings();
+      setModelUsageMessage("Quota saved. The live resolver will skip this model when its configured limit is exhausted.");
+    } catch (cause) {
+      setModelUsageMessage(cause instanceof Error ? cause.message : "Could not save model quota.");
+    } finally { setBusy(false); }
+  };
 
   const refreshRobloxMcp = async () => {
     try { setRobloxMcpEnabled((await router().getRobloxStudioMcp({})).enabled); }
@@ -764,6 +824,33 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
 
   return (
     <SettingsSection title="Wicked Operator" footer="Read-only inspection can run directly. Builds, edits, installs, and network operations show a native approval prompt. Commands run without a shell and are limited to the selected workspace.">
+
+      <div class="wicked-operator-attachments">
+        <div class="wicked-operator-llama-heading">
+          <div><strong>Model usage & per-model limits</strong><p>Measured provider usage · stored locally · prompts and outputs are never saved</p></div>
+          <Button variant="neutral" busy={busy()} onClick={() => void refreshModelUsageSettings()}>Refresh usage</Button>
+        </div>
+        <Show when={modelUsageRows().length > 0} fallback={<p class="wicked-operator-note">No token usage reported yet. A provider must return usage metadata for it to appear.</p>}>
+          <For each={modelUsageRows()}>{(row) => <div><strong>{row.provider} / {row.modelId}</strong><small>Account bucket: {row.accountId} · {row.requestCount.toLocaleString()} requests · {row.inputTokens.toLocaleString()} input · {row.outputTokens.toLocaleString()} output · {row.totalTokens.toLocaleString()} total tokens · {row.costUsd > 0 ? "$" + row.costUsd.toFixed(4) : "cost not supplied"}</small></div>}</For>
+        </Show>
+        <strong>Optional quota limits</strong>
+        <p class="wicked-operator-note">Set the provider's own quota unit (tokens, requests, or credits). Limits are not guessed. The current OpenCode account bucket is the configured provider instance ID; separate provider instances are tracked separately.</p>
+        <For each={modelInventory()}>{(model) => {
+          const draft = () => modelQuotaDraft(model.providerID, model.providerID, model.id);
+          const quota = () => modelQuotas().find((item) => item.provider === model.providerID && item.accountId === model.providerID && item.modelId === model.id);
+          return <div>
+            <strong>{model.providerID} / {model.id}</strong>
+            <small>{quota()?.limit === undefined ? "Limit unknown" : (quota()?.used ?? 0) + " / " + quota()?.limit + " used"}</small>
+            <div class="wicked-operator-llama-options">
+              <label><span>Limit</span><input type="number" min="0" step="1" value={draft().limit} onInput={(event) => updateModelQuotaDraft(model.providerID, model.providerID, model.id, "limit", event.currentTarget.value)} /></label>
+              <label><span>Used</span><input type="number" min="0" step="1" value={draft().used} onInput={(event) => updateModelQuotaDraft(model.providerID, model.providerID, model.id, "used", event.currentTarget.value)} /></label>
+              <label><span>Reset time (optional)</span><input type="datetime-local" value={draft().resetAt} onInput={(event) => updateModelQuotaDraft(model.providerID, model.providerID, model.id, "resetAt", event.currentTarget.value)} /></label>
+              <Button variant="neutral" busy={busy()} disabled={busy()} onClick={() => void saveModelQuota(model.providerID, model.id)}>Save quota</Button>
+            </div>
+          </div>;
+        }}</For>
+        <Show when={modelUsageMessage()}><p class="wicked-operator-note">{modelUsageMessage()}</p></Show>
+      </div>
       <div class="wicked-operator-workspace">
         <div><strong>Workspace</strong><p>{workspace() || "No project selected"}</p></div>
         <Button variant="neutral" onClick={() => void chooseWorkspace()}>Choose workspace</Button>
