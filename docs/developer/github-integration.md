@@ -102,3 +102,19 @@ The Operator panel also includes a read-only repository inspector for public Git
 This dashboard is strictly read-only: it does not clone, checkout, create branches, write files, push, merge, change protection, or deploy. The API's branch protection flag is informational and is not a complete ruleset audit.
 
 Coverage: `wicked/runtime/github-repository-inspector.test.ts`.
+
+
+## Browser automation safety policy
+
+`wicked/runtime/browser-automation-policy.ts` provides a pure policy layer for browser adapters:
+
+- HTTPS-only targets by default, explicit domain allowlists, and optional subdomain matching.
+- Rejects embedded URL credentials, localhost/private/IP-literal destinations, and malformed hosts. Local HTTP is only permitted when a dedicated loopback-development flag is enabled.
+- Separates observation/navigation/basic interaction from form submission, file transfer, purchases, and account changes.
+- Requires a fresh visible confirmation for consequential actions and supports independent upload/download/purchase/account-change policy switches.
+- Re-evaluates redirects; cross-origin redirects require fresh confirmation and disallowed targets are rejected.
+- Credential entry is reserved for direct user-controlled browser input.
+
+Coverage: `wicked/runtime/browser-automation-policy.test.ts`.
+
+**Integration boundary:** this module is a tested policy primitive, not yet wired into every browser/MCP adapter. Each concrete browser host must invoke the evaluator before navigation, interaction, downloads/uploads, and redirects; it must also apply network-level SSRF protections and DNS/address pinning because hostname checks alone cannot prevent DNS rebinding.
