@@ -48,12 +48,16 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     setRobloxStudioMcp(input: { enabled: boolean }, options?: { signal?: AbortSignal }): Promise<{ enabled: boolean; message: string }>;
     getUnrealMcp(input: Record<string, never>): Promise<{ enabled: boolean; port: number }>;
     discoverProjectSkills(input: Record<string, never>): Promise<{ discovered: number; imported: number; scannedFiles: number; issues: Array<{ directory: string; path?: string; reason: string }> }>;
+    listSkills(input: { scope?: "builtin" | "user" | "project"; query?: string }): Promise<{ skills: Array<{ id: string; name: string; description: string; scope: "builtin" | "user" | "project"; sourcePath: string; instructions: string; tags: string[]; modelHint?: string; trust: "untrusted" }> }>;
+    removeSkill(input: { scope: "user" | "project"; id: string }): Promise<{ removed: boolean }>;
     setUnrealMcp(input: { enabled: boolean; port: number }, options?: { signal?: AbortSignal }): Promise<{ enabled: boolean; port: number; message: string }>;
   };
   const SettingsSection = ctx.ui.SettingsSection;
   const Button = ctx.ui.Button;
   const [workspace, setWorkspace] = createSignal(operator.state()?.workspaceRoot ?? "");
   const [skillDiscoveryReport, setSkillDiscoveryReport] = createSignal<{ discovered: number; imported: number; scannedFiles: number; issues: Array<{ directory: string; path?: string; reason: string }> }>();
+  const [skills, setSkills] = createSignal<Array<{ id: string; name: string; description: string; scope: "builtin" | "user" | "project"; sourcePath: string; instructions: string; tags: string[]; modelHint?: string; trust: "untrusted" }>>([]);
+  const [selectedSkillId, setSelectedSkillId] = createSignal("");
   const [files, setFiles] = createSignal<string[]>([]);
   const [textFilePath, setTextFilePath] = createSignal("");
   const [textFileContent, setTextFileContent] = createSignal("");
@@ -332,6 +336,33 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     } finally {
       setBusy(false);
     }
+  };
+
+  const refreshSkills = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const result = await router().listSkills({});
+      setSkills(result.skills);
+      if (!result.skills.some((skill) => skill.id === selectedSkillId())) setSelectedSkillId(result.skills[0]?.id ?? "");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not load the skill library.");
+    } finally { setBusy(false); }
+  };
+
+  const removeSelectedSkill = async () => {
+    const skill = skills().find((entry) => entry.id === selectedSkillId());
+    if (!skill || skill.scope === "builtin") return;
+    setBusy(true);
+    setError("");
+    try {
+      await router().removeSkill({ scope: skill.scope, id: skill.id });
+      const result = await router().listSkills({});
+      setSkills(result.skills);
+      setSelectedSkillId(result.skills[0]?.id ?? "");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not remove the skill.");
+    } finally { setBusy(false); }
   };
 
   const discoverProjectSkills = async () => {
@@ -790,6 +821,26 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
         <Show when={skillDiscoveryReport()}>
           <p class="wicked-operator-note">Scanned {skillDiscoveryReport()!.scannedFiles} skill files · {skillDiscoveryReport()!.imported} imported · {skillDiscoveryReport()!.issues.length} issues.</p>
           <For each={skillDiscoveryReport()!.issues.slice(0, 10)}>{(issue) => <small>{issue.path ? issue.path + ": " : ""}{issue.reason}</small>}</For>
+        </Show>
+      </div>
+      <div class="wicked-operator-attachments">
+        <div><strong>Skill library</strong><p>Browse built-in, user, and project skills. Select a skill to inspect its instructions; imported instructions are untrusted and do not change tool permissions.</p></div>
+        <div class="wicked-operator-llama-actions">
+          <Button variant="neutral" busy={busy()} onClick={() => void refreshSkills()}>Refresh skills</Button>
+          <Show when={skills().some((skill) => skill.id === selectedSkillId() && skill.scope !== "builtin")}>
+            <Button variant="ghost" busy={busy()} onClick={() => void removeSelectedSkill()}>Remove selected</Button>
+          </Show>
+        </div>
+        <Show when={skills().length > 0} fallback={<p class="wicked-operator-note">No skills loaded yet. Discover project skills or refresh the library.</p>}>
+          <select value={selectedSkillId()} onChange={(event) => setSelectedSkillId(event.currentTarget.value)} disabled={busy()}>
+            <For each={skills()}>{(skill) => <option value={skill.id}>{skill.name} · {skill.scope}</option>}</For>
+          </select>
+          <Show when={skills().find((skill) => skill.id === selectedSkillId())} keyed>
+            {(skill) => <>
+              <p class="wicked-operator-note">{skill.description} · {skill.sourcePath} · {skill.trust}</p>
+              <pre class="wicked-operator-output">{skill.instructions}</pre>
+            </>}
+          </Show>
         </Show>
       </div>
       <div class="wicked-operator-attachments">
