@@ -38,7 +38,9 @@ if ([string]::IsNullOrWhiteSpace([string]$manifest.version)) {
   throw "Wicked desktop version manifest is invalid."
 }
 $releaseVersion = if ([string]::IsNullOrWhiteSpace($Version)) { [string]$manifest.version } else { $Version.Trim() }
-if ($releaseVersion -notmatch '^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?
+if ($releaseVersion -notmatch '^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$') {
+  throw "Version must be a valid semantic version without a leading v: $releaseVersion"
+}
 # The upstream desktop host compiles its own app name and Windows AppUserModelID
 # from identity.ts. Override those values in the disposable CI/build checkout so
 # the installed application, taskbar identity, and Electron shell all say Wicked Code.
