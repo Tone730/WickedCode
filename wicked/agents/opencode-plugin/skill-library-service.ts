@@ -1,5 +1,5 @@
 import { createSkillLibrary, parseSkillMarkdown, type SkillScope, type WickedSkill } from "../../runtime/skill-library";
-import { searchGithubSkillRepositories, listGithubSkillFiles, inspectGithubSkill, installReviewedGithubSkill } from "../../runtime/github-skill-marketplace";
+import { searchGithubSkillRepositories, listGithubSkillFiles, inspectGithubSkill, installReviewedGithubSkill, listGithubSkillRevisions } from "../../runtime/github-skill-marketplace";
 import { listBuiltinSkills } from "../../runtime/builtin-skills";
 import { discoverSkillsFromRoots, projectSkillRoots, type SkillDiscoveryFileSystem } from "../../runtime/skill-discovery";
 
