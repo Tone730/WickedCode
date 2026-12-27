@@ -4,6 +4,8 @@ export const MODEL_HUB_CSS = String.raw`.wicked-hub-toolbar{display:grid;grid-te
 .wicked-theme-shell:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background-position:center;background-size:cover;opacity:.2}
 .wicked-theme-fire:before{background-image:linear-gradient(135deg,rgba(18,5,8,.88),rgba(90,14,12,.62)),url("https://raw.githubusercontent.com/Tone730/WickedCode/develop/wicked/gui-plugin/assets/wicked-leak-fire.webp")}
 .wicked-theme-mono:before{background-image:linear-gradient(135deg,rgba(8,8,10,.9),rgba(65,65,70,.68)),url("https://raw.githubusercontent.com/Tone730/WickedCode/develop/wicked/gui-plugin/assets/wicked-leak-mono.webp")}
+.wicked-theme-shell.wicked-theme-wicked-fire:before{background-image:linear-gradient(135deg,rgba(18,5,8,.88),rgba(90,14,12,.62)),url("https://raw.githubusercontent.com/Tone730/WickedCode/develop/wicked/gui-plugin/assets/wicked-leak-fire.webp")}
+.wicked-theme-shell.wicked-theme-wicked-mono:before{background-image:linear-gradient(135deg,rgba(8,8,10,.9),rgba(65,65,70,.68)),url("https://raw.githubusercontent.com/Tone730/WickedCode/develop/wicked/gui-plugin/assets/wicked-leak-mono.webp")}
 .wicked-theme-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .wicked-theme-choice{display:grid;gap:6px;text-align:left;min-width:0;padding:8px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text);cursor:pointer}
 .wicked-theme-choice.active{border-color:var(--primary);box-shadow:0 0 0 1px var(--primary)}
