@@ -39,6 +39,13 @@ describe("inspectPromptPipeline", () => {
     expect(result.redactedValues).toBe(3);
   });
 
+  test("marks combined system instructions as unattributed rather than guessing their source", () => {
+    const result = inspectPromptPipeline([
+      { id: "system", kind: "system-unattributed", title: "System instructions", content: "Combined host instructions" },
+    ]);
+    expect(result.sections[0]).toMatchObject({ trust: "unattributed", includedInPrompt: true });
+  });
+
   test("shows tool policy separately and never adds it to the prompt preview", () => {
     const result = inspectPromptPipeline([
       { id: "request", kind: "user-request", title: "Request", content: "Change the README" },
