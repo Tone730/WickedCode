@@ -8,8 +8,12 @@ export interface SkillLibraryPersistence {
 /** Server-owned, persisted skill catalog. Imported instructions remain untrusted prompt content. */
 export async function createSkillLibraryService(persistence: SkillLibraryPersistence) {
   const stored = await persistence.load();
-  const initial = Array.isArray(stored) ? stored : [];
-  const library = createSkillLibrary(initial as WickedSkill[]);
+  const library = createSkillLibrary();
+  if (Array.isArray(stored)) {
+    for (const item of stored.slice(0, 500)) {
+      try { library.save(item as WickedSkill); } catch { /* Skip invalid or duplicate persisted entries. */ }
+    }
+  }
   const persist = async () => persistence.save(library.list());
 
   return {
