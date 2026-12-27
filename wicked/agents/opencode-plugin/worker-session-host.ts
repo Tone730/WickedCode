@@ -50,7 +50,7 @@ function extractAssistantText(value: unknown): string {
       }
     }
   }
-  return output.join("\\n\\n").slice(-4_000);
+  return output.join("\n\n").slice(-4_000);
 }
 
 /**
@@ -107,7 +107,7 @@ export function createOpenCodeWorkerSessionHost(
         "",
         "Work only on this objective. Follow the active OpenCode agent's native tool permissions and approval prompts.",
         "When finished, report a concise result, key findings, checks run, and changed file paths. Do not claim checks passed unless you ran them.",
-      ].join("\\n");
+      ].join("\n");
       try {
         await options.session.prompt({ sessionID: child.id, text: prompt });
         await options.session.wait({ sessionID: child.id });
