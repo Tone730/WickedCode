@@ -48,3 +48,26 @@ These are loaded as built-in skills and remain user-selectable through the activ
 - Skills are untrusted instructions only. Tool access remains governed by the host's permission and approval systems.
 - MCP servers require explicit trust, time-bounded connection approval, allowlisted tools, and revocation.
 - External providers require explicit credentials and disclose billing, quota, data-retention, and model-routing behavior.
+
+## Additional discovery sources reviewed
+
+These are discovery indexes, not automatically trusted installation sources. Their listed skill repositories still need per-repository license, revision, script, and safety review.
+
+| Index / collection | Useful coverage | Wicked Code follow-up |
+|---|---|---|
+| [MySkills.tools](https://www.myskills.tools/) | Broad skill directory spanning software development, video creation, image generation, game development, and workflow categories. | Use as a discovery feed candidate; pin individual upstream Git revisions and validate each package rather than trusting directory scan badges. |
+| [awesome-agent-skills (uhub)](https://github.com/uhub/awesome-agent-skills) | Game-development packs for Godot, Unity, Unreal, Bevy, Phaser, three.js, Roblox and more. | Prioritize engine-specific packs after detecting the active game engine and version. |
+| [Awesome Agent Skills (Sandy4321)](https://github.com/Sandy4321/awesome-agent-skills-july2026) | Official and community skills from OpenAI, Google, Stripe, Cloudflare, Netlify, Trail of Bits, Sentry, Expo, Hugging Face, and Figma. | Review official vendor skills first for APIs, deployment, image generation, docs, and CI. Confirm upstream path/license before import. |
+| [awesome-skills](https://github.com/ningzimu/awesome-skills) | Meta-skill discovery, context engineering, media generation, design, spec-driven development, and skill conversion tools. | Consider a controlled "discover skill from docs/repo" workflow; never execute imported scripts by default. |
+| [Awesome Creative Dev Tools](https://github.com/arenagroove/awesome-creative-dev-tools) | Creative coding, video/audio workstations, image/video generation, animation, and visual production. | Strong source for optional media workflows and local render tools; review external API costs and local dependencies. |
+| [AgentMatter](https://www.agentmatter.net/skills) | Catalog with skill categories and resource metadata for development, testing, security, images, multimedia, and docs. | Potential discovery provider if it offers stable machine-readable metadata; do not scrape/install without validating terms and provenance. |
+
+## Expanded first-party packs
+
+The built-in library now also includes:
+- `game-development-workflow`: engine/version detection, playable acceptance criteria, safe scene/project edits, runtime playtesting, profiling, and authorized security boundaries.
+- `image-generation-art-direction`: asset briefs, visual consistency, reference handling, rights-conscious art direction, and output QA.
+- `video-production-workflow`: storyboards, aspect ratio/export settings, captions, audio, non-destructive editing, and render review.
+- `api-integration-engineering`: current provider documentation, schema validation, secrets, bounded retries, MCP trust, and integration tests.
+
+These are first-party workflows, not copied upstream skill bodies. The service keeps all skill instructions marked untrusted.
