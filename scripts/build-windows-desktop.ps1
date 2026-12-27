@@ -228,6 +228,12 @@ try {
   )) {
     if (-not (Test-Path -LiteralPath $required -PathType Leaf)) { throw "Wicked desktop payload input is missing: $required" }
   }
+  # The production desktop bundles the CLI package; build that artifact before building the shell.
+  $cliRoot = Join-Path $upstreamRoot "packages\\cli"
+  if (-not (Test-Path -LiteralPath (Join-Path $cliRoot "package.json") -PathType Leaf)) {
+    throw "Pinned OpenCode CLI package is missing: $cliRoot"
+  }
+  Invoke-Bun -Arguments @("run", "build") -WorkingDirectory $cliRoot
   Invoke-Bun -Arguments @("run", "build") -WorkingDirectory $desktopRoot
 
   Push-Location $desktopRoot
