@@ -351,7 +351,9 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     try {
       const [result, active] = await Promise.all([router().listSkills({}), router().getActiveSkills({})]);
       setSkills(result.skills);
-      setActiveSkillIds(active.ids);
+      const validActiveIds = active.ids.filter((id) => result.skills.some((skill) => skill.id === id));
+      if (validActiveIds.length !== active.ids.length) await router().setActiveSkills({ ids: validActiveIds });
+      setActiveSkillIds(validActiveIds);
       if (!result.skills.some((skill) => skill.id === selectedSkillId())) setSelectedSkillId(result.skills[0]?.id ?? "");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not load the skill library.");
@@ -397,8 +399,11 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     setError("");
     try {
       await router().removeSkill({ scope: skill.scope, id: skill.id });
-      const result = await router().listSkills({});
+      const [result, active] = await Promise.all([router().listSkills({}), router().getActiveSkills({})]);
+      const validActiveIds = active.ids.filter((id) => result.skills.some((entry) => entry.id === id));
+      await router().setActiveSkills({ ids: validActiveIds });
       setSkills(result.skills);
+      setActiveSkillIds(validActiveIds);
       setSelectedSkillId(result.skills[0]?.id ?? "");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not remove the skill.");
@@ -876,7 +881,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
             <Button variant="neutral" busy={busy()} disabled={busy() || activeSkillIds().length > 8} onClick={() => void saveActiveSkills()}>Save active skills ({activeSkillIds().length}/8)</Button>
           </div>
           <div class="wicked-operator-skill-active-list">
-            <For each={skills()}>{(skill) => <label><input type="checkbox" checked={activeSkillIds().includes(skill.id)} disabled={busy() || (!activeSkillIds().includes(skill.id) && activeSkillIds().length >= 8)} onChange={(event) => setActiveSkillIds((current) => event.currentTarget.checked ? [...current, skill.id] : current.filter((id) => id !== skill.id))} /><span>{skill.name} · {skill.scope}</span></label>}</For>
+            <For each={skills()}>{(skill) => <label><input type="checkbox" checked={activeSkillIds().includes(skill.id)} disabled={busy() || (!activeSkillIds().includes(skill.id) && activeSkillIds().length >= 8)} onChange={(event) => setActiveSkillIds((current) => event.currentTarget.checked ? [...new Set([...current, skill.id])] : current.filter((id) => id !== skill.id))} /><span>{skill.name} · {skill.scope}</span></label>}</For>
           </div>
           <select value={selectedSkillId()} onChange={(event) => setSelectedSkillId(event.currentTarget.value)} disabled={busy()}>
             <For each={skills()}>{(skill) => <option value={skill.id}>{skill.name} · {skill.scope}</option>}</For>
