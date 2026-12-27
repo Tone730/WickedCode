@@ -27,3 +27,19 @@ describe("skill library service", () => {
     await expect(service.remove("builtin", "review")).rejects.toThrow(/cannot be removed/);
   });
 });
+
+  it("discovers project skills only from the supplied project root and persists them", async () => {
+    let saved: unknown;
+    const persistence = { load: async () => saved, save: async (value: unknown) => { saved = structuredClone(value); } };
+    const service = await createSkillLibraryService(persistence);
+    const fileSystem = {
+      listSkillFiles: async (root: string) => root.endsWith(".wicked/skills") ? ["SKILL.md"] : [],
+      readFileWithinRoot: async () => skill("workspace-helper"),
+    };
+    const report = await service.discoverProjectSkills("/workspace", fileSystem);
+    expect(report.discovered).toBe(1);
+    expect(report.imported).toBe(1);
+    expect(service.list({ scope: "project" }).map((item) => item.sourcePath)).toEqual([".wicked/skills/SKILL.md"]);
+    const restored = await createSkillLibraryService(persistence);
+    expect(restored.resolve("workspace-helper")?.scope).toBe("project");
+  });
