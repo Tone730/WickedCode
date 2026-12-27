@@ -115,7 +115,7 @@ function redactPreview(value: string): { preview: string; redactedValues: number
  * the host's real prompt builder, provider protocol, or permission enforcement.
  * Tool policy is intentionally shown as host-enforced metadata, not prompt text.
  */
-export function inspectPromptPipeline(input: readonly PromptSectionInput[]): PromptInspection {
+export function inspectPromptPipeline(input: readonly PromptSectionInput[], options: { preserveInputOrder?: boolean } = {}): PromptInspection {
   if (!Array.isArray(input) || input.length > MAX_SECTIONS) {
     throw new Error(`Prompt inspection accepts at most ${MAX_SECTIONS} sections.`);
   }
@@ -171,7 +171,7 @@ export function inspectPromptPipeline(input: readonly PromptSectionInput[]): Pro
   });
 
   const sections = normalized
-    .sort((a, b) => a.order - b.order || a.index - b.index)
+    .sort((a, b) => options.preserveInputOrder ? a.index - b.index : a.order - b.order || a.index - b.index)
     .map((entry) => entry.result);
   const included = sections.filter((section) => section.includedInPrompt);
   const includedCharacters = included.reduce((sum, section) => sum + section.characterCount, 0);
