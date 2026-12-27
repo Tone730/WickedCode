@@ -13,6 +13,8 @@ export async function createSkillLibraryService(persistence: SkillLibraryPersist
   const library = createSkillLibrary(listBuiltinSkills());
   if (Array.isArray(stored)) {
     for (const item of stored.slice(0, 500)) {
+      // Built-ins are application-owned and must never be overridden by mutable storage.
+      if (!item || typeof item !== "object" || (item as { scope?: unknown }).scope === "builtin") continue;
       try { library.save(item as WickedSkill); } catch { /* Skip invalid or duplicate persisted entries. */ }
     }
   }
