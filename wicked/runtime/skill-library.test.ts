@@ -35,7 +35,7 @@ describe("scoped skill library", () => {
   test("rejects unsafe paths, malformed metadata, empty instructions, and oversized documents", () => {
     expect(() => parseSkillMarkdown(doc(), "user", "../outside/SKILL.md")).toThrow("safe relative path");
     expect(() => parseSkillMarkdown(doc("UpperCase"), "user", "skills/test/SKILL.md")).toThrow("lowercase slug");
-    expect(() => parseSkillMarkdown("---\\nname: test\\ndescription: ok\\n---\\n", "user", "skills/test/SKILL.md")).toThrow("cannot be empty");
+    expect(() => parseSkillMarkdown("---\nname: test\ndescription: ok\n---\n", "user", "skills/test/SKILL.md")).toThrow("cannot be empty");
     expect(() => parseSkillMarkdown("x".repeat(64_001), "user", "skills/test/SKILL.md")).toThrow("64000");
     expect(() => parseSkillMarkdown(doc().replace("description:", "unknown:"), "user", "skills/test/SKILL.md")).toThrow("Unsupported skill metadata");
   });
