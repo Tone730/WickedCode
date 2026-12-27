@@ -63,7 +63,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const Button = ctx.ui.Button;
   const [workspace, setWorkspace] = createSignal(operator.state()?.workspaceRoot ?? "");
   const [skillDiscoveryReport, setSkillDiscoveryReport] = createSignal<{ discovered: number; imported: number; scannedFiles: number; issues: Array<{ directory: string; path?: string; reason: string }> }>();
-  const [skills, setSkills] = createSignal<Array<{ id: string; name: string; description: string; scope: "builtin" | "user" | "project"; sourcePath: string; instructions: string; tags: string[]; modelHint?: string; trust: "untrusted" }>>([]);
+  const [skills, setSkills] = createSignal<Array<{ id: string; name: string; description: string; scope: "builtin" | "user" | "project"; sourcePath: string; instructions: string; tags: string[]; modelHint?: string; trust: "untrusted"; source?: { provider: "github"; repository: string; path: string; revision: string; license: string; licenseUrl?: string; contentSha: string } }>>([]);
   const [selectedSkillId, setSelectedSkillId] = createSignal("");
   const [activeSkillIds, setActiveSkillIds] = createSignal<string[]>([]);
   const [skillMarkdown, setSkillMarkdown] = createSignal("");
@@ -943,6 +943,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
           <Show when={skills().find((skill) => skill.id === selectedSkillId())} keyed>
             {(skill) => <>
               <p class="wicked-operator-note">{skill.description} · {skill.sourcePath} · {skill.trust}</p>
+              <Show when={skill.source}><p class="wicked-operator-note">GitHub source: {skill.source!.repository}/{skill.source!.path} · revision {skill.source!.revision} · license {skill.source!.license}</p></Show>
               <pre class="wicked-operator-output">{skill.instructions}</pre>
             </>}
           </Show>
