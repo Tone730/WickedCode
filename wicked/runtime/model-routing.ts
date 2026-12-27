@@ -23,7 +23,7 @@ export interface ModelQuotaSnapshot {
   /** Provider-supplied reset timestamp in epoch milliseconds. */
   resetAt?: number;
   observedAt: number;
-  source: "provider" | "local-policy";
+  source: "provider" | "local-policy" | "user-configured";
 }
 
 export interface RouteRequest {
@@ -74,7 +74,7 @@ function validateQuota(value: ModelQuotaSnapshot): ModelQuotaSnapshot {
   if (normalized.limit !== undefined && (!Number.isFinite(normalized.limit) || normalized.limit < 0)) throw new Error("Quota limit is invalid.");
   if (normalized.used !== undefined && (!Number.isFinite(normalized.used) || normalized.used < 0)) throw new Error("Quota usage is invalid.");
   if (normalized.resetAt !== undefined && (!Number.isSafeInteger(normalized.resetAt) || normalized.resetAt < 0)) throw new Error("Quota reset time is invalid.");
-  if (normalized.source !== "provider" && normalized.source !== "local-policy") throw new Error("Quota source is invalid.");
+  if (normalized.source !== "provider" && normalized.source !== "local-policy" && normalized.source !== "user-configured") throw new Error("Quota source is invalid.");
   if (normalized.limit !== undefined && normalized.used !== undefined && normalized.used > normalized.limit) {
     normalized.used = normalized.limit;
   }
@@ -112,6 +112,16 @@ export function createModelQuotaLedger(now: () => number = Date.now) {
         remaining,
         snapshot: { ...value },
       };
+    },
+    restore(snapshots: readonly ModelQuotaSnapshot[]): void {
+      if (!Array.isArray(snapshots) || snapshots.length > 10_000) throw new Error("Stored quota ledger is invalid or exceeds its record limit.");
+      entries.clear();
+      for (const snapshot of snapshots) {
+        const value = validateQuota(snapshot);
+        const key = quotaKey(value);
+        const previous = entries.get(key);
+        if (!previous || value.observedAt >= previous.observedAt) entries.set(key, value);
+      }
     },
     remove(identity: Pick<ModelQuotaSnapshot, "provider" | "accountId" | "modelId">): boolean {
       return entries.delete(quotaKey(identity));
