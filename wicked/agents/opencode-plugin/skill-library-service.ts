@@ -1,4 +1,5 @@
 import { createSkillLibrary, parseSkillMarkdown, type SkillScope, type WickedSkill } from "../../runtime/skill-library";
+import { searchGithubSkillRepositories, listGithubSkillFiles, inspectGithubSkill, installReviewedGithubSkill, listGithubSkillRevisions } from "../../runtime/github-skill-marketplace";
 import { listBuiltinSkills } from "../../runtime/builtin-skills";
 import { discoverSkillsFromRoots, projectSkillRoots, type SkillDiscoveryFileSystem } from "../../runtime/skill-discovery";
 
@@ -23,6 +24,23 @@ export async function createSkillLibraryService(persistence: SkillLibraryPersist
   return {
     list(filters: { scope?: SkillScope; query?: string } = {}) {
       return library.list(filters);
+    },
+    searchMarketplace(query: string, limit = 20) {
+      return searchGithubSkillRepositories(query, limit);
+    },
+    listMarketplaceSkills(repository: string) {
+      return listGithubSkillFiles(repository);
+    },
+    inspectMarketplaceSkill(repository: string, path: string) {
+      return inspectGithubSkill(repository, path);
+    },
+    listMarketplaceSkillHistory(repository: string, path: string, limit = 20) {
+      return listGithubSkillRevisions(repository, path, limit);
+    },
+    async installMarketplaceSkill(input: { repository: string; path: string; revision: string; scope: "user" | "project" }) {
+      const skill = await installReviewedGithubSkill(input, async (entry) => library.save(entry));
+      await persist();
+      return skill;
     },
     resolve(id: string) {
       return library.resolve(id) ?? null;

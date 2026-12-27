@@ -53,18 +53,29 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     setActiveSkills(input: { ids: string[] }): Promise<{ ids: string[] }>;
     removeSkill(input: { scope: "user" | "project"; id: string }): Promise<{ removed: boolean }>;
     importSkillMarkdown(input: { markdown: string; scope: "user" | "project"; sourcePath: string }): Promise<{ saved: boolean; skill: { id: string } }>;
+    searchSkillMarketplace(input: { query: string; limit?: number }): Promise<{ repositories: Array<{ repository: string; description: string; url: string; stars: number; forks: number; updatedAt: string; license: string; defaultBranch: string }> }>;
+    listMarketplaceSkills(input: { repository: string }): Promise<{ repository: { repository: string; license: string; url: string }; revision: string; skills: Array<{ path: string; size: number }> }>;
+    listMarketplaceSkillHistory(input: { repository: string; path: string; limit?: number }): Promise<{ revisions: Array<{ revision: string; date: string; message: string; url: string }> }>;
+    inspectMarketplaceSkill(input: { repository: string; path: string }): Promise<{ repository: { repository: string; license: string; url: string }; path: string; revision: string; license: string; licenseUrl?: string | null; content: string; contentSha: string; warning: string }>;
+    installMarketplaceSkill(input: { repository: string; path: string; revision: string; scope: "user" | "project" }): Promise<{ saved: boolean; skill: { id: string } }>;
     setUnrealMcp(input: { enabled: boolean; port: number }, options?: { signal?: AbortSignal }): Promise<{ enabled: boolean; port: number; message: string }>;
   };
   const SettingsSection = ctx.ui.SettingsSection;
   const Button = ctx.ui.Button;
   const [workspace, setWorkspace] = createSignal(operator.state()?.workspaceRoot ?? "");
   const [skillDiscoveryReport, setSkillDiscoveryReport] = createSignal<{ discovered: number; imported: number; scannedFiles: number; issues: Array<{ directory: string; path?: string; reason: string }> }>();
-  const [skills, setSkills] = createSignal<Array<{ id: string; name: string; description: string; scope: "builtin" | "user" | "project"; sourcePath: string; instructions: string; tags: string[]; modelHint?: string; trust: "untrusted" }>>([]);
+  const [skills, setSkills] = createSignal<Array<{ id: string; name: string; description: string; scope: "builtin" | "user" | "project"; sourcePath: string; instructions: string; tags: string[]; modelHint?: string; trust: "untrusted"; source?: { provider: "github"; repository: string; path: string; revision: string; license: string; licenseUrl?: string; contentSha: string } }>>([]);
   const [selectedSkillId, setSelectedSkillId] = createSignal("");
   const [activeSkillIds, setActiveSkillIds] = createSignal<string[]>([]);
   const [skillMarkdown, setSkillMarkdown] = createSignal("");
   const [skillSourcePath, setSkillSourcePath] = createSignal("skills/custom/SKILL.md");
   const [skillImportScope, setSkillImportScope] = createSignal<"user" | "project">("user");
+  const [marketplaceQuery, setMarketplaceQuery] = createSignal("agent skills");
+  const [marketplaceRepositories, setMarketplaceRepositories] = createSignal<Array<{ repository: string; description: string; url: string; stars: number; forks: number; updatedAt: string; license: string; defaultBranch: string }>>([]);
+  const [marketplaceRepository, setMarketplaceRepository] = createSignal("");
+  const [marketplaceFiles, setMarketplaceFiles] = createSignal<Array<{ path: string; size: number }>>([]);
+  const [marketplacePreview, setMarketplacePreview] = createSignal<{ repository: string; path: string; revision: string; license: string; licenseUrl?: string | null; content: string; warning: string }>();
+  const [marketplaceHistory, setMarketplaceHistory] = createSignal<Array<{ revision: string; date: string; message: string; url: string }>>([]);
   const [files, setFiles] = createSignal<string[]>([]);
   const [textFilePath, setTextFilePath] = createSignal("");
   const [textFileContent, setTextFileContent] = createSignal("");
@@ -390,6 +401,61 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not import the skill document.");
     } finally { setBusy(false); }
+  };
+
+  const searchMarketplace = async () => {
+    setBusy(true); setError(""); setMarketplacePreview(undefined); setMarketplaceFiles([]);
+    try {
+      const result = await router().searchSkillMarketplace({ query: marketplaceQuery(), limit: 20 });
+      setMarketplaceRepositories(result.repositories);
+      setOutput("Found " + result.repositories.length + " GitHub repositories. Browse one to inspect its skill files.");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Marketplace search failed."); }
+    finally { setBusy(false); }
+  };
+
+  const browseMarketplaceRepository = async (repository: string) => {
+    setBusy(true); setError(""); setMarketplaceRepository(repository); setMarketplacePreview(undefined);
+    try {
+      const result = await router().listMarketplaceSkills({ repository });
+      setMarketplaceFiles(result.skills);
+      setOutput("Found " + result.skills.length + " skill documents in " + repository + " at revision " + result.revision.slice(0, 12) + ".");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not inspect repository skills."); }
+    finally { setBusy(false); }
+  };
+
+  const reviewMarketplaceSkill = async (path: string) => {
+    setBusy(true); setError(""); setMarketplacePreview(undefined);
+    try {
+      const result = await router().inspectMarketplaceSkill({ repository: marketplaceRepository(), path });
+      setMarketplacePreview({ repository: result.repository.repository, path: result.path, revision: result.revision, license: result.license, licenseUrl: result.licenseUrl, content: result.content, warning: result.warning });
+      setOutput("Review the complete skill contents and license before installing. Imported scripts are never executed.");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not load skill contents."); }
+    finally { setBusy(false); }
+  };
+
+  const loadMarketplaceSkillHistory = async (repository: string, path: string) => {
+    setBusy(true); setError(""); setMarketplaceHistory([]);
+    try {
+      const result = await router().listMarketplaceSkillHistory({ repository, path, limit: 20 });
+      setMarketplaceHistory(result.revisions);
+      setOutput("Loaded " + result.revisions.length + " pinned revisions. Updates are never installed automatically.");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not load skill revision history."); }
+    finally { setBusy(false); }
+  };
+
+  const installReviewedMarketplaceSkill = async () => {
+    const preview = marketplacePreview();
+    if (!preview) return;
+    setBusy(true); setError("");
+    try {
+      const result = await router().installMarketplaceSkill({ repository: preview.repository, path: preview.path, revision: preview.revision, scope: skillImportScope() });
+      const refreshed = await router().listSkills({});
+      setSkills(refreshed.skills);
+      setSelectedSkillId(result.skill.id);
+      setOutput("Installed " + result.skill.id + " from " + preview.repository + " at " + preview.revision.slice(0, 12) + ". No scripts were executed.");
+      setMarketplacePreview(undefined);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not install reviewed skill."); }
+    finally { setBusy(false); }
   };
 
   const removeSelectedSkill = async () => {
@@ -889,6 +955,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
           <Show when={skills().find((skill) => skill.id === selectedSkillId())} keyed>
             {(skill) => <>
               <p class="wicked-operator-note">{skill.description} · {skill.sourcePath} · {skill.trust}</p>
+              <Show when={skill.source}><p class="wicked-operator-note">GitHub source: {skill.source!.repository}/{skill.source!.path} · revision {skill.source!.revision} · license {skill.source!.license}</p></Show>
               <pre class="wicked-operator-output">{skill.instructions}</pre>
             </>}
           </Show>
@@ -902,6 +969,42 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
         <label><span>Relative source path</span><input value={skillSourcePath()} onInput={(event) => setSkillSourcePath(event.currentTarget.value)} disabled={busy()} /></label>
         <label><span>SKILL.md contents</span><textarea rows={6} value={skillMarkdown()} onInput={(event) => setSkillMarkdown(event.currentTarget.value)} placeholder={"---\nname: my-skill\ndescription: What this skill does\ntags: [typescript]\n---\n\nInstructions..."} disabled={busy()} /></label>
         <Button variant="neutral" busy={busy()} disabled={busy() || !skillMarkdown().trim() || !skillSourcePath().trim()} onClick={() => void importSkillMarkdown()}>Import skill</Button>
+      </div>
+      <div class="wicked-operator-attachments">
+        <div><strong>GitHub Skill Marketplace</strong><p>Search public GitHub repositories, browse SKILL.md files, inspect the pinned source revision and license, and read the full content before installing. Imported skills are untrusted instructions only; scripts and binaries are never executed.</p></div>
+        <label><span>Search public skill repositories</span><input value={marketplaceQuery()} onInput={(event) => setMarketplaceQuery(event.currentTarget.value)} placeholder="agent skills, frontend, testing..." disabled={busy()} /></label>
+        <div class="wicked-operator-llama-actions"><Button variant="neutral" busy={busy()} disabled={busy() || !marketplaceQuery().trim()} onClick={() => void searchMarketplace()}>Search GitHub</Button></div>
+        <Show when={marketplaceRepositories().length > 0}>
+          <div class="wicked-operator-skill-active-list">
+            <For each={marketplaceRepositories()}>{(repo) => <div>
+              <strong>{repo.repository}</strong><p>{repo.description || "No repository description"} · ★ {repo.stars} · License: {repo.license} · Updated: {repo.updatedAt || "unknown"}</p>
+              <a href={repo.url} target="_blank" rel="noreferrer">{repo.url}</a>
+              <Button variant="neutral" busy={busy()} disabled={busy()} onClick={() => void browseMarketplaceRepository(repo.repository)}>Browse skills</Button>
+            </div>}</For>
+          </div>
+        </Show>
+        <Show when={marketplaceRepository()}>
+          <p class="wicked-operator-note">Skill files in {marketplaceRepository()}</p>
+          <For each={marketplaceFiles()}>{(file) => <div class="wicked-operator-llama-actions"><span>{file.path} · {Math.ceil(file.size / 1024)} KB</span><Button variant="neutral" busy={busy()} disabled={busy()} onClick={() => void reviewMarketplaceSkill(file.path)}>Review contents</Button></div>}</For>
+          <Show when={marketplaceFiles().length === 0}><p class="wicked-operator-note">No SKILL.md files were found in this repository.</p></Show>
+        </Show>
+        <Show when={marketplacePreview()}>
+          <Button variant="neutral" busy={busy()} disabled={busy()} onClick={() => void loadMarketplaceSkillHistory(marketplacePreview()!.repository, marketplacePreview()!.path)}>View revision history</Button>
+          <Show when={marketplaceHistory().length > 0}>
+            <div class="wicked-operator-skill-active-list"><For each={marketplaceHistory()}>{(revision) => <div><strong>{revision.revision.slice(0, 12)} · {revision.date || "date unavailable"}</strong><p>{revision.message}</p><a href={revision.url} target="_blank" rel="noreferrer">Open source revision</a></div>}</For></div>
+          </Show>
+        </Show>
+        <Show when={marketplacePreview()} keyed>
+          {(preview) => <>
+            <strong>Skill review · {preview.path}</strong>
+            <p class="wicked-operator-note">Source: {preview.repository} · Commit: {preview.revision} · License: {preview.license}</p>
+            <Show when={preview.licenseUrl}><a href={preview.licenseUrl!} target="_blank" rel="noreferrer">View license</a></Show>
+            <p class="wicked-operator-note">{preview.warning}</p>
+            <pre class="wicked-operator-output">{preview.content}</pre>
+            <label><span>Install destination</span><select value={skillImportScope()} onChange={(event) => setSkillImportScope(event.currentTarget.value as "user" | "project")} disabled={busy()}><option value="user">User skills</option><option value="project">Current project</option></select></label>
+            <Button variant="neutral" busy={busy()} disabled={busy()} onClick={() => void installReviewedMarketplaceSkill()}>Install reviewed skill</Button>
+          </>}
+        </Show>
       </div>
       <div class="wicked-operator-attachments">
         <div><strong>Reusable task templates</strong><p>Save portable workflow JSON, load it later, and prepare a fresh task plan for the selected workspace. Imported plans never run automatically.</p></div>
