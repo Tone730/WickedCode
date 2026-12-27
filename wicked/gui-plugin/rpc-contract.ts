@@ -434,6 +434,15 @@ export const AgentRouterRpc = {
       input: { type: "object", additionalProperties: false, properties: { markdown: { type: "string", minLength: 1, maxLength: 64000 }, scope: { type: "string", enum: ["user", "project"] }, sourcePath: { type: "string", minLength: 1, maxLength: 1024 } }, required: ["markdown", "scope", "sourcePath"] },
       output: { type: "object", additionalProperties: false, properties: { saved: { type: "boolean" }, skill: { type: "object", additionalProperties: true } }, required: ["saved", "skill"] },
     },
+    discoverProjectSkills: {
+      input: { type: "object", additionalProperties: false, properties: {} },
+      output: { type: "object", additionalProperties: false, properties: {
+        discovered: { type: "integer", minimum: 0 }, imported: { type: "integer", minimum: 0 }, scannedFiles: { type: "integer", minimum: 0 },
+        issues: { type: "array", maxItems: 100, items: { type: "object", additionalProperties: false, properties: {
+          directory: { type: "string", maxLength: 2048 }, path: { type: "string", maxLength: 1024 }, reason: { type: "string", maxLength: 1000 },
+        }, required: ["directory", "reason"] } },
+      }, required: ["discovered", "imported", "scannedFiles", "issues"] },
+    },
     removeSkill: {
       input: { type: "object", additionalProperties: false, properties: { scope: { type: "string", enum: ["user", "project"] }, id: { type: "string", minLength: 1, maxLength: 64 } }, required: ["scope", "id"] },
       output: { type: "object", additionalProperties: false, properties: { removed: { type: "boolean" } }, required: ["removed"] },
