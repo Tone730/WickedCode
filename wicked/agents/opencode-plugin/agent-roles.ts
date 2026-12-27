@@ -27,7 +27,7 @@ export const WICKED_WORK_MODES: Readonly<Record<WickedWorkMode, WickedWorkModePr
   },
   explore: {
     id: "explore",
-    role: "researcher",
+    role: "explorer",
     intent: "Read and explain the codebase, trace behavior, and identify relevant files without changing project files.",
     mutationPolicy: "read-only",
   },
