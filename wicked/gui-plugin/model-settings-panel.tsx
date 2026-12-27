@@ -10,7 +10,6 @@ type ModelRecord = {
   id: string;
   enabled: boolean;
   tools: boolean;
-  vision: boolean;
   context: number;
 };
 type ModelReference = { provider: string; modelId: string };
