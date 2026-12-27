@@ -635,8 +635,7 @@ export default definePlugin({
       },
       saveSlashCommand: async (input: unknown) => {
         const value = input as { command?: unknown };
-        const command = slashCommandRegistry.save(value?.command);
-        await persistSlashCommands();
+        const command = await slashCommands.save(value?.command);
         return { saved: true, command };
       },
       removeSlashCommand: async (input: unknown) => {
@@ -644,8 +643,7 @@ export default definePlugin({
         if (typeof value?.name !== "string" || !/^[a-z][a-z0-9-]{0,39}$/.test(value.name)) {
           throw new Error("Slash command name is invalid.");
         }
-        const removed = slashCommandRegistry.remove(value.name);
-        if (removed) await persistSlashCommands();
+        const removed = await slashCommands.remove(value.name);
         return { removed };
       },
       listCustomAgents: async (input: unknown) => {
