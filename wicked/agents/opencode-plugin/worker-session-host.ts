@@ -77,8 +77,7 @@ export function createOpenCodeWorkerSessionHost(
           action: "wicked-worker-dispatch",
           resources: [task.id],
           save: [],
-          message: "Approve this worker task using " + model.provider + "/" + model.modelId + "?\n\n" + task.objective.slice(0, 2_000),
-          metadata: { taskId: task.id, role: task.role, stage: task.stage, access: task.access },
+          metadata: { taskId: task.id, role: task.role, stage: task.stage, access: task.access, model: model.provider + "/" + model.modelId, objective: task.objective.slice(0, 2_000) },
         });
         return true;
       } catch {
