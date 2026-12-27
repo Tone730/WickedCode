@@ -1,7 +1,7 @@
 import { mkdtemp, mkdir, rm, writeFile, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "bun:test";
 import { createNodeSkillDiscoveryFileSystem } from "./node-skill-discovery-filesystem";
 
 describe("node skill discovery filesystem", () => {
@@ -18,7 +18,7 @@ describe("node skill discovery filesystem", () => {
   it("discovers nested SKILL.md files and reads them relative to the root", async () => {
     root = await mkdtemp(join(tmpdir(), "wicked-skills-"));
     await mkdir(join(root, ".agents", "skills", "reviewer"), { recursive: true });
-    await writeFile(join(root, ".agents", "skills", "reviewer", "SKILL.md"), "---\\nname: reviewer\\n---\\nReview carefully.", "utf8");
+    await writeFile(join(root, ".agents", "skills", "reviewer", "SKILL.md"), "---\nname: reviewer\n---\nReview carefully.", "utf8");
     const fs = createNodeSkillDiscoveryFileSystem();
     const files = await fs.listSkillFiles(root, { maxFiles: 10, maxDepth: 6 });
     expect(files).toEqual([".agents/skills/reviewer/SKILL.md"]);
