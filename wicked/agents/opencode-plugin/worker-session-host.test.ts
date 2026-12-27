@@ -23,6 +23,7 @@ function createSession() {
         { role: "assistant", content: [{ type: "text", text: "Found three relevant types." }] },
       ],
     })),
+    interrupt: vi.fn(async () => ({})),
   };
   const permission = { assert: vi.fn(async () => undefined) };
   return { session, permission, created };
