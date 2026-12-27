@@ -47,6 +47,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     getRobloxStudioMcp(input: Record<string, never>): Promise<{ enabled: boolean }>;
     setRobloxStudioMcp(input: { enabled: boolean }, options?: { signal?: AbortSignal }): Promise<{ enabled: boolean; message: string }>;
     getUnrealMcp(input: Record<string, never>): Promise<{ enabled: boolean; port: number }>;
+    dispatchWorkerTasks(input: { tasks: unknown[]; maxParallel?: number }): Promise<{ status: string; results: Array<{ taskId: string; role: string; model: { provider: string; modelId: string }; result?: { status: string; summary: string; sessionID?: string }; error?: string }>; diagnostics: string[] }>;
     setUnrealMcp(input: { enabled: boolean; port: number }, options?: { signal?: AbortSignal }): Promise<{ enabled: boolean; port: number; message: string }>;
     getAssignments(input: Record<string, never>): Promise<{ assignments: Record<string, { primary: { provider: string; modelId: string }; fallback?: { provider: string; modelId: string } }> }>;
   };
@@ -70,6 +71,8 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [taskTemplateId, setTaskTemplateId] = createSignal("");
   const [taskTemplateJson, setTaskTemplateJson] = createSignal("");
   const [preparedTaskPlan, setPreparedTaskPlan] = createSignal("");
+  const [workerDispatchJson, setWorkerDispatchJson] = createSignal("");
+  const [workerDispatchReport, setWorkerDispatchReport] = createSignal("");
   const [savedTaskPlans, setSavedTaskPlans] = createSignal<Array<{ id: string; goal: string; status: string; stepCount: number; completedSteps: number; updatedAt: string }>>([]);
   const [selectedSavedTaskPlan, setSelectedSavedTaskPlan] = createSignal("");
   const [agentAssignments, setAgentAssignments] = createSignal<Record<string, { primary?: { provider: string; modelId: string }; fallback?: { provider: string; modelId: string } }>>({});
@@ -122,6 +125,23 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
 
 
   onMount(() => { void refreshRobloxMcp(); void refreshUnrealMcp(); void refreshLlamaRuntime().then(() => refreshBackgroundTeachers()); void refreshActionHistory(); void refreshScreenDisplays(); void refreshVisionSessions(); void refreshUiaControlState(); void refreshTaskTemplates(); void refreshSavedTaskPlans(); void refreshAgentAssignments(); });
+
+  const dispatchWorkerTasks = async () => {
+    let tasks: unknown;
+    try { tasks = JSON.parse(workerDispatchJson()); }
+    catch { setError("Worker tasks must be valid JSON."); return; }
+    if (!Array.isArray(tasks)) { setError("Worker dispatch input must be a JSON array of tasks."); return; }
+    setBusy(true);
+    setError("");
+    setWorkerDispatchReport("");
+    try {
+      const result = await router().dispatchWorkerTasks({ tasks, maxParallel: 3 });
+      setWorkerDispatchReport(JSON.stringify(result, null, 2));
+      setOutput("Worker dispatch " + result.status + " · " + result.results.length + " task results.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Worker dispatch failed.");
+    } finally { setBusy(false); }
+  };
 
   const refreshAgentAssignments = async () => {
     try {
@@ -823,7 +843,10 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
             <span><strong>Worker:</strong> {assignedModelLabel("coder")}</span>
             <span><strong>Reviewer:</strong> {assignedModelLabel("reviewer")}</span>
           </div>
-          <p class="wicked-operator-note">The lead/planner, coder worker, and reviewer are resolved through the same saved role assignments as chat agents. This board currently displays the configured team; autonomous model-backed worker dispatch is still gated behind the next task-runner integration milestone.</p>
+          <p class="wicked-operator-note">The lead/planner, coder worker, and reviewer use the same saved role assignments as chat agents. Read-only workers can run in bounded parallel waves; mutating tasks require a task-scoped native permission approval and still obey OpenCode tool permissions.</p>
+          <label><span>Worker task JSON array</span><textarea rows={5} value={workerDispatchJson()} onInput={(event) => setWorkerDispatchJson(event.currentTarget.value)} placeholder={'[{"id":"inspect","role":"researcher","stage":"specialist","dependsOn":[],"objective":"Inspect the relevant code and report findings.","access":"read-only"}]'} disabled={busy()} /></label>
+          <Button variant="neutral" busy={busy()} disabled={busy() || !workspace() || !workerDispatchJson().trim()} onClick={() => void dispatchWorkerTasks()}>Dispatch worker tasks</Button>
+          <Show when={workerDispatchReport()}><pre class="wicked-operator-output">{workerDispatchReport()}</pre></Show>
         </div>
 
         <Show when={savedTaskPlans().length > 0} fallback={<p class="wicked-operator-note">No saved task plans yet. Preparing a template automatically saves a reviewable plan here.</p>}>
