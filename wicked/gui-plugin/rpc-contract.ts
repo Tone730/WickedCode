@@ -422,6 +422,13 @@ export const AgentRouterRpc = {
       input: { type: "object", additionalProperties: false, properties: {} },
       output: Document,
     },
+    dispatchWorkerTasks: {
+      input: { type: "object", additionalProperties: false, properties: {
+        tasks: { type: "array", minItems: 1, maxItems: 64, items: { type: "object", additionalProperties: true } },
+        maxParallel: { type: "integer", minimum: 1, maximum: 8 },
+      }, required: ["tasks"] },
+      output: Document,
+    },
     listCustomAgents: {
       input: { type: "object", additionalProperties: false, properties: {
         mode: { type: "string", enum: ["primary", "subagent", "all"] },

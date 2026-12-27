@@ -17,6 +17,7 @@ export interface AgentWorkerTask {
 export interface AgentWorkerResult {
   status: "completed" | "failed" | "cancelled";
   summary: string;
+  sessionID?: string;
   changedFiles?: string[];
 }
 
@@ -55,7 +56,7 @@ function validateTasks(tasks: readonly AgentWorkerTask[]): string[] {
         !["read-only", "mutating"].includes(task.access) ||
         !["planning", "specialist", "review", "validation"].includes(task.stage) ||
         !Array.isArray(task.dependsOn) || task.dependsOn.length > MAX_TASKS ||
-        task.dependsOn.some((id) => typeof id !== "string" || !id.trim()) ||
+        task.dependsOn.some((id: string) => typeof id !== "string" || !id.trim()) ||
         (task.requiresApproval !== undefined && typeof task.requiresApproval !== "boolean")) {
       return ["Worker task contains invalid or out-of-bounds fields."];
     }
@@ -138,6 +139,7 @@ export async function dispatchAgentWorkerTasks(
         const safeResult: AgentWorkerResult = {
           status: result.status,
           summary: result.summary.slice(0, MAX_SUMMARY_CHARS),
+          ...(typeof result.sessionID === "string" ? { sessionID: result.sessionID.slice(0, 128) } : {}),
           ...(Array.isArray(result.changedFiles) ? { changedFiles: result.changedFiles.slice(0, MAX_CHANGED_FILES).map((path) => String(path).slice(0, 512)) } : {}),
         };
         return { taskId: task.id, role: task.role, model, result: safeResult };
