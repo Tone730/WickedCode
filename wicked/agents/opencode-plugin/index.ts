@@ -24,6 +24,8 @@ import { listHuggingFaceArtifacts, resolveHuggingFaceArtifact } from "../../runt
 import { downloadModelArtifact } from "../../runtime/download";
 import { createInstallRecord, transitionInstall, isTerminalInstallStatus } from "../../runtime/install-state";
 import { saveInstallRecord } from "../../runtime/install-store";
+import { createModelUsageStore, readProviderUsage } from "../../runtime/model-usage-store";
+import { createModelQuotaLedger, type ModelQuotaSnapshot } from "../../runtime/model-routing";
 
 // The pinned SDK defines Plugin.define as an identity helper; keep the server bundle self-contained.
 function definePlugin<T extends OpenCodePlugin.Plugin>(plugin: T): T {
@@ -71,6 +73,8 @@ class WickedLoopToolError extends Schema.TaggedError<WickedLoopToolError>()("Too
 }) {}
 
 const STORAGE_KEY = "agent-model-assignments";
+const MODEL_USAGE_STORAGE_KEY = "wicked-model-usage-v1";
+const MODEL_QUOTA_STORAGE_KEY = "wicked-model-quotas-v1";
 const GENERATION_HISTORY_STORAGE_KEY = "wicked-generation-history";
 const ROBLOX_MCP_STORAGE_KEY = "roblox-studio-mcp-enabled";
 const UNREAL_MCP_STORAGE_KEY = "unreal-mcp-settings";
@@ -134,6 +138,22 @@ export default definePlugin({
       load: () => ctx.storage.get(STORAGE_KEY),
       save: async (value) => ctx.storage.set(STORAGE_KEY, JSON.parse(JSON.stringify(value))),
     });
+
+    // Persist measured provider token usage without storing prompts, responses, or credentials.
+    const modelUsageStore = createModelUsageStore({
+      load: () => ctx.storage.get(MODEL_USAGE_STORAGE_KEY),
+      save: async (records) => ctx.storage.set(MODEL_USAGE_STORAGE_KEY, JSON.parse(JSON.stringify(records))),
+    });
+    await modelUsageStore.load();
+
+    // Provider limits are unknown until the user or provider supplies an actual snapshot.
+    // User-configured limits are persisted independently for each provider/account/model tuple.
+    const modelQuotaLedger = createModelQuotaLedger();
+    const savedQuotas = await ctx.storage.get(MODEL_QUOTA_STORAGE_KEY);
+    if (Array.isArray(savedQuotas)) {
+      try { modelQuotaLedger.restore(savedQuotas as ModelQuotaSnapshot[]); }
+      catch { console.warn("[wicked.agent-router] Stored model quota settings were invalid and were ignored."); }
+    }
     // Register cloud providers through OpenCode's native integration and provider registries.
     // API keys are stored by OpenCode's credential manager, never in Wicked project storage.
     const cloudProviderSpecs = [
@@ -607,6 +627,25 @@ export default definePlugin({
         return { saved: true, level };
       },
       getAssignments: async () => ({ assignments: assignmentState.read() }),
+      getModelUsageSummary: async () => ({ models: await modelUsageStore.summary() }),
+      getModelQuotas: async () => ({ quotas: modelQuotaLedger.snapshot() }),
+      setModelQuota: async (input: unknown) => {
+        const value = input as Partial<ModelQuotaSnapshot>;
+        if (!value || typeof value !== "object") throw new Error("Model quota settings are invalid.");
+        const snapshot: ModelQuotaSnapshot = {
+          provider: String(value.provider ?? ""),
+          accountId: String(value.accountId ?? ""),
+          modelId: String(value.modelId ?? ""),
+          ...(value.limit === undefined ? {} : { limit: value.limit }),
+          ...(value.used === undefined ? {} : { used: value.used }),
+          ...(value.resetAt === undefined ? {} : { resetAt: value.resetAt }),
+          observedAt: Number.isSafeInteger(value.observedAt) ? value.observedAt as number : Date.now(),
+          source: "user-configured",
+        };
+        const saved = modelQuotaLedger.update(snapshot);
+        await ctx.storage.set(MODEL_QUOTA_STORAGE_KEY, modelQuotaLedger.snapshot());
+        return { saved: true, quota: saved };
+      },
       listCustomAgents: async (input: unknown) => {
         const value = input as { mode?: unknown; includeDisabled?: unknown };
         if (value?.mode !== undefined && !["primary", "subagent", "all"].includes(String(value.mode))) {
@@ -1768,6 +1807,31 @@ export default definePlugin({
       });
     });
 
+    const modelUsageRegistration = await ctx.session.hook("http.response", async (event) => {
+      // Provider responses are streamed. Read only a clone, cap inspection at 2 MiB,
+      // and persist numeric usage metadata only—never response text or request content.
+      const contentType = event.response.headers.get("content-type")?.toLowerCase() ?? "";
+      if (!event.response.ok || (!contentType.includes("json") && !contentType.includes("event-stream"))) return;
+      try {
+        const usage = await readProviderUsage(event.response.clone());
+        if (!usage) return;
+        await modelUsageStore.append({
+          id: randomUUID(),
+          provider: event.model.providerID,
+          // OpenCode exposes the configured provider instance, not a separate account object.
+          // Distinct provider instances therefore get distinct account buckets.
+          accountId: event.model.providerID,
+          modelId: event.model.id,
+          sessionId: event.sessionID,
+          requestKind: event.kind,
+          observedAt: Date.now(),
+          ...usage,
+        });
+      } catch {
+        console.warn("[wicked.agent-router] Could not record provider usage metadata.");
+      }
+    });
+
     await ctx.session.hook("experimental.model.resolve", async (event) => {
       const customProfile = customAgentRegistry.get(event.agent);
       const assignments = assignmentState.read();
@@ -1794,6 +1858,8 @@ export default definePlugin({
         current: event.model,
         config: routing,
         models: models as unknown as readonly OpenCodeModelRecord[],
+        isModelAvailable: (providerID, modelId) =>
+          modelQuotaLedger.get({ provider: providerID, accountId: providerID, modelId }).status !== "exhausted",
       });
       if (result.routed && result.model) event.model = result.model as typeof event.model;
     });
@@ -1956,6 +2022,7 @@ export default definePlugin({
       await executionAuditAfterRegistration.dispose();
       loopGuards.clear();
       await registration.dispose();
+      await modelUsageRegistration.dispose();
       await githubMcpRegistration?.dispose();
       await robloxMcpRegistration?.dispose();
     };
