@@ -47,11 +47,13 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     getRobloxStudioMcp(input: Record<string, never>): Promise<{ enabled: boolean }>;
     setRobloxStudioMcp(input: { enabled: boolean }, options?: { signal?: AbortSignal }): Promise<{ enabled: boolean; message: string }>;
     getUnrealMcp(input: Record<string, never>): Promise<{ enabled: boolean; port: number }>;
+    discoverProjectSkills(input: Record<string, never>): Promise<{ discovered: number; imported: number; scannedFiles: number; issues: Array<{ directory: string; path?: string; reason: string }> }>;
     setUnrealMcp(input: { enabled: boolean; port: number }, options?: { signal?: AbortSignal }): Promise<{ enabled: boolean; port: number; message: string }>;
   };
   const SettingsSection = ctx.ui.SettingsSection;
   const Button = ctx.ui.Button;
   const [workspace, setWorkspace] = createSignal(operator.state()?.workspaceRoot ?? "");
+  const [skillDiscoveryReport, setSkillDiscoveryReport] = createSignal<{ discovered: number; imported: number; scannedFiles: number; issues: Array<{ directory: string; path?: string; reason: string }> }>();
   const [files, setFiles] = createSignal<string[]>([]);
   const [textFilePath, setTextFilePath] = createSignal("");
   const [textFileContent, setTextFileContent] = createSignal("");
@@ -330,6 +332,16 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     } finally {
       setBusy(false);
     }
+  };
+
+  const discoverProjectSkills = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      setSkillDiscoveryReport(await router().discoverProjectSkills({}));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not discover project skills.");
+    } finally { setBusy(false); }
   };
 
   const chooseWorkspace = async () => {
@@ -769,6 +781,16 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
         <Button variant="neutral" onClick={() => void chooseWorkspace()}>Choose workspace</Button>
         <ctx.ui.Button variant="neutral" disabled={!workspace()} onClick={() => void refreshFiles()}>Refresh files</ctx.ui.Button>
         <ctx.ui.Button variant="neutral" busy={busy()} disabled={!workspace()} onClick={() => void attach()}>Attach files</ctx.ui.Button>
+      </div>
+      <div class="wicked-operator-attachments">
+        <div><strong>Project skill discovery</strong><p>Scan the active OpenCode project for SKILL.md files in .wicked/skills, .agents/skills, .claude/skills, and .opencode/skills. Imported instructions remain untrusted and cannot grant tools or permissions.</p></div>
+        <div class="wicked-operator-llama-actions">
+          <Button variant="neutral" busy={busy()} disabled={busy()} onClick={() => void discoverProjectSkills()}>Discover project skills</Button>
+        </div>
+        <Show when={skillDiscoveryReport()}>
+          <p class="wicked-operator-note">Scanned {skillDiscoveryReport()!.scannedFiles} skill files · {skillDiscoveryReport()!.imported} imported · {skillDiscoveryReport()!.issues.length} issues.</p>
+          <For each={skillDiscoveryReport()!.issues.slice(0, 10)}>{(issue) => <small>{issue.path ? issue.path + ": " : ""}{issue.reason}</small>}</For>
+        </Show>
       </div>
       <div class="wicked-operator-attachments">
         <div><strong>Reusable task templates</strong><p>Save portable workflow JSON, load it later, and prepare a fresh task plan for the selected workspace. Imported plans never run automatically.</p></div>
