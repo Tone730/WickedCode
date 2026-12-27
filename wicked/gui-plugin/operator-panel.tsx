@@ -50,6 +50,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     discoverProjectSkills(input: Record<string, never>): Promise<{ discovered: number; imported: number; scannedFiles: number; issues: Array<{ directory: string; path?: string; reason: string }> }>;
     listSkills(input: { scope?: "builtin" | "user" | "project"; query?: string }): Promise<{ skills: Array<{ id: string; name: string; description: string; scope: "builtin" | "user" | "project"; sourcePath: string; instructions: string; tags: string[]; modelHint?: string; trust: "untrusted" }> }>;
     removeSkill(input: { scope: "user" | "project"; id: string }): Promise<{ removed: boolean }>;
+    importSkillMarkdown(input: { markdown: string; scope: "user" | "project"; sourcePath: string }): Promise<{ saved: boolean; skill: { id: string } }>;
     setUnrealMcp(input: { enabled: boolean; port: number }, options?: { signal?: AbortSignal }): Promise<{ enabled: boolean; port: number; message: string }>;
   };
   const SettingsSection = ctx.ui.SettingsSection;
@@ -58,6 +59,9 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [skillDiscoveryReport, setSkillDiscoveryReport] = createSignal<{ discovered: number; imported: number; scannedFiles: number; issues: Array<{ directory: string; path?: string; reason: string }> }>();
   const [skills, setSkills] = createSignal<Array<{ id: string; name: string; description: string; scope: "builtin" | "user" | "project"; sourcePath: string; instructions: string; tags: string[]; modelHint?: string; trust: "untrusted" }>>([]);
   const [selectedSkillId, setSelectedSkillId] = createSignal("");
+  const [skillMarkdown, setSkillMarkdown] = createSignal("");
+  const [skillSourcePath, setSkillSourcePath] = createSignal("skills/custom/SKILL.md");
+  const [skillImportScope, setSkillImportScope] = createSignal<"user" | "project">("user");
   const [files, setFiles] = createSignal<string[]>([]);
   const [textFilePath, setTextFilePath] = createSignal("");
   const [textFileContent, setTextFileContent] = createSignal("");
@@ -347,6 +351,26 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
       if (!result.skills.some((skill) => skill.id === selectedSkillId())) setSelectedSkillId(result.skills[0]?.id ?? "");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not load the skill library.");
+    } finally { setBusy(false); }
+  };
+
+  const importSkillMarkdown = async () => {
+    if (!skillMarkdown().trim()) { setError("Paste a SKILL.md document before importing."); return; }
+    setBusy(true);
+    setError("");
+    try {
+      const result = await router().importSkillMarkdown({
+        markdown: skillMarkdown(),
+        scope: skillImportScope(),
+        sourcePath: skillSourcePath(),
+      });
+      const refreshed = await router().listSkills({});
+      setSkills(refreshed.skills);
+      setSelectedSkillId(result.skill.id);
+      setSkillMarkdown("");
+      setOutput("Imported skill: " + result.skill.id);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not import the skill document.");
     } finally { setBusy(false); }
   };
 
@@ -842,6 +866,15 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
             </>}
           </Show>
         </Show>
+        <label><span>Import SKILL.md scope</span>
+          <select value={skillImportScope()} onChange={(event) => setSkillImportScope(event.currentTarget.value as "user" | "project")} disabled={busy()}>
+            <option value="user">User</option>
+            <option value="project">Project</option>
+          </select>
+        </label>
+        <label><span>Relative source path</span><input value={skillSourcePath()} onInput={(event) => setSkillSourcePath(event.currentTarget.value)} disabled={busy()} /></label>
+        <label><span>SKILL.md contents</span><textarea rows={6} value={skillMarkdown()} onInput={(event) => setSkillMarkdown(event.currentTarget.value)} placeholder={"---\nname: my-skill\ndescription: What this skill does\ntags: [typescript]\n---\n\nInstructions..."} disabled={busy()} /></label>
+        <Button variant="neutral" busy={busy()} disabled={busy() || !skillMarkdown().trim() || !skillSourcePath().trim()} onClick={() => void importSkillMarkdown()}>Import skill</Button>
       </div>
       <div class="wicked-operator-attachments">
         <div><strong>Reusable task templates</strong><p>Save portable workflow JSON, load it later, and prepare a fresh task plan for the selected workspace. Imported plans never run automatically.</p></div>
