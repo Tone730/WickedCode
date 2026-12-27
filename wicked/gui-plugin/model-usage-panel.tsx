@@ -1,6 +1,7 @@
 import { createSignal, For, onMount, Show, type Component } from "solid-js";
 import type { Plugin } from "@opencode/plugin/gui";
 import { AgentRouterRpc } from "./rpc-contract";
+import "./model-usage-panel.css";
 import type { definition } from "./definition";
 
 type Context = Parameters<Plugin.Setup<typeof definition>>[0];
