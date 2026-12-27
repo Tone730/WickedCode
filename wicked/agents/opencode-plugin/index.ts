@@ -10,6 +10,8 @@ import { join, resolve, relative, isAbsolute } from "node:path";
 import { realpath, stat } from "node:fs/promises";
 import { AgentRouterRpc } from "../../gui-plugin/rpc-contract";
 import { createAgentAssignmentController } from "./assignment-rpc";
+import { createSlashCommandRegistry } from "../../runtime/slash-command-registry";
+import { getSlashCommandSuggestions, prepareSlashCommandInvocation } from "../../runtime/slash-command-composer";
 import {
   openCodeGenerationOptions,
   resolveOpenCodeAgentRoute,
@@ -71,6 +73,7 @@ class WickedLoopToolError extends Schema.TaggedError<WickedLoopToolError>()("Too
 }) {}
 
 const STORAGE_KEY = "agent-model-assignments";
+const SLASH_COMMAND_STORAGE_KEY = "wicked-slash-command-profiles";
 const GENERATION_HISTORY_STORAGE_KEY = "wicked-generation-history";
 const ROBLOX_MCP_STORAGE_KEY = "roblox-studio-mcp-enabled";
 const UNREAL_MCP_STORAGE_KEY = "unreal-mcp-settings";
@@ -134,6 +137,17 @@ export default definePlugin({
       load: () => ctx.storage.get(STORAGE_KEY),
       save: async (value) => ctx.storage.set(STORAGE_KEY, JSON.parse(JSON.stringify(value))),
     });
+    const savedSlashCommands = await ctx.storage.get(SLASH_COMMAND_STORAGE_KEY);
+    let slashCommandRegistry: ReturnType<typeof createSlashCommandRegistry>;
+    try {
+      slashCommandRegistry = createSlashCommandRegistry(Array.isArray(savedSlashCommands) ? savedSlashCommands : []);
+    } catch (error) {
+      console.warn("[wicked.agent-router] Ignoring invalid saved slash commands:", error);
+      slashCommandRegistry = createSlashCommandRegistry();
+    }
+    const persistSlashCommands = async () => {
+      await ctx.storage.set(SLASH_COMMAND_STORAGE_KEY, JSON.parse(JSON.stringify(slashCommandRegistry.list({ includeBuiltIns: false }))));
+    };
     // Register cloud providers through OpenCode's native integration and provider registries.
     // API keys are stored by OpenCode's credential manager, never in Wicked project storage.
     const cloudProviderSpecs = [
@@ -607,6 +621,41 @@ export default definePlugin({
         return { saved: true, level };
       },
       getAssignments: async () => ({ assignments: assignmentState.read() }),
+      listSlashCommands: async (input: unknown) => {
+        const value = input as { includeBuiltIns?: unknown };
+        if (value?.includeBuiltIns !== undefined && typeof value.includeBuiltIns !== "boolean") {
+          throw new Error("includeBuiltIns must be boolean.");
+        }
+        return { commands: slashCommandRegistry.list({ includeBuiltIns: value?.includeBuiltIns !== false }) };
+      },
+      suggestSlashCommands: async (input: unknown) => {
+        const value = input as { input?: unknown; limit?: unknown };
+        if (typeof value?.input !== "string" || value.input.length > 16000) throw new Error("Slash command input is invalid.");
+        if (value.limit !== undefined && (!Number.isSafeInteger(value.limit) || (value.limit as number) < 1 || (value.limit as number) > 50)) {
+          throw new Error("Slash command suggestion limit must be between 1 and 50.");
+        }
+        return { suggestions: getSlashCommandSuggestions(value.input, slashCommandRegistry, { limit: value.limit as number | undefined }) };
+      },
+      prepareSlashCommand: async (input: unknown) => {
+        const value = input as { input?: unknown };
+        if (typeof value?.input !== "string" || value.input.length > 16000) throw new Error("Slash command input is invalid.");
+        return { invocation: prepareSlashCommandInvocation(value.input, slashCommandRegistry) ?? null };
+      },
+      saveSlashCommand: async (input: unknown) => {
+        const value = input as { command?: unknown };
+        const command = slashCommandRegistry.save(value?.command);
+        await persistSlashCommands();
+        return { saved: true, command };
+      },
+      removeSlashCommand: async (input: unknown) => {
+        const value = input as { name?: unknown };
+        if (typeof value?.name !== "string" || !/^[a-z][a-z0-9-]{0,39}$/.test(value.name)) {
+          throw new Error("Slash command name is invalid.");
+        }
+        const removed = slashCommandRegistry.remove(value.name);
+        if (removed) await persistSlashCommands();
+        return { removed };
+      },
       listCustomAgents: async (input: unknown) => {
         const value = input as { mode?: unknown; includeDisabled?: unknown };
         if (value?.mode !== undefined && !["primary", "subagent", "all"].includes(String(value.mode))) {
