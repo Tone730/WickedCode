@@ -52,6 +52,8 @@ export const DEFAULT_AGENT_ROLES = {
   "roblox-luau": "roblox-luau",
   fivem: "fivem",
   "game-security": "game-security",
+  explorer: "explorer",
+  refactor: "refactor",
   "web-development": "coder",
   "frontend-ui": "coder",
   "nui-imgui": "coder",
@@ -73,7 +75,7 @@ export const DEFAULT_AGENT_ROLES = {
 const roles = new Set<AgentRole>([
   "orchestrator", "planner", "coder", "reviewer",
   "debugger", "researcher", "tester", "documentation",
-  "game-developer", "roblox-luau", "fivem", "game-security",
+  "game-developer", "roblox-luau", "fivem", "game-security", "explorer", "refactor",
 ]);
 
 /** Uses the pinned OpenCode built-ins plus all eight profiles shipped by Wicked Code. */
