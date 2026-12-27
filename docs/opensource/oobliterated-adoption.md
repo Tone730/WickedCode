@@ -277,3 +277,26 @@ A separate implementation PR now adds a tested policy foundation for oobliterate
 - This is not yet connected to live model dispatch or persistent settings. Those integration steps remain separate so the app cannot silently change providers before the user-facing policy and consent path exists.
 
 Implementation: [PR #62](https://github.com/Tone730/WickedCode/pull/62), draft and unmerged.
+
+
+### Fresh changelog review — 2026-12-26
+
+The latest public changelog entry reviewed for this pass describes four additional implementation details:
+
+- **Smart Prompt Pipeline:** for Freebuff and FreeCode, the app transforms provider-default instruction material before sending a prompt and applies the app's own instruction setup. Wicked Code should implement this only as provider-specific, versioned adapters with a before/after Prompt Inspector and regression tests. Provider-required instructions, safety policy, and tool schemas must remain intact.
+- **Automatic rule selection:** Auto JB takes precedence when enabled; when disabled, the project AGENTS.md rules are used. Wicked Code should instead expose an explicit, inspectable rule-source selector and show the active source. No jailbreak or safety-removal mode is adopted.
+- **Interrupted-response recovery:** transient cutoffs and stalled streams can be retried in the background. Wicked Code should classify retryable errors, bound attempts, checkpoint the conversation, and never replay non-idempotent tool actions without confirmation.
+- **Workflow and navigation polish:** model/reasoning switching, desktop shortcuts, slash commands, image/file attachments, voice input, themes, and the compact bottom status bar remain useful parity targets.
+
+The changelog also calls out a privacy/rules bar with a Network Shield. Our adoption requirement is stronger than a label: the network policy must be enforced at the provider/transport boundary, and the user must be able to inspect which provider receives each prompt.
+
+Source: https://oobliterated.com/changelog/
+
+### Related Wicked Code implementation milestones
+
+- [PR #62](https://github.com/Tone730/WickedCode/pull/62) adds the provider/account/model quota ledger and explicit route-selection policy. It is a foundation, not yet live dispatch or persistent settings.
+- [PR #63](https://github.com/Tone730/WickedCode/pull/63) configures the Wicked-owned Electron update feed and release workflow, reusing the pinned desktop host's built-in update settings/notification UI. It remains draft pending Windows CI and graphical update validation.
+
+### SkidHub name verification
+
+A public search for **SkidHub**, **Skid-Hub**, and **SkidHub AI** did not identify a verifiable AI assistant or coding harness. The surfaced results were Roblox script hubs and game-specific utilities, which are unrelated to Wicked Code's purpose. Do not infer that these are the user's intended reference and do not adopt their code or behavior. Revisit this section when the user supplies the exact website, repository, or product screenshot.
