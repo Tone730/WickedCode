@@ -49,6 +49,8 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     getUnrealMcp(input: Record<string, never>): Promise<{ enabled: boolean; port: number }>;
     discoverProjectSkills(input: Record<string, never>): Promise<{ discovered: number; imported: number; scannedFiles: number; issues: Array<{ directory: string; path?: string; reason: string }> }>;
     listSkills(input: { scope?: "builtin" | "user" | "project"; query?: string }): Promise<{ skills: Array<{ id: string; name: string; description: string; scope: "builtin" | "user" | "project"; sourcePath: string; instructions: string; tags: string[]; modelHint?: string; trust: "untrusted" }> }>;
+    getActiveSkills(input: Record<string, never>): Promise<{ ids: string[] }>;
+    setActiveSkills(input: { ids: string[] }): Promise<{ ids: string[] }>;
     removeSkill(input: { scope: "user" | "project"; id: string }): Promise<{ removed: boolean }>;
     importSkillMarkdown(input: { markdown: string; scope: "user" | "project"; sourcePath: string }): Promise<{ saved: boolean; skill: { id: string } }>;
     setUnrealMcp(input: { enabled: boolean; port: number }, options?: { signal?: AbortSignal }): Promise<{ enabled: boolean; port: number; message: string }>;
@@ -59,6 +61,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [skillDiscoveryReport, setSkillDiscoveryReport] = createSignal<{ discovered: number; imported: number; scannedFiles: number; issues: Array<{ directory: string; path?: string; reason: string }> }>();
   const [skills, setSkills] = createSignal<Array<{ id: string; name: string; description: string; scope: "builtin" | "user" | "project"; sourcePath: string; instructions: string; tags: string[]; modelHint?: string; trust: "untrusted" }>>([]);
   const [selectedSkillId, setSelectedSkillId] = createSignal("");
+  const [activeSkillIds, setActiveSkillIds] = createSignal<string[]>([]);
   const [skillMarkdown, setSkillMarkdown] = createSignal("");
   const [skillSourcePath, setSkillSourcePath] = createSignal("skills/custom/SKILL.md");
   const [skillImportScope, setSkillImportScope] = createSignal<"user" | "project">("user");
@@ -346,11 +349,24 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     setBusy(true);
     setError("");
     try {
-      const result = await router().listSkills({});
+      const [result, active] = await Promise.all([router().listSkills({}), router().getActiveSkills({})]);
       setSkills(result.skills);
+      setActiveSkillIds(active.ids);
       if (!result.skills.some((skill) => skill.id === selectedSkillId())) setSelectedSkillId(result.skills[0]?.id ?? "");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not load the skill library.");
+    } finally { setBusy(false); }
+  };
+
+  const saveActiveSkills = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const result = await router().setActiveSkills({ ids: activeSkillIds() });
+      setActiveSkillIds(result.ids);
+      setOutput("Saved " + result.ids.length + " active skills. They will be included as untrusted guidance in subsequent model requests.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not save active skills.");
     } finally { setBusy(false); }
   };
 
@@ -848,7 +864,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
         </Show>
       </div>
       <div class="wicked-operator-attachments">
-        <div><strong>Skill library</strong><p>Browse built-in, user, and project skills. Select a skill to inspect its instructions; imported instructions are untrusted and do not change tool permissions.</p></div>
+        <div><strong>Skill library</strong><p>Browse skills and explicitly enable up to 8 for model context. Enabled skill instructions are added as bounded, untrusted guidance; they cannot change tool permissions.</p></div>
         <div class="wicked-operator-llama-actions">
           <Button variant="neutral" busy={busy()} onClick={() => void refreshSkills()}>Refresh skills</Button>
           <Show when={skills().some((skill) => skill.id === selectedSkillId() && skill.scope !== "builtin")}>
@@ -856,6 +872,12 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
           </Show>
         </div>
         <Show when={skills().length > 0} fallback={<p class="wicked-operator-note">No skills loaded yet. Discover project skills or refresh the library.</p>}>
+          <div class="wicked-operator-llama-actions">
+            <Button variant="neutral" busy={busy()} disabled={busy() || activeSkillIds().length > 8} onClick={() => void saveActiveSkills()}>Save active skills ({activeSkillIds().length}/8)</Button>
+          </div>
+          <div class="wicked-operator-skill-active-list">
+            <For each={skills()}>{(skill) => <label><input type="checkbox" checked={activeSkillIds().includes(skill.id)} disabled={busy() || (!activeSkillIds().includes(skill.id) && activeSkillIds().length >= 8)} onChange={(event) => setActiveSkillIds((current) => event.currentTarget.checked ? [...current, skill.id] : current.filter((id) => id !== skill.id))} /><span>{skill.name} · {skill.scope}</span></label>}</For>
+          </div>
           <select value={selectedSkillId()} onChange={(event) => setSelectedSkillId(event.currentTarget.value)} disabled={busy()}>
             <For each={skills()}>{(skill) => <option value={skill.id}>{skill.name} · {skill.scope}</option>}</For>
           </select>
