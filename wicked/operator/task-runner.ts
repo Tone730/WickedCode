@@ -91,7 +91,8 @@ export async function runTaskPlan(
 
         const outcomes = await Promise.all(batch.map(async (candidate) => {
           try {
-            const result = await host.executeStep(structuredClone(candidate), {
+            const current = plan.steps.find((item) => item.id === candidate.id)!;
+            const result = await host.executeStep(structuredClone(current), {
               workspace: plan.workspace,
               planId: plan.id,
               signal: options.signal,
