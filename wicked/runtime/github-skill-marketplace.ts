@@ -140,7 +140,7 @@ export async function installReviewedGithubSkill(
   if (file.encoding !== "base64" || typeof file.content !== "string" || (file.size ?? 0) > 64_000) throw new Error("Selected skill file is unavailable or too large.");
   const markdown = decodeBase64(file.content);
   const skill = parseSkillMarkdown(markdown, preview.scope, `github/${repository}/${preview.revision}/${preview.path}`);
-  const licenseData = license.license ?? repo.license;
+  const licenseData = (license as { license?: GithubRepo["license"] }).license ?? repo.license;
   return save({
     ...skill,
     source: {
