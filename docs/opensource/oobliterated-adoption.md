@@ -344,10 +344,10 @@ Documented assistant roles include Explorer, Executor, Planner, Reviewer, Tester
 
 WaddleAI's optional gateway is the strongest architectural idea to adapt: OpenAI- and Anthropic-compatible endpoints, centralized provider/model inventory, per-key and per-organization quotas, usage metering, local Ollama/llama.cpp plus hosted providers, circuit breakers, fallback, health checks, and an ordered request pipeline. The documented pipeline includes authentication, token budgets, input security, memory/context, cache, routing, dispatch, output security, and metering. It also describes personal vs organization-shared memory scopes and distinct user/admin MCP endpoints.
 
-Penguin Code also documents a **skill library**: each skill is a Markdown `SKILL.md` with YAML frontmatter, discoverable from built-in, user, and project scopes; higher-priority user/project copies can override lower-priority defaults. Skills can declare a preferred model and chain referenced skills with a bounded dependency depth. This is a useful format for Wicked Code because it can distribute workflow knowledge without shipping executable extensions.
+Penguin Code also documents a **skill library**: each skill is a Markdown `SKILL.md` with YAML frontmatter, discoverable from built-in and several user-level compatibility directories (Claude, OpenCode, and Penguin Code); higher-priority user copies can override lower-priority defaults. Skills can declare a preferred model and chain referenced skills with a bounded dependency depth. This is a useful format for Wicked Code because it can distribute workflow knowledge without shipping executable extensions.
 
 **Wicked Code adoption:**
-- Add a safe Markdown skill library with built-in, user, and project scopes, explicit precedence, schema validation, dependency-cycle/depth checks, and a preview before activation.
+- Add a safe Markdown skill library with built-in, user, and optional project scopes, explicit precedence, schema validation, dependency-cycle/depth checks, and a preview before activation.
 - Treat skill content as untrusted instructions, not permissions. Skills cannot grant tools, alter approvals, or override platform/provider safety.
 - Support optional model preferences only when the selected model is available and the current request/provider boundary allows it.
 - Add Explorer and Refactor as first-class, independently assignable model roles (in addition to current lead/planner/coder/reviewer/tester/researcher/debugger/docs and game-specialist roles).
