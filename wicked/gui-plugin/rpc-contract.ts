@@ -443,6 +443,14 @@ export const AgentRouterRpc = {
         }, required: ["directory", "reason"] } },
       }, required: ["discovered", "imported", "scannedFiles", "issues"] },
     },
+    getActiveSkills: {
+      input: { type: "object", additionalProperties: false, properties: {} },
+      output: { type: "object", additionalProperties: false, properties: { ids: { type: "array", maxItems: 8, items: { type: "string", minLength: 1, maxLength: 64 } } }, required: ["ids"] },
+    },
+    setActiveSkills: {
+      input: { type: "object", additionalProperties: false, properties: { ids: { type: "array", maxItems: 8, uniqueItems: true, items: { type: "string", minLength: 1, maxLength: 64, pattern: "^[a-z0-9][a-z0-9-]{0,63}$" } } }, required: ["ids"] },
+      output: { type: "object", additionalProperties: false, properties: { ids: { type: "array", maxItems: 8, items: { type: "string", minLength: 1, maxLength: 64 } } }, required: ["ids"] },
+    },
     removeSkill: {
       input: { type: "object", additionalProperties: false, properties: { scope: { type: "string", enum: ["user", "project"] }, id: { type: "string", minLength: 1, maxLength: 64 } }, required: ["scope", "id"] },
       output: { type: "object", additionalProperties: false, properties: { removed: { type: "boolean" } }, required: ["removed"] },
