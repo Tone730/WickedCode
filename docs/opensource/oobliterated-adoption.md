@@ -297,9 +297,38 @@ Source: https://oobliterated.com/changelog/
 - [PR #62](https://github.com/Tone730/WickedCode/pull/62) adds the provider/account/model quota ledger and explicit route-selection policy. It is a foundation, not yet live dispatch or persistent settings.
 - [PR #63](https://github.com/Tone730/WickedCode/pull/63) configures the Wicked-owned Electron update feed and release workflow, reusing the pinned desktop host's built-in update settings/notification UI. It remains draft pending Windows CI and graphical update validation.
 
-### SkidHub name verification
+### Skid-Hub research — exact site supplied 2026-12-26
 
-A public search for **SkidHub**, **Skid-Hub**, and **SkidHub AI** did not identify a verifiable AI assistant or coding harness. The surfaced results were Roblox script hubs and game-specific utilities, which are unrelated to Wicked Code's purpose. Do not infer that these are the user's intended reference and do not adopt their code or behavior. Revisit this section when the user supplies the exact website, repository, or product screenshot.
+The user supplied https://skid-hub.7q9k.eu/. The live site identifies **Skid-Hub Agent** as a Windows desktop harness that brings Claude Code, Codex, OpenCode, Antigravity, Grok, Qwen, Kimi, local models, and user API keys into one app.
+
+Publicly documented capabilities observed on the site:
+
+- **Multi-agent desktop layout:** chat list on the left, agent workspace in the center, provider/context/changed-file panels on the right.
+- **Provider and account integrations:** multiple coding agents and subscriptions, local models, and API-key providers.
+- **Free model discovery:** free models available without a user-supplied API key; new models appear automatically; each chat retains its selected model.
+- **Agent execution flow:** read a project, prepare a plan, edit files, and report build status.
+- **Permissions and reasoning controls:** user chooses whether the agent asks before writing and can adjust reasoning effort.
+- **Local voice input:** advertised as local processing with 25 supported languages.
+- **Skills and MCP:** add skills and MCP servers such as Blender for use across chats.
+- **Cloud sync:** chats and projects are advertised as cloud-synced; this is an optional feature to evaluate, not a default Wicked Code privacy posture.
+- **Productivity:** slash commands, side questions, and automatic application updates are highlighted in the site's update feed.
+- **Separate game-offset API:** the website also documents a public JSON API for game offsets/globals/decrypts. This is a separate product feature and should not be confused with its AI harness.
+
+Recommended adoption for Wicked Code:
+
+1. Bring provider connections, multiple named provider instances, free/local model discovery, and per-chat model selection into one Model Hub.
+2. Add a three-pane workspace with chat/session navigation, active agent, provider/context, and changed-file summaries.
+3. Make read/write permissions, reasoning effort, voice input, slash commands, side questions, skills, and MCP discoverable from the app.
+4. Add cloud sync only as explicit opt-in with clear data-flow disclosure; keep local-only mode fully usable.
+5. Use a Wicked-owned signed update feed and in-app notifications rather than requiring repository navigation.
+6. Treat game-offset API integration as a separate optional developer tool; do not automatically import or execute generated offset data.
+
+Source: https://skid-hub.7q9k.eu/ (homepage, product features, and updates sections).
+
 
 
 - [PR #64](https://github.com/Tone730/WickedCode/pull/64) adds a tested, source-aware Prompt Inspector foundation with explicit instruction precedence, trust labels, display-only credential redaction, and host-enforced tool policy shown outside prompt text. It is not yet mounted in the desktop UI or connected to live dispatch.
+
+- [PR #62](https://github.com/Tone730/WickedCode/pull/62) now adds live same-provider model resolution with persisted token-usage capture and per-model quota gates; cross-provider account switching remains constrained by the pinned OpenCode model.resolve API.
+- [PR #64](https://github.com/Tone730/WickedCode/pull/64) now captures a redacted live prompt preview and applies reusable lead/planner/coder/reviewer/tester/researcher/debugger/documentation role prompts.
+- [PR #65](https://github.com/Tone730/WickedCode/pull/65) surfaces the current lead/worker/reviewer assignments in the task board; autonomous model-backed worker dispatch is still a separate milestone.
