@@ -10,8 +10,7 @@ import { join, resolve, relative, isAbsolute } from "node:path";
 import { realpath, stat } from "node:fs/promises";
 import { AgentRouterRpc } from "../../gui-plugin/rpc-contract";
 import { createAgentAssignmentController } from "./assignment-rpc";
-import { createSlashCommandRegistry } from "../../runtime/slash-command-registry";
-import { getSlashCommandSuggestions, prepareSlashCommandInvocation } from "../../runtime/slash-command-composer";
+import { createSlashCommandService } from "./slash-command-service";
 import {
   openCodeGenerationOptions,
   resolveOpenCodeAgentRoute,
@@ -137,17 +136,10 @@ export default definePlugin({
       load: () => ctx.storage.get(STORAGE_KEY),
       save: async (value) => ctx.storage.set(STORAGE_KEY, JSON.parse(JSON.stringify(value))),
     });
-    const savedSlashCommands = await ctx.storage.get(SLASH_COMMAND_STORAGE_KEY);
-    let slashCommandRegistry: ReturnType<typeof createSlashCommandRegistry>;
-    try {
-      slashCommandRegistry = createSlashCommandRegistry(Array.isArray(savedSlashCommands) ? savedSlashCommands : []);
-    } catch (error) {
-      console.warn("[wicked.agent-router] Ignoring invalid saved slash commands:", error);
-      slashCommandRegistry = createSlashCommandRegistry();
-    }
-    const persistSlashCommands = async () => {
-      await ctx.storage.set(SLASH_COMMAND_STORAGE_KEY, JSON.parse(JSON.stringify(slashCommandRegistry.list({ includeBuiltIns: false }))));
-    };
+    const slashCommands = await createSlashCommandService({
+      load: () => ctx.storage.get(SLASH_COMMAND_STORAGE_KEY),
+      save: async (commands) => ctx.storage.set(SLASH_COMMAND_STORAGE_KEY, JSON.parse(JSON.stringify(commands))),
+    });
     // Register cloud providers through OpenCode's native integration and provider registries.
     // API keys are stored by OpenCode's credential manager, never in Wicked project storage.
     const cloudProviderSpecs = [
@@ -626,7 +618,7 @@ export default definePlugin({
         if (value?.includeBuiltIns !== undefined && typeof value.includeBuiltIns !== "boolean") {
           throw new Error("includeBuiltIns must be boolean.");
         }
-        return { commands: slashCommandRegistry.list({ includeBuiltIns: value?.includeBuiltIns !== false }) };
+        return { commands: slashCommands.list(value?.includeBuiltIns !== false) };
       },
       suggestSlashCommands: async (input: unknown) => {
         const value = input as { input?: unknown; limit?: unknown };
@@ -634,12 +626,12 @@ export default definePlugin({
         if (value.limit !== undefined && (!Number.isSafeInteger(value.limit) || (value.limit as number) < 1 || (value.limit as number) > 50)) {
           throw new Error("Slash command suggestion limit must be between 1 and 50.");
         }
-        return { suggestions: getSlashCommandSuggestions(value.input, slashCommandRegistry, { limit: value.limit as number | undefined }) };
+        return { suggestions: slashCommands.suggest(value.input, value.limit as number | undefined) };
       },
       prepareSlashCommand: async (input: unknown) => {
         const value = input as { input?: unknown };
         if (typeof value?.input !== "string" || value.input.length > 16000) throw new Error("Slash command input is invalid.");
-        return { invocation: prepareSlashCommandInvocation(value.input, slashCommandRegistry) ?? null };
+        return { invocation: slashCommands.prepare(value.input) };
       },
       saveSlashCommand: async (input: unknown) => {
         const value = input as { command?: unknown };
