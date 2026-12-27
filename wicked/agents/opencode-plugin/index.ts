@@ -11,6 +11,7 @@ import { realpath, stat } from "node:fs/promises";
 import { AgentRouterRpc } from "../../gui-plugin/rpc-contract";
 import { createAgentAssignmentController } from "./assignment-rpc";
 import { createSkillLibraryService } from "./skill-library-service";
+import { createNodeSkillDiscoveryFileSystem } from "../../runtime/node-skill-discovery-filesystem";
 import {
   openCodeGenerationOptions,
   resolveOpenCodeAgentRoute,
@@ -633,6 +634,13 @@ export default definePlugin({
         }
         const skill = await skillLibrary.importMarkdown(value.markdown, value.scope, value.sourcePath);
         return { saved: true, skill };
+      },
+      discoverProjectSkills: async (input: unknown) => {
+        if (input !== undefined && (typeof input !== "object" || input === null || Object.keys(input).length !== 0)) {
+          throw new Error("Project skill discovery does not accept a caller-supplied path.");
+        }
+        const projectDirectory = await realpath(ctx.location.project.directory);
+        return skillLibrary.discoverProjectSkills(projectDirectory, createNodeSkillDiscoveryFileSystem());
       },
       removeSkill: async (input: unknown) => {
         const value = input as { scope?: unknown; id?: unknown };
