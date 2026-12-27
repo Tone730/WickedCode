@@ -134,12 +134,6 @@ jobs:
           mkdir -p packages/gui-plugins/src/wicked-model-hub
           cp -R ../../wicked/gui-plugin/* packages/gui-plugins/src/wicked-model-hub/
           mkdir -p packages/gui-plugins/src/runtime packages/gui-plugins/src/operator
-          mkdir -p packages/gui-plugins/src/agents
-          cp ../../wicked/agents/worker-session-dispatch.ts packages/gui-plugins/src/agents/worker-session-dispatch.ts
-          cp ../../wicked/agents/dispatch-plan.ts packages/gui-plugins/src/agents/dispatch-plan.ts
-          cp ../../wicked/agents/model-assignment.ts packages/gui-plugins/src/agents/model-assignment.ts
-          cp ../../wicked/agents/capability-routing.ts packages/gui-plugins/src/agents/capability-routing.ts
-          cp ../../wicked/agents/task-complexity.ts packages/gui-plugins/src/agents/task-complexity.ts
           cp ../../wicked/runtime/file-intake.ts packages/gui-plugins/src/runtime/file-intake.ts
           cp ../../wicked/runtime/game-mcp-catalog.ts packages/gui-plugins/src/runtime/game-mcp-catalog.ts
           cp ../../wicked/runtime/tool-catalog.ts packages/gui-plugins/src/runtime/tool-catalog.ts
