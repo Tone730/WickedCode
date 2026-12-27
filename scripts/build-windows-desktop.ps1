@@ -228,12 +228,21 @@ try {
   )) {
     if (-not (Test-Path -LiteralPath $required -PathType Leaf)) { throw "Wicked desktop payload input is missing: $required" }
   }
-  # The production desktop bundles the CLI package; build that artifact before building the shell.
+  # The desktop selects the baseline x64 CLI package. Build that exact target first,
+  # then restore the desktop target name expected by packages/desktop/script/utils.ts.
   $cliRoot = Join-Path $upstreamRoot "packages\\cli"
   if (-not (Test-Path -LiteralPath (Join-Path $cliRoot "package.json") -PathType Leaf)) {
     throw "Pinned OpenCode CLI package is missing: $cliRoot"
   }
+  $desktopTarget = $env:OPENCODE_TARGET
+  $env:OPENCODE_TARGET = if ($Architecture -eq "arm64") { "windows-arm64" } else { "windows-x64-baseline" }
   Invoke-Bun -Arguments @("run", "build") -WorkingDirectory $cliRoot
+  $env:OPENCODE_TARGET = $desktopTarget
+  $expectedCliPackage = if ($Architecture -eq "arm64") { "cli-windows-arm64" } else { "cli-windows-x64-baseline" }
+  $expectedCliPath = Join-Path $cliRoot ("dist\\{0}\\package.json" -f $expectedCliPackage)
+  if (-not (Test-Path -LiteralPath $expectedCliPath -PathType Leaf)) {
+    throw "Expected production CLI package was not generated: $expectedCliPath"
+  }
   Invoke-Bun -Arguments @("run", "build") -WorkingDirectory $desktopRoot
 
   Push-Location $desktopRoot
