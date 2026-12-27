@@ -426,6 +426,22 @@ export const AgentRouterRpc = {
       input: { type: "object", additionalProperties: false, properties: { scope: { type: "string", enum: ["builtin", "user", "project"] }, query: { type: "string", maxLength: 256 } } },
       output: { type: "object", additionalProperties: false, properties: { skills: { type: "array", maxItems: 500, items: { type: "object", additionalProperties: true } } }, required: ["skills"] },
     },
+    searchSkillMarketplace: {
+      input: { type: "object", additionalProperties: false, properties: { query: { type: "string", minLength: 1, maxLength: 128 }, limit: { type: "integer", minimum: 1, maximum: 25 } }, required: ["query"] },
+      output: { type: "object", additionalProperties: false, properties: { repositories: { type: "array", maxItems: 25, items: { type: "object", additionalProperties: true } } }, required: ["repositories"] },
+    },
+    listMarketplaceSkills: {
+      input: { type: "object", additionalProperties: false, properties: { repository: { type: "string", minLength: 3, maxLength: 201 } }, required: ["repository"] },
+      output: { type: "object", additionalProperties: false, properties: { repository: { type: "object", additionalProperties: true }, revision: { type: "string", pattern: "^[a-f0-9]{40}$" }, skills: { type: "array", maxItems: 200, items: { type: "object", additionalProperties: true } } }, required: ["repository", "revision", "skills"] },
+    },
+    inspectMarketplaceSkill: {
+      input: { type: "object", additionalProperties: false, properties: { repository: { type: "string", minLength: 3, maxLength: 201 }, path: { type: "string", minLength: 1, maxLength: 512 } }, required: ["repository", "path"] },
+      output: { type: "object", additionalProperties: false, properties: { repository: { type: "object", additionalProperties: true }, path: { type: "string" }, revision: { type: "string", pattern: "^[a-f0-9]{40}$" }, license: { type: "string" }, licenseUrl: { type: ["string", "null"] }, content: { type: "string", maxLength: 64000 }, contentSha: { type: "string" }, warning: { type: "string" } }, required: ["repository", "path", "revision", "license", "content", "warning"] },
+    },
+    installMarketplaceSkill: {
+      input: { type: "object", additionalProperties: false, properties: { repository: { type: "string", minLength: 3, maxLength: 201 }, path: { type: "string", minLength: 1, maxLength: 512 }, revision: { type: "string", pattern: "^[a-f0-9]{40}$" }, scope: { type: "string", enum: ["user", "project"] } }, required: ["repository", "path", "revision", "scope"] },
+      output: { type: "object", additionalProperties: false, properties: { saved: { type: "boolean" }, skill: { type: "object", additionalProperties: true } }, required: ["saved", "skill"] },
+    },
     resolveSkill: {
       input: { type: "object", additionalProperties: false, properties: { id: { type: "string", minLength: 1, maxLength: 64 } }, required: ["id"] },
       output: { type: "object", additionalProperties: false, properties: { skill: { anyOf: [{ type: "object", additionalProperties: true }, { type: "null" }] } }, required: ["skill"] },
