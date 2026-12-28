@@ -105,6 +105,8 @@ export class GuardedBrowserSession {
   private now(): number { return (this.options.now ?? Date.now)(); }
 
   private record(request: BrowserActionRequest, outcome: "allowed" | "denied" | "confirmed" | "cancelled"): void {
-    this.options.audit?.({ sessionId: this.sessionId, action: request.action, url: request.url, outcome });
+    let auditUrl = "[invalid-url]";
+    try { auditUrl = new URL(request.url).origin; } catch { /* Keep malformed input out of audit logs. */ }
+    this.options.audit?.({ sessionId: this.sessionId, action: request.action, url: auditUrl, outcome });
   }
 }
