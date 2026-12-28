@@ -42,7 +42,7 @@ describe("browser confirmation ledger", () => {
     expect(ledger.issue(policy, { url: "https://evil.test", action: "purchase" }, "session-a", 0)).toBeUndefined();
     expect(ledger.issue(policy, { url: "http://example.com", action: "purchase" }, "session-a", 0)).toBeUndefined();
     const request = { url: "https://example.com/pay", action: "purchase" as const };
-    const ticket = ledger.issue(policy, request, 0)!;
+    const ticket = ledger.issue(policy, request, "session-a", 0)!;
     expect(ledger.consume(ticket, request, "session-a", 1000)).toBeUndefined();
   });
 
