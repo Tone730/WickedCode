@@ -62,6 +62,25 @@ describe("guarded browser session", () => {
     expect(confirmations).toBe(1);
   });
 
+  test("does not log URL query strings or paths", async () => {
+    const events: Array<{ url: string }> = [];
+    const session = makeSession(async () => true, (event) => events.push(event as { url: string }));
+    await session.run({ url: "https://example.com/pay?access_token=secret", action: "observe" }, async () => undefined);
+    expect(events[0].url).toBe("https://example.com");
+  });
+
+  test("does not execute after the session closes during confirmation", async () => {
+    let release!: (value: boolean) => void;
+    const confirmation = new Promise<boolean>((resolve) => { release = resolve; });
+    const session = makeSession(() => confirmation);
+    let invoked = false;
+    const pending = session.run({ url: "https://example.com/pay", action: "purchase" }, async () => { invoked = true; });
+    session.close();
+    release(true);
+    await expect(pending).rejects.toThrow("closed");
+    expect(invoked).toBe(false);
+  });
+
   test("cannot run after close", async () => {
     const session = makeSession();
     session.close();
