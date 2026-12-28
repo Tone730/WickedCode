@@ -55,8 +55,10 @@ export class GuardedBrowserSession {
         this.record(request, "cancelled");
         throw new Error("Browser action was not confirmed.");
       }
+      if (this.closed) throw new Error("Browser session is closed.");
+      const currentPolicy = this.options.policy();
       const now = this.now();
-      const ticket = this.ledger.issue(policy, request, this.sessionId, now);
+      const ticket = this.ledger.issue(currentPolicy, request, this.sessionId, now);
       if (!ticket) throw new Error("Could not issue a browser confirmation ticket.");
       const consumed = this.ledger.consume(ticket, request, this.sessionId, now);
       if (!consumed) throw new Error("Browser confirmation could not be validated.");
@@ -66,6 +68,7 @@ export class GuardedBrowserSession {
       this.record(request, "allowed");
     }
 
+    if (this.closed) throw new Error("Browser session is closed.");
     const result = await operation();
     if (authorizedRequest.action === "navigate") this.currentUrl = new URL(authorizedRequest.url).href;
     return result;
