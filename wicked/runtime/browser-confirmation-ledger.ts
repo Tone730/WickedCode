@@ -49,7 +49,8 @@ export class BrowserConfirmationLedger {
     sessionId: string,
     nowMs = Date.now(),
   ): BrowserActionConfirmation | undefined {
-    if (!Number.isFinite(nowMs) || !Number.isFinite(nowMs + this.ttlMs)) return undefined;
+    const expiresAt = nowMs + this.ttlMs;
+    if (!Number.isFinite(nowMs) || !Number.isFinite(expiresAt) || expiresAt <= nowMs) return undefined;
     if (typeof sessionId !== "string" || !sessionId.trim() || sessionId.length > 256) return undefined;
     if (!policy || !Array.isArray(policy.allowedDomains) || !request || typeof request !== "object") return undefined;
     if (typeof request.action !== "string" || !HIGH_IMPACT.has(request.action) || request.confirmed === true) return undefined;
@@ -66,7 +67,7 @@ export class BrowserConfirmationLedger {
       if (oldest === undefined) break;
       this.pending.delete(oldest);
     }
-    const ticket = { id, action: request.action, sessionId, canonicalUrl: url, expiresAt: nowMs + this.ttlMs };
+    const ticket = { id, action: request.action, sessionId, canonicalUrl: url, expiresAt };
     this.pending.set(id, ticket);
     return { ...ticket };
   }
