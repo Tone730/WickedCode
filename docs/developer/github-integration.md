@@ -135,3 +135,19 @@ Coverage: `wicked/runtime/browser-automation-policy.test.ts`.
 **Host integration requirement:** call `issue()` only after showing the exact action and destination to the user and receiving a direct confirmation. Keep the ledger in the privileged host process; never accept renderer-supplied ticket objects as proof without consuming the corresponding host-held entry. This remains a reusable security primitive, not evidence that every browser adapter is already wired to it.
 
 Coverage: `wicked/runtime/browser-confirmation-ledger.test.ts`.
+
+
+## Guarded browser session adapter boundary
+
+`wicked/runtime/guarded-browser-session.ts` composes the browser policy evaluator and confirmation ledger into a host-owned session wrapper:
+
+- Requires a privileged-host-generated session ID; renderer input is not accepted as session identity.
+- Routes each adapter operation through the allowlist and action policy before invoking the supplied browser operation.
+- Presents the exact action and URL to the host confirmation callback for consequential operations, then revalidates the current policy and session before execution.
+- Records bounded outcome metadata through an optional audit callback without recording page content or credentials.
+- Tracks the active navigation URL and requires a fresh confirmation for allowed cross-origin redirects; denied redirects are never followed.
+- Clears session confirmation state and refuses later operations after close.
+
+This is an adapter contract and tested wrapper, not a claim that Playwright, Puppeteer, Agent Browser, or Chrome DevTools MCP are already intercepted. A concrete browser integration must wrap every operation and redirect callback, and enforce DNS/address pinning at the network boundary before being advertised as fully guarded.
+
+Coverage: `wicked/runtime/guarded-browser-session.test.ts`.
