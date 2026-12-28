@@ -68,4 +68,25 @@ describe("provider health cooldowns", () => {
     }).cooldownUntil).toBe(60_000);
     expect(() => health.get("../provider")).toThrow("safe");
   });
+  test("rejects malformed HTTP status and network error codes", () => {
+    const health = new ProviderHealthRegistry({ now: () => 0 });
+    expect(() => health.recordFailure("provider-a", { kind: "http", status: 999 })).toThrow("between 100 and 599");
+    expect(() => health.recordFailure("provider-a", { kind: "network", code: "../secret" })).toThrow("code is invalid");
+    expect(() => health.recordFailure("provider-a", { kind: "network", code: "x".repeat(65) })).toThrow("code is invalid");
+  });
+
+  test("rejects non-finite cooldown configuration and clock values", () => {
+    expect(() => new ProviderHealthRegistry({ baseCooldownMs: Number.POSITIVE_INFINITY })).toThrow("finite positive");
+    expect(() => new ProviderHealthRegistry({ maxCooldownMs: Number.NaN })).toThrow("finite positive");
+    const health = new ProviderHealthRegistry({ now: () => Number.NaN });
+    expect(() => health.recordFailure("provider-a", { kind: "timeout" })).toThrow("finite timestamp");
+  });
+
+  test("rejects retry-after strings that are unbounded", () => {
+    const health = new ProviderHealthRegistry({ now: () => 0 });
+    expect(() => health.recordFailure("provider-a", {
+      kind: "http", status: 429, retryAfter: "x".repeat(129),
+    })).toThrow("Retry-After value is invalid");
+  });
+
 });
