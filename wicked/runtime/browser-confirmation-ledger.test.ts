@@ -73,4 +73,23 @@ describe("browser confirmation ledger", () => {
     expect(ledger.consume(ticket, request, "session-a", Number.NaN)).toBeUndefined();
   });
 
+  test("rejects malformed runtime inputs and oversized session identities", () => {
+    const ledger = new BrowserConfirmationLedger(() => "malformed-ticket");
+    const request = { url: "https://example.com/pay", action: "purchase" as const };
+    expect(ledger.issue(policy, null as never, "session-a", 0)).toBeUndefined();
+    expect(ledger.issue({ ...policy, allowedDomains: null as never }, request, "session-a", 0)).toBeUndefined();
+    expect(ledger.issue(policy, request, "x".repeat(257), 0)).toBeUndefined();
+    expect(ledger.issue(policy, request, "session-a", Number.MAX_VALUE)).toBeUndefined();
+    const ticket = ledger.issue(policy, request, "session-a", 0)!;
+    expect(ledger.consume(ticket, null as never, "session-a", 1)).toBeUndefined();
+    expect(ledger.consume(ticket, request, "x".repeat(257), 1)).toBeUndefined();
+  });
+
+  test("prunes expired tickets before admitting new ones", () => {
+    let next = 0;
+    const ledger = new BrowserConfirmationLedger(() => String(++next), 1000);
+    ledger.issue(policy, { url: "https://example.com/old", action: "purchase" }, "session-a", 0);
+    ledger.issue(policy, { url: "https://example.com/new", action: "purchase" }, "session-a", 1001);
+    expect(ledger.size).toBe(1);
+  });
 });
