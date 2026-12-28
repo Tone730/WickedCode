@@ -124,7 +124,8 @@ Coverage: `wicked/runtime/browser-automation-policy.test.ts`.
 
 `wicked/runtime/browser-confirmation-ledger.ts` adds a privileged-host ledger for consequential browser actions:
 
-- Tickets are bound to one action and one canonical HTTPS URL.
+- Tickets are bound to one browser session, one action, and one canonical HTTPS URL.
+- Non-finite clock values and missing/oversized session identifiers are rejected.
 - Tickets expire after a configurable short lifetime (maximum 120 seconds).
 - Each attempted use consumes the ticket, including mismatches and expired tickets; replay is rejected.
 - Pending tickets are bounded to 128 and can be cleared when a browser session ends.
