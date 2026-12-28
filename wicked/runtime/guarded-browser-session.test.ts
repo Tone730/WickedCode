@@ -4,7 +4,7 @@ import type { BrowserAutomationPolicy } from "./browser-automation-policy";
 
 const policy: BrowserAutomationPolicy = {
   enabled: true,
-  allowedDomains: [{ hostname: "example.com" }],
+  allowedDomains: [{ hostname: "example.com" }, { hostname: "docs.example.com" }],
   allowDownloads: true,
   allowUploads: true,
   allowPurchases: true,
@@ -57,8 +57,9 @@ describe("guarded browser session", () => {
     let confirmations = 0;
     const session = makeSession(async () => { confirmations++; return true; });
     await session.run({ url: "https://example.com/start", action: "navigate" }, async () => undefined);
-    await session.followRedirect("https://example.com/next", async () => undefined);
-    expect(confirmations).toBe(0);
+    expect(session.checkRedirect("https://docs.example.com/next").decision).toBe("confirm");
+    await session.followRedirect("https://docs.example.com/next", async () => undefined);
+    expect(confirmations).toBe(1);
   });
 
   test("cannot run after close", async () => {
