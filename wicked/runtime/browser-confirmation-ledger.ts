@@ -49,15 +49,18 @@ export class BrowserConfirmationLedger {
     sessionId: string,
     nowMs = Date.now(),
   ): BrowserActionConfirmation | undefined {
-    if (!Number.isFinite(nowMs) || typeof sessionId !== "string" || !sessionId.trim() || sessionId.length > 256) return undefined;
-    if (!HIGH_IMPACT.has(request.action) || request.confirmed === true) return undefined;
+    if (!Number.isFinite(nowMs) || !Number.isFinite(nowMs + this.ttlMs)) return undefined;
+    if (typeof sessionId !== "string" || !sessionId.trim() || sessionId.length > 256) return undefined;
+    if (!policy || !Array.isArray(policy.allowedDomains) || !request || typeof request !== "object") return undefined;
+    if (typeof request.action !== "string" || !HIGH_IMPACT.has(request.action) || request.confirmed === true) return undefined;
+    this.pruneExpired(nowMs);
     const url = canonicalize(request.url);
     if (!url) return undefined;
     const evaluation = evaluateBrowserAction(policy, { ...request, url, confirmed: false });
     if (evaluation.decision !== "confirm" || !evaluation.requiresFreshConfirmation) return undefined;
 
     const id = this.createId();
-    if (!id || id.length > 128 || this.pending.has(id)) return undefined;
+    if (typeof id !== "string" || !id || id.length > 128 || this.pending.has(id)) return undefined;
     while (this.pending.size >= MAX_PENDING) {
       const oldest = this.pending.keys().next().value;
       if (oldest === undefined) break;
@@ -74,7 +77,9 @@ export class BrowserConfirmationLedger {
     sessionId: string,
     nowMs = Date.now(),
   ): BrowserActionRequest | undefined {
-    if (!ticket || typeof ticket.id !== "string" || !Number.isFinite(nowMs) || typeof sessionId !== "string" || !sessionId.trim()) return undefined;
+    if (!ticket || typeof ticket !== "object" || typeof ticket.id !== "string" || !ticket.id || ticket.id.length > 128) return undefined;
+    if (!Number.isFinite(nowMs) || typeof sessionId !== "string" || !sessionId.trim() || sessionId.length > 256) return undefined;
+    if (!request || typeof request !== "object") return undefined;
     const stored = this.pending.get(ticket.id);
     // Burn the ticket on every attempted use, including mismatches and expired tickets.
     this.pending.delete(ticket.id);
@@ -90,6 +95,12 @@ export class BrowserConfirmationLedger {
       request.confirmed === true
     ) return undefined;
     return { ...request, url: stored.canonicalUrl, confirmed: true };
+  }
+
+  private pruneExpired(nowMs: number): void {
+    for (const [id, ticket] of this.pending) {
+      if (ticket.expiresAt <= nowMs) this.pending.delete(id);
+    }
   }
 
   clear(): void {
