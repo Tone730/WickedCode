@@ -128,8 +128,7 @@ Coverage: `wicked/runtime/browser-automation-policy.test.ts`.
 - Non-finite clock values and missing/oversized session identifiers are rejected.
 - Tickets expire after a configurable short lifetime (maximum 120 seconds).
 - Each attempted use consumes the ticket, including mismatches and expired tickets; replay is rejected.
-- Pending tickets are bounded to 128, expired entries are pruned before new tickets are admitted, and the ledger can be cleared when a browser session ends.
-- Malformed policy/request inputs, oversized session IDs, invalid clock values, and expiry overflow are rejected.
+- Pending tickets are bounded to 128 and can be cleared when a browser session ends.
 - The ledger issues tickets only when the browser policy says the action requires confirmation and the destination is allowlisted.
 
 **Host integration requirement:** call `issue()` only after showing the exact action and destination to the user and receiving a direct confirmation. Keep the ledger in the privileged host process; never accept renderer-supplied ticket objects as proof without consuming the corresponding host-held entry. This remains a reusable security primitive, not evidence that every browser adapter is already wired to it.
