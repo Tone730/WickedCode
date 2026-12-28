@@ -151,3 +151,18 @@ Coverage: `wicked/runtime/browser-confirmation-ledger.test.ts`.
 This is an adapter contract and tested wrapper, not a claim that Playwright, Puppeteer, Agent Browser, or Chrome DevTools MCP are already intercepted. A concrete browser integration must wrap every operation and redirect callback, and enforce DNS/address pinning at the network boundary before being advertised as fully guarded.
 
 Coverage: `wicked/runtime/guarded-browser-session.test.ts`.
+
+
+## Guarded browser MCP tool dispatch
+
+`wicked/runtime/guarded-browser-mcp-dispatch.ts` adds a host-side dispatch wrapper for known Playwright MCP and Chrome DevTools MCP tool names:
+
+- Maps navigation, observation, clicks, typing/fill, form submission, downloads, uploads, purchases, and account changes to the existing browser action policy.
+- Requires the existing remote MCP lifecycle to authorize the exact server/tool pair before the tool invocation is forwarded.
+- Sends the original tool arguments to the connected MCP session only inside `GuardedBrowserSession.run()`.
+- Fails closed for unknown tool names, including arbitrary script/evaluate tools, and requires an explicit URL for navigation.
+- Leaves remote MCP consent, DNS pinning, server health, and revocation with the existing `RemoteMcpLifecycle`; it does not create a second connection manager.
+
+**Integration boundary:** this module is the concrete host-side MCP invocation wrapper, but the app's configured MCP transport must still route its actual invocation function through this dispatcher. The transport must separately intercept redirects and call `GuardedBrowserSession.checkRedirect()/followRedirect()` before following them. Do not advertise browser automation as fully guarded until every invocation and redirect path is wired through the wrapper and network-level address pinning.
+
+Coverage: `wicked/runtime/guarded-browser-mcp-dispatch.test.ts`.
