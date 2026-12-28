@@ -3,6 +3,7 @@ import { evaluateBrowserAction, type BrowserActionRequest, type BrowserAutomatio
 export interface BrowserActionConfirmation {
   id: string;
   action: BrowserActionRequest["action"];
+  sessionId: string;
   canonicalUrl: string;
   expiresAt: number;
 }
@@ -45,8 +46,10 @@ export class BrowserConfirmationLedger {
   issue(
     policy: BrowserAutomationPolicy,
     request: BrowserActionRequest,
+    sessionId: string,
     nowMs = Date.now(),
   ): BrowserActionConfirmation | undefined {
+    if (!Number.isFinite(nowMs) || typeof sessionId !== "string" || !sessionId.trim() || sessionId.length > 256) return undefined;
     if (!HIGH_IMPACT.has(request.action) || request.confirmed === true) return undefined;
     const url = canonicalize(request.url);
     if (!url) return undefined;
@@ -60,7 +63,7 @@ export class BrowserConfirmationLedger {
       if (oldest === undefined) break;
       this.pending.delete(oldest);
     }
-    const ticket = { id, action: request.action, canonicalUrl: url, expiresAt: nowMs + this.ttlMs };
+    const ticket = { id, action: request.action, sessionId, canonicalUrl: url, expiresAt: nowMs + this.ttlMs };
     this.pending.set(id, ticket);
     return { ...ticket };
   }
@@ -68,15 +71,18 @@ export class BrowserConfirmationLedger {
   consume(
     ticket: BrowserActionConfirmation,
     request: BrowserActionRequest,
+    sessionId: string,
     nowMs = Date.now(),
   ): BrowserActionRequest | undefined {
-    if (!ticket || typeof ticket.id !== "string") return undefined;
+    if (!ticket || typeof ticket.id !== "string" || !Number.isFinite(nowMs) || typeof sessionId !== "string" || !sessionId.trim()) return undefined;
     const stored = this.pending.get(ticket.id);
     // Burn the ticket on every attempted use, including mismatches and expired tickets.
     this.pending.delete(ticket.id);
     if (!stored || stored.expiresAt <= nowMs) return undefined;
     if (
       ticket.action !== stored.action ||
+      ticket.sessionId !== stored.sessionId ||
+      sessionId !== stored.sessionId ||
       ticket.canonicalUrl !== stored.canonicalUrl ||
       ticket.expiresAt !== stored.expiresAt ||
       request.action !== stored.action ||
