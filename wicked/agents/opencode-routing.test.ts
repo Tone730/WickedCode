@@ -126,4 +126,28 @@ describe("OpenCode routing adapter", () => {
     });
     expect(openCodeGenerationOptions("review", config)).toEqual({});
   });
+
+  test("excludes a provider while its persisted health cooldown is active", () => {
+    const unavailable = resolveOpenCodeAgentRoute({
+      agent: "build",
+      current: { providerID: "ollama", id: "default" },
+      config,
+      models,
+      providerAvailable: (providerID) => providerID !== "ollama",
+    });
+    expect(unavailable.routed).toBe(false);
+    expect(unavailable.model).toBeUndefined();
+    const recovered = resolveOpenCodeAgentRoute({
+      agent: "build",
+      current: { providerID: "ollama", id: "default" },
+      config,
+      models,
+      providerAvailable: () => true,
+    });
+    expect(recovered).toMatchObject({
+      routed: true,
+      model: { providerID: "ollama", id: "deepseek-coder" },
+    });
+  });
+
 });

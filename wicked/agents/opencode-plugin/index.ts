@@ -10,6 +10,7 @@ import { join, resolve, relative, isAbsolute } from "node:path";
 import { realpath, stat } from "node:fs/promises";
 import { AgentRouterRpc } from "../../gui-plugin/rpc-contract";
 import { createAgentAssignmentController } from "./assignment-rpc";
+import { PersistentProviderHealthRegistry } from "../../runtime/persistent-provider-health";
 import { createSkillLibraryService } from "./skill-library-service";
 import { listGitHubWorkflows, listGitHubWorkflowRuns, listGitHubWorkflowJobs } from "../../runtime/github-actions-workbench";
 import { inspectGitHubRepository } from "../../runtime/github-repository-inspector";
@@ -76,6 +77,7 @@ class WickedLoopToolError extends Schema.TaggedError<WickedLoopToolError>()("Too
 }) {}
 
 const STORAGE_KEY = "agent-model-assignments";
+const PROVIDER_HEALTH_STORAGE_KEY = "wicked.provider-health.v1";
 const SKILL_LIBRARY_STORAGE_KEY = "wicked-skill-library";
 const ACTIVE_SKILL_IDS_STORAGE_KEY = "wicked-active-skill-ids";
 const GENERATION_HISTORY_STORAGE_KEY = "wicked-generation-history";
@@ -141,6 +143,20 @@ export default definePlugin({
       load: () => ctx.storage.get(STORAGE_KEY),
       save: async (value) => ctx.storage.set(STORAGE_KEY, JSON.parse(JSON.stringify(value))),
     });
+
+    // Restore provider cooldowns before any model-resolution hook can consult them.
+    // If storage is unavailable, leave health filtering disabled rather than blocking startup.
+    let providerHealth: PersistentProviderHealthRegistry | undefined;
+    try {
+      const health = new PersistentProviderHealthRegistry({
+        get: async (key) => await ctx.storage.get(key),
+        set: async (key, value) => { await ctx.storage.set(key, JSON.parse(JSON.stringify(value))); },
+      }, {}, PROVIDER_HEALTH_STORAGE_KEY);
+      await health.initialize();
+      providerHealth = health;
+    } catch {
+      console.warn("[wicked.agent-router] Provider health persistence is unavailable; health-based routing is disabled.");
+    }
     const skillLibrary = await createSkillLibraryService({
       load: () => ctx.storage.get(SKILL_LIBRARY_STORAGE_KEY),
       save: async (skills) => ctx.storage.set(SKILL_LIBRARY_STORAGE_KEY, JSON.parse(JSON.stringify(skills))),
@@ -1905,6 +1921,7 @@ export default definePlugin({
           event.kind,
           event.model,
           models as unknown as Array<{ providerID: string; id: string; enabled?: boolean }>,
+          providerHealth ? (providerID) => providerHealth!.get(providerID).available : undefined,
         );
         if (selected) {
           event.model = { ...event.model, ...selected } as typeof event.model;
@@ -1919,6 +1936,9 @@ export default definePlugin({
         current: event.model,
         config: routing,
         models: models as unknown as readonly OpenCodeModelRecord[],
+        providerAvailable: providerHealth
+          ? (providerID) => providerHealth!.get(providerID).available
+          : undefined,
       });
       if (result.routed && result.model) event.model = result.model as typeof event.model;
     });
