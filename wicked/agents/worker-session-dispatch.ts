@@ -1,6 +1,6 @@
 import { planAgentDispatch } from "./dispatch-plan";
 import type { AgentModelAssignments, AgentRole, ModelReference } from "./model-assignment";
-import type { AgentCapabilityRequirements, ModelCapabilityResolver } from "./capability-routing";
+import type { AgentCapabilityRequirements, ModelCapabilityResolver, ModelEligibilityResolver } from "./capability-routing";
 
 export interface AgentWorkerTask {
   id: string;
@@ -31,6 +31,8 @@ export interface AgentWorkerDispatchHost {
 export interface AgentWorkerDispatchOptions {
   maxParallel?: number;
   signal?: AbortSignal;
+  /** Host-owned quota, privacy, account, and provider-health gate for every candidate. */
+  isModelEligible?: ModelEligibilityResolver;
 }
 
 export interface AgentWorkerDispatchReport {
@@ -111,7 +113,7 @@ export async function dispatchAgentWorkerTasks(
   const plans = new Map<string, ModelReference>();
   const diagnostics: string[] = [];
   for (const task of tasks) {
-    const plan = planAgentDispatch({ role: task.role, requirements: task.requirements }, assignments, getCapabilities);
+    const plan = planAgentDispatch({ role: task.role, requirements: task.requirements }, assignments, getCapabilities, options.isModelEligible);
     if (!plan.ready || !plan.model) diagnostics.push(task.id + ": " + plan.diagnostics.join(" "));
     else plans.set(task.id, plan.model);
   }

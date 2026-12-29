@@ -43,6 +43,47 @@ describe("capability-aware agent routing", () => {
     expect(result.reason).toBe("no-assignment")
   })
 
+  test("skips a policy-blocked primary and chooses an eligible cross-provider fallback", () => {
+    const result = resolveCompatibleAgentModel(
+      "coder",
+      assignments,
+      { requiresTools: true },
+      () => capable,
+      (model) => model.provider === "ollama" ? "provider cooldown active" : undefined,
+    );
+    expect(result.selected).toEqual(fallback);
+    expect(result.selectedFrom).toBe("fallback");
+    expect(result.diagnostics[0]).toContain("provider cooldown active");
+  });
+
+  test("does not query capabilities for a policy-blocked fallback", () => {
+    const result = resolveCompatibleAgentModel(
+      "coder",
+      { coder: { primary, fallbacks: [fallback] } },
+      {},
+      (model) => {
+        if (model.provider === "openrouter") throw new Error("blocked candidate must not be probed");
+        return { ...capable, available: false };
+      },
+      (model) => model.provider === "openrouter" ? "account quota exhausted" : undefined,
+    );
+    expect(result.reason).toBe("no-compatible-model");
+    expect(result.diagnostics.some((item) => item.includes("account quota exhausted"))).toBe(true);
+  });
+
+  test("fails closed when the host eligibility callback throws or returns an invalid value", () => {
+    const failed = resolveCompatibleAgentModel("coder", assignments, {}, () => capable, () => {
+      throw new Error("secret diagnostic must not leak");
+    });
+    expect(failed.reason).toBe("no-compatible-model");
+    expect(failed.diagnostics[0]).toContain("policy failed");
+    expect(failed.diagnostics[0]).not.toContain("secret diagnostic");
+
+    const malformed = resolveCompatibleAgentModel("coder", assignments, {}, () => capable, () => "" as never);
+    expect(malformed.reason).toBe("no-compatible-model");
+    expect(malformed.diagnostics[0]).toContain("invalid result");
+  });
+
   test("rejects malformed minimum context", () => {
     const result = resolveCompatibleAgentModel("coder", assignments, { minimumContext: 0 }, () => capable)
     expect(result.reason).toBe("no-compatible-model")
