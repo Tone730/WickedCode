@@ -1,0 +1,21 @@
+import { describe, expect, test } from "bun:test";
+import { resolveModelQuotaAccountId } from "./model-account-identity";
+
+describe("model quota account identity", () => {
+  test("separates saved credentials without exposing credential secrets", () => {
+    expect(resolveModelQuotaAccountId("openai", { type: "credential", id: "cred_one" }))
+      .toBe("credential:cred_one");
+    expect(resolveModelQuotaAccountId("openai", { type: "credential", id: "cred_two" }))
+      .toBe("credential:cred_two");
+  });
+
+  test("keeps environment and unconnected providers in the provider bucket", () => {
+    expect(resolveModelQuotaAccountId("openai", { type: "env", name: "OPENAI_API_KEY" })).toBe("openai");
+    expect(resolveModelQuotaAccountId("openai", undefined)).toBe("openai");
+  });
+
+  test("rejects unsafe provider and credential identifiers", () => {
+    expect(() => resolveModelQuotaAccountId("../openai", undefined)).toThrow("Provider ID");
+    expect(() => resolveModelQuotaAccountId("openai", { type: "credential", id: "bad id" })).toThrow("Credential");
+  });
+});

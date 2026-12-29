@@ -14,6 +14,7 @@ import { dispatchAgentWorkerTasks, type AgentWorkerTask } from "../worker-sessio
 import { createModelDispatchEligibility } from "../model-dispatch-policy";
 import { createModelUsageStore, readProviderUsage } from "../../runtime/model-usage-store";
 import { createModelQuotaLedger, createUserConfiguredQuotaSnapshot, type ModelQuotaSnapshot } from "../../runtime/model-routing";
+import { resolveModelQuotaAccountId } from "../../runtime/model-account-identity";
 import { createProviderQuotaAdapterRegistry } from "../../runtime/provider-quota-adapters";
 import { PersistentProviderHealthRegistry } from "../../runtime/persistent-provider-health";
 import { classifyProviderRetryType } from "../../runtime/provider-request-health";
@@ -167,6 +168,23 @@ export default definePlugin({
     const modelQuotaLedger = createModelQuotaLedger();
     // No provider is advertised as refreshable until a verified adapter is registered.
     const providerQuotaAdapters = createProviderQuotaAdapterRegistry();
+    const quotaAccountIdCache = new Map<string, string>();
+    const getQuotaAccountId = async (provider: string): Promise<string> => {
+      let connection: { type: "credential"; id: string } | { type: "env"; name: string } | undefined;
+      try {
+        const active = await ctx.integration.connection.active(provider);
+        if (active?.type === "credential" || active?.type === "env") connection = active;
+      } catch {
+        // Providers without an integration-backed sign-in retain their provider-level bucket.
+      }
+      const accountId = resolveModelQuotaAccountId(provider, connection);
+      quotaAccountIdCache.set(provider, accountId);
+      return accountId;
+    };
+    const refreshQuotaAccountIds = async (providers: readonly string[]) => {
+      await Promise.all([...new Set(providers)].map((provider) => getQuotaAccountId(provider)));
+    };
+    const cachedQuotaAccountId = (provider: string) => quotaAccountIdCache.get(provider) ?? provider;
     const savedQuotaState = await ctx.storage.get(MODEL_QUOTA_STORAGE_KEY) as { quotas?: unknown } | undefined;
     if (savedQuotaState && Array.isArray(savedQuotaState.quotas)) {
       try { modelQuotaLedger.restore(savedQuotaState.quotas as ModelQuotaSnapshot[]); }
@@ -673,6 +691,12 @@ export default definePlugin({
       getAssignments: async () => ({ assignments: assignmentState.read() }),
       getModelUsageSummary: async () => ({ models: await modelUsageStore.summary() }),
       getModelQuotas: async () => ({ quotas: modelQuotaLedger.snapshot() }),
+      getModelQuotaAccount: async (input: unknown) => {
+        if (!input || typeof input !== "object" || Array.isArray(input) || typeof (input as { provider?: unknown }).provider !== "string") {
+          throw new Error("Provider ID is required to resolve the quota account.");
+        }
+        return { accountId: await getQuotaAccountId((input as { provider: string }).provider) };
+      },
       getProviderQuotaAdapters: async () => ({ adapters: providerQuotaAdapters.list() }),
       refreshProviderQuota: async (input: unknown) => {
         if (!input || typeof input !== "object" || Array.isArray(input)) {
@@ -683,10 +707,11 @@ export default definePlugin({
           throw new Error("Provider, account ID, and model ID must be strings.");
         }
         const { provider, accountId, modelId } = value;
-        if (accountId !== provider) {
-          throw new Error("OpenCode identifies quota accounts by provider instance ID; accountId must match provider.");
+        const trustedAccountId = await getQuotaAccountId(provider);
+        if (accountId !== trustedAccountId) {
+          throw new Error("Quota account ID does not match the active OpenCode connection.");
         }
-        const result = await providerQuotaAdapters.refresh({ provider, accountId, modelId });
+        const result = await providerQuotaAdapters.refresh({ provider, accountId: trustedAccountId, modelId });
         if (result.status === "refreshed") {
           modelQuotaLedger.update(result.snapshot);
           await ctx.storage.set(MODEL_QUOTA_STORAGE_KEY, { quotas: JSON.parse(JSON.stringify(modelQuotaLedger.snapshot())) });
@@ -695,8 +720,9 @@ export default definePlugin({
       },
       setModelQuota: async (input: unknown) => {
         const snapshot = createUserConfiguredQuotaSnapshot(input);
-        if (snapshot.accountId !== snapshot.provider) {
-          throw new Error("OpenCode identifies quota accounts by provider instance ID; accountId must match provider.");
+        const trustedAccountId = await getQuotaAccountId(snapshot.provider);
+        if (snapshot.accountId !== trustedAccountId) {
+          throw new Error("Quota account ID does not match the active OpenCode connection.");
         }
         const saved = modelQuotaLedger.update(snapshot);
         await ctx.storage.set(MODEL_QUOTA_STORAGE_KEY, { quotas: JSON.parse(JSON.stringify(modelQuotaLedger.snapshot())) });
@@ -753,6 +779,8 @@ export default definePlugin({
           projectDirectory: ctx.location.directory,
           resolveAgent: (role) => Object.entries(config.agentRoles).find(([, assignedRole]) => assignedRole === role)?.[0],
         });
+        const configuredModels = await ctx.model.list();
+        await refreshQuotaAccountIds(configuredModels.map((model) => model.providerID));
         const savedPolicy = await readDispatchPolicy();
         const eligibility = createModelDispatchEligibility({
           ...savedPolicy,
@@ -763,7 +791,7 @@ export default definePlugin({
           },
           getQuotaAvailability: (reference) => modelQuotaLedger.get({
             provider: reference.provider,
-            accountId: reference.provider,
+            accountId: cachedQuotaAccountId(reference.provider),
             modelId: reference.modelId,
           }).status,
         });
@@ -1939,6 +1967,8 @@ export default definePlugin({
     await ctx.session.hook("experimental.model.resolve", async (event) => {
       const customProfile = customAgentRegistry.get(event.agent);
       const assignments = assignmentState.read();
+      const configuredModels = await ctx.model.list();
+      await refreshQuotaAccountIds(configuredModels.map((model) => model.providerID));
       const savedPolicy = await readDispatchPolicy();
       const isModelEligible = createModelDispatchEligibility({
         ...savedPolicy,

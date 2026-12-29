@@ -52,6 +52,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     setUnrealMcp(input: { enabled: boolean; port: number }, options?: { signal?: AbortSignal }): Promise<{ enabled: boolean; port: number; message: string }>;
     getAssignments(input: Record<string, never>): Promise<{ assignments: Record<string, { primary: { provider: string; modelId: string }; fallback?: { provider: string; modelId: string } }> }>;
     getModelUsageSummary(input: Record<string, never>): Promise<{ models: Array<{ provider: string; accountId: string; modelId: string; requestCount: number; inputTokens: number; outputTokens: number; cachedInputTokens: number; totalTokens: number; costUsd: number; lastUsedAt: number }> }>;
+    getModelQuotaAccount(input: { provider: string }): Promise<{ accountId: string }>;
     getModelQuotas(input: Record<string, never>): Promise<{ quotas: Array<{ provider: string; accountId: string; modelId: string; limit?: number; used?: number; resetAt?: number; observedAt: number; source: string }> }>;
     getProviderQuotaAdapters(input: Record<string, never>): Promise<{ adapters: Array<{ provider: string; label: string; scope: "account-model"; authentication: "existing-provider-credentials" | "additional-setup" }> }>;
     refreshProviderQuota(input: { provider: string; accountId: string; modelId: string }): Promise<{ status: "refreshed"; snapshot: { provider: string; accountId: string; modelId: string; limit?: number; used?: number; resetAt?: number; observedAt: number; source: "provider" } } | { status: "unsupported"; provider: string } | { status: "unavailable"; provider: string; reason: "not-configured" | "no-data" | "invalid-response" | "request-failed" | "timeout" }>;
@@ -250,7 +251,8 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     setBusy(true);
     setQuotaRefreshMessage("");
     try {
-      const result = await router().refreshProviderQuota({ provider, accountId: provider, modelId });
+      const { accountId } = await router().getModelQuotaAccount({ provider });
+      const result = await router().refreshProviderQuota({ provider, accountId, modelId });
       if (result.status === "refreshed") {
         setQuotaRefreshMessage("Provider quota refreshed and saved.");
         await refreshModelDispatchState();
@@ -267,7 +269,6 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const saveModelQuota = async () => {
     const provider = quotaProvider().trim();
     const modelId = quotaModel().trim();
-    const accountId = provider;
     const limit = quotaLimit().trim() ? Number(quotaLimit()) : undefined;
     const used = quotaUsed().trim() ? Number(quotaUsed()) : undefined;
     const resetAt = quotaResetAt().trim() ? Date.parse(quotaResetAt()) : undefined;
@@ -280,6 +281,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     setBusy(true);
     setQuotaMessage("");
     try {
+      const { accountId } = await router().getModelQuotaAccount({ provider });
       await router().setModelQuota({ provider, accountId, modelId, ...(limit === undefined ? {} : { limit }), ...(used === undefined ? {} : { used }), ...(resetAt === undefined ? {} : { resetAt }) });
       setQuotaMessage("Quota snapshot saved. Only a confirmed exhausted quota blocks that model.");
       await refreshModelDispatchState();

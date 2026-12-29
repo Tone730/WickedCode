@@ -87,5 +87,21 @@ a refresh returns no usable result.
 The registry remains empty by default, so this UI is an integration seam rather
 than a claim that automatic refresh is already available for a provider. A
 concrete adapter must still be implemented and registered for each supported
-provider. Provider-instance IDs also remain the available account bucket where
-the OpenCode host does not expose a credential-level account identity.
+provider.
+
+For providers whose integration ID matches the provider ID and whose active
+connection is a saved OpenCode credential, the host derives the quota account
+bucket from the active credential record ID. This distinguishes multiple saved
+sign-ins without reading, copying, or persisting secret values. The operator UI
+asks the host for this identity before saving a manual snapshot or requesting a
+provider refresh, and the host rejects a caller-supplied account ID that does
+not match the active connection. Routing preloads the same trusted identity
+before evaluating quota eligibility.
+
+Providers backed only by environment variables or ordinary provider config
+retain the provider-level bucket: the plugin API exposes the environment
+variable name, not proof of the underlying service account. A provider whose
+integration ID differs from its provider ID also retains the provider-level
+bucket until an explicit trusted mapping exists. This is intentionally
+conservative; credential-scoped quota separation is available only where the
+host can verify the selected credential.

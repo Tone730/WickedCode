@@ -428,6 +428,14 @@ export const AgentRouterRpc = {
         models: { type: "array", maxItems: 10000, items: { type: "object", additionalProperties: true } },
       }, required: ["models"] },
     },
+    getModelQuotaAccount: {
+      input: { type: "object", additionalProperties: false, properties: {
+        provider: { type: "string", minLength: 1, maxLength: 160 },
+      }, required: ["provider"] },
+      output: { type: "object", additionalProperties: false, properties: {
+        accountId: { type: "string", minLength: 1, maxLength: 160 },
+      }, required: ["accountId"] },
+    },
     getModelQuotas: {
       input: { type: "object", additionalProperties: false, properties: {} },
       output: { type: "object", additionalProperties: false, properties: {
