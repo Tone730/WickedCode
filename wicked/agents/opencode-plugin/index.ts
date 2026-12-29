@@ -11,6 +11,11 @@ import { realpath, stat } from "node:fs/promises";
 import { AgentRouterRpc } from "../../gui-plugin/rpc-contract";
 import { createAgentAssignmentController } from "./assignment-rpc";
 import { dispatchAgentWorkerTasks, type AgentWorkerTask } from "../worker-session-dispatch";
+import { createModelDispatchEligibility } from "../model-dispatch-policy";
+import { createModelUsageStore, readProviderUsage } from "../../runtime/model-usage-store";
+import { createModelQuotaLedger, type ModelQuotaSnapshot } from "../../runtime/model-routing";
+import { PersistentProviderHealthRegistry } from "../../runtime/persistent-provider-health";
+import { classifyProviderRetryType } from "../../runtime/provider-request-health";
 import { createOpenCodeWorkerSessionHost } from "./worker-session-host";
 import {
   openCodeGenerationOptions,
@@ -73,6 +78,9 @@ class WickedLoopToolError extends Schema.TaggedError<WickedLoopToolError>()("Too
 }) {}
 
 const STORAGE_KEY = "agent-model-assignments";
+const MODEL_USAGE_STORAGE_KEY = "wicked-model-usage-v1";
+const MODEL_QUOTA_STORAGE_KEY = "wicked-model-quotas-v1";
+const MODEL_DISPATCH_POLICY_STORAGE_KEY = "wicked-model-dispatch-policy-v1";
 const GENERATION_HISTORY_STORAGE_KEY = "wicked-generation-history";
 const ROBLOX_MCP_STORAGE_KEY = "roblox-studio-mcp-enabled";
 const UNREAL_MCP_STORAGE_KEY = "unreal-mcp-settings";
@@ -136,6 +144,51 @@ export default definePlugin({
       load: () => ctx.storage.get(STORAGE_KEY),
       save: async (value) => ctx.storage.set(STORAGE_KEY, JSON.parse(JSON.stringify(value))),
     });
+
+    // Persist numeric usage metadata only; provider prompts, responses, and credentials are excluded.
+    const modelUsageStore = createModelUsageStore({
+      load: async () => {
+        const stored = await ctx.storage.get(MODEL_USAGE_STORAGE_KEY) as { records?: unknown } | unknown[] | undefined;
+        if (Array.isArray(stored)) return stored;
+        return stored && typeof stored === "object" && Array.isArray((stored as { records?: unknown }).records)
+          ? (stored as { records: unknown[] }).records : [];
+      },
+      save: async (records) => ctx.storage.set(MODEL_USAGE_STORAGE_KEY, { records: JSON.parse(JSON.stringify(records)) }),
+    });
+    try { await modelUsageStore.load(); }
+    catch {
+      console.warn("[wicked.agent-router] Stored model usage data was invalid; starting a clean usage ledger.");
+      await ctx.storage.set(MODEL_USAGE_STORAGE_KEY, { records: [] });
+      await modelUsageStore.load();
+    }
+
+    // Quota remains unknown unless a provider or the user supplies a real limit and usage snapshot.
+    const modelQuotaLedger = createModelQuotaLedger();
+    const savedQuotaState = await ctx.storage.get(MODEL_QUOTA_STORAGE_KEY) as { quotas?: unknown } | undefined;
+    if (savedQuotaState && Array.isArray(savedQuotaState.quotas)) {
+      try { modelQuotaLedger.restore(savedQuotaState.quotas as ModelQuotaSnapshot[]); }
+      catch { console.warn("[wicked.agent-router] Invalid stored model quota snapshots were ignored."); }
+    }
+
+    const providerHealth = new PersistentProviderHealthRegistry({
+      get: async (key) => await ctx.storage.get(key),
+      set: async (key, value) => { await ctx.storage.set(key, JSON.parse(JSON.stringify(value))); },
+    });
+    try { await providerHealth.initialize(); }
+    catch {
+      console.warn("[wicked.agent-router] Provider health state could not be restored; health filtering is disabled.");
+    }
+
+    const readDispatchPolicy = async () => {
+      const stored = await ctx.storage.get(MODEL_DISPATCH_POLICY_STORAGE_KEY) as { privacy?: unknown; allowedProviders?: unknown } | undefined;
+      const privacy = stored?.privacy === "local-only" || stored?.privacy === "approved-hosted" || stored?.privacy === "any-configured"
+        ? stored.privacy : "any-configured";
+      const allowedProviders = Array.isArray(stored?.allowedProviders) &&
+        stored.allowedProviders.length <= 128 &&
+        stored.allowedProviders.every((item) => typeof item === "string" && /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/.test(item))
+        ? stored.allowedProviders as string[] : undefined;
+      return { privacy, ...(allowedProviders ? { allowedProviders } : {}) } as const;
+    };
     // Register cloud providers through OpenCode's native integration and provider registries.
     // API keys are stored by OpenCode's credential manager, never in Wicked project storage.
     const cloudProviderSpecs = [
@@ -609,6 +662,43 @@ export default definePlugin({
         return { saved: true, level };
       },
       getAssignments: async () => ({ assignments: assignmentState.read() }),
+      getModelUsageSummary: async () => ({ models: await modelUsageStore.summary() }),
+      getModelQuotas: async () => ({ quotas: modelQuotaLedger.snapshot() }),
+      setModelQuota: async (input: unknown) => {
+        const value = input as Partial<ModelQuotaSnapshot>;
+        if (!value || typeof value !== "object") throw new Error("Model quota settings are invalid.");
+        const snapshot: ModelQuotaSnapshot = {
+          provider: String(value.provider ?? ""),
+          accountId: String(value.accountId ?? ""),
+          modelId: String(value.modelId ?? ""),
+          ...(value.limit === undefined ? {} : { limit: value.limit }),
+          ...(value.used === undefined ? {} : { used: value.used }),
+          ...(value.resetAt === undefined ? {} : { resetAt: value.resetAt }),
+          observedAt: Number.isSafeInteger(value.observedAt) ? value.observedAt as number : Date.now(),
+          source: "user-configured",
+        };
+        const saved = modelQuotaLedger.update(snapshot);
+        await ctx.storage.set(MODEL_QUOTA_STORAGE_KEY, { quotas: JSON.parse(JSON.stringify(modelQuotaLedger.snapshot())) });
+        return { saved: true, quota: saved };
+      },
+      getModelDispatchPolicy: async () => ({ policy: await readDispatchPolicy() }),
+      setModelDispatchPolicy: async (input: unknown) => {
+        const value = input as { privacy?: unknown; allowedProviders?: unknown };
+        if (!value || !["local-only", "approved-hosted", "any-configured"].includes(String(value.privacy))) {
+          throw new Error("Model dispatch privacy policy is invalid.");
+        }
+        if (value.allowedProviders !== undefined &&
+            (!Array.isArray(value.allowedProviders) || value.allowedProviders.length > 128 ||
+             !value.allowedProviders.every((item) => typeof item === "string" && /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/.test(item)))) {
+          throw new Error("Model dispatch provider allowlist is invalid.");
+        }
+        const policy = {
+          privacy: value.privacy,
+          ...(value.allowedProviders === undefined ? {} : { allowedProviders: [...new Set(value.allowedProviders as string[])] }),
+        };
+        await ctx.storage.set(MODEL_DISPATCH_POLICY_STORAGE_KEY, policy);
+        return { saved: true, policy };
+      },
       dispatchWorkerTasks: async (input: unknown) => {
         const value = input as { tasks?: unknown; maxParallel?: unknown };
         if (!Array.isArray(value?.tasks) || value.tasks.length < 1 || value.tasks.length > 64) {
@@ -637,12 +727,26 @@ export default definePlugin({
           projectDirectory: ctx.location.directory,
           resolveAgent: (role) => Object.entries(config.agentRoles).find(([, assignedRole]) => assignedRole === role)?.[0],
         });
+        const savedPolicy = await readDispatchPolicy();
+        const eligibility = createModelDispatchEligibility({
+          ...savedPolicy,
+          isLocalProvider: (provider) => new Set(["ollama", "lmstudio", "lm-studio", "llamacpp", "wicked-llamacpp", "local"]).has(provider.toLowerCase()),
+          isProviderAvailable: (provider) => {
+            try { return providerHealth.get(provider).available; }
+            catch { return true; }
+          },
+          getQuotaAvailability: (reference) => modelQuotaLedger.get({
+            provider: reference.provider,
+            accountId: reference.provider,
+            modelId: reference.modelId,
+          }).status,
+        });
         return await dispatchAgentWorkerTasks(
           value.tasks as AgentWorkerTask[],
           assignmentState.read(),
           getCapabilities,
           host,
-          { maxParallel: value.maxParallel as number | undefined },
+          { maxParallel: value.maxParallel as number | undefined, isModelEligible: eligibility },
         );
       },
       listCustomAgents: async (input: unknown) => {
@@ -1834,6 +1938,49 @@ export default definePlugin({
         models: models as unknown as readonly OpenCodeModelRecord[],
       });
       if (result.routed && result.model) event.model = result.model as typeof event.model;
+    });
+
+    // Observe provider outcomes and numeric usage at the real OpenCode response boundary.
+    // Usage inspection reads only a bounded clone and never stores request/response content.
+    await ctx.session.hook("http.response", async (event) => {
+      try {
+        if (event.response.ok) await providerHealth.recordSuccess(event.model.providerID);
+        else await providerHealth.recordFailure(event.model.providerID, {
+          kind: "http",
+          status: event.response.status,
+          ...(event.response.headers.get("retry-after") !== null
+            ? { retryAfter: event.response.headers.get("retry-after")! } : {}),
+        });
+      } catch {
+        console.warn("[wicked.agent-router] Provider health update could not be persisted.");
+      }
+      const contentType = event.response.headers.get("content-type")?.toLowerCase() ?? "";
+      if (!event.response.ok || (!contentType.includes("json") && !contentType.includes("event-stream"))) return;
+      try {
+        const usage = await readProviderUsage(event.response.clone());
+        if (!usage) return;
+        await modelUsageStore.append({
+          id: randomUUID(),
+          provider: event.model.providerID,
+          // OpenCode exposes the provider instance, not a separate credential account ID.
+          accountId: event.model.providerID,
+          modelId: event.model.id,
+          sessionId: event.sessionID,
+          requestKind: event.kind,
+          observedAt: Date.now(),
+          ...usage,
+        });
+      } catch {
+        console.warn("[wicked.agent-router] Provider usage metadata could not be recorded.");
+      }
+    });
+
+    await ctx.session.hook("retry", async (event) => {
+      if (event.error.status !== undefined) return;
+      const failure = classifyProviderRetryType(event.error.type);
+      if (!failure) return;
+      try { await providerHealth.recordFailure(event.model.providerID, failure); }
+      catch { console.warn("[wicked.agent-router] Provider transport health could not be persisted."); }
     });
 
     // Guard actual tool execution per session. The before hook can reject a repeated call
