@@ -75,9 +75,6 @@ function validateQuota(value: ModelQuotaSnapshot): ModelQuotaSnapshot {
   if (normalized.used !== undefined && (!Number.isFinite(normalized.used) || normalized.used < 0)) throw new Error("Quota usage is invalid.");
   if (normalized.resetAt !== undefined && (!Number.isSafeInteger(normalized.resetAt) || normalized.resetAt < 0)) throw new Error("Quota reset time is invalid.");
   if (normalized.source !== "provider" && normalized.source !== "local-policy" && normalized.source !== "user-configured") throw new Error("Quota source is invalid.");
-  if (normalized.limit !== undefined && normalized.used !== undefined && normalized.used > normalized.limit) {
-    normalized.used = normalized.limit;
-  }
   return normalized;
 }
 
