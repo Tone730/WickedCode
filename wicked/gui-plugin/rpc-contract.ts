@@ -431,6 +431,8 @@ export const AgentRouterRpc = {
           consecutiveFailures: { type: "integer", minimum: 0 }, cooldownUntil: { type: "number", minimum: 0 },
           lastFailureKind: { type: "string", enum: ["http", "network", "timeout", "unknown"] },
           lastStatus: { type: "integer", minimum: 100, maximum: 599 },
+          lastFailureAt: { type: "number", minimum: 0 },
+          lastSuccessAt: { type: "number", minimum: 0 },
         }, required: ["provider", "available", "consecutiveFailures", "cooldownUntil"] } },
       }, required: ["available", "providers"] },
     },
