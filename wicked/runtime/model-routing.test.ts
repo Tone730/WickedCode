@@ -54,6 +54,16 @@ describe("account and model aware routing", () => {
     expect(quota.get(identity)).toMatchObject({ status: "available", remaining: 8 });
   });
 
+  test("restores the first snapshot when persisted entries share an observation timestamp", () => {
+    const quota = createModelQuotaLedger(() => 100);
+    const identity = { provider: "cloud-a", accountId: "acct-1", modelId: "fast-coder" };
+    quota.restore([
+      { ...identity, limit: 10, used: 2, observedAt: 80, source: "provider" },
+      { ...identity, limit: 10, used: 10, observedAt: 80, source: "provider" },
+    ]);
+    expect(quota.get(identity)).toMatchObject({ status: "available", remaining: 8 });
+  });
+
   test("treats expired quota snapshots as unknown until refreshed", () => {
     const quota = createModelQuotaLedger(() => 500);
     quota.update({ provider: "cloud-a", accountId: "acct-1", modelId: "fast-coder", limit: 10, used: 10, resetAt: 400, observedAt: 100, source: "provider" });
