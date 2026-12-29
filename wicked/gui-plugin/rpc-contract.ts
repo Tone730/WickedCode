@@ -422,6 +422,18 @@ export const AgentRouterRpc = {
       input: { type: "object", additionalProperties: false, properties: {} },
       output: Document,
     },
+    getProviderHealth: {
+      input: { type: "object", additionalProperties: false, properties: {} },
+      output: { type: "object", additionalProperties: false, properties: {
+        available: { type: "boolean" },
+        providers: { type: "array", maxItems: 128, items: { type: "object", additionalProperties: false, properties: {
+          provider: { type: "string" }, available: { type: "boolean" },
+          consecutiveFailures: { type: "integer", minimum: 0 }, cooldownUntil: { type: "number", minimum: 0 },
+          lastFailureKind: { type: "string", enum: ["http", "network", "timeout", "unknown"] },
+          lastStatus: { type: "integer", minimum: 100, maximum: 599 },
+        }, required: ["provider", "available", "consecutiveFailures", "cooldownUntil"] } },
+      }, required: ["available", "providers"] },
+    },
     listSkills: {
       input: { type: "object", additionalProperties: false, properties: { scope: { type: "string", enum: ["builtin", "user", "project"] }, query: { type: "string", maxLength: 256 } } },
       output: { type: "object", additionalProperties: false, properties: { skills: { type: "array", maxItems: 500, items: { type: "object", additionalProperties: true } } }, required: ["skills"] },
