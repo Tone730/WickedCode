@@ -17,16 +17,19 @@ describe("manual quota snapshot input", () => {
     });
   });
 
-  test.each([
-    null, [], "cloud-a",
-    { provider: {}, modelId: "model" },
-    { provider: "cloud-a", modelId: 42 },
-    { provider: "cloud-a", modelId: "model", limit: "10", used: 1 },
-    { provider: "cloud-a", modelId: "model", limit: 10, used: -1 },
-    { provider: "cloud-a", modelId: "model", limit: 10 },
-    { provider: "cloud-a", modelId: "model", limit: 10, used: 1, resetAt: 1.5 },
-  ])("rejects malformed manual quota input: %j", (input) => {
-    expect(() => createUserConfiguredQuotaSnapshot(input, () => 100)).toThrow();
+  test("rejects malformed manual quota input", () => {
+    const invalidInputs: unknown[] = [
+      null, [], "cloud-a",
+      { provider: {}, modelId: "model" },
+      { provider: "cloud-a", modelId: 42 },
+      { provider: "cloud-a", modelId: "model", limit: "10", used: 1 },
+      { provider: "cloud-a", modelId: "model", limit: 10, used: -1 },
+      { provider: "cloud-a", modelId: "model", limit: 10 },
+      { provider: "cloud-a", modelId: "model", limit: 10, used: 1, resetAt: 1.5 },
+    ];
+    for (const input of invalidInputs) {
+      expect(() => createUserConfiguredQuotaSnapshot(input, () => 100)).toThrow();
+    }
   });
 
   test("rejects an invalid host clock", () => {
