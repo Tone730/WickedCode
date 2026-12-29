@@ -77,8 +77,15 @@ codes. It never stores raw response bodies, headers, tokens, or error text.
 Unsupported providers remain explicitly unsupported; the UI must not imply
 that a refresh occurred.
 
-This contract is a safe integration boundary, not an automatic quota refresh
-feature by itself. A concrete adapter and a host-triggered refresh action are
-still required for each supported provider. Provider-instance IDs also remain
-the available account bucket where the OpenCode host does not expose a
-credential-level account identity.
+The host now exposes the adapter registry through the operator RPC
+(`getProviderQuotaAdapters` and `refreshProviderQuota`) and provides a
+"Refresh from provider" control beside manual quota entry. A successful adapter
+response is normalized and persisted in the existing quota ledger. The control
+reports unsupported providers explicitly and does not overwrite saved data when
+a refresh returns no usable result.
+
+The registry remains empty by default, so this UI is an integration seam rather
+than a claim that automatic refresh is already available for a provider. A
+concrete adapter must still be implemented and registered for each supported
+provider. Provider-instance IDs also remain the available account bucket where
+the OpenCode host does not expose a credential-level account identity.
