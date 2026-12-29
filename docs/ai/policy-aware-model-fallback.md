@@ -89,3 +89,8 @@ than a claim that automatic refresh is already available for a provider. A
 concrete adapter must still be implemented and registered for each supported
 provider. Provider-instance IDs also remain the available account bucket where
 the OpenCode host does not expose a credential-level account identity.
+
+
+## Account-wide quota scope
+
+The quota ledger supports both model-specific snapshots and account-wide snapshots. Account-wide records use the reserved model ID `*` and are consulted only when no more-specific model snapshot exists. This allows a provider's documented key-level or account-level spend cap to block all models sharing that credential bucket without falsely attributing aggregate usage to an individual model. Providers that expose only aggregate spend must use account scope; they must not be represented as model-level limits.
