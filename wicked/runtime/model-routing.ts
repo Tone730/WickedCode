@@ -104,10 +104,10 @@ export function createModelQuotaLedger(now: () => number = Date.now, options: { 
       return { ...value };
     },
     get(identity: Pick<ModelQuotaSnapshot, "provider" | "accountId" | "modelId">) {
-      const value = entries.get(quotaKey(identity));
-      if (!value) return { status: "unknown" as const };
       const currentTime = now();
       if (!Number.isSafeInteger(currentTime) || currentTime < 0) throw new Error("Quota ledger clock must return a non-negative safe integer.");
+      const value = entries.get(quotaKey(identity));
+      if (!value) return { status: "unknown" as const };
       if (currentTime - value.observedAt > maxAgeMs) {
         return { status: "unknown" as const, snapshot: { ...value }, reason: "Quota snapshot is stale; refresh provider data before treating it as exhausted." };
       }
