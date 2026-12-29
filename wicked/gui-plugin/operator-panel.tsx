@@ -157,7 +157,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
       setOutput("Worker dispatch " + result.status + " · " + result.results.length + " task results.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Worker dispatch failed.");
-    } finally { setBusy(false); }
+    } finally { await refreshModelDispatchState(); setBusy(false); }
   };
 
   const dispatchPreparedTaskPlan = async () => {
@@ -187,6 +187,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not dispatch the task plan to AI workers.");
     } finally {
+      await refreshModelDispatchState();
       setBusy(false);
     }
   };
