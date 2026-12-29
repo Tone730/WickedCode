@@ -14,7 +14,7 @@ import { dispatchAgentWorkerTasks, type AgentWorkerTask } from "../worker-sessio
 import { createModelDispatchEligibility } from "../model-dispatch-policy";
 import { createModelUsageStore, readProviderUsage } from "../../runtime/model-usage-store";
 import { createModelQuotaLedger, createUserConfiguredQuotaSnapshot, type ModelQuotaSnapshot } from "../../runtime/model-routing";
-import { resolveModelQuotaAccountId } from "../../runtime/model-account-identity";
+import { isQuotaAccountIdentityAvailable, resolveModelQuotaAccountId } from "../../runtime/model-account-identity";
 import { createProviderQuotaAdapterRegistry } from "../../runtime/provider-quota-adapters";
 import { PersistentProviderHealthRegistry } from "../../runtime/persistent-provider-health";
 import { classifyProviderRetryType } from "../../runtime/provider-request-health";
@@ -169,14 +169,20 @@ export default definePlugin({
     // No provider is advertised as refreshable until a verified adapter is registered.
     const providerQuotaAdapters = createProviderQuotaAdapterRegistry();
     const quotaAccountIdCache = new Map<string, string>();
+    const quotaAccountIdentityUnavailable = new Set<string>();
     const getQuotaAccountId = async (provider: string): Promise<string> => {
       let connection: { type: "credential"; id: string } | { type: "env"; name: string } | undefined;
       try {
         const active = await ctx.integration.connection.active(provider);
         if (active?.type === "credential" || active?.type === "env") connection = active;
       } catch {
-        // Providers without an integration-backed sign-in retain their provider-level bucket.
+        // A failed identity lookup is not proof that the provider uses its default account.
+        // Keep quota unknown rather than applying a potentially unrelated provider-level snapshot.
+        quotaAccountIdentityUnavailable.add(provider);
+        quotaAccountIdCache.delete(provider);
+        return provider;
       }
+      quotaAccountIdentityUnavailable.delete(provider);
       const accountId = resolveModelQuotaAccountId(provider, connection);
       quotaAccountIdCache.set(provider, accountId);
       return accountId;
@@ -695,7 +701,12 @@ export default definePlugin({
         if (!input || typeof input !== "object" || Array.isArray(input) || typeof (input as { provider?: unknown }).provider !== "string") {
           throw new Error("Provider ID is required to resolve the quota account.");
         }
-        return { accountId: await getQuotaAccountId((input as { provider: string }).provider) };
+        const provider = (input as { provider: string }).provider;
+        const accountId = await getQuotaAccountId(provider);
+        if (!isQuotaAccountIdentityAvailable(quotaAccountIdentityUnavailable, provider)) {
+          throw new Error("The active provider account could not be verified. Retry before editing quota data.");
+        }
+        return { accountId };
       },
       getProviderQuotaAdapters: async () => ({ adapters: providerQuotaAdapters.list() }),
       refreshProviderQuota: async (input: unknown) => {
@@ -708,6 +719,9 @@ export default definePlugin({
         }
         const { provider, accountId, modelId } = value;
         const trustedAccountId = await getQuotaAccountId(provider);
+        if (!isQuotaAccountIdentityAvailable(quotaAccountIdentityUnavailable, provider)) {
+          throw new Error("The active provider account could not be verified. Quota refresh was not started.");
+        }
         if (accountId !== trustedAccountId) {
           throw new Error("Quota account ID does not match the active OpenCode connection.");
         }
@@ -721,6 +735,9 @@ export default definePlugin({
       setModelQuota: async (input: unknown) => {
         const snapshot = createUserConfiguredQuotaSnapshot(input);
         const trustedAccountId = await getQuotaAccountId(snapshot.provider);
+        if (!isQuotaAccountIdentityAvailable(quotaAccountIdentityUnavailable, snapshot.provider)) {
+          throw new Error("The active provider account could not be verified. Quota data was not saved.");
+        }
         if (snapshot.accountId !== trustedAccountId) {
           throw new Error("Quota account ID does not match the active OpenCode connection.");
         }
@@ -789,11 +806,13 @@ export default definePlugin({
             try { return providerHealth.get(provider).available; }
             catch { return true; }
           },
-          getQuotaAvailability: (reference) => modelQuotaLedger.get({
-            provider: reference.provider,
-            accountId: cachedQuotaAccountId(reference.provider),
-            modelId: reference.modelId,
-          }).status,
+          getQuotaAvailability: (reference) => isQuotaAccountIdentityAvailable(quotaAccountIdentityUnavailable, reference.provider)
+            ? modelQuotaLedger.get({
+                provider: reference.provider,
+                accountId: cachedQuotaAccountId(reference.provider),
+                modelId: reference.modelId,
+              }).status
+            : "unknown",
         });
         return await dispatchAgentWorkerTasks(
           value.tasks as AgentWorkerTask[],
