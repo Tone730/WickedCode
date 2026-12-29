@@ -86,6 +86,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [dispatchAllowlist, setDispatchAllowlist] = createSignal("");
   const [dispatchPolicyMessage, setDispatchPolicyMessage] = createSignal("");
   const [usageSummary, setUsageSummary] = createSignal<Array<{ provider: string; accountId: string; modelId: string; requestCount: number; totalTokens: number; costUsd: number; lastUsedAt: number }>>([]);
+  const [quotaSnapshots, setQuotaSnapshots] = createSignal<Array<{ provider: string; accountId: string; modelId: string; limit?: number; used?: number; resetAt?: number; source: string }>>([]);
   const [quotaProvider, setQuotaProvider] = createSignal("");
   const [quotaAccount, setQuotaAccount] = createSignal("");
   const [quotaModel, setQuotaModel] = createSignal("");
@@ -202,13 +203,15 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
 
   const refreshModelDispatchState = async () => {
     try {
-      const [policy, usage] = await Promise.all([
+      const [policy, usage, quotas] = await Promise.all([
         router().getModelDispatchPolicy({}),
         router().getModelUsageSummary({}),
+        router().getModelQuotas({}),
       ]);
       setDispatchPrivacy(policy.policy.privacy);
       setDispatchAllowlist((policy.policy.allowedProviders ?? []).join(", "));
       setUsageSummary(usage.models.slice(0, 100));
+      setQuotaSnapshots(quotas.quotas.slice(0, 100));
     } catch (cause) {
       setDispatchPolicyMessage(cause instanceof Error ? cause.message : "Could not load model dispatch policy and usage.");
     }
@@ -966,6 +969,10 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
             <label><span>Quota reset time (optional)</span><input type="datetime-local" value={quotaResetAt()} onInput={(event) => setQuotaResetAt(event.currentTarget.value)} disabled={busy()} /></label>
             <Button variant="neutral" busy={busy()} onClick={() => void saveModelQuota()}>Save quota snapshot</Button>
             <Show when={quotaMessage()}><p class="wicked-operator-note">{quotaMessage()}</p></Show>
+            <Show when={quotaSnapshots().length > 0}>
+              <div><strong>Saved quota snapshots</strong></div>
+              <For each={quotaSnapshots()}>{(item) => <div class="wicked-operator-llama-actions"><span>{item.provider}/{item.modelId} · {item.accountId}</span><span>{item.limit === undefined || item.used === undefined ? "Unknown" : item.used.toLocaleString() + " / " + item.limit.toLocaleString()} · {item.source}{item.resetAt ? " · resets " + new Date(item.resetAt).toLocaleString() : ""}</span></div>}</For>
+            </Show>
             <div><strong>Recent model usage</strong></div>
             <Show when={usageSummary().length > 0} fallback={<p class="wicked-operator-note">No provider token-usage metadata has been recorded yet. Some providers do not report usage.</p>}>
               <For each={usageSummary()}>{(item) => <div class="wicked-operator-llama-actions"><span><strong>{item.provider}/{item.modelId}</strong> · account {item.accountId}</span><span>{item.requestCount} requests · {item.totalTokens.toLocaleString()} tokens · ${item.costUsd.toFixed(4)}</span></div>}</For>
