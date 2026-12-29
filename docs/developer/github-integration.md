@@ -166,3 +166,22 @@ Coverage: `wicked/runtime/guarded-browser-session.test.ts`.
 **Integration boundary:** this module is the concrete host-side MCP invocation wrapper, but the app's configured MCP transport must still route its actual invocation function through this dispatcher. The transport must separately intercept redirects and call `GuardedBrowserSession.checkRedirect()/followRedirect()` before following them. Do not advertise browser automation as fully guarded until every invocation and redirect path is wired through the wrapper and network-level address pinning.
 
 Coverage: `wicked/runtime/guarded-browser-mcp-dispatch.test.ts`.
+
+## Provider request health adapter
+
+The persistent provider-health registry now has a transport-boundary adapter in
+`wicked/runtime/provider-request-health.ts`. A concrete provider request
+implementation can wrap its actual fetch call with this adapter to record
+retryable HTTP responses, transport timeouts, and recognizable network errors,
+then reset the failure streak after a successful response. The original
+response is returned unchanged and the original transport error is rethrown.
+Intentional aborts and unrelated application errors are not counted as provider
+outages. Health-storage failures are best-effort and never replace the provider
+response or original error.
+
+This is an integration primitive, not a claim that all OpenCode provider
+transports are already wrapped. The current plugin SDK exposes model resolution
+and tool execution hooks, but the tool hooks are not provider-request hooks.
+Each actual provider transport must explicitly wrap its own request boundary
+before provider health can drive automatic routing. Cross-provider switching
+also remains constrained by the pinned OpenCode model-resolution hook.
