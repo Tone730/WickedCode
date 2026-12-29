@@ -119,7 +119,12 @@ export function createProviderQuotaAdapterRegistry(
       const controller = new AbortController();
       let timedOut = false;
       let timer: ReturnType<typeof setTimeout> | undefined;
-      const abortFromCaller = () => controller.abort(signal?.reason);
+      let rejectCallerAbort: ((reason?: unknown) => void) | undefined;
+      const callerAbort = new Promise<never>((_, reject) => { rejectCallerAbort = reject; });
+      const abortFromCaller = () => {
+        controller.abort(signal?.reason);
+        rejectCallerAbort?.(new Error("Quota refresh cancelled by caller."));
+      };
       signal?.addEventListener("abort", abortFromCaller, { once: true });
       try {
         const timeout = new Promise<never>((_, reject) => {
@@ -129,7 +134,7 @@ export function createProviderQuotaAdapterRegistry(
             reject(new Error("Quota refresh timed out."));
           }, timeoutMs);
         });
-        const value = await Promise.race([adapter.refresh(normalized, controller.signal), timeout]);
+        const value = await Promise.race([adapter.refresh(normalized, controller.signal), timeout, callerAbort]);
         if (signal?.aborted) return { status: "unavailable", provider: normalized.provider, reason: "request-failed" };
         if (value === undefined) return { status: "unavailable", provider: normalized.provider, reason: "no-data" };
         const snapshot = validateValue(normalized, value);
