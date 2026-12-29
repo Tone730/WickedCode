@@ -134,6 +134,8 @@ jobs:
           mkdir -p packages/gui-plugins/src/wicked-model-hub
           cp -R ../../wicked/gui-plugin/* packages/gui-plugins/src/wicked-model-hub/
           mkdir -p packages/gui-plugins/src/runtime packages/gui-plugins/src/operator
+          cp ../../wicked/runtime/model-account-identity.ts packages/gui-plugins/src/runtime/model-account-identity.ts
+          test -s packages/gui-plugins/src/runtime/model-account-identity.ts
           cp ../../wicked/runtime/file-intake.ts packages/gui-plugins/src/runtime/file-intake.ts
           cp ../../wicked/runtime/game-mcp-catalog.ts packages/gui-plugins/src/runtime/game-mcp-catalog.ts
           cp ../../wicked/runtime/tool-catalog.ts packages/gui-plugins/src/runtime/tool-catalog.ts

@@ -4,6 +4,7 @@ import { OperatorIpc } from "./operator-ipc";
 import { AgentRouterRpc } from "./rpc-contract";
 import { buildScreenVisionAttachment } from "../operator/vision-attachment";
 import { taskPlanToWorkerTasks } from "../operator/task-plan-worker-bridge";
+import { formatQuotaAccountLabel } from "../runtime/model-account-identity";
 import type { AccessibilityNode, AccessibilitySnapshot } from "../operator/desktop-accessibility";
 import { filterWindowsUiaControlOptions, type UiaControlOption } from "../operator/windows-uia-control-filter";
 import type { definition } from "./definition";
@@ -52,6 +53,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     setUnrealMcp(input: { enabled: boolean; port: number }, options?: { signal?: AbortSignal }): Promise<{ enabled: boolean; port: number; message: string }>;
     getAssignments(input: Record<string, never>): Promise<{ assignments: Record<string, { primary: { provider: string; modelId: string }; fallback?: { provider: string; modelId: string } }> }>;
     getModelUsageSummary(input: Record<string, never>): Promise<{ models: Array<{ provider: string; accountId: string; modelId: string; requestCount: number; inputTokens: number; outputTokens: number; cachedInputTokens: number; totalTokens: number; costUsd: number; lastUsedAt: number }> }>;
+    getModelQuotaAccount(input: { provider: string }): Promise<{ accountId: string }>;
     getModelQuotas(input: Record<string, never>): Promise<{ quotas: Array<{ provider: string; accountId: string; modelId: string; limit?: number; used?: number; resetAt?: number; observedAt: number; source: string }> }>;
     getProviderQuotaAdapters(input: Record<string, never>): Promise<{ adapters: Array<{ provider: string; label: string; scope: "account-model"; authentication: "existing-provider-credentials" | "additional-setup" }> }>;
     refreshProviderQuota(input: { provider: string; accountId: string; modelId: string }): Promise<{ status: "refreshed"; snapshot: { provider: string; accountId: string; modelId: string; limit?: number; used?: number; resetAt?: number; observedAt: number; source: "provider" } } | { status: "unsupported"; provider: string } | { status: "unavailable"; provider: string; reason: "not-configured" | "no-data" | "invalid-response" | "request-failed" | "timeout" }>;
@@ -250,7 +252,8 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     setBusy(true);
     setQuotaRefreshMessage("");
     try {
-      const result = await router().refreshProviderQuota({ provider, accountId: provider, modelId });
+      const { accountId } = await router().getModelQuotaAccount({ provider });
+      const result = await router().refreshProviderQuota({ provider, accountId, modelId });
       if (result.status === "refreshed") {
         setQuotaRefreshMessage("Provider quota refreshed and saved.");
         await refreshModelDispatchState();
@@ -267,7 +270,6 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const saveModelQuota = async () => {
     const provider = quotaProvider().trim();
     const modelId = quotaModel().trim();
-    const accountId = provider;
     const limit = quotaLimit().trim() ? Number(quotaLimit()) : undefined;
     const used = quotaUsed().trim() ? Number(quotaUsed()) : undefined;
     const resetAt = quotaResetAt().trim() ? Date.parse(quotaResetAt()) : undefined;
@@ -280,6 +282,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     setBusy(true);
     setQuotaMessage("");
     try {
+      const { accountId } = await router().getModelQuotaAccount({ provider });
       await router().setModelQuota({ provider, accountId, modelId, ...(limit === undefined ? {} : { limit }), ...(used === undefined ? {} : { used }), ...(resetAt === undefined ? {} : { resetAt }) });
       setQuotaMessage("Quota snapshot saved. Only a confirmed exhausted quota blocks that model.");
       await refreshModelDispatchState();
@@ -1011,7 +1014,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
               <For each={quotaSnapshots()}>{(item) => {
                 const age = Date.now() - item.observedAt;
                 const freshness = age > 7 * 24 * 60 * 60 * 1000 ? "STALE · treated as unknown" : item.resetAt !== undefined && item.resetAt <= Date.now() ? "RESET DUE · refresh provider data" : "Fresh snapshot";
-                return <div class="wicked-operator-llama-actions"><span>{item.provider}/{item.modelId} · account {item.accountId}</span><span>{item.limit === undefined || item.used === undefined ? "Unknown usage" : item.used.toLocaleString() + " / " + item.limit.toLocaleString()} · {item.source} · {freshness} · observed {new Date(item.observedAt).toLocaleString()}{item.resetAt ? " · resets " + new Date(item.resetAt).toLocaleString() : ""}</span></div>;
+                return <div class="wicked-operator-llama-actions"><span>{item.provider}/{item.modelId} · {formatQuotaAccountLabel(item.accountId, item.provider)}</span><span>{item.limit === undefined || item.used === undefined ? "Unknown usage" : item.used.toLocaleString() + " / " + item.limit.toLocaleString()} · {item.source} · {freshness} · observed {new Date(item.observedAt).toLocaleString()}{item.resetAt ? " · resets " + new Date(item.resetAt).toLocaleString() : ""}</span></div>;
               }}</For>
             </Show>
             <div><strong>Recent model usage</strong></div>
