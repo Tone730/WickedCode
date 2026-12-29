@@ -133,7 +133,7 @@ export function createModelQuotaLedger(now: () => number = Date.now, options: { 
         const value = validateQuota(snapshot);
         const key = quotaKey(value);
         const previous = entries.get(key);
-        if (!previous || value.observedAt >= previous.observedAt) entries.set(key, value);
+        if (!previous || value.observedAt > previous.observedAt) entries.set(key, value);
       }
     },
     remove(identity: Pick<ModelQuotaSnapshot, "provider" | "accountId" | "modelId">): boolean {
