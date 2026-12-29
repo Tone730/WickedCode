@@ -91,6 +91,28 @@ describe("provider health cooldowns", () => {
     expect(() => health.isAvailable("provider-a")).toThrow("finite timestamp");
   });
 
+  test("restores bounded provider state and recomputes availability", () => {
+    const health = new ProviderHealthRegistry({ now: () => 5_000 });
+    const count = health.restore([
+      { provider: "provider-a", consecutiveFailures: 2, cooldownUntil: 6_000, lastFailureKind: "timeout", available: false },
+      { provider: "../bad", consecutiveFailures: 1, cooldownUntil: 9_000, available: false },
+      { provider: "provider-b", consecutiveFailures: -1, cooldownUntil: 9_000, available: false },
+      { provider: "provider-c", consecutiveFailures: 1, cooldownUntil: 4_000, lastStatus: 999, available: true },
+    ]);
+    expect(count).toBe(1);
+    expect(health.get("provider-a")).toMatchObject({ consecutiveFailures: 2, available: false });
+    expect(health.get("provider-b").consecutiveFailures).toBe(0);
+  });
+
+  test("restores no more than 128 provider records", () => {
+    const health = new ProviderHealthRegistry({ now: () => 0 });
+    const records = Array.from({ length: 140 }, (_, i) => ({
+      provider: "provider-" + i, consecutiveFailures: 0, cooldownUntil: 0, available: true,
+    }));
+    expect(health.restore(records)).toBe(128);
+    expect(health.snapshot()).toHaveLength(128);
+  });
+
   test("rejects retry-after strings that are unbounded", () => {
     const health = new ProviderHealthRegistry({ now: () => 0 });
     expect(() => health.recordFailure("provider-a", {

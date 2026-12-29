@@ -146,6 +146,41 @@ export class ProviderHealthRegistry {
     return [...this.states.keys()].map((provider) => this.get(provider));
   }
 
+  /** Restore bounded, validated state from trusted host storage. Invalid records are skipped. */
+  restore(value: unknown): number {
+    if (!Array.isArray(value)) return 0;
+    const restored = new Map<string, ProviderHealthSnapshot>();
+    for (const item of value.slice(0, 128)) {
+      if (!item || typeof item !== "object") continue;
+      const candidate = item as Partial<ProviderHealthSnapshot>;
+      try {
+        const provider = this.assertProvider(candidate.provider as string);
+        if (!Number.isSafeInteger(candidate.consecutiveFailures) || (candidate.consecutiveFailures as number) < 0 ||
+            !Number.isFinite(candidate.cooldownUntil) || (candidate.cooldownUntil as number) < 0) continue;
+        if (candidate.lastFailureKind !== undefined &&
+            !["http", "network", "timeout", "unknown"].includes(candidate.lastFailureKind)) continue;
+        if (candidate.lastStatus !== undefined &&
+            (!Number.isInteger(candidate.lastStatus) || candidate.lastStatus < 100 || candidate.lastStatus > 599)) continue;
+        if (restored.has(provider)) continue;
+        const now = this.now();
+        if (!Number.isFinite(now)) throw new Error("Provider health clock must return a finite timestamp.");
+        restored.set(provider, {
+          provider,
+          consecutiveFailures: candidate.consecutiveFailures as number,
+          cooldownUntil: candidate.cooldownUntil as number,
+          ...(candidate.lastFailureKind ? { lastFailureKind: candidate.lastFailureKind } : {}),
+          ...(candidate.lastStatus !== undefined ? { lastStatus: candidate.lastStatus } : {}),
+          available: (candidate.cooldownUntil as number) <= now,
+        });
+      } catch (error) {
+        if (error instanceof Error && error.message.includes("clock")) throw error;
+      }
+    }
+    this.states.clear();
+    for (const [provider, state] of restored) this.states.set(provider, state);
+    return restored.size;
+  }
+
   private assertFailure(failure: ProviderFailure): void {
     if (!failure || typeof failure !== "object") throw new Error("Provider failure details are invalid.");
     if (failure.kind === "http") {
