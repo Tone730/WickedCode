@@ -17,6 +17,7 @@ describe("model quota account identity", () => {
   test("rejects unsafe provider and credential identifiers", () => {
     expect(() => resolveModelQuotaAccountId("../openai", undefined)).toThrow("Provider ID");
     expect(() => resolveModelQuotaAccountId("openai", { type: "credential", id: "bad id" })).toThrow("Credential");
+    expect(() => resolveModelQuotaAccountId("openai", { type: "credential", id: "a".repeat(150) })).toThrow("Credential");
   });
 });
 
