@@ -41,3 +41,8 @@ export function formatQuotaAccountLabel(accountId: string, provider: string): st
   }
   return "separate account";
 }
+
+/** A failed host identity lookup must not be treated as a verified provider-default account. */
+export function isQuotaAccountIdentityAvailable(unavailableProviders: ReadonlySet<string>, provider: string): boolean {
+  return !unavailableProviders.has(provider);
+}
