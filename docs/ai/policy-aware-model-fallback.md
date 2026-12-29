@@ -1,0 +1,48 @@
+# Policy-aware model fallback
+
+Wicked Code's worker dispatcher resolves an agent's primary model and ordered
+fallbacks before creating any OpenCode child sessions. Each candidate must pass
+both live capability checks and an optional host-owned eligibility policy.
+
+## Eligibility checks
+
+Use `createModelDispatchEligibility()` from
+`wicked/agents/model-dispatch-policy.ts` to create the host callback:
+
+- `local-only` rejects every provider the host does not classify as local.
+- `approved-hosted` requires hosted providers to appear in an explicit provider
+  allowlist. Local providers may be used without hosted approval.
+- `any-configured` allows configured providers, optionally narrowed by an
+  explicit allowlist.
+- Provider cooldown checks can be supplied through `isProviderAvailable`.
+- Account/model quota checks can be supplied through `getQuotaAvailability`.
+  Only a confirmed `exhausted` result blocks a candidate. `unknown` remains
+  eligible; the router must not invent limits or reset times.
+
+The policy callback is passed to `dispatchAgentWorkerTasks()` using
+`options.isModelEligible`. It runs during preflight for the primary and every
+configured fallback. A blocked candidate is skipped and the next candidate is
+considered in configured order. If no candidate passes, dispatch fails before
+any worker session is opened.
+
+## Host integration requirement
+
+The current policy helper and dispatcher callback are reusable runtime
+primitives. The desktop/plugin host must explicitly construct the policy from
+its trusted privacy settings, provider-health registry, account identity, and
+quota ledger, then pass it to the dispatcher. Renderer-supplied policy callbacks
+or provider-locality assertions are not trusted. Until that host wiring is
+completed, this change does not claim that the desktop worker dispatcher
+automatically enforces quota or privacy policy.
+
+## Safety
+
+- Candidate eligibility is evaluated before session creation and before a
+  mutating task's approval prompt.
+- Host policy exceptions and malformed results fail closed; raw exception
+  messages are not copied into routing diagnostics.
+- Capability checks still independently enforce tool support, vision support,
+  and minimum context requirements.
+- Mutating tasks still require the existing explicit task-scoped approval and
+  OpenCode's native tool permissions.
+- Unknown quota is not treated as exhausted.
