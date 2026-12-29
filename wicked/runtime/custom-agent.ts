@@ -154,6 +154,7 @@ export function resolveCustomAgentModel(
   kind: string,
   current: { providerID: string; id: string },
   models: readonly CustomAgentRuntimeModel[],
+  providerAvailable?: (providerID: string) => boolean,
 ): { providerID: string; id: string } | undefined {
   const profile = validateCustomAgentProfile(profileValue);
   if ((kind !== "primary" && kind !== "subagent") ||
@@ -162,6 +163,7 @@ export function resolveCustomAgentModel(
       profile.model.provider !== current.providerID) return undefined;
   const candidate = models.find((model) =>
     model.providerID === current.providerID &&
+    (!providerAvailable || providerAvailable(model.providerID)) &&
     model.id === profile.model?.modelId &&
     model.enabled !== false
   );
