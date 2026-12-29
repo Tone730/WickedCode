@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { formatQuotaAccountLabel, resolveModelQuotaAccountId } from "./model-account-identity";
+import { formatQuotaAccountLabel, isQuotaAccountIdentityAvailable, resolveModelQuotaAccountId } from "./model-account-identity";
 
 describe("model quota account identity", () => {
   test("separates saved credentials without exposing credential secrets", () => {
@@ -30,5 +30,14 @@ describe("quota account labels", () => {
 
   test("does not display arbitrary account identifiers", () => {
     expect(formatQuotaAccountLabel("other-account-name", "openai")).toBe("separate account");
+  });
+});
+
+
+describe("quota account identity lookup availability", () => {
+  test("treats lookup failures as unknown rather than provider-default identity", () => {
+    const unavailable = new Set(["openai"]);
+    expect(isQuotaAccountIdentityAvailable(unavailable, "openai")).toBe(false);
+    expect(isQuotaAccountIdentityAvailable(unavailable, "anthropic")).toBe(true);
   });
 });
