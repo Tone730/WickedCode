@@ -30,6 +30,22 @@ export interface AgentModelResolution {
   diagnostics: string[]
 }
 
+function eligibilityIssue(
+  label: string,
+  reference: ModelReference,
+  isEligible: ModelEligibilityResolver | undefined,
+): string[] {
+  if (!isEligible) return [];
+  try {
+    const issue = isEligible(reference);
+    if (issue === undefined) return [];
+    if (typeof issue !== "string" || !issue.trim()) return [label + ": host eligibility policy returned an invalid result."];
+    return [label + ": " + issue.slice(0, 512)];
+  } catch {
+    return [label + ": host eligibility policy failed; candidate was excluded."];
+  }
+}
+
 function incompatibilities(
   label: string,
   capabilities: RuntimeModelCapabilities | undefined,
@@ -64,9 +80,9 @@ export function resolveCompatibleAgentModel(
     return { role, reason: "no-compatible-model", diagnostics: ["minimumContext must be a positive safe integer."] }
   }
 
-  const primaryPolicyIssue = isEligible?.(assignment.primary)
-  const primaryIssues = primaryPolicyIssue
-    ? ["Primary: " + primaryPolicyIssue]
+  const primaryPolicyIssues = eligibilityIssue("Primary", assignment.primary, isEligible)
+  const primaryIssues = primaryPolicyIssues.length
+    ? primaryPolicyIssues
     : incompatibilities("Primary", getCapabilities(assignment.primary), requirements)
   if (primaryIssues.length === 0) {
     return { role, selected: assignment.primary, selectedFrom: "primary", reason: "primary-ready", diagnostics: [] }
@@ -82,10 +98,11 @@ export function resolveCompatibleAgentModel(
     if (seen.has(key)) continue
     seen.add(key)
     fallbackIndex++
-    const policyIssue = isEligible?.(candidate)
-    const fallbackIssues = policyIssue
-      ? [`Fallback ${fallbackIndex}: ${policyIssue}`]
-      : incompatibilities(`Fallback ${fallbackIndex}`, getCapabilities(candidate), requirements)
+    const label = `Fallback ${fallbackIndex}`
+    const policyIssues = eligibilityIssue(label, candidate, isEligible)
+    const fallbackIssues = policyIssues.length
+      ? policyIssues
+      : incompatibilities(label, getCapabilities(candidate), requirements)
     if (fallbackIssues.length === 0) {
       return { role, selected: candidate, selectedFrom: "fallback", reason: "fallback-ready", diagnostics }
     }
