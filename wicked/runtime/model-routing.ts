@@ -99,7 +99,7 @@ export function createModelQuotaLedger(now: () => number = Date.now, options: { 
       const value = validateQuota(raw);
       const key = quotaKey(value);
       const previous = entries.get(key);
-      if (previous && value.observedAt < previous.observedAt) return { ...previous };
+      // Equal observation timestamps are ambiguous; keep the first accepted snapshot so a\n      // late concurrent refresh cannot overwrite it with conflicting data.\n      if (previous && value.observedAt <= previous.observedAt) return { ...previous };
       entries.set(key, value);
       return { ...value };
     },
