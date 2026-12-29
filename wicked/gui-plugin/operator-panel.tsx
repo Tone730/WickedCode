@@ -53,6 +53,8 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     getAssignments(input: Record<string, never>): Promise<{ assignments: Record<string, { primary: { provider: string; modelId: string }; fallback?: { provider: string; modelId: string } }> }>;
     getModelUsageSummary(input: Record<string, never>): Promise<{ models: Array<{ provider: string; accountId: string; modelId: string; requestCount: number; inputTokens: number; outputTokens: number; cachedInputTokens: number; totalTokens: number; costUsd: number; lastUsedAt: number }> }>;
     getModelQuotas(input: Record<string, never>): Promise<{ quotas: Array<{ provider: string; accountId: string; modelId: string; limit?: number; used?: number; resetAt?: number; observedAt: number; source: string }> }>;
+    getProviderQuotaAdapters(input: Record<string, never>): Promise<{ adapters: Array<{ provider: string; label: string; scope: "account-model"; authentication: "existing-provider-credentials" | "additional-setup" }> }>;
+    refreshProviderQuota(input: { provider: string; accountId: string; modelId: string }): Promise<{ status: "refreshed"; snapshot: { provider: string; accountId: string; modelId: string; limit?: number; used?: number; resetAt?: number; observedAt: number; source: "provider" } } | { status: "unsupported"; provider: string } | { status: "unavailable"; provider: string; reason: "not-configured" | "no-data" | "invalid-response" | "request-failed" }>;
     setModelQuota(input: { provider: string; accountId: string; modelId: string; limit?: number; used?: number; resetAt?: number }): Promise<{ saved: boolean }>;
     getModelDispatchPolicy(input: Record<string, never>): Promise<{ policy: { privacy: "local-only" | "approved-hosted" | "any-configured"; allowedProviders?: string[] } }>;
     setModelDispatchPolicy(input: { privacy: "local-only" | "approved-hosted" | "any-configured"; allowedProviders?: string[] }): Promise<{ saved: boolean }>;
@@ -88,6 +90,8 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [usageSummary, setUsageSummary] = createSignal<Array<{ provider: string; accountId: string; modelId: string; requestCount: number; totalTokens: number; costUsd: number; lastUsedAt: number }>>([]);
   const [quotaSnapshots, setQuotaSnapshots] = createSignal<Array<{ provider: string; accountId: string; modelId: string; limit?: number; used?: number; resetAt?: number; observedAt: number; source: string }>>([]);
   const [quotaLastLoadedAt, setQuotaLastLoadedAt] = createSignal(0);
+  const [quotaAdapters, setQuotaAdapters] = createSignal<Array<{ provider: string; label: string; scope: "account-model"; authentication: "existing-provider-credentials" | "additional-setup" }>>([]);
+  const [quotaRefreshMessage, setQuotaRefreshMessage] = createSignal("");
   const [quotaProvider, setQuotaProvider] = createSignal("");
   const [quotaModel, setQuotaModel] = createSignal("");
   const [quotaLimit, setQuotaLimit] = createSignal("");
@@ -204,15 +208,17 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
 
   const refreshModelDispatchState = async () => {
     try {
-      const [policy, usage, quotas] = await Promise.all([
+      const [policy, usage, quotas, adapters] = await Promise.all([
         router().getModelDispatchPolicy({}),
         router().getModelUsageSummary({}),
         router().getModelQuotas({}),
+        router().getProviderQuotaAdapters({}),
       ]);
       setDispatchPrivacy(policy.policy.privacy);
       setDispatchAllowlist((policy.policy.allowedProviders ?? []).join(", "));
       setUsageSummary(usage.models.slice(0, 100));
       setQuotaSnapshots(quotas.quotas.slice(0, 100));
+      setQuotaAdapters(adapters.adapters.slice(0, 128));
       setQuotaLastLoadedAt(Date.now());
     } catch (cause) {
       setDispatchPolicyMessage(cause instanceof Error ? cause.message : "Could not load model dispatch policy and usage.");
@@ -231,6 +237,30 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
       setDispatchPolicyMessage("Model dispatch privacy policy saved. It applies to subsequent worker dispatches.");
     } catch (cause) {
       setDispatchPolicyMessage(cause instanceof Error ? cause.message : "Could not save model dispatch policy.");
+    } finally { setBusy(false); }
+  };
+
+  const refreshProviderQuota = async () => {
+    const provider = quotaProvider().trim();
+    const modelId = quotaModel().trim();
+    if (!provider || !modelId) {
+      setQuotaRefreshMessage("Enter a provider and model ID before requesting a provider refresh.");
+      return;
+    }
+    setBusy(true);
+    setQuotaRefreshMessage("");
+    try {
+      const result = await router().refreshProviderQuota({ provider, accountId: provider, modelId });
+      if (result.status === "refreshed") {
+        setQuotaRefreshMessage("Provider quota refreshed and saved.");
+        await refreshModelDispatchState();
+      } else if (result.status === "unsupported") {
+        setQuotaRefreshMessage("No verified quota adapter is installed for this provider. Enter a manual snapshot instead.");
+      } else {
+        setQuotaRefreshMessage("Provider refresh returned no usable quota data (" + result.reason + "). Existing saved data was not changed.");
+      }
+    } catch (cause) {
+      setQuotaRefreshMessage(cause instanceof Error ? cause.message : "Provider quota refresh failed.");
     } finally { setBusy(false); }
   };
 
@@ -970,6 +1000,9 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
             <label><span>Quota used</span><input type="number" min="0" value={quotaUsed()} onInput={(event) => setQuotaUsed(event.currentTarget.value)} placeholder="Known usage" disabled={busy()} /></label>
             <label><span>Quota reset time (optional)</span><input type="datetime-local" value={quotaResetAt()} onInput={(event) => setQuotaResetAt(event.currentTarget.value)} disabled={busy()} /></label>
             <Button variant="neutral" busy={busy()} onClick={() => void saveModelQuota()}>Save quota snapshot</Button>
+            <Button variant="ghost" busy={busy()} disabled={busy() || !quotaProvider().trim() || !quotaModel().trim()} onClick={() => void refreshProviderQuota()}>Refresh from provider</Button>
+            <Show when={quotaRefreshMessage()}><p class="wicked-operator-note">{quotaRefreshMessage()}</p></Show>
+            <p class="wicked-operator-note">{quotaAdapters().length ? "Verified provider adapters: " + quotaAdapters().map((item) => item.label + " (" + item.provider + ")").join(", ") : "Automatic provider refresh is not yet configured for these providers. No provider endpoints are guessed; use a manual snapshot until a verified adapter is installed."}</p>
             <Button variant="ghost" busy={busy()} onClick={() => void refreshModelDispatchState()}>Reload saved quota and usage</Button>
             <Show when={quotaLastLoadedAt() > 0}><p class="wicked-operator-note">Saved quota data loaded {new Date(quotaLastLoadedAt()).toLocaleString()}. Reload reads local saved data; it does not contact provider quota APIs.</p></Show>
             <Show when={quotaMessage()}><p class="wicked-operator-note">{quotaMessage()}</p></Show>
