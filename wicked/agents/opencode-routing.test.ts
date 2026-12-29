@@ -119,6 +119,49 @@ describe("OpenCode routing adapter", () => {
     }
   });
 
+  test("skips an exhausted primary and selects an eligible same-provider fallback", () => {
+    const eligibility = (reference: { provider: string; modelId: string }) =>
+      reference.modelId === "qwen-coder" ? "model/account quota is confirmed exhausted" : undefined;
+    const result = resolveOpenCodeAgentRoute({
+      agent: "build",
+      current: { providerID: "ollama", id: "default" },
+      config,
+      models,
+      isEligible: eligibility,
+    });
+    expect(result).toMatchObject({
+      routed: true,
+      model: { providerID: "ollama", id: "deepseek-coder" },
+      selectedFrom: "fallback",
+    });
+    expect(result.diagnostics.some((item) => item.includes("quota"))).toBe(true);
+  });
+
+  test("does not select a fallback when every same-provider candidate is policy-blocked", () => {
+    const result = resolveOpenCodeAgentRoute({
+      agent: "build",
+      current: { providerID: "ollama", id: "default" },
+      config,
+      models,
+      isEligible: () => "provider is in cooldown or unavailable",
+    });
+    expect(result.routed).toBe(false);
+    expect(result.model).toBeUndefined();
+    expect(result.diagnostics.filter((item) => item.includes("cooldown"))).toHaveLength(2);
+  });
+
+  test("evaluates quota and privacy eligibility before accepting a primary", () => {
+    const result = resolveOpenCodeAgentRoute({
+      agent: "build",
+      current: { providerID: "ollama", id: "default" },
+      config,
+      models,
+      isEligible: (reference) => reference.provider === "ollama" ? undefined : "blocked by local-only privacy policy",
+    });
+    expect(result.routed).toBe(true);
+    expect(result.model?.id).toBe("qwen-coder");
+  });
+
   test("applies only configured generation overrides", () => {
     expect(openCodeGenerationOptions("build", config)).toEqual({
       temperature: 0.15,
