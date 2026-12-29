@@ -74,6 +74,8 @@ export class PersistentProviderHealthRegistry {
       cooldownUntil: item.cooldownUntil,
       ...(item.lastFailureKind ? { lastFailureKind: item.lastFailureKind } : {}),
       ...(item.lastStatus !== undefined ? { lastStatus: item.lastStatus } : {}),
+      ...(item.lastFailureAt !== undefined ? { lastFailureAt: item.lastFailureAt } : {}),
+      ...(item.lastSuccessAt !== undefined ? { lastSuccessAt: item.lastSuccessAt } : {}),
       available: item.available,
     }));
     this.writeQueue = this.writeQueue.then(() => this.storage.set(this.storageKey, snapshot));

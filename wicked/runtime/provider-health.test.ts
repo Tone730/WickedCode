@@ -7,6 +7,7 @@ describe("provider health cooldowns", () => {
     const health = new ProviderHealthRegistry({ now: () => now, baseCooldownMs: 1_000 });
     const result = health.recordFailure("openrouter", { kind: "http", status: 429, retryAfter: "12" });
     expect(result.cooldownUntil).toBe(22_000);
+    expect(result.lastFailureAt).toBe(10_000);
     expect(health.isAvailable("openrouter")).toBe(false);
     now = 22_000;
     expect(health.isAvailable("openrouter")).toBe(true);
@@ -53,10 +54,13 @@ describe("provider health cooldowns", () => {
   });
 
   test("resets failure history after a successful request", () => {
-    const health = new ProviderHealthRegistry({ now: () => 0 });
+    let now = 100;
+    const health = new ProviderHealthRegistry({ now: () => now });
     health.recordFailure("provider-a", { kind: "timeout" });
+    now = 250;
     expect(health.recordSuccess("provider-a")).toMatchObject({
       consecutiveFailures: 0, cooldownUntil: 0, available: true,
+      lastFailureAt: 100, lastSuccessAt: 250,
     });
     expect(health.get("provider-a").consecutiveFailures).toBe(0);
   });
@@ -94,13 +98,14 @@ describe("provider health cooldowns", () => {
   test("restores bounded provider state and recomputes availability", () => {
     const health = new ProviderHealthRegistry({ now: () => 5_000 });
     const count = health.restore([
-      { provider: "provider-a", consecutiveFailures: 2, cooldownUntil: 6_000, lastFailureKind: "timeout", available: false },
+      { provider: "provider-a", consecutiveFailures: 2, cooldownUntil: 6_000, lastFailureKind: "timeout", lastFailureAt: 4_500, lastSuccessAt: 3_000, available: false },
+      { provider: "provider-d", consecutiveFailures: 1, cooldownUntil: 6_000, lastFailureAt: Number.NaN, available: false },
       { provider: "../bad", consecutiveFailures: 1, cooldownUntil: 9_000, available: false },
       { provider: "provider-b", consecutiveFailures: -1, cooldownUntil: 9_000, available: false },
       { provider: "provider-c", consecutiveFailures: 1, cooldownUntil: 4_000, lastStatus: 999, available: true },
     ]);
     expect(count).toBe(1);
-    expect(health.get("provider-a")).toMatchObject({ consecutiveFailures: 2, available: false });
+    expect(health.get("provider-a")).toMatchObject({ consecutiveFailures: 2, available: false, lastFailureAt: 4_500, lastSuccessAt: 3_000 });
     expect(health.get("provider-b").consecutiveFailures).toBe(0);
   });
 

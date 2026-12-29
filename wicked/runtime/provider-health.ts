@@ -18,6 +18,10 @@ export interface ProviderHealthSnapshot {
   cooldownUntil: number;
   lastFailureKind?: ProviderFailure["kind"];
   lastStatus?: number;
+  /** Epoch milliseconds of the most recent observed failure. */
+  lastFailureAt?: number;
+  /** Epoch milliseconds of the most recent observed successful response. */
+  lastSuccessAt?: number;
   available: boolean;
 }
 
@@ -105,6 +109,8 @@ export class ProviderHealthRegistry {
       cooldownUntil,
       lastFailureKind: failure.kind,
       ...(failure.kind === "http" ? { lastStatus: failure.status } : {}),
+      lastFailureAt: now,
+      ...(previous?.lastSuccessAt === undefined ? {} : { lastSuccessAt: previous.lastSuccessAt }),
       available: delay === 0,
     };
     this.states.set(key, state);
@@ -117,8 +123,11 @@ export class ProviderHealthRegistry {
       provider: key,
       consecutiveFailures: 0,
       cooldownUntil: 0,
+      ...(this.states.get(key)?.lastFailureAt === undefined ? {} : { lastFailureAt: this.states.get(key)!.lastFailureAt }),
+      lastSuccessAt: this.now(),
       available: true,
     };
+    if (!Number.isFinite(state.lastSuccessAt)) throw new Error("Provider health clock must return a finite timestamp.");
     this.states.set(key, state);
     return { ...state };
   }
@@ -161,6 +170,8 @@ export class ProviderHealthRegistry {
             !["http", "network", "timeout", "unknown"].includes(candidate.lastFailureKind)) continue;
         if (candidate.lastStatus !== undefined &&
             (!Number.isInteger(candidate.lastStatus) || candidate.lastStatus < 100 || candidate.lastStatus > 599)) continue;
+        if (candidate.lastFailureAt !== undefined && (!Number.isFinite(candidate.lastFailureAt) || candidate.lastFailureAt < 0)) continue;
+        if (candidate.lastSuccessAt !== undefined && (!Number.isFinite(candidate.lastSuccessAt) || candidate.lastSuccessAt < 0)) continue;
         if (restored.has(provider)) continue;
         const now = this.now();
         if (!Number.isFinite(now)) throw new Error("Provider health clock must return a finite timestamp.");
@@ -170,6 +181,8 @@ export class ProviderHealthRegistry {
           cooldownUntil: candidate.cooldownUntil as number,
           ...(candidate.lastFailureKind ? { lastFailureKind: candidate.lastFailureKind } : {}),
           ...(candidate.lastStatus !== undefined ? { lastStatus: candidate.lastStatus } : {}),
+          ...(candidate.lastFailureAt !== undefined ? { lastFailureAt: candidate.lastFailureAt } : {}),
+          ...(candidate.lastSuccessAt !== undefined ? { lastSuccessAt: candidate.lastSuccessAt } : {}),
           available: (candidate.cooldownUntil as number) <= now,
         });
       } catch (error) {
