@@ -635,6 +635,10 @@ export default definePlugin({
         return { saved: true, level };
       },
       getAssignments: async () => ({ assignments: assignmentState.read() }),
+      getProviderHealth: async () => ({
+        available: Boolean(providerHealth),
+        providers: providerHealth ? providerHealth.snapshot().slice(0, 128) : [],
+      }),
       listSkills: async (input: unknown) => {
         const value = input as { scope?: unknown; query?: unknown };
         if (value?.scope !== undefined && !["builtin", "user", "project"].includes(String(value.scope))) throw new Error("Skill scope is invalid.");
