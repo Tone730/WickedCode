@@ -17,6 +17,11 @@ export interface ModelCapabilityResolver {
   (reference: ModelReference): RuntimeModelCapabilities | undefined
 }
 
+/** Returns a stable exclusion reason, or undefined when host policy permits dispatch. */
+export interface ModelEligibilityResolver {
+  (reference: ModelReference): string | undefined
+}
+
 export interface AgentModelResolution {
   role: AgentRole
   selected?: ModelReference
@@ -49,6 +54,7 @@ export function resolveCompatibleAgentModel(
   assignments: AgentModelAssignments,
   requirements: AgentCapabilityRequirements,
   getCapabilities: ModelCapabilityResolver,
+  isEligible?: ModelEligibilityResolver,
 ): AgentModelResolution {
   const assignment: AgentModelAssignment | undefined = assignments[role]
   if (!assignment) return { role, reason: "no-assignment", diagnostics: ["No model assignment is configured."] }
@@ -58,7 +64,10 @@ export function resolveCompatibleAgentModel(
     return { role, reason: "no-compatible-model", diagnostics: ["minimumContext must be a positive safe integer."] }
   }
 
-  const primaryIssues = incompatibilities("Primary", getCapabilities(assignment.primary), requirements)
+  const primaryPolicyIssue = isEligible?.(assignment.primary)
+  const primaryIssues = primaryPolicyIssue
+    ? ["Primary: " + primaryPolicyIssue]
+    : incompatibilities("Primary", getCapabilities(assignment.primary), requirements)
   if (primaryIssues.length === 0) {
     return { role, selected: assignment.primary, selectedFrom: "primary", reason: "primary-ready", diagnostics: [] }
   }
@@ -73,7 +82,10 @@ export function resolveCompatibleAgentModel(
     if (seen.has(key)) continue
     seen.add(key)
     fallbackIndex++
-    const fallbackIssues = incompatibilities(`Fallback ${fallbackIndex}`, getCapabilities(candidate), requirements)
+    const policyIssue = isEligible?.(candidate)
+    const fallbackIssues = policyIssue
+      ? [`Fallback ${fallbackIndex}: ${policyIssue}`]
+      : incompatibilities(`Fallback ${fallbackIndex}`, getCapabilities(candidate), requirements)
     if (fallbackIssues.length === 0) {
       return { role, selected: candidate, selectedFrom: "fallback", reason: "fallback-ready", diagnostics }
     }
