@@ -64,6 +64,22 @@ describe("account and model aware routing", () => {
     expect(quota.get(identity)).toMatchObject({ status: "available", remaining: 8 });
   });
 
+  test("keeps the existing ledger intact when a restored snapshot is invalid", () => {
+    const quota = createModelQuotaLedger(() => 100);
+    const identity = { provider: "cloud-a", accountId: "acct-1", modelId: "fast-coder" };
+    quota.update({ ...identity, limit: 10, used: 2, observedAt: 80, source: "provider" });
+    expect(() => quota.restore([
+      { ...identity, limit: 10, used: 10, observedAt: 90, source: "provider" },
+      { ...identity, limit: -1, used: 0, observedAt: 95, source: "provider" },
+    ])).toThrow("limit");
+    expect(quota.get(identity)).toMatchObject({ status: "available", remaining: 8, snapshot: { observedAt: 80 } });
+  });
+
+  test("validates the clock even when the quota ledger is empty", () => {
+    const quota = createModelQuotaLedger(() => Number.NaN);
+    expect(() => quota.get({ provider: "cloud-a", accountId: "acct-1", modelId: "fast-coder" })).toThrow("clock");
+  });
+
   test("treats expired quota snapshots as unknown until refreshed", () => {
     const quota = createModelQuotaLedger(() => 500);
     quota.update({ provider: "cloud-a", accountId: "acct-1", modelId: "fast-coder", limit: 10, used: 10, resetAt: 400, observedAt: 100, source: "provider" });
