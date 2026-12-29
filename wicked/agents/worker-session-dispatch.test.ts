@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { dispatchAgentWorkerTasks, type AgentWorkerDispatchHost, type AgentWorkerTask } from "./worker-session-dispatch";
 import type { AgentModelAssignments } from "./model-assignment";
+import { createModelDispatchEligibility } from "./model-dispatch-policy";
 
 const assignments: AgentModelAssignments = {
   researcher: { primary: { provider: "local", modelId: "research" } },
@@ -54,6 +55,48 @@ describe("dispatchAgentWorkerTasks", () => {
     const host: AgentWorkerDispatchHost = { requestApproval: vi.fn(async () => false), runTask: vi.fn(async () => ({ status: "completed", summary: "unexpected" })) };
     const result = await dispatchAgentWorkerTasks([{ ...tasks[0]!, access: "mutating" }, tasks[1]!], assignments, capabilities, host);
     expect(result.status).toBe("paused");
+    expect(host.runTask).not.toHaveBeenCalled();
+  });
+
+  it("preflights cross-provider fallbacks against quota and privacy policy", async () => {
+    const withFallback: AgentModelAssignments = {
+      researcher: {
+        primary: { provider: "hosted", modelId: "research-cloud" },
+        fallbacks: [{ provider: "local", modelId: "research-local" }],
+      },
+      reviewer: { primary: { provider: "local", modelId: "reviewer" } },
+    };
+    const selected: string[] = [];
+    const host: AgentWorkerDispatchHost = {
+      requestApproval: vi.fn(async () => true),
+      runTask: vi.fn(async (_task, model) => {
+        selected.push(model.provider + "/" + model.modelId);
+        return { status: "completed", summary: "ok" };
+      }),
+    };
+    const result = await dispatchAgentWorkerTasks(tasks, withFallback, capabilities, host, {
+      isModelEligible: createModelDispatchEligibility({
+        privacy: "approved-hosted",
+        allowedProviders: ["local"],
+        isLocalProvider: (provider) => provider === "local",
+        getQuotaAvailability: (model) => model.modelId === "research-local" ? "available" : "unknown",
+      }),
+    });
+    expect(result.status).toBe("completed");
+    expect(selected[0]).toBe("local/research-local");
+    expect(result.results[0]?.model.provider).toBe("local");
+  });
+
+  it("fails closed when every configured candidate is excluded by policy", async () => {
+    const host: AgentWorkerDispatchHost = {
+      requestApproval: vi.fn(async () => true),
+      runTask: vi.fn(async () => ({ status: "completed", summary: "unexpected" })),
+    };
+    const result = await dispatchAgentWorkerTasks(tasks, assignments, capabilities, host, {
+      isModelEligible: () => "model/account quota is confirmed exhausted",
+    });
+    expect(result.status).toBe("failed");
+    expect(result.diagnostics.some((item) => item.includes("quota is confirmed exhausted"))).toBe(true);
     expect(host.runTask).not.toHaveBeenCalled();
   });
 
