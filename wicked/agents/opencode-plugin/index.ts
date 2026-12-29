@@ -170,22 +170,33 @@ export default definePlugin({
     const providerQuotaAdapters = createProviderQuotaAdapterRegistry();
     const quotaAccountIdCache = new Map<string, string>();
     const quotaAccountIdentityUnavailable = new Set<string>();
-    const getQuotaAccountId = async (provider: string): Promise<string> => {
-      let connection: { type: "credential"; id: string } | { type: "env"; name: string } | undefined;
-      try {
-        const active = await ctx.integration.connection.active(provider);
-        if (active?.type === "credential" || active?.type === "env") connection = active;
-      } catch {
-        // A failed identity lookup is not proof that the provider uses its default account.
-        // Keep quota unknown rather than applying a potentially unrelated provider-level snapshot.
-        quotaAccountIdentityUnavailable.add(provider);
-        quotaAccountIdCache.delete(provider);
-        return provider;
-      }
-      quotaAccountIdentityUnavailable.delete(provider);
-      const accountId = resolveModelQuotaAccountId(provider, connection);
-      quotaAccountIdCache.set(provider, accountId);
-      return accountId;
+    const quotaAccountIdInFlight = new Map<string, Promise<string>>();
+    const getQuotaAccountId = (provider: string): Promise<string> => {
+      const pending = quotaAccountIdInFlight.get(provider);
+      if (pending) return pending;
+      const request = (async (): Promise<string> => {
+        let connection: { type: "credential"; id: string } | { type: "env"; name: string } | undefined;
+        try {
+          const active = await ctx.integration.connection.active(provider);
+          if (active?.type === "credential" || active?.type === "env") connection = active;
+        } catch {
+          // A failed identity lookup is not proof that the provider uses its default account.
+          // Keep quota unknown rather than applying a potentially unrelated provider-level snapshot.
+          quotaAccountIdentityUnavailable.add(provider);
+          quotaAccountIdCache.delete(provider);
+          return provider;
+        }
+        quotaAccountIdentityUnavailable.delete(provider);
+        const accountId = resolveModelQuotaAccountId(provider, connection);
+        quotaAccountIdCache.set(provider, accountId);
+        return accountId;
+      })();
+      quotaAccountIdInFlight.set(provider, request);
+      void request.then(
+        () => { if (quotaAccountIdInFlight.get(provider) === request) quotaAccountIdInFlight.delete(provider); },
+        () => { if (quotaAccountIdInFlight.get(provider) === request) quotaAccountIdInFlight.delete(provider); },
+      );
+      return request;
     };
     const refreshQuotaAccountIds = async (providers: readonly string[]) => {
       await Promise.all([...new Set(providers)].map((provider) => getQuotaAccountId(provider)));
