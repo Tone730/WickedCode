@@ -6,6 +6,7 @@ import {
 import {
   resolveCompatibleAgentModel,
   type RuntimeModelCapabilities,
+  type ModelEligibilityResolver,
 } from "./capability-routing";
 
 export interface OpenCodeModelRecord {
@@ -63,6 +64,7 @@ export function resolveOpenCodeAgentRoute(input: {
   current: OpenCodeModelSelection;
   config: OpenCodeAgentRoutingConfig;
   models: readonly OpenCodeModelRecord[];
+  isEligible?: ModelEligibilityResolver;
 }): OpenCodeRouteResult {
   const role = roleForAgent(input.agent, input.config.agentRoles);
   if (!role) return { routed: false, diagnostics: ["No Wicked role mapping exists for this OpenCode agent."] };
@@ -97,6 +99,7 @@ export function resolveOpenCodeAgentRoute(input: {
     input.config.assignments,
     { requiresTools: true },
     getCapabilities,
+    input.isEligible,
   );
   if (!resolution.selected) {
     return { routed: false, role, diagnostics: resolution.diagnostics };
