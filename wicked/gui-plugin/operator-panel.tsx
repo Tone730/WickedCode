@@ -45,7 +45,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const operator = ctx.main(OperatorIpc);
   const router = () => ctx.client.rpc(AgentRouterRpc) as unknown as {
     getRobloxStudioMcp(input: Record<string, never>): Promise<{ enabled: boolean }>;
-    getProviderHealth(input: Record<string, never>): Promise<{ available: boolean; providers: Array<{ provider: string; available: boolean; consecutiveFailures: number; cooldownUntil: number; lastFailureKind?: "http" | "network" | "timeout" | "unknown"; lastStatus?: number }> }>;
+    getProviderHealth(input: Record<string, never>): Promise<{ available: boolean; providers: Array<{ provider: string; available: boolean; consecutiveFailures: number; cooldownUntil: number; lastFailureKind?: "http" | "network" | "timeout" | "unknown"; lastStatus?: number; lastFailureAt?: number; lastSuccessAt?: number }> }>;
     setRobloxStudioMcp(input: { enabled: boolean }, options?: { signal?: AbortSignal }): Promise<{ enabled: boolean; message: string }>;
     getUnrealMcp(input: Record<string, never>): Promise<{ enabled: boolean; port: number }>;
     discoverProjectSkills(input: Record<string, never>): Promise<{ discovered: number; imported: number; scannedFiles: number; issues: Array<{ directory: string; path?: string; reason: string }> }>;
@@ -82,7 +82,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [marketplaceFiles, setMarketplaceFiles] = createSignal<Array<{ path: string; size: number }>>([]);
   const [marketplacePreview, setMarketplacePreview] = createSignal<{ repository: string; path: string; revision: string; license: string; licenseUrl?: string | null; content: string; warning: string }>();
   const [marketplaceHistory, setMarketplaceHistory] = createSignal<Array<{ revision: string; date: string; message: string; url: string }>>([]);
-  const [providerHealth, setProviderHealth] = createSignal<{ available: boolean; providers: Array<{ provider: string; available: boolean; consecutiveFailures: number; cooldownUntil: number; lastFailureKind?: "http" | "network" | "timeout" | "unknown"; lastStatus?: number }> }>();
+  const [providerHealth, setProviderHealth] = createSignal<{ available: boolean; providers: Array<{ provider: string; available: boolean; consecutiveFailures: number; cooldownUntil: number; lastFailureKind?: "http" | "network" | "timeout" | "unknown"; lastStatus?: number; lastFailureAt?: number; lastSuccessAt?: number }> }>();
   const [githubRepository, setGithubRepository] = createSignal("");
   const [githubRepositorySummary, setGithubRepositorySummary] = createSignal<{ repository: string; description: string; url: string; visibility: string; defaultBranch: string; stars: number; forks: number; openIssues: number; watchers: number; license: string; createdAt: string; updatedAt: string; pushedAt: string; archived: boolean; disabled: boolean }>();
   const [githubRepositoryBranches, setGithubRepositoryBranches] = createSignal<Array<{ name: string; protected: boolean; commitSha: string; commitUrl: string }>>([]);
@@ -1053,6 +1053,8 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
               <div class="wicked-operator-skill-active-list"><For each={providerHealth()!.providers}>{(item) => <div>
                 <strong>{item.provider} · {item.available ? "Available" : "Cooling down"}</strong>
                 <p>{item.consecutiveFailures} consecutive failure(s) · {item.lastFailureKind || "No recent failure"}{item.lastStatus ? " · HTTP " + item.lastStatus : ""}</p>
+                <Show when={item.lastFailureAt !== undefined}><p>Last failure: {new Date(item.lastFailureAt!).toLocaleString()}</p></Show>
+                <Show when={item.lastSuccessAt !== undefined}><p>Last success: {new Date(item.lastSuccessAt!).toLocaleString()}</p></Show>
                 <Show when={!item.available}><p>Cooldown ends: {new Date(item.cooldownUntil).toLocaleString()}</p></Show>
               </div>}</For></div>
             </Show>
