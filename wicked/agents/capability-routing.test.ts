@@ -43,6 +43,34 @@ describe("capability-aware agent routing", () => {
     expect(result.reason).toBe("no-assignment")
   })
 
+  test("skips a policy-blocked primary and chooses an eligible cross-provider fallback", () => {
+    const result = resolveCompatibleAgentModel(
+      "coder",
+      assignments,
+      { requiresTools: true },
+      () => capable,
+      (model) => model.provider === "ollama" ? "provider cooldown active" : undefined,
+    );
+    expect(result.selected).toEqual(fallback);
+    expect(result.selectedFrom).toBe("fallback");
+    expect(result.diagnostics[0]).toContain("provider cooldown active");
+  });
+
+  test("does not query capabilities for a policy-blocked fallback", () => {
+    const result = resolveCompatibleAgentModel(
+      "coder",
+      { coder: { primary, fallbacks: [fallback] } },
+      {},
+      (model) => {
+        if (model.provider === "openrouter") throw new Error("blocked candidate must not be probed");
+        return { ...capable, available: false };
+      },
+      (model) => model.provider === "openrouter" ? "account quota exhausted" : undefined,
+    );
+    expect(result.reason).toBe("no-compatible-model");
+    expect(result.diagnostics.some((item) => item.includes("account quota exhausted"))).toBe(true);
+  });
+
   test("rejects malformed minimum context", () => {
     const result = resolveCompatibleAgentModel("coder", assignments, { minimumContext: 0 }, () => capable)
     expect(result.reason).toBe("no-compatible-model")
