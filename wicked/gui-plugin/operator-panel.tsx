@@ -45,6 +45,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const operator = ctx.main(OperatorIpc);
   const router = () => ctx.client.rpc(AgentRouterRpc) as unknown as {
     getRobloxStudioMcp(input: Record<string, never>): Promise<{ enabled: boolean }>;
+    getProviderHealth(input: Record<string, never>): Promise<{ available: boolean; providers: Array<{ provider: string; available: boolean; consecutiveFailures: number; cooldownUntil: number; lastFailureKind?: "http" | "network" | "timeout" | "unknown"; lastStatus?: number }> }>;
     setRobloxStudioMcp(input: { enabled: boolean }, options?: { signal?: AbortSignal }): Promise<{ enabled: boolean; message: string }>;
     getUnrealMcp(input: Record<string, never>): Promise<{ enabled: boolean; port: number }>;
     discoverProjectSkills(input: Record<string, never>): Promise<{ discovered: number; imported: number; scannedFiles: number; issues: Array<{ directory: string; path?: string; reason: string }> }>;
@@ -81,6 +82,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [marketplaceFiles, setMarketplaceFiles] = createSignal<Array<{ path: string; size: number }>>([]);
   const [marketplacePreview, setMarketplacePreview] = createSignal<{ repository: string; path: string; revision: string; license: string; licenseUrl?: string | null; content: string; warning: string }>();
   const [marketplaceHistory, setMarketplaceHistory] = createSignal<Array<{ revision: string; date: string; message: string; url: string }>>([]);
+  const [providerHealth, setProviderHealth] = createSignal<{ available: boolean; providers: Array<{ provider: string; available: boolean; consecutiveFailures: number; cooldownUntil: number; lastFailureKind?: "http" | "network" | "timeout" | "unknown"; lastStatus?: number }> }>();
   const [githubRepository, setGithubRepository] = createSignal("");
   const [githubRepositorySummary, setGithubRepositorySummary] = createSignal<{ repository: string; description: string; url: string; visibility: string; defaultBranch: string; stars: number; forks: number; openIssues: number; watchers: number; license: string; createdAt: string; updatedAt: string; pushedAt: string; archived: boolean; disabled: boolean }>();
   const [githubRepositoryBranches, setGithubRepositoryBranches] = createSignal<Array<{ name: string; protected: boolean; commitSha: string; commitUrl: string }>>([]);
@@ -158,7 +160,12 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [teacherMessage, setTeacherMessage] = createSignal("");
 
 
-  onMount(() => { void refreshRobloxMcp(); void refreshUnrealMcp(); void refreshLlamaRuntime().then(() => refreshBackgroundTeachers()); void refreshActionHistory(); void refreshScreenDisplays(); void refreshVisionSessions(); void refreshUiaControlState(); void refreshTaskTemplates(); void refreshSavedTaskPlans(); });
+  onMount(() => { void refreshProviderHealth(); void refreshRobloxMcp(); void refreshUnrealMcp(); void refreshLlamaRuntime().then(() => refreshBackgroundTeachers()); void refreshActionHistory(); void refreshScreenDisplays(); void refreshVisionSessions(); void refreshUiaControlState(); void refreshTaskTemplates(); void refreshSavedTaskPlans(); });
+
+  const refreshProviderHealth = async () => {
+    try { setProviderHealth(await router().getProviderHealth({})); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "Could not load provider health."); }
+  };
 
   const refreshRobloxMcp = async () => {
     try { setRobloxMcpEnabled((await router().getRobloxStudioMcp({})).enabled); }
@@ -1037,6 +1044,19 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
           <div class="wicked-operator-skill-active-list"><For each={githubRepositoryBranches()}>{(branch) => <div><strong>{branch.name}</strong><p>{branch.protected ? "Protected" : "Not marked protected"} · {branch.commitSha.slice(0, 10)}</p></div>}</For></div>
           <strong>Recent commits ({githubRepositoryCommits().length})</strong>
           <div class="wicked-operator-skill-active-list"><For each={githubRepositoryCommits()}>{(commit) => <div><strong>{commit.message}</strong><p>{commit.author} · {commit.sha.slice(0, 10)} · {commit.date}</p><Show when={commit.url}><a href={commit.url} target="_blank" rel="noreferrer">Open commit</a></Show></div>}</For></div>
+        </Show>
+        <div><strong>Provider Health</strong><p>Live cooldown status from OpenCode HTTP responses and recognized transport retries. A healthy status means no active cooldown, not a guarantee that a provider is reachable.</p></div>
+        <div class="wicked-operator-llama-actions"><Button variant="neutral" busy={busy()} disabled={busy()} onClick={() => void refreshProviderHealth()}>Refresh provider health</Button></div>
+        <Show when={providerHealth()}>
+          <Show when={providerHealth()!.available} fallback={<p class="wicked-operator-note">Provider health persistence is unavailable; health-based routing is disabled.</p>}>
+            <Show when={providerHealth()!.providers.length > 0} fallback={<p class="wicked-operator-note">No provider failures have been recorded.</p>}>
+              <div class="wicked-operator-skill-active-list"><For each={providerHealth()!.providers}>{(item) => <div>
+                <strong>{item.provider} · {item.available ? "Available" : "Cooling down"}</strong>
+                <p>{item.consecutiveFailures} consecutive failure(s) · {item.lastFailureKind || "No recent failure"}{item.lastStatus ? " · HTTP " + item.lastStatus : ""}</p>
+                <Show when={!item.available}><p>Cooldown ends: {new Date(item.cooldownUntil).toLocaleString()}</p></Show>
+              </div>}</For></div>
+            </Show>
+          </Show>
         </Show>
         <div><strong>GitHub Actions Workbench</strong><p>Inspect public repository workflows, recent CI runs, job status, and failed step names. This panel is read-only; private repositories require authenticated GitHub MCP. It does not dispatch, rerun, cancel, push, or deploy.</p></div>
         <label><span>GitHub repository (owner/repository)</span><input value={githubRepository()} onInput={(event) => setGithubRepository(event.currentTarget.value)} placeholder="Tone730/WickedCode" disabled={busy()} /></label>
