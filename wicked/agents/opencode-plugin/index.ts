@@ -1999,11 +1999,13 @@ export default definePlugin({
           try { return providerHealth.get(provider).available; }
           catch { return true; }
         },
-        getQuotaAvailability: (reference) => modelQuotaLedger.get({
-          provider: reference.provider,
-          accountId: cachedQuotaAccountId(reference.provider),
-          modelId: reference.modelId,
-        }).status,
+        getQuotaAvailability: (reference) => isQuotaAccountIdentityAvailable(quotaAccountIdentityUnavailable, reference.provider)
+          ? modelQuotaLedger.get({
+              provider: reference.provider,
+              accountId: cachedQuotaAccountId(reference.provider),
+              modelId: reference.modelId,
+            }).status
+          : "unknown",
       });
       const shouldCheckCustomModel = customProfile && !customProfile.disabled &&
         customProfile.model && (customProfile.mode === "all" || customProfile.mode === event.kind);
