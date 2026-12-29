@@ -35,7 +35,7 @@ export interface ProviderQuotaAdapter {
 export type ProviderQuotaRefreshResult =
   | { status: "refreshed"; snapshot: ModelQuotaSnapshot }
   | { status: "unsupported"; provider: string }
-  | { status: "unavailable"; provider: string; reason: "not-configured" | "no-data" | "invalid-response" | "request-failed" };
+  | { status: "unavailable"; provider: string; reason: "not-configured" | "no-data" | "invalid-response" | "request-failed" | "timeout" };
 
 const IDENTIFIER = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,159}$/;
 
@@ -76,7 +76,19 @@ function validateValue(
  * authentication models. A provider must be implemented against verified
  * documentation before it is registered. No generic endpoint probing occurs.
  */
-export function createProviderQuotaAdapterRegistry(adapters: readonly ProviderQuotaAdapter[] = []) {
+export interface ProviderQuotaAdapterRegistryOptions {
+  /** Maximum time allowed for one adapter request. Defaults to 15 seconds. */
+  timeoutMs?: number;
+}
+
+export function createProviderQuotaAdapterRegistry(
+  adapters: readonly ProviderQuotaAdapter[] = [],
+  options: ProviderQuotaAdapterRegistryOptions = {},
+) {
+  const timeoutMs = options.timeoutMs ?? 15_000;
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 120_000) {
+    throw new Error("Quota adapter timeout must be a safe integer from 1 to 120000 milliseconds.");
+  }
   const byProvider = new Map<string, ProviderQuotaAdapter>();
   for (const adapter of adapters) {
     if (!adapter || typeof adapter !== "object") throw new Error("Quota adapter definition is invalid.");
@@ -104,15 +116,31 @@ export function createProviderQuotaAdapterRegistry(adapters: readonly ProviderQu
       const adapter = byProvider.get(normalized.provider);
       if (!adapter) return { status: "unsupported", provider: normalized.provider };
       if (signal?.aborted) return { status: "unavailable", provider: normalized.provider, reason: "request-failed" };
+      const controller = new AbortController();
+      let timedOut = false;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const abortFromCaller = () => controller.abort(signal?.reason);
+      signal?.addEventListener("abort", abortFromCaller, { once: true });
       try {
-        const value = await adapter.refresh(normalized, signal);
+        const timeout = new Promise<never>((_, reject) => {
+          timer = setTimeout(() => {
+            timedOut = true;
+            controller.abort(new Error("Quota refresh timed out."));
+            reject(new Error("Quota refresh timed out."));
+          }, timeoutMs);
+        });
+        const value = await Promise.race([adapter.refresh(normalized, controller.signal), timeout]);
+        if (signal?.aborted) return { status: "unavailable", provider: normalized.provider, reason: "request-failed" };
         if (value === undefined) return { status: "unavailable", provider: normalized.provider, reason: "no-data" };
         const snapshot = validateValue(normalized, value);
         if (!snapshot) return { status: "unavailable", provider: normalized.provider, reason: "invalid-response" };
         return { status: "refreshed", snapshot };
       } catch {
         // Never surface provider error bodies, headers, tokens, or credential details.
-        return { status: "unavailable", provider: normalized.provider, reason: "request-failed" };
+        return { status: "unavailable", provider: normalized.provider, reason: timedOut ? "timeout" : "request-failed" };
+      } finally {
+        if (timer !== undefined) clearTimeout(timer);
+        signal?.removeEventListener("abort", abortFromCaller);
       }
     },
   };
