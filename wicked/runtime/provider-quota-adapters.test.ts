@@ -72,6 +72,19 @@ describe("provider quota adapter registry", () => {
     await expect(registry.refresh({ provider: "../unsafe", accountId: "acct", modelId: "model" })).rejects.toThrow("safe");
   });
 
+  test("times out a provider adapter that never settles", async () => {
+    const registry = createProviderQuotaAdapterRegistry([adapter({
+      async refresh() { return new Promise(() => {}); },
+    })], { timeoutMs: 5 });
+    expect(await registry.refresh({ provider: "verified-provider", accountId: "acct", modelId: "model" }))
+      .toEqual({ status: "unavailable", provider: "verified-provider", reason: "timeout" });
+  });
+
+  test("rejects invalid timeout configuration", () => {
+    expect(() => createProviderQuotaAdapterRegistry([], { timeoutMs: 0 })).toThrow("timeout");
+    expect(() => createProviderQuotaAdapterRegistry([], { timeoutMs: 120_001 })).toThrow("timeout");
+  });
+
   test("returns no-data and honors an already-aborted signal", async () => {
     const registry = createProviderQuotaAdapterRegistry([adapter({ async refresh() { return undefined; } })]);
     expect(await registry.refresh({ provider: "verified-provider", accountId: "acct", modelId: "model" }))
