@@ -79,9 +79,11 @@ function validateValue(
 export function createProviderQuotaAdapterRegistry(adapters: readonly ProviderQuotaAdapter[] = []) {
   const byProvider = new Map<string, ProviderQuotaAdapter>();
   for (const adapter of adapters) {
+    if (!adapter || typeof adapter !== "object") throw new Error("Quota adapter definition is invalid.");
     const provider = validateIdentifier(adapter.provider, "Provider ID");
     if (byProvider.has(provider)) throw new Error("Only one quota adapter may be registered per provider.");
-    if (!adapter.label.trim() || adapter.label.length > 120) throw new Error("Quota adapter label is invalid.");
+    if (typeof adapter.label !== "string" || !adapter.label.trim() || adapter.label.length > 120) throw new Error("Quota adapter label is invalid.");
+    if (typeof adapter.refresh !== "function") throw new Error("Quota adapter refresh handler is invalid.");
     if (adapter.scope !== "account-model") throw new Error("Quota adapters must provide account-model scoped data.");
     if (adapter.authentication !== "existing-provider-credentials" && adapter.authentication !== "additional-setup") {
       throw new Error("Quota adapter authentication mode is invalid.");
