@@ -60,6 +60,12 @@ describe("provider quota adapter registry", () => {
       .toEqual({ status: "unavailable", provider: "verified-provider", reason: "request-failed" });
   });
 
+  test("rejects malformed runtime adapter definitions", () => {
+    expect(() => createProviderQuotaAdapterRegistry([adapter({ label: 42 as never })])).toThrow("label is invalid");
+    expect(() => createProviderQuotaAdapterRegistry([adapter({ refresh: undefined as never })])).toThrow("refresh handler is invalid");
+    expect(() => createProviderQuotaAdapterRegistry([null as never])).toThrow("definition is invalid");
+  });
+
   test("rejects duplicate providers and unsafe identities", async () => {
     expect(() => createProviderQuotaAdapterRegistry([adapter(), adapter()])).toThrow("Only one");
     const registry = createProviderQuotaAdapterRegistry();
