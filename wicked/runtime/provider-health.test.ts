@@ -82,6 +82,15 @@ describe("provider health cooldowns", () => {
     expect(() => health.recordFailure("provider-a", { kind: "timeout" })).toThrow("finite timestamp");
   });
 
+  test("rejects a non-finite clock when reading existing provider state", () => {
+    let now = 0;
+    const health = new ProviderHealthRegistry({ now: () => now });
+    health.recordFailure("provider-a", { kind: "timeout" });
+    now = Number.POSITIVE_INFINITY;
+    expect(() => health.get("provider-a")).toThrow("finite timestamp");
+    expect(() => health.isAvailable("provider-a")).toThrow("finite timestamp");
+  });
+
   test("rejects retry-after strings that are unbounded", () => {
     const health = new ProviderHealthRegistry({ now: () => 0 });
     expect(() => health.recordFailure("provider-a", {
