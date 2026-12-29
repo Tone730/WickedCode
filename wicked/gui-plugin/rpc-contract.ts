@@ -422,6 +422,50 @@ export const AgentRouterRpc = {
       input: { type: "object", additionalProperties: false, properties: {} },
       output: Document,
     },
+    getModelUsageSummary: {
+      input: { type: "object", additionalProperties: false, properties: {} },
+      output: { type: "object", additionalProperties: false, properties: {
+        models: { type: "array", maxItems: 10000, items: { type: "object", additionalProperties: true } },
+      }, required: ["models"] },
+    },
+    getModelQuotas: {
+      input: { type: "object", additionalProperties: false, properties: {} },
+      output: { type: "object", additionalProperties: false, properties: {
+        quotas: { type: "array", maxItems: 10000, items: { type: "object", additionalProperties: true } },
+      }, required: ["quotas"] },
+    },
+    setModelQuota: {
+      input: { type: "object", additionalProperties: false, properties: {
+        provider: { type: "string", minLength: 1, maxLength: 160 },
+        accountId: { type: "string", minLength: 1, maxLength: 160 },
+        modelId: { type: "string", minLength: 1, maxLength: 160 },
+        limit: { type: "number", minimum: 0 },
+        used: { type: "number", minimum: 0 },
+        resetAt: { type: "integer", minimum: 0 },
+        observedAt: { type: "integer", minimum: 0 },
+      }, required: ["provider", "accountId", "modelId"] },
+      output: { type: "object", additionalProperties: false, properties: {
+        saved: { type: "boolean" }, quota: { type: "object", additionalProperties: true },
+      }, required: ["saved", "quota"] },
+    },
+    getModelDispatchPolicy: {
+      input: { type: "object", additionalProperties: false, properties: {} },
+      output: { type: "object", additionalProperties: false, properties: {
+        policy: { type: "object", additionalProperties: false, properties: {
+          privacy: { type: "string", enum: ["local-only", "approved-hosted", "any-configured"] },
+          allowedProviders: { type: "array", maxItems: 128, items: { type: "string", maxLength: 128 } },
+        }, required: ["privacy"] },
+      }, required: ["policy"] },
+    },
+    setModelDispatchPolicy: {
+      input: { type: "object", additionalProperties: false, properties: {
+        privacy: { type: "string", enum: ["local-only", "approved-hosted", "any-configured"] },
+        allowedProviders: { type: "array", maxItems: 128, items: { type: "string", maxLength: 128 } },
+      }, required: ["privacy"] },
+      output: { type: "object", additionalProperties: false, properties: {
+        saved: { type: "boolean" }, policy: { type: "object", additionalProperties: true },
+      }, required: ["saved", "policy"] },
+    },
     dispatchWorkerTasks: {
       input: { type: "object", additionalProperties: false, properties: {
         tasks: { type: "array", minItems: 1, maxItems: 64, items: { type: "object", additionalProperties: true } },
