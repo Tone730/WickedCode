@@ -128,13 +128,17 @@ export function createModelQuotaLedger(now: () => number = Date.now, options: { 
     },
     restore(snapshots: readonly ModelQuotaSnapshot[]): void {
       if (!Array.isArray(snapshots) || snapshots.length > 10_000) throw new Error("Stored quota ledger is invalid or exceeds its record limit.");
-      entries.clear();
+      // Validate the entire replacement before mutating live state. A malformed
+      // persisted record must not leave the in-memory ledger partially restored.
+      const restored = new Map<string, ModelQuotaSnapshot>();
       for (const snapshot of snapshots) {
         const value = validateQuota(snapshot);
         const key = quotaKey(value);
-        const previous = entries.get(key);
-        if (!previous || value.observedAt > previous.observedAt) entries.set(key, value);
+        const previous = restored.get(key);
+        if (!previous || value.observedAt > previous.observedAt) restored.set(key, value);
       }
+      entries.clear();
+      for (const [key, value] of restored) entries.set(key, value);
     },
     remove(identity: Pick<ModelQuotaSnapshot, "provider" | "accountId" | "modelId">): boolean {
       return entries.delete(quotaKey(identity));
