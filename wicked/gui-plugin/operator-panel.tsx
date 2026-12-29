@@ -51,6 +51,11 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     dispatchWorkerTasks(input: { tasks: unknown[]; maxParallel?: number }): Promise<{ status: string; results: Array<{ taskId: string; role: string; model: { provider: string; modelId: string }; result?: { status: string; summary: string; sessionID?: string }; error?: string }>; diagnostics: string[] }>;
     setUnrealMcp(input: { enabled: boolean; port: number }, options?: { signal?: AbortSignal }): Promise<{ enabled: boolean; port: number; message: string }>;
     getAssignments(input: Record<string, never>): Promise<{ assignments: Record<string, { primary: { provider: string; modelId: string }; fallback?: { provider: string; modelId: string } }> }>;
+    getModelUsageSummary(input: Record<string, never>): Promise<{ models: Array<{ provider: string; accountId: string; modelId: string; requestCount: number; inputTokens: number; outputTokens: number; cachedInputTokens: number; totalTokens: number; costUsd: number; lastUsedAt: number }> }>;
+    getModelQuotas(input: Record<string, never>): Promise<{ quotas: Array<{ provider: string; accountId: string; modelId: string; limit?: number; used?: number; resetAt?: number; observedAt: number; source: string }> }>;
+    setModelQuota(input: { provider: string; accountId: string; modelId: string; limit?: number; used?: number; resetAt?: number }): Promise<{ saved: boolean }>;
+    getModelDispatchPolicy(input: Record<string, never>): Promise<{ policy: { privacy: "local-only" | "approved-hosted" | "any-configured"; allowedProviders?: string[] } }>;
+    setModelDispatchPolicy(input: { privacy: "local-only" | "approved-hosted" | "any-configured"; allowedProviders?: string[] }): Promise<{ saved: boolean }>;
   };
   const SettingsSection = ctx.ui.SettingsSection;
   const Button = ctx.ui.Button;
@@ -77,6 +82,17 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [savedTaskPlans, setSavedTaskPlans] = createSignal<Array<{ id: string; goal: string; status: string; stepCount: number; completedSteps: number; updatedAt: string }>>([]);
   const [selectedSavedTaskPlan, setSelectedSavedTaskPlan] = createSignal("");
   const [agentAssignments, setAgentAssignments] = createSignal<Record<string, { primary?: { provider: string; modelId: string }; fallback?: { provider: string; modelId: string } }>>({});
+  const [dispatchPrivacy, setDispatchPrivacy] = createSignal<"local-only" | "approved-hosted" | "any-configured">("any-configured");
+  const [dispatchAllowlist, setDispatchAllowlist] = createSignal("");
+  const [dispatchPolicyMessage, setDispatchPolicyMessage] = createSignal("");
+  const [usageSummary, setUsageSummary] = createSignal<Array<{ provider: string; accountId: string; modelId: string; requestCount: number; totalTokens: number; costUsd: number; lastUsedAt: number }>>([]);
+  const [quotaProvider, setQuotaProvider] = createSignal("");
+  const [quotaAccount, setQuotaAccount] = createSignal("");
+  const [quotaModel, setQuotaModel] = createSignal("");
+  const [quotaLimit, setQuotaLimit] = createSignal("");
+  const [quotaUsed, setQuotaUsed] = createSignal("");
+  const [quotaResetAt, setQuotaResetAt] = createSignal("");
+  const [quotaMessage, setQuotaMessage] = createSignal("");
   const [screenDisplays, setScreenDisplays] = createSignal<Array<{ id: string; label: string; width: number; height: number; primary: boolean }>>([]);
   const [accessibilitySnapshot, setAccessibilitySnapshot] = createSignal("");
   const [uiaControlEnabled, setUiaControlEnabled] = createSignal(false);
@@ -125,7 +141,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [teacherMessage, setTeacherMessage] = createSignal("");
 
 
-  onMount(() => { void refreshRobloxMcp(); void refreshUnrealMcp(); void refreshLlamaRuntime().then(() => refreshBackgroundTeachers()); void refreshActionHistory(); void refreshScreenDisplays(); void refreshVisionSessions(); void refreshUiaControlState(); void refreshTaskTemplates(); void refreshSavedTaskPlans(); void refreshAgentAssignments(); });
+  onMount(() => { void refreshRobloxMcp(); void refreshUnrealMcp(); void refreshLlamaRuntime().then(() => refreshBackgroundTeachers()); void refreshActionHistory(); void refreshScreenDisplays(); void refreshVisionSessions(); void refreshUiaControlState(); void refreshTaskTemplates(); void refreshSavedTaskPlans(); void refreshAgentAssignments(); void refreshModelDispatchState(); });
 
   const dispatchWorkerTasks = async () => {
     let tasks: unknown;
@@ -182,6 +198,59 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not load task-board model assignments.");
     }
+  };
+
+  const refreshModelDispatchState = async () => {
+    try {
+      const [policy, usage] = await Promise.all([
+        router().getModelDispatchPolicy({}),
+        router().getModelUsageSummary({}),
+      ]);
+      setDispatchPrivacy(policy.policy.privacy);
+      setDispatchAllowlist((policy.policy.allowedProviders ?? []).join(", "));
+      setUsageSummary(usage.models.slice(0, 100));
+    } catch (cause) {
+      setDispatchPolicyMessage(cause instanceof Error ? cause.message : "Could not load model dispatch policy and usage.");
+    }
+  };
+
+  const saveModelDispatchPolicy = async () => {
+    const allowedProviders = dispatchAllowlist().split(",").map((item) => item.trim()).filter(Boolean);
+    setBusy(true);
+    setDispatchPolicyMessage("");
+    try {
+      await router().setModelDispatchPolicy({
+        privacy: dispatchPrivacy(),
+        ...(allowedProviders.length ? { allowedProviders } : {}),
+      });
+      setDispatchPolicyMessage("Model dispatch privacy policy saved. It applies to subsequent worker dispatches.");
+    } catch (cause) {
+      setDispatchPolicyMessage(cause instanceof Error ? cause.message : "Could not save model dispatch policy.");
+    } finally { setBusy(false); }
+  };
+
+  const saveModelQuota = async () => {
+    const provider = quotaProvider().trim();
+    const modelId = quotaModel().trim();
+    const accountId = quotaAccount().trim() || provider;
+    const limit = quotaLimit().trim() ? Number(quotaLimit()) : undefined;
+    const used = quotaUsed().trim() ? Number(quotaUsed()) : undefined;
+    const resetAt = quotaResetAt().trim() ? Date.parse(quotaResetAt()) : undefined;
+    if (!provider || !modelId || (limit !== undefined && (!Number.isFinite(limit) || limit < 0)) ||
+        (used !== undefined && (!Number.isFinite(used) || used < 0)) ||
+        (resetAt !== undefined && !Number.isSafeInteger(resetAt))) {
+      setQuotaMessage("Enter valid provider/model IDs and non-negative quota values. Reset time must be a valid date.");
+      return;
+    }
+    setBusy(true);
+    setQuotaMessage("");
+    try {
+      await router().setModelQuota({ provider, accountId, modelId, ...(limit === undefined ? {} : { limit }), ...(used === undefined ? {} : { used }), ...(resetAt === undefined ? {} : { resetAt }) });
+      setQuotaMessage("Quota snapshot saved. Only a confirmed exhausted quota blocks that model.");
+      await refreshModelDispatchState();
+    } catch (cause) {
+      setQuotaMessage(cause instanceof Error ? cause.message : "Could not save model quota.");
+    } finally { setBusy(false); }
   };
   const assignedModelLabel = (role: string) => {
     const reference = agentAssignments()[role]?.primary;
@@ -872,6 +941,36 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
           <div class="wicked-operator-llama-heading">
             <div><strong>AI team assignments</strong><p>Shared with Model Hub · changes take effect on subsequent model requests</p></div>
             <Button variant="neutral" busy={busy()} onClick={() => void refreshAgentAssignments()}>Refresh team</Button>
+          </div>
+          <div class="wicked-operator-attachments">
+            <div><strong>Model dispatch privacy and fallback policy</strong><p>Controls which configured providers worker tasks may use when the assigned model is unavailable, cooling down, or over quota.</p></div>
+            <label><span>Privacy policy</span>
+              <select value={dispatchPrivacy()} onChange={(event) => setDispatchPrivacy(event.currentTarget.value as "local-only" | "approved-hosted" | "any-configured")} disabled={busy()}>
+                <option value="local-only">Local models only</option>
+                <option value="approved-hosted">Hosted models only when explicitly allowlisted</option>
+                <option value="any-configured">Any configured provider</option>
+              </select>
+            </label>
+            <label><span>Allowed provider IDs (comma-separated; optional)</span><input value={dispatchAllowlist()} onInput={(event) => setDispatchAllowlist(event.currentTarget.value)} placeholder="ollama, openrouter, anthropic" disabled={busy()} /></label>
+            <div class="wicked-operator-llama-actions">
+              <Button variant="neutral" busy={busy()} onClick={() => void saveModelDispatchPolicy()}>Save dispatch policy</Button>
+              <Button variant="neutral" busy={busy()} onClick={() => void refreshModelDispatchState()}>Refresh usage</Button>
+            </div>
+            <Show when={dispatchPolicyMessage()}><p class="wicked-operator-note">{dispatchPolicyMessage()}</p></Show>
+            <div><strong>Per-provider / account / model quota</strong><p>Set only limits you know. Leaving a limit or usage value blank keeps quota status unknown rather than guessing.</p></div>
+            <label><span>Provider ID</span><input value={quotaProvider()} onInput={(event) => { setQuotaProvider(event.currentTarget.value); if (!quotaAccount()) setQuotaAccount(event.currentTarget.value); }} placeholder="ollama or provider ID" disabled={busy()} /></label>
+            <label><span>Account ID (defaults to provider ID)</span><input value={quotaAccount()} onInput={(event) => setQuotaAccount(event.currentTarget.value)} placeholder="provider-instance-id" disabled={busy()} /></label>
+            <label><span>Model ID</span><input value={quotaModel()} onInput={(event) => setQuotaModel(event.currentTarget.value)} placeholder="model identifier" disabled={busy()} /></label>
+            <label><span>Quota limit</span><input type="number" min="0" value={quotaLimit()} onInput={(event) => setQuotaLimit(event.currentTarget.value)} placeholder="Known limit" disabled={busy()} /></label>
+            <label><span>Quota used</span><input type="number" min="0" value={quotaUsed()} onInput={(event) => setQuotaUsed(event.currentTarget.value)} placeholder="Known usage" disabled={busy()} /></label>
+            <label><span>Quota reset time (optional)</span><input type="datetime-local" value={quotaResetAt()} onInput={(event) => setQuotaResetAt(event.currentTarget.value)} disabled={busy()} /></label>
+            <Button variant="neutral" busy={busy()} onClick={() => void saveModelQuota()}>Save quota snapshot</Button>
+            <Show when={quotaMessage()}><p class="wicked-operator-note">{quotaMessage()}</p></Show>
+            <div><strong>Recent model usage</strong></div>
+            <Show when={usageSummary().length > 0} fallback={<p class="wicked-operator-note">No provider token-usage metadata has been recorded yet. Some providers do not report usage.</p>}>
+              <For each={usageSummary()}>{(item) => <div class="wicked-operator-llama-actions"><span><strong>{item.provider}/{item.modelId}</strong> · account {item.accountId}</span><span>{item.requestCount} requests · {item.totalTokens.toLocaleString()} tokens · ${item.costUsd.toFixed(4)}</span></div>}</For>
+            </Show>
+            <p class="wicked-operator-note">Usage summaries contain numeric metadata only. OpenCode provider instances are used as account buckets because the current plugin API does not expose a separate credential-account ID.</p>
           </div>
           <div class="wicked-operator-llama-actions">
             <span><strong>Lead:</strong> {leadModelLabel()}</span>
