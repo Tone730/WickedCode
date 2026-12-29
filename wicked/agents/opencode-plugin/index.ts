@@ -673,9 +673,14 @@ export default definePlugin({
       setModelQuota: async (input: unknown) => {
         const value = input as Partial<ModelQuotaSnapshot>;
         if (!value || typeof value !== "object") throw new Error("Model quota settings are invalid.");
+        const provider = String(value.provider ?? "");
+        const accountId = String(value.accountId ?? provider);
+        if (accountId !== provider) {
+          throw new Error("OpenCode identifies quota accounts by provider instance ID; accountId must match provider.");
+        }
         const snapshot: ModelQuotaSnapshot = {
-          provider: String(value.provider ?? ""),
-          accountId: String(value.accountId ?? ""),
+          provider,
+          accountId,
           modelId: String(value.modelId ?? ""),
           ...(value.limit === undefined ? {} : { limit: value.limit }),
           ...(value.used === undefined ? {} : { used: value.used }),
