@@ -434,6 +434,25 @@ export const AgentRouterRpc = {
         quotas: { type: "array", maxItems: 10000, items: { type: "object", additionalProperties: true } },
       }, required: ["quotas"] },
     },
+    getProviderQuotaAdapters: {
+      input: { type: "object", additionalProperties: false, properties: {} },
+      output: { type: "object", additionalProperties: false, properties: {
+        adapters: { type: "array", maxItems: 128, items: { type: "object", additionalProperties: false, properties: {
+          provider: { type: "string", minLength: 1, maxLength: 160 },
+          label: { type: "string", minLength: 1, maxLength: 120 },
+          scope: { type: "string", enum: ["account-model"] },
+          authentication: { type: "string", enum: ["existing-provider-credentials", "additional-setup"] },
+        }, required: ["provider", "label", "scope", "authentication"] } },
+      }, required: ["adapters"] },
+    },
+    refreshProviderQuota: {
+      input: { type: "object", additionalProperties: false, properties: {
+        provider: { type: "string", minLength: 1, maxLength: 160 },
+        accountId: { type: "string", minLength: 1, maxLength: 160 },
+        modelId: { type: "string", minLength: 1, maxLength: 160 },
+      }, required: ["provider", "accountId", "modelId"] },
+      output: { type: "object", additionalProperties: true },
+    },
     setModelQuota: {
       input: { type: "object", additionalProperties: false, properties: {
         provider: { type: "string", minLength: 1, maxLength: 160 },
