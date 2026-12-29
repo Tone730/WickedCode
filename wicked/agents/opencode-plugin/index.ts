@@ -780,7 +780,7 @@ export default definePlugin({
           resolveAgent: (role) => Object.entries(config.agentRoles).find(([, assignedRole]) => assignedRole === role)?.[0],
         });
         const configuredModels = await ctx.model.list();
-        await refreshQuotaAccountIds(configuredModels.map((model) => model.providerID));
+        await refreshQuotaAccountIds(configuredModels.data.map((model) => model.providerID));
         const savedPolicy = await readDispatchPolicy();
         const eligibility = createModelDispatchEligibility({
           ...savedPolicy,
@@ -1968,7 +1968,7 @@ export default definePlugin({
       const customProfile = customAgentRegistry.get(event.agent);
       const assignments = assignmentState.read();
       const configuredModels = await ctx.model.list();
-      await refreshQuotaAccountIds(configuredModels.map((model) => model.providerID));
+      await refreshQuotaAccountIds(configuredModels.data.map((model) => model.providerID));
       const savedPolicy = await readDispatchPolicy();
       const isModelEligible = createModelDispatchEligibility({
         ...savedPolicy,
@@ -1982,7 +1982,7 @@ export default definePlugin({
         },
         getQuotaAvailability: (reference) => modelQuotaLedger.get({
           provider: reference.provider,
-          accountId: reference.provider,
+          accountId: cachedQuotaAccountId(reference.provider),
           modelId: reference.modelId,
         }).status,
       });
