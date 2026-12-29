@@ -736,7 +736,7 @@ export default definePlugin({
         const savedPolicy = await readDispatchPolicy();
         const eligibility = createModelDispatchEligibility({
           ...savedPolicy,
-          isLocalProvider: (provider) => new Set(["ollama", "lmstudio", "lm-studio", "llamacpp", "wicked-llamacpp", "local"]).has(provider.toLowerCase()),
+          isLocalProvider: (provider) => new Set(["ollama", "lmstudio", "lm-studio", "llamacpp", "llama.cpp", "wicked-llamacpp", "local", "localai", "vllm", "jan", "gpt4all", "koboldcpp"]).has(provider.toLowerCase()),
           isProviderAvailable: (provider) => {
             try { return providerHealth.get(provider).available; }
             catch { return true; }
