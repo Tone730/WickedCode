@@ -186,10 +186,19 @@ export default definePlugin({
           quotaAccountIdCache.delete(provider);
           return provider;
         }
-        quotaAccountIdentityUnavailable.delete(provider);
-        const accountId = resolveModelQuotaAccountId(provider, connection);
-        quotaAccountIdCache.set(provider, accountId);
-        return accountId;
+        try {
+          // Only clear the unavailable marker after the active connection has been
+          // converted into a validated account identity. Malformed credential IDs
+          // must never fall back to a stale or provider-default quota bucket.
+          const accountId = resolveModelQuotaAccountId(provider, connection);
+          quotaAccountIdentityUnavailable.delete(provider);
+          quotaAccountIdCache.set(provider, accountId);
+          return accountId;
+        } catch {
+          quotaAccountIdentityUnavailable.add(provider);
+          quotaAccountIdCache.delete(provider);
+          return provider;
+        }
       })();
       quotaAccountIdInFlight.set(provider, request);
       void request.then(
