@@ -45,6 +45,15 @@ describe("account and model aware routing", () => {
     expect(quota.get({ provider: "cloud-a", accountId: "acct-1", modelId: "fast-coder" })).toMatchObject({ status: "available", remaining: 7 });
   });
 
+  test("keeps the first snapshot when concurrent refreshes share an observation timestamp", () => {
+    const quota = createModelQuotaLedger(() => 100);
+    const identity = { provider: "cloud-a", accountId: "acct-1", modelId: "fast-coder" };
+    quota.update({ ...identity, limit: 10, used: 2, observedAt: 80, source: "provider" });
+    const lateRefresh = quota.update({ ...identity, limit: 10, used: 10, observedAt: 80, source: "provider" });
+    expect(lateRefresh).toMatchObject({ used: 2, observedAt: 80 });
+    expect(quota.get(identity)).toMatchObject({ status: "available", remaining: 8 });
+  });
+
   test("treats expired quota snapshots as unknown until refreshed", () => {
     const quota = createModelQuotaLedger(() => 500);
     quota.update({ provider: "cloud-a", accountId: "acct-1", modelId: "fast-coder", limit: 10, used: 10, resetAt: 400, observedAt: 100, source: "provider" });
