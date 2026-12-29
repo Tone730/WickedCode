@@ -8,6 +8,7 @@ import {
   resolveCompatibleAgentModel,
   type AgentCapabilityRequirements,
   type ModelCapabilityResolver,
+  type ModelEligibilityResolver,
 } from "./capability-routing";
 
 export interface AgentDispatchRequest {
@@ -34,6 +35,7 @@ export function planAgentDispatch(
   request: AgentDispatchRequest,
   assignments: AgentModelAssignments,
   getCapabilities: ModelCapabilityResolver,
+  isEligible?: ModelEligibilityResolver,
 ): AgentDispatchPlan {
   const validationErrors = validateAgentAssignments(assignments);
   if (validationErrors.length) {
@@ -54,6 +56,7 @@ export function planAgentDispatch(
     assignments,
     request.requirements ?? {},
     getCapabilities,
+    isEligible,
   );
   if (!resolution.selected) {
     return { ready: false, role: request.role, diagnostics: resolution.diagnostics };
