@@ -1,0 +1,78 @@
+import { describe, expect, test } from "bun:test";
+import { createProviderQuotaAdapterRegistry, type ProviderQuotaAdapter } from "./provider-quota-adapters";
+
+function adapter(overrides: Partial<ProviderQuotaAdapter> = {}): ProviderQuotaAdapter {
+  return {
+    provider: "verified-provider",
+    label: "Verified provider",
+    scope: "account-model",
+    authentication: "existing-provider-credentials",
+    async refresh(request) {
+      return { ...request, limit: 100, used: 25, resetAt: 2_000, observedAt: 1_000 };
+    },
+    ...overrides,
+  };
+}
+
+describe("provider quota adapter registry", () => {
+  test("does not guess support for providers without an explicit adapter", async () => {
+    const registry = createProviderQuotaAdapterRegistry();
+    expect(await registry.refresh({ provider: "unknown", accountId: "acct", modelId: "model" }))
+      .toEqual({ status: "unsupported", provider: "unknown" });
+    expect(registry.list()).toEqual([]);
+  });
+
+  test("normalizes a verified provider response without retaining extra fields", async () => {
+    const registry = createProviderQuotaAdapterRegistry([adapter({
+      async refresh(request) {
+        return { ...request, limit: 100, used: 25, observedAt: 1_000, credential: "must-not-escape" } as never;
+      },
+    })]);
+    expect(await registry.refresh({ provider: "verified-provider", accountId: "acct", modelId: "model" }))
+      .toEqual({
+        status: "refreshed",
+        snapshot: {
+          provider: "verified-provider", accountId: "acct", modelId: "model",
+          limit: 100, used: 25, observedAt: 1_000, source: "provider",
+        },
+      });
+  });
+
+  test("rejects mismatched identities and partial limit data", async () => {
+    const mismatch = createProviderQuotaAdapterRegistry([adapter({
+      async refresh(request) { return { ...request, accountId: "other", limit: 100, used: 1, observedAt: 1 }; },
+    })]);
+    expect(await mismatch.refresh({ provider: "verified-provider", accountId: "acct", modelId: "model" }))
+      .toMatchObject({ status: "unavailable", reason: "invalid-response" });
+
+    const partial = createProviderQuotaAdapterRegistry([adapter({
+      async refresh(request) { return { ...request, limit: 100, observedAt: 1 }; },
+    })]);
+    expect(await partial.refresh({ provider: "verified-provider", accountId: "acct", modelId: "model" }))
+      .toMatchObject({ status: "unavailable", reason: "invalid-response" });
+  });
+
+  test("sanitizes adapter exceptions instead of leaking provider error details", async () => {
+    const registry = createProviderQuotaAdapterRegistry([adapter({
+      async refresh() { throw new Error("secret token response body"); },
+    })]);
+    expect(await registry.refresh({ provider: "verified-provider", accountId: "acct", modelId: "model" }))
+      .toEqual({ status: "unavailable", provider: "verified-provider", reason: "request-failed" });
+  });
+
+  test("rejects duplicate providers and unsafe identities", async () => {
+    expect(() => createProviderQuotaAdapterRegistry([adapter(), adapter()])).toThrow("Only one");
+    const registry = createProviderQuotaAdapterRegistry();
+    await expect(registry.refresh({ provider: "../unsafe", accountId: "acct", modelId: "model" })).rejects.toThrow("safe");
+  });
+
+  test("returns no-data and honors an already-aborted signal", async () => {
+    const registry = createProviderQuotaAdapterRegistry([adapter({ async refresh() { return undefined; } })]);
+    expect(await registry.refresh({ provider: "verified-provider", accountId: "acct", modelId: "model" }))
+      .toMatchObject({ status: "unavailable", reason: "no-data" });
+    const controller = new AbortController();
+    controller.abort();
+    expect(await registry.refresh({ provider: "verified-provider", accountId: "acct", modelId: "model" }, controller.signal))
+      .toMatchObject({ status: "unavailable", reason: "request-failed" });
+  });
+});

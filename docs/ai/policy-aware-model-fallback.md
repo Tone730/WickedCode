@@ -51,3 +51,41 @@ automatically enforces quota or privacy policy.
 ## Quota snapshot freshness
 
 Quota snapshots without a provider reset timestamp are not treated as current forever. The quota ledger defaults to a seven-day freshness window; older snapshots return `unknown` with a refresh-required reason rather than continuing to block a model indefinitely. Hosts can supply a different positive safe-integer `maxAgeMs` when creating the ledger. A provider-supplied reset timestamp still takes precedence when its quota window has expired. Unknown quota remains eligible under the existing policy; freshness does not invent provider limits or automatically call a provider quota endpoint.
+
+
+## Provider quota refresh adapters
+
+The runtime exposes an explicit adapter contract in
+`wicked/runtime/provider-quota-adapters.ts`. The registry ships empty unless
+the host supplies provider adapters that have been implemented against verified
+provider documentation. It does not probe guessed endpoints or assume that all
+providers expose usage APIs.
+
+An adapter must:
+- identify one configured provider and report account/model-scoped quota data;
+- use the provider's established authentication flow without returning or
+  persisting credentials;
+- return a matching provider/account/model identity and a trustworthy
+  observation timestamp;
+- return both `limit` and `used`, or neither; partial quota values are rejected;
+- omit data when the provider cannot reliably report it.
+
+The registry normalizes successful results to the existing quota snapshot
+shape, labels them as provider-sourced, rejects mismatched identities and
+malformed values, and maps adapter exceptions to fixed non-sensitive status
+codes. It never stores raw response bodies, headers, tokens, or error text.
+Unsupported providers remain explicitly unsupported; the UI must not imply
+that a refresh occurred.
+
+The host now exposes the adapter registry through the operator RPC
+(`getProviderQuotaAdapters` and `refreshProviderQuota`) and provides a
+"Refresh from provider" control beside manual quota entry. A successful adapter
+response is normalized and persisted in the existing quota ledger. The control
+reports unsupported providers explicitly and does not overwrite saved data when
+a refresh returns no usable result.
+
+The registry remains empty by default, so this UI is an integration seam rather
+than a claim that automatic refresh is already available for a provider. A
+concrete adapter must still be implemented and registered for each supported
+provider. Provider-instance IDs also remain the available account bucket where
+the OpenCode host does not expose a credential-level account identity.

@@ -14,6 +14,7 @@ import { dispatchAgentWorkerTasks, type AgentWorkerTask } from "../worker-sessio
 import { createModelDispatchEligibility } from "../model-dispatch-policy";
 import { createModelUsageStore, readProviderUsage } from "../../runtime/model-usage-store";
 import { createModelQuotaLedger, type ModelQuotaSnapshot } from "../../runtime/model-routing";
+import { createProviderQuotaAdapterRegistry } from "../../runtime/provider-quota-adapters";
 import { PersistentProviderHealthRegistry } from "../../runtime/persistent-provider-health";
 import { classifyProviderRetryType } from "../../runtime/provider-request-health";
 import { createOpenCodeWorkerSessionHost } from "./worker-session-host";
@@ -164,6 +165,8 @@ export default definePlugin({
 
     // Quota remains unknown unless a provider or the user supplies a real limit and usage snapshot.
     const modelQuotaLedger = createModelQuotaLedger();
+    // No provider is advertised as refreshable until a verified adapter is registered.
+    const providerQuotaAdapters = createProviderQuotaAdapterRegistry();
     const savedQuotaState = await ctx.storage.get(MODEL_QUOTA_STORAGE_KEY) as { quotas?: unknown } | undefined;
     if (savedQuotaState && Array.isArray(savedQuotaState.quotas)) {
       try { modelQuotaLedger.restore(savedQuotaState.quotas as ModelQuotaSnapshot[]); }
@@ -670,6 +673,26 @@ export default definePlugin({
       getAssignments: async () => ({ assignments: assignmentState.read() }),
       getModelUsageSummary: async () => ({ models: await modelUsageStore.summary() }),
       getModelQuotas: async () => ({ quotas: modelQuotaLedger.snapshot() }),
+      getProviderQuotaAdapters: async () => ({ adapters: providerQuotaAdapters.list() }),
+      refreshProviderQuota: async (input: unknown) => {
+        const value = input as { provider?: unknown; accountId?: unknown; modelId?: unknown };
+        if (!value || typeof value !== "object") throw new Error("Provider quota refresh request is invalid.");
+        const provider = String(value.provider ?? "");
+        const accountId = String(value.accountId ?? provider);
+        if (accountId !== provider) {
+          throw new Error("OpenCode identifies quota accounts by provider instance ID; accountId must match provider.");
+        }
+        const result = await providerQuotaAdapters.refresh({
+          provider,
+          accountId,
+          modelId: String(value.modelId ?? ""),
+        });
+        if (result.status === "refreshed") {
+          modelQuotaLedger.update(result.snapshot);
+          await ctx.storage.set(MODEL_QUOTA_STORAGE_KEY, { quotas: JSON.parse(JSON.stringify(modelQuotaLedger.snapshot())) });
+        }
+        return result;
+      },
       setModelQuota: async (input: unknown) => {
         const value = input as Partial<ModelQuotaSnapshot>;
         if (!value || typeof value !== "object") throw new Error("Model quota settings are invalid.");
