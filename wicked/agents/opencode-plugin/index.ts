@@ -675,18 +675,18 @@ export default definePlugin({
       getModelQuotas: async () => ({ quotas: modelQuotaLedger.snapshot() }),
       getProviderQuotaAdapters: async () => ({ adapters: providerQuotaAdapters.list() }),
       refreshProviderQuota: async (input: unknown) => {
+        if (!input || typeof input !== "object" || Array.isArray(input)) {
+          throw new Error("Provider quota refresh request is invalid.");
+        }
         const value = input as { provider?: unknown; accountId?: unknown; modelId?: unknown };
-        if (!value || typeof value !== "object") throw new Error("Provider quota refresh request is invalid.");
-        const provider = String(value.provider ?? "");
-        const accountId = String(value.accountId ?? provider);
+        if (typeof value.provider !== "string" || typeof value.accountId !== "string" || typeof value.modelId !== "string") {
+          throw new Error("Provider, account ID, and model ID must be strings.");
+        }
+        const { provider, accountId, modelId } = value;
         if (accountId !== provider) {
           throw new Error("OpenCode identifies quota accounts by provider instance ID; accountId must match provider.");
         }
-        const result = await providerQuotaAdapters.refresh({
-          provider,
-          accountId,
-          modelId: String(value.modelId ?? ""),
-        });
+        const result = await providerQuotaAdapters.refresh({ provider, accountId, modelId });
         if (result.status === "refreshed") {
           modelQuotaLedger.update(result.snapshot);
           await ctx.storage.set(MODEL_QUOTA_STORAGE_KEY, { quotas: JSON.parse(JSON.stringify(modelQuotaLedger.snapshot())) });
