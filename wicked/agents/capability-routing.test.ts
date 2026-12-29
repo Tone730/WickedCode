@@ -71,6 +71,19 @@ describe("capability-aware agent routing", () => {
     expect(result.diagnostics.some((item) => item.includes("account quota exhausted"))).toBe(true);
   });
 
+  test("fails closed when the host eligibility callback throws or returns an invalid value", () => {
+    const failed = resolveCompatibleAgentModel("coder", assignments, {}, () => capable, () => {
+      throw new Error("secret diagnostic must not leak");
+    });
+    expect(failed.reason).toBe("no-compatible-model");
+    expect(failed.diagnostics[0]).toContain("policy failed");
+    expect(failed.diagnostics[0]).not.toContain("secret diagnostic");
+
+    const malformed = resolveCompatibleAgentModel("coder", assignments, {}, () => capable, () => "" as never);
+    expect(malformed.reason).toBe("no-compatible-model");
+    expect(malformed.diagnostics[0]).toContain("invalid result");
+  });
+
   test("rejects malformed minimum context", () => {
     const result = resolveCompatibleAgentModel("coder", assignments, { minimumContext: 0 }, () => capable)
     expect(result.reason).toBe("no-compatible-model")
