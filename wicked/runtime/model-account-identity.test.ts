@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { resolveModelQuotaAccountId } from "./model-account-identity";
+import { formatQuotaAccountLabel, resolveModelQuotaAccountId } from "./model-account-identity";
 
 describe("model quota account identity", () => {
   test("separates saved credentials without exposing credential secrets", () => {
@@ -17,5 +17,17 @@ describe("model quota account identity", () => {
   test("rejects unsafe provider and credential identifiers", () => {
     expect(() => resolveModelQuotaAccountId("../openai", undefined)).toThrow("Provider ID");
     expect(() => resolveModelQuotaAccountId("openai", { type: "credential", id: "bad id" })).toThrow("Credential");
+  });
+});
+
+describe("quota account labels", () => {
+  test("labels provider defaults and masks saved credential identifiers", () => {
+    expect(formatQuotaAccountLabel("openai", "openai")).toBe("provider default");
+    expect(formatQuotaAccountLabel("credential:cred_sensitive_full", "openai"))
+      .toBe("saved sign-in · …ve_full");
+  });
+
+  test("does not display arbitrary account identifiers", () => {
+    expect(formatQuotaAccountLabel("other-account-name", "openai")).toBe("separate account");
   });
 });
