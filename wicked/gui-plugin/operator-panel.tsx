@@ -88,7 +88,6 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [usageSummary, setUsageSummary] = createSignal<Array<{ provider: string; accountId: string; modelId: string; requestCount: number; totalTokens: number; costUsd: number; lastUsedAt: number }>>([]);
   const [quotaSnapshots, setQuotaSnapshots] = createSignal<Array<{ provider: string; accountId: string; modelId: string; limit?: number; used?: number; resetAt?: number; source: string }>>([]);
   const [quotaProvider, setQuotaProvider] = createSignal("");
-  const [quotaAccount, setQuotaAccount] = createSignal("");
   const [quotaModel, setQuotaModel] = createSignal("");
   const [quotaLimit, setQuotaLimit] = createSignal("");
   const [quotaUsed, setQuotaUsed] = createSignal("");
@@ -235,7 +234,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const saveModelQuota = async () => {
     const provider = quotaProvider().trim();
     const modelId = quotaModel().trim();
-    const accountId = quotaAccount().trim() || provider;
+    const accountId = provider;
     const limit = quotaLimit().trim() ? Number(quotaLimit()) : undefined;
     const used = quotaUsed().trim() ? Number(quotaUsed()) : undefined;
     const resetAt = quotaResetAt().trim() ? Date.parse(quotaResetAt()) : undefined;
@@ -961,8 +960,8 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
             </div>
             <Show when={dispatchPolicyMessage()}><p class="wicked-operator-note">{dispatchPolicyMessage()}</p></Show>
             <div><strong>Per-provider / account / model quota</strong><p>Set only limits you know. Leaving a limit or usage value blank keeps quota status unknown rather than guessing.</p></div>
-            <label><span>Provider ID</span><input value={quotaProvider()} onInput={(event) => { setQuotaProvider(event.currentTarget.value); if (!quotaAccount()) setQuotaAccount(event.currentTarget.value); }} placeholder="ollama or provider ID" disabled={busy()} /></label>
-            <label><span>Account ID (defaults to provider ID)</span><input value={quotaAccount()} onInput={(event) => setQuotaAccount(event.currentTarget.value)} placeholder="provider-instance-id" disabled={busy()} /></label>
+            <label><span>Provider / account instance ID</span><input value={quotaProvider()} onInput={(event) => setQuotaProvider(event.currentTarget.value)} placeholder="OpenCode provider instance ID" disabled={busy()} /></label>
+            <p class="wicked-operator-note">OpenCode currently exposes provider-instance identity, not a separate credential-account ID. Quotas are therefore keyed to this provider ID; configure separate provider instances for separate accounts.</p>
             <label><span>Model ID</span><input value={quotaModel()} onInput={(event) => setQuotaModel(event.currentTarget.value)} placeholder="model identifier" disabled={busy()} /></label>
             <label><span>Quota limit</span><input type="number" min="0" value={quotaLimit()} onInput={(event) => setQuotaLimit(event.currentTarget.value)} placeholder="Known limit" disabled={busy()} /></label>
             <label><span>Quota used</span><input type="number" min="0" value={quotaUsed()} onInput={(event) => setQuotaUsed(event.currentTarget.value)} placeholder="Known usage" disabled={busy()} /></label>
