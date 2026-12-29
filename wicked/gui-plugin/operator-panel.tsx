@@ -4,6 +4,7 @@ import { OperatorIpc } from "./operator-ipc";
 import { AgentRouterRpc } from "./rpc-contract";
 import { buildScreenVisionAttachment } from "../operator/vision-attachment";
 import { taskPlanToWorkerTasks } from "../operator/task-plan-worker-bridge";
+import { formatQuotaAccountLabel } from "../runtime/model-account-identity";
 import type { AccessibilityNode, AccessibilitySnapshot } from "../operator/desktop-accessibility";
 import { filterWindowsUiaControlOptions, type UiaControlOption } from "../operator/windows-uia-control-filter";
 import type { definition } from "./definition";
@@ -1013,7 +1014,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
               <For each={quotaSnapshots()}>{(item) => {
                 const age = Date.now() - item.observedAt;
                 const freshness = age > 7 * 24 * 60 * 60 * 1000 ? "STALE · treated as unknown" : item.resetAt !== undefined && item.resetAt <= Date.now() ? "RESET DUE · refresh provider data" : "Fresh snapshot";
-                return <div class="wicked-operator-llama-actions"><span>{item.provider}/{item.modelId} · account {item.accountId}</span><span>{item.limit === undefined || item.used === undefined ? "Unknown usage" : item.used.toLocaleString() + " / " + item.limit.toLocaleString()} · {item.source} · {freshness} · observed {new Date(item.observedAt).toLocaleString()}{item.resetAt ? " · resets " + new Date(item.resetAt).toLocaleString() : ""}</span></div>;
+                return <div class="wicked-operator-llama-actions"><span>{item.provider}/{item.modelId} · {formatQuotaAccountLabel(item.accountId, item.provider)}</span><span>{item.limit === undefined || item.used === undefined ? "Unknown usage" : item.used.toLocaleString() + " / " + item.limit.toLocaleString()} · {item.source} · {freshness} · observed {new Date(item.observedAt).toLocaleString()}{item.resetAt ? " · resets " + new Date(item.resetAt).toLocaleString() : ""}</span></div>;
               }}</For>
             </Show>
             <div><strong>Recent model usage</strong></div>
