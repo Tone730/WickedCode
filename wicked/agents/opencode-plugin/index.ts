@@ -1921,6 +1921,7 @@ export default definePlugin({
           event.kind,
           event.model,
           models as unknown as Array<{ providerID: string; id: string; enabled?: boolean }>,
+          providerHealth ? (providerID) => providerHealth!.get(providerID).available : undefined,
         );
         if (selected) {
           event.model = { ...event.model, ...selected } as typeof event.model;
