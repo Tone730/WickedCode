@@ -22,7 +22,14 @@ describe("persistent provider health registry", () => {
       expect.objectContaining({ provider: "provider-b", lastFailureKind: "http", lastStatus: 429 }),
     ]));
     await health.recordSuccess("provider-b");
-    expect(health.get("provider-b").consecutiveFailures).toBe(0);
+    expect(health.get("provider-b")).toMatchObject({
+      consecutiveFailures: 0,
+      lastFailureAt: 20_000,
+      lastSuccessAt: 20_000,
+    });
+    expect(values.get("wicked.provider-health.v1")).toEqual(expect.arrayContaining([
+      expect.objectContaining({ provider: "provider-b", lastFailureAt: 20_000, lastSuccessAt: 20_000 }),
+    ]));
   });
 
   test("does not persist request payloads or error details", async () => {
