@@ -63,6 +63,8 @@ export function resolveOpenCodeAgentRoute(input: {
   current: OpenCodeModelSelection;
   config: OpenCodeAgentRoutingConfig;
   models: readonly OpenCodeModelRecord[];
+  /** Optional host-owned health gate; false excludes every model from that provider. */
+  providerAvailable?: (providerID: string) => boolean;
 }): OpenCodeRouteResult {
   const role = roleForAgent(input.agent, input.config.agentRoles);
   if (!role) return { routed: false, diagnostics: ["No Wicked role mapping exists for this OpenCode agent."] };
