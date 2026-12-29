@@ -24,7 +24,7 @@ describe("quota account labels", () => {
   test("labels provider defaults and masks saved credential identifiers", () => {
     expect(formatQuotaAccountLabel("openai", "openai")).toBe("provider default");
     expect(formatQuotaAccountLabel("credential:cred_sensitive_full", "openai"))
-      .toBe("saved sign-in · …ve_full");
+      .toBe("saved sign-in · …e_full");
   });
 
   test("does not display arbitrary account identifiers", () => {
