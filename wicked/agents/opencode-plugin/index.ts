@@ -708,8 +708,12 @@ export default definePlugin({
           privacy,
           ...(value.allowedProviders === undefined ? {} : { allowedProviders: [...new Set(value.allowedProviders as string[])] }),
         };
-        await ctx.storage.set(MODEL_DISPATCH_POLICY_STORAGE_KEY, policy);
-        return { saved: true, policy };
+        const persistedPolicy = JSON.parse(JSON.stringify(policy)) as {
+          privacy: "local-only" | "approved-hosted" | "any-configured";
+          allowedProviders?: string[];
+        };
+        await ctx.storage.set(MODEL_DISPATCH_POLICY_STORAGE_KEY, persistedPolicy);
+        return { saved: true, policy: persistedPolicy };
       },
       dispatchWorkerTasks: async (input: unknown) => {
         const value = input as { tasks?: unknown; maxParallel?: unknown };
