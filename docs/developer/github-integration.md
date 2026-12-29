@@ -202,3 +202,23 @@ magically observe provider request failures. The transport-level
 request implementation before failures and successes populate this ledger.
 Until that transport integration exists, the health-aware route filter remains
 inactive for providers without recorded cooldown state.
+
+## OpenCode provider request health hooks
+
+The plugin now consumes the pinned OpenCode SDK's actual
+`ctx.session.hook("http.response", ...)` and `ctx.session.hook("retry", ...)`
+events. HTTP responses are attributed to `event.model.providerID`; successful
+responses reset that provider's failure streak, and failed responses record
+the HTTP status plus a bounded Retry-After value. The retry hook records only
+recognized structured transport error types when no HTTP status exists, so a
+single HTTP failure is not counted twice. Error message text and response
+bodies are never persisted.
+
+The provider health registry is restored before these hooks are registered.
+Its writes are best-effort: a storage error is logged using a fixed diagnostic
+and never interrupts model generation. This completes the core provider
+outcome-to-health connection for OpenCode's HTTP-based model requests. WebSocket
+provider transports and any future transport that does not emit these HTTP
+hooks require their own explicit handling. Existing model-resolution limits
+still apply: provider cooldown filtering can choose an eligible model only
+within the provider already selected by OpenCode.

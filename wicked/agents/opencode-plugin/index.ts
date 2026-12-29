@@ -11,6 +11,7 @@ import { realpath, stat } from "node:fs/promises";
 import { AgentRouterRpc } from "../../gui-plugin/rpc-contract";
 import { createAgentAssignmentController } from "./assignment-rpc";
 import { PersistentProviderHealthRegistry } from "../../runtime/persistent-provider-health";
+import { classifyProviderRetryType } from "../../runtime/provider-request-health";
 import { createSkillLibraryService } from "./skill-library-service";
 import { listGitHubWorkflows, listGitHubWorkflowRuns, listGitHubWorkflowJobs } from "../../runtime/github-actions-workbench";
 import { inspectGitHubRepository } from "../../runtime/github-repository-inspector";
@@ -1941,6 +1942,41 @@ export default definePlugin({
           : undefined,
       });
       if (result.routed && result.model) event.model = result.model as typeof event.model;
+    });
+
+    // These are real OpenCode provider transport hooks, not tool-execution hooks.
+    // HTTP responses carry the provider identity and Retry-After metadata.
+    await ctx.session.hook("http.response", async (event) => {
+      if (!providerHealth) return;
+      try {
+        if (event.response.ok) {
+          await providerHealth.recordSuccess(event.model.providerID);
+        } else {
+          await providerHealth.recordFailure(event.model.providerID, {
+            kind: "http",
+            status: event.response.status,
+            ...(event.response.headers.get("retry-after") !== null
+              ? { retryAfter: event.response.headers.get("retry-after")! }
+              : {}),
+          });
+        }
+      } catch {
+        // Health persistence must never interfere with an active model request.
+        console.warn("[wicked.agent-router] Could not persist provider HTTP health.");
+      }
+    });
+
+    // The retry hook also sees transport failures that have no HTTP response.
+    // Ignore errors with a status because http.response already records those.
+    await ctx.session.hook("retry", async (event) => {
+      if (!providerHealth || event.error.status !== undefined) return;
+      const failure = classifyProviderRetryType(event.error.type);
+      if (!failure) return;
+      try {
+        await providerHealth.recordFailure(event.model.providerID, failure);
+      } catch {
+        console.warn("[wicked.agent-router] Could not persist provider transport health.");
+      }
     });
 
     // Guard actual tool execution per session. The before hook can reject a repeated call

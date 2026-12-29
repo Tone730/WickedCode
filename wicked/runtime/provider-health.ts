@@ -2,9 +2,9 @@
  * Provider health and cooldown bookkeeping.
  *
  * This module does not retry requests or hide provider errors. The host records
- * failures from its real request adapter, then consults this registry before
- * selecting the next configured model. State is intentionally in-memory and
- * scoped to one host process; credentials and response bodies are never stored.
+ * outcomes from OpenCode's HTTP-response and retry hooks, then consults this
+ * registry before selecting the next configured model. Persistence is provided
+ * by PersistentProviderHealthRegistry; credentials and response bodies are never stored.
  */
 export type ProviderFailure =
   | { kind: "http"; status: number; retryAfter?: string | number }

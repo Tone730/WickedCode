@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { PersistentProviderHealthRegistry } from "./persistent-provider-health";
-import { classifyProviderRequestError, createProviderRequestHealthAdapter } from "./provider-request-health";
+import { classifyProviderRequestError, classifyProviderRetryType, createProviderRequestHealthAdapter } from "./provider-request-health";
 
 function response(status: number, retryAfter: string | null = null) {
   return {
@@ -77,4 +77,14 @@ describe("provider request health adapter", () => {
     expect(thrown).toBe(error);
     expect(diagnostics).toEqual(["failure-record", "failure-record"]);
   });
+
+  test("classifies only known structured OpenCode retry error types", () => {
+    expect(classifyProviderRetryType("TimeoutError")).toEqual({ kind: "timeout" });
+    expect(classifyProviderRetryType("ECONNRESET")).toEqual({ kind: "network", code: "ECONNRESET" });
+    expect(classifyProviderRetryType("FetchError")).toEqual({ kind: "network" });
+    expect(classifyProviderRetryType("APIError")).toBeUndefined();
+    expect(classifyProviderRetryType("UnknownError")).toBeUndefined();
+    expect(classifyProviderRetryType("x".repeat(129))).toBeUndefined();
+  });
+
 });
