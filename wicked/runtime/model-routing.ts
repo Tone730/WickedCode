@@ -79,6 +79,43 @@ function validateQuota(value: ModelQuotaSnapshot): ModelQuotaSnapshot {
 }
 
 /**
+ * Parse a manual quota entry at the host boundary. Never coerce arbitrary values
+ * into identifiers or numeric quota fields; malformed input must fail closed.
+ */
+export function createUserConfiguredQuotaSnapshot(input: unknown, now: () => number = Date.now): ModelQuotaSnapshot {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    throw new Error("Model quota settings must be an object.");
+  }
+  const value = input as Record<string, unknown>;
+  const provider = assertIdentifier(typeof value.provider === "string" ? value.provider : "", "Provider ID");
+  const modelId = assertIdentifier(typeof value.modelId === "string" ? value.modelId : "", "Model ID");
+  const accountId = value.accountId === undefined
+    ? provider
+    : assertIdentifier(typeof value.accountId === "string" ? value.accountId : "", "Account ID");
+  for (const [field, candidate] of [["limit", value.limit], ["used", value.used]] as const) {
+    if (candidate !== undefined && (typeof candidate !== "number" || !Number.isFinite(candidate) || candidate < 0)) {
+      throw new Error("Quota " + (field === "limit" ? "limit" : "usage") + " is invalid.");
+    }
+  }
+  if (value.resetAt !== undefined &&
+      (typeof value.resetAt !== "number" || !Number.isSafeInteger(value.resetAt) || value.resetAt < 0)) {
+    throw new Error("Quota reset time is invalid.");
+  }
+  const observedAt = now();
+  if (!Number.isSafeInteger(observedAt) || observedAt < 0) throw new Error("Quota observation clock is invalid.");
+  const snapshot: ModelQuotaSnapshot = {
+    provider, accountId, modelId, observedAt, source: "user-configured",
+    ...(value.limit === undefined ? {} : { limit: value.limit as number }),
+    ...(value.used === undefined ? {} : { used: value.used as number }),
+    ...(value.resetAt === undefined ? {} : { resetAt: value.resetAt as number }),
+  };
+  if ((snapshot.limit === undefined) !== (snapshot.used === undefined)) {
+    throw new Error("Quota limit and usage must be supplied together.");
+  }
+  return validateQuota(snapshot);
+}
+
+/**
  * Tracks quota independently for each provider/account/model tuple.
  * Missing provider data remains unknown; this ledger never invents a free-tier
  * limit, reset time, or exhaustion state. Snapshots older than the configured

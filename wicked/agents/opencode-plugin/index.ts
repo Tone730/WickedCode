@@ -13,7 +13,7 @@ import { createAgentAssignmentController } from "./assignment-rpc";
 import { dispatchAgentWorkerTasks, type AgentWorkerTask } from "../worker-session-dispatch";
 import { createModelDispatchEligibility } from "../model-dispatch-policy";
 import { createModelUsageStore, readProviderUsage } from "../../runtime/model-usage-store";
-import { createModelQuotaLedger, type ModelQuotaSnapshot } from "../../runtime/model-routing";
+import { createModelQuotaLedger, createUserConfiguredQuotaSnapshot, type ModelQuotaSnapshot } from "../../runtime/model-routing";
 import { createProviderQuotaAdapterRegistry } from "../../runtime/provider-quota-adapters";
 import { PersistentProviderHealthRegistry } from "../../runtime/persistent-provider-health";
 import { classifyProviderRetryType } from "../../runtime/provider-request-health";
@@ -694,23 +694,10 @@ export default definePlugin({
         return result;
       },
       setModelQuota: async (input: unknown) => {
-        const value = input as Partial<ModelQuotaSnapshot>;
-        if (!value || typeof value !== "object") throw new Error("Model quota settings are invalid.");
-        const provider = String(value.provider ?? "");
-        const accountId = String(value.accountId ?? provider);
-        if (accountId !== provider) {
+        const snapshot = createUserConfiguredQuotaSnapshot(input);
+        if (snapshot.accountId !== snapshot.provider) {
           throw new Error("OpenCode identifies quota accounts by provider instance ID; accountId must match provider.");
         }
-        const snapshot: ModelQuotaSnapshot = {
-          provider,
-          accountId,
-          modelId: String(value.modelId ?? ""),
-          ...(value.limit === undefined ? {} : { limit: value.limit }),
-          ...(value.used === undefined ? {} : { used: value.used }),
-          ...(value.resetAt === undefined ? {} : { resetAt: value.resetAt }),
-          observedAt: Number.isSafeInteger(value.observedAt) ? value.observedAt as number : Date.now(),
-          source: "user-configured",
-        };
         const saved = modelQuotaLedger.update(snapshot);
         await ctx.storage.set(MODEL_QUOTA_STORAGE_KEY, { quotas: JSON.parse(JSON.stringify(modelQuotaLedger.snapshot())) });
         return { saved: true, quota: saved };
