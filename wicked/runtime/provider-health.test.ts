@@ -90,3 +90,13 @@ describe("provider health cooldowns", () => {
   });
 
 });
+
+  test("rejects non-finite clock values when reading existing provider state", () => {
+    let now = 1_000;
+    const health = new ProviderHealthRegistry({ now: () => now, baseCooldownMs: 500 });
+    health.recordFailure("provider-a", { kind: "timeout" });
+    now = Number.POSITIVE_INFINITY;
+    expect(() => health.get("provider-a")).toThrow("finite timestamp");
+    expect(() => health.isAvailable("provider-a")).toThrow("finite timestamp");
+    expect(() => health.snapshot()).toThrow("finite timestamp");
+  });
