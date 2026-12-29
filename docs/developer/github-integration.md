@@ -185,3 +185,20 @@ and tool execution hooks, but the tool hooks are not provider-request hooks.
 Each actual provider transport must explicitly wrap its own request boundary
 before provider health can drive automatic routing. Cross-provider switching
 also remains constrained by the pinned OpenCode model-resolution hook.
+
+## Provider health-aware model resolution
+
+The OpenCode plugin now restores the bounded provider-health ledger from
+host storage during setup and consults it in the `experimental.model.resolve`
+hook. A provider in an active cooldown is excluded from Wicked's role-assignment
+candidate resolution; once its cooldown expires, it becomes eligible again.
+The existing OpenCode restriction still applies: this hook can only select a
+model from the currently selected provider, so it cannot switch to another
+provider during an in-flight request.
+
+This connects persisted health state to model selection, but it does not
+magically observe provider request failures. The transport-level
+`createProviderRequestHealthAdapter` must be adopted by the actual provider
+request implementation before failures and successes populate this ledger.
+Until that transport integration exists, the health-aware route filter remains
+inactive for providers without recorded cooldown state.
