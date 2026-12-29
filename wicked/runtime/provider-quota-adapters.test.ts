@@ -80,6 +80,21 @@ describe("provider quota adapter registry", () => {
       .toEqual({ status: "unavailable", provider: "verified-provider", reason: "timeout" });
   });
 
+  test("returns promptly when the caller aborts a pending adapter request", async () => {
+    const registry = createProviderQuotaAdapterRegistry([adapter({
+      async refresh() { return new Promise(() => {}); },
+    })], { timeoutMs: 10_000 });
+    const controller = new AbortController();
+    const pending = registry.refresh(
+      { provider: "verified-provider", accountId: "acct", modelId: "model" },
+      controller.signal,
+    );
+    controller.abort();
+    await expect(pending).resolves.toEqual({
+      status: "unavailable", provider: "verified-provider", reason: "request-failed",
+    });
+  });
+
   test("rejects invalid timeout configuration", () => {
     expect(() => createProviderQuotaAdapterRegistry([], { timeoutMs: 0 })).toThrow("timeout");
     expect(() => createProviderQuotaAdapterRegistry([], { timeoutMs: 120_001 })).toThrow("timeout");
