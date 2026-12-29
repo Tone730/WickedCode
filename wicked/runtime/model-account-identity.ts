@@ -17,7 +17,7 @@ export function resolveModelQuotaAccountId(provider: string, connection: ActiveM
   }
   if (!connection) return provider;
   if (connection.type === "credential") {
-    if (typeof connection.id !== "string" || !IDENTIFIER.test(connection.id)) {
+    if (typeof connection.id !== "string" || connection.id.length > 149 || !IDENTIFIER.test(connection.id)) {
       throw new Error("Credential connection ID is invalid.");
     }
     return "credential:" + connection.id;
