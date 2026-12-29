@@ -84,6 +84,7 @@ export function resolveOpenCodeAgentRoute(input: {
     const providerID = providerFor(reference.provider);
     // Provider changes are not supported by OpenCode's model.resolve hook.
     if (providerID !== input.current.providerID) return undefined;
+    if (input.providerAvailable && !input.providerAvailable(providerID)) return undefined;
     const model = inventory.get(`${providerID}\u0000${reference.modelId}`);
     if (!model || model.enabled === false) return undefined;
     return {
