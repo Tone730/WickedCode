@@ -127,7 +127,9 @@ export class ProviderHealthRegistry {
     const key = this.assertProvider(provider);
     const state = this.states.get(key);
     if (!state) return { provider: key, consecutiveFailures: 0, cooldownUntil: 0, available: true };
-    return { ...state, available: state.cooldownUntil <= this.now() };
+    const now = this.now();
+    if (!Number.isFinite(now)) throw new Error("Provider health clock must return a finite timestamp.");
+    return { ...state, available: state.cooldownUntil <= now };
   }
 
   isAvailable(provider: string): boolean {
