@@ -127,4 +127,24 @@ describe("custom specialist agent profiles", () => {
     expect(resolveCustomAgentModel(profile, "generate", { providerID: "ollama", id: "llama3" }, inventory)).toBeUndefined();
     expect(resolveCustomAgentModel(profile, "compaction", { providerID: "ollama", id: "llama3" }, inventory)).toBeUndefined();
   });
+
+  test("excludes a custom agent model while its provider is in cooldown", () => {
+    const profile = { ...base, mode: "subagent" as const, model: { provider: "ollama", modelId: "qwen-coder" } };
+    const inventory = [{ providerID: "ollama", id: "qwen-coder", enabled: true }];
+    expect(resolveCustomAgentModel(
+      profile,
+      "subagent",
+      { providerID: "ollama", id: "llama3" },
+      inventory,
+      () => false,
+    )).toBeUndefined();
+    expect(resolveCustomAgentModel(
+      profile,
+      "subagent",
+      { providerID: "ollama", id: "llama3" },
+      inventory,
+      () => true,
+    )).toEqual({ providerID: "ollama", id: "qwen-coder" });
+  });
+
 });
