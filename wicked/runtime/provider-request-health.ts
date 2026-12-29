@@ -80,3 +80,18 @@ export function createProviderRequestHealthAdapter(
     return response;
   };
 }
+
+/** Map only structured OpenCode retry error types; never inspect or persist message text. */
+export function classifyProviderRetryType(type: string): ProviderFailure | undefined {
+  if (typeof type !== "string" || type.length > 128) return undefined;
+  if (/^(TimeoutError|ConnectTimeoutError|RequestTimeoutError|UND_ERR_CONNECT_TIMEOUT)$/.test(type)) {
+    return { kind: "timeout" };
+  }
+  if (/^(TypeError|NetworkError|FetchError|ConnectionError|SocketError)$/.test(type)) {
+    return { kind: "network" };
+  }
+  if (/^(ECONNRESET|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|ENETUNREACH|EHOSTUNREACH)$/.test(type)) {
+    return { kind: "network", code: type };
+  }
+  return undefined;
+}
