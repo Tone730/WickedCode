@@ -93,3 +93,7 @@ Do not infer that an item is part of a combined installer merely because its ind
 ## Go / no-go rule
 
 Wicked Code is ready for a **first controlled test** only after the combined branch builds and the clean Windows install, first launch, one real local inference, one approved project edit, and uninstall/recovery gates pass. It is not ready for a public release until the remaining hardware, signing, update, and security-integration gates are also closed.
+
+## Additional routing integration note
+
+The provider-health cooldown registry has unit-tested input validation and cooldown calculations, but the current OpenCode `experimental.model.resolve` hook only performs model assignment and capability-based route selection. It does not receive provider request completion/failure events, and the provider-health registry is not yet connected to a request adapter or persisted storage. Therefore it must not be described as active automatic failover or as durable health tracking. The model routing release gate remains open until real provider success/failure events update health state, the router consults that state, and restart behavior is explicitly tested. The existing model quota ledger and this transient provider-health cooldown state are separate mechanisms and should remain separate in the UI.
