@@ -53,7 +53,7 @@ export function createModelDispatchEligibility(
     const provider = assertProvider(reference.provider);
     const local = options.isLocalProvider(provider);
     if (options.privacy === "local-only" && !local) return "blocked by local-only privacy policy";
-    if (allowed && !allowed.has(provider)) return "provider is not in the explicit allowlist";
+    if (allowed && !allowed.has(provider) && !(options.privacy === "approved-hosted" && local)) return "provider is not in the explicit allowlist";
     if (options.privacy === "approved-hosted" && !local && !allowed?.has(provider)) {
       return "hosted provider is not explicitly approved";
     }
