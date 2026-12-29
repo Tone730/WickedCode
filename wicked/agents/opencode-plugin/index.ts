@@ -176,7 +176,13 @@ export default definePlugin({
     });
     try { await providerHealth.initialize(); }
     catch {
-      console.warn("[wicked.agent-router] Provider health state could not be restored; health filtering is disabled.");
+      console.warn("[wicked.agent-router] Invalid provider health state was discarded; starting a clean health registry.");
+      try {
+        await ctx.storage.set("wicked.provider-health.v1", []);
+        await providerHealth.initialize();
+      } catch {
+        console.warn("[wicked.agent-router] Provider health storage is unavailable; cooldown filtering remains disabled.");
+      }
     }
 
     const readDispatchPolicy = async () => {
