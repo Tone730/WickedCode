@@ -703,8 +703,9 @@ export default definePlugin({
              !value.allowedProviders.every((item) => typeof item === "string" && /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/.test(item)))) {
           throw new Error("Model dispatch provider allowlist is invalid.");
         }
-        const policy = {
-          privacy: value.privacy,
+        const privacy = value.privacy as "local-only" | "approved-hosted" | "any-configured";
+        const policy: { privacy: "local-only" | "approved-hosted" | "any-configured"; allowedProviders?: string[] } = {
+          privacy,
           ...(value.allowedProviders === undefined ? {} : { allowedProviders: [...new Set(value.allowedProviders as string[])] }),
         };
         await ctx.storage.set(MODEL_DISPATCH_POLICY_STORAGE_KEY, policy);
