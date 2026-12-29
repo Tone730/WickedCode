@@ -16,6 +16,8 @@ export interface ModelQuotaSnapshot {
   provider: string;
   accountId: string;
   modelId: string;
+  /** Account-wide snapshots apply to every model under this provider/account. */
+  scope?: "account" | "model";
   /** Omit when the provider does not expose a reliable limit. */
   limit?: number;
   /** Omit when usage is unknown. */
@@ -51,11 +53,16 @@ function assertIdentifier(value: string, label: string): string {
   return value;
 }
 
-function quotaKey(value: Pick<ModelQuotaSnapshot, "provider" | "accountId" | "modelId">): string {
+function quotaKey(value: Pick<ModelQuotaSnapshot, "provider" | "accountId" | "modelId"> & { scope?: "account" | "model" }): string {
+  const scope = value.scope ?? "model";
+  if (scope !== "account" && scope !== "model") throw new Error("Quota scope is invalid.");
+  const modelId = assertIdentifier(value.modelId, "Model ID");
+  if ((scope === "account") !== (modelId === "*")) throw new Error("Account-wide quota snapshots must use the reserved * model ID.");
   return JSON.stringify([
     assertIdentifier(value.provider, "Provider ID"),
     assertIdentifier(value.accountId, "Account ID"),
-    assertIdentifier(value.modelId, "Model ID"),
+    scope,
+    modelId,
   ]);
 }
 
@@ -64,12 +71,15 @@ function validateQuota(value: ModelQuotaSnapshot): ModelQuotaSnapshot {
     provider: assertIdentifier(value.provider, "Provider ID"),
     accountId: assertIdentifier(value.accountId, "Account ID"),
     modelId: assertIdentifier(value.modelId, "Model ID"),
+    scope: value.scope ?? "model",
     observedAt: value.observedAt,
     source: value.source,
     ...(value.limit === undefined ? {} : { limit: value.limit }),
     ...(value.used === undefined ? {} : { used: value.used }),
     ...(value.resetAt === undefined ? {} : { resetAt: value.resetAt }),
   };
+  if (normalized.scope !== "account" && normalized.scope !== "model") throw new Error("Quota scope is invalid.");
+  if ((normalized.scope === "account") !== (normalized.modelId === "*")) throw new Error("Account-wide quota snapshots must use the reserved * model ID.");
   if (!Number.isSafeInteger(normalized.observedAt) || normalized.observedAt < 0) throw new Error("Quota observation time is invalid.");
   if (normalized.limit !== undefined && (!Number.isFinite(normalized.limit) || normalized.limit < 0)) throw new Error("Quota limit is invalid.");
   if (normalized.used !== undefined && (!Number.isFinite(normalized.used) || normalized.used < 0)) throw new Error("Quota usage is invalid.");
@@ -106,7 +116,7 @@ export function createModelQuotaLedger(now: () => number = Date.now, options: { 
     get(identity: Pick<ModelQuotaSnapshot, "provider" | "accountId" | "modelId">) {
       const currentTime = now();
       if (!Number.isSafeInteger(currentTime) || currentTime < 0) throw new Error("Quota ledger clock must return a non-negative safe integer.");
-      const value = entries.get(quotaKey(identity));
+      const value = entries.get(quotaKey(identity)) ?? entries.get(quotaKey({ ...identity, modelId: "*", scope: "account" }));
       if (!value) return { status: "unknown" as const };
       if (currentTime - value.observedAt > maxAgeMs) {
         return { status: "unknown" as const, snapshot: { ...value }, reason: "Quota snapshot is stale; refresh provider data before treating it as exhausted." };

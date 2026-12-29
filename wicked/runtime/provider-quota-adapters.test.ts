@@ -38,6 +38,24 @@ describe("provider quota adapter registry", () => {
       });
   });
 
+  test("normalizes account-wide quota data without assigning it to one model", async () => {
+    const registry = createProviderQuotaAdapterRegistry([adapter({
+      scope: "account",
+      async refresh(request) { return { ...request, modelId: "*", scope: "account", limit: 50, used: 20, observedAt: 1_000 }; },
+    })]);
+    expect(await registry.refresh({ provider: "verified-provider", accountId: "acct", modelId: "model-a" }))
+      .toMatchObject({ status: "refreshed", snapshot: { modelId: "*", scope: "account", limit: 50, used: 20 } });
+  });
+
+  test("rejects account-wide results that claim a model-specific identity", async () => {
+    const registry = createProviderQuotaAdapterRegistry([adapter({
+      scope: "account",
+      async refresh(request) { return { ...request, limit: 50, used: 20, observedAt: 1_000 }; },
+    })]);
+    expect(await registry.refresh({ provider: "verified-provider", accountId: "acct", modelId: "model-a" }))
+      .toMatchObject({ status: "unavailable", reason: "invalid-response" });
+  });
+
   test("rejects mismatched identities and partial limit data", async () => {
     const mismatch = createProviderQuotaAdapterRegistry([adapter({
       async refresh(request) { return { ...request, accountId: "other", limit: 100, used: 1, observedAt: 1 }; },

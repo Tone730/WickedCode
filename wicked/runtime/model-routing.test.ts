@@ -16,6 +16,20 @@ describe("account and model aware routing", () => {
     expect(quota.get({ provider: "cloud-a", accountId: "acct-1", modelId: "fast-coder" })).toMatchObject({ status: "available", remaining: 998 });
   });
 
+  test("applies account-wide quota snapshots to every model under the account", () => {
+    const quota = createModelQuotaLedger(() => 100);
+    quota.update({ provider: "cloud-a", accountId: "acct-1", modelId: "*", scope: "account", limit: 10, used: 10, observedAt: 50, source: "provider" });
+    expect(quota.get({ provider: "cloud-a", accountId: "acct-1", modelId: "large-coder" })).toMatchObject({ status: "exhausted", snapshot: { scope: "account", modelId: "*" } });
+    expect(quota.get({ provider: "cloud-a", accountId: "acct-1", modelId: "fast-coder" }).status).toBe("exhausted");
+  });
+
+  test("keeps model-specific quota more specific than account-wide quota", () => {
+    const quota = createModelQuotaLedger(() => 100);
+    quota.update({ provider: "cloud-a", accountId: "acct-1", modelId: "*", scope: "account", limit: 10, used: 10, observedAt: 50, source: "provider" });
+    quota.update({ provider: "cloud-a", accountId: "acct-1", modelId: "fast-coder", limit: 100, used: 1, observedAt: 60, source: "provider" });
+    expect(quota.get({ provider: "cloud-a", accountId: "acct-1", modelId: "fast-coder" })).toMatchObject({ status: "available", remaining: 99 });
+  });
+
   test("falls back to another model when the preferred model quota is exhausted", () => {
     const quota = createModelQuotaLedger(() => 100);
     quota.update({ provider: "cloud-a", accountId: "acct-1", modelId: "large-coder", limit: 10, used: 10, observedAt: 50, source: "provider" });
@@ -74,6 +88,7 @@ describe("account and model aware routing", () => {
   test("rejects malformed quota identifiers and values", () => {
     const quota = createModelQuotaLedger();
     expect(() => quota.update({ provider: "../evil", accountId: "a", modelId: "m", limit: 1, used: 0, observedAt: 1, source: "provider" })).toThrow("safe");
+    expect(() => quota.update({ provider: "p", accountId: "a", modelId: "*", limit: 1, used: 0, observedAt: 1, source: "provider" })).toThrow("reserved");
     expect(() => quota.update({ provider: "p", accountId: "a", modelId: "m", limit: -1, used: 0, observedAt: 1, source: "provider" })).toThrow("limit");
   });
 

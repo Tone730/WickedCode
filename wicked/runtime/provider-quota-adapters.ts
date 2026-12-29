@@ -11,6 +11,7 @@ export interface ProviderQuotaRefreshValue {
   provider: string;
   accountId: string;
   modelId: string;
+  scope?: "account" | "model";
   limit?: number;
   used?: number;
   resetAt?: number;
@@ -23,7 +24,7 @@ export interface ProviderQuotaAdapter {
   /** Human-readable label for settings UI; never used for routing. */
   label: string;
   /** Adapters must report account/model-scoped data, not aggregate estimates. */
-  scope: "account-model";
+  scope: "account-model" | "account";
   /** Whether this adapter can query the provider without additional setup. */
   authentication: "existing-provider-credentials" | "additional-setup";
   refresh(
@@ -51,7 +52,10 @@ function validateValue(
   value: ProviderQuotaRefreshValue,
 ): ModelQuotaSnapshot | undefined {
   if (!value || typeof value !== "object") return undefined;
-  if (value.provider !== request.provider || value.accountId !== request.accountId || value.modelId !== request.modelId) return undefined;
+  if (value.provider !== request.provider || value.accountId !== request.accountId) return undefined;
+  const scope = value.scope ?? "model";
+  if (scope !== "account" && scope !== "model") return undefined;
+  if ((scope === "account" && value.modelId !== "*") || (scope === "model" && value.modelId !== request.modelId)) return undefined;
   if (!Number.isSafeInteger(value.observedAt) || value.observedAt < 0) return undefined;
   if (value.limit !== undefined && (!Number.isFinite(value.limit) || value.limit < 0)) return undefined;
   if (value.used !== undefined && (!Number.isFinite(value.used) || value.used < 0)) return undefined;
@@ -60,7 +64,8 @@ function validateValue(
   return {
     provider: request.provider,
     accountId: request.accountId,
-    modelId: request.modelId,
+    modelId: scope === "account" ? "*" : request.modelId,
+    scope,
     ...(value.limit === undefined ? {} : { limit: value.limit }),
     ...(value.used === undefined ? {} : { used: value.used }),
     ...(value.resetAt === undefined ? {} : { resetAt: value.resetAt }),
@@ -96,7 +101,7 @@ export function createProviderQuotaAdapterRegistry(
     if (byProvider.has(provider)) throw new Error("Only one quota adapter may be registered per provider.");
     if (typeof adapter.label !== "string" || !adapter.label.trim() || adapter.label.length > 120) throw new Error("Quota adapter label is invalid.");
     if (typeof adapter.refresh !== "function") throw new Error("Quota adapter refresh handler is invalid.");
-    if (adapter.scope !== "account-model") throw new Error("Quota adapters must provide account-model scoped data.");
+    if (adapter.scope !== "account-model" && adapter.scope !== "account") throw new Error("Quota adapter scope is invalid.");
     if (adapter.authentication !== "existing-provider-credentials" && adapter.authentication !== "additional-setup") {
       throw new Error("Quota adapter authentication mode is invalid.");
     }
