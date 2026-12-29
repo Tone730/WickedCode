@@ -46,3 +46,8 @@ automatically enforces quota or privacy policy.
 - Mutating tasks still require the existing explicit task-scoped approval and
   OpenCode's native tool permissions.
 - Unknown quota is not treated as exhausted.
+
+
+## Quota snapshot freshness
+
+Quota snapshots without a provider reset timestamp are not treated as current forever. The quota ledger defaults to a seven-day freshness window; older snapshots return `unknown` with a refresh-required reason rather than continuing to block a model indefinitely. Hosts can supply a different positive safe-integer `maxAgeMs` when creating the ledger. A provider-supplied reset timestamp still takes precedence when its quota window has expired. Unknown quota remains eligible under the existing policy; freshness does not invent provider limits or automatically call a provider quota endpoint.
