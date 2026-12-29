@@ -30,3 +30,14 @@ export function resolveModelQuotaAccountId(provider: string, connection: ActiveM
   }
   return provider;
 }
+
+/** Return a UI-safe account label without displaying a complete credential record ID. */
+export function formatQuotaAccountLabel(accountId: string, provider: string): string {
+  if (accountId === provider) return "provider default";
+  const prefix = "credential:";
+  if (accountId.startsWith(prefix)) {
+    const id = accountId.slice(prefix.length);
+    return "saved sign-in · …" + id.slice(-6);
+  }
+  return "separate account";
+}
