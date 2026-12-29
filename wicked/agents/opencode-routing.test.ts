@@ -155,7 +155,9 @@ describe("OpenCode routing adapter", () => {
       agent: "build",
       current: { providerID: "ollama", id: "default" },
       config,
-      models,
+      models: models.map((model) => model.id === "qwen-coder"
+        ? { ...model, capabilities: { ...model.capabilities, tools: true } }
+        : model),
       isEligible: (reference) => reference.provider === "ollama" ? undefined : "blocked by local-only privacy policy",
     });
     expect(result.routed).toBe(true);
