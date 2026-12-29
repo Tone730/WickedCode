@@ -105,3 +105,10 @@ integration ID differs from its provider ID also retains the provider-level
 bucket until an explicit trusted mapping exists. This is intentionally
 conservative; credential-scoped quota separation is available only where the
 host can verify the selected credential.
+
+
+## Credential-scoped quota migration
+
+Credential-scoped account IDs intentionally do not inherit historical provider-level quota snapshots. A legacy snapshot keyed to the provider bucket may describe a different sign-in, an environment-provided key, or an unknown account; copying it to a saved credential would risk blocking the wrong account or falsely reporting usage. The host therefore leaves legacy snapshots in their original bucket and evaluates the currently active credential against its own account/model key. Operators should refresh quota data or enter a verified snapshot for each saved sign-in before relying on exhaustion-based fallback. No automatic migration or duplication is performed.
+
+Changing the active saved credential changes the account bucket used by routing. Existing snapshots remain available for their original credential and can be reused if that credential becomes active again. Environment-variable and config-only connections continue to use the provider-level bucket because the host cannot prove which service account a secret represents.
