@@ -24,6 +24,17 @@ describe("account and model aware routing", () => {
     expect(result?.skipped[0].reason).toBe("model-account-quota-exhausted");
   });
 
+  test("preserves provider-reported usage above the stated limit", () => {
+    const quota = createModelQuotaLedger(() => 100);
+    const identity = { provider: "cloud-a", accountId: "acct-1", modelId: "large-coder" };
+    quota.update({ ...identity, limit: 10, used: 12, observedAt: 80, source: "provider" });
+    expect(quota.get(identity)).toMatchObject({
+      status: "exhausted",
+      remaining: 0,
+      snapshot: { limit: 10, used: 12 },
+    });
+  });
+
   test("local-only routing never selects hosted models", () => {
     const result = selectModelRoute(candidates, { task: "coding", privacy: "local-only" }, createModelQuotaLedger());
     expect(result?.selected.modelId).toBe("qwen-local");
