@@ -18,6 +18,7 @@ describe("model quota account identity", () => {
     expect(() => resolveModelQuotaAccountId("../openai", undefined)).toThrow("Provider ID");
     expect(() => resolveModelQuotaAccountId("openai", { type: "credential", id: "bad id" })).toThrow("Credential");
     expect(() => resolveModelQuotaAccountId("openai", { type: "credential", id: "a".repeat(150) })).toThrow("Credential");
+    expect(() => resolveModelQuotaAccountId("openai", { type: "env", name: "OPENAI API KEY" })).toThrow("Environment");
   });
 });
 
