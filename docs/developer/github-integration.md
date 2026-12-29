@@ -222,3 +222,12 @@ provider transports and any future transport that does not emit these HTTP
 hooks require their own explicit handling. Existing model-resolution limits
 still apply: provider cooldown filtering can choose an eligible model only
 within the provider already selected by OpenCode.
+
+## Provider health dashboard
+
+The Wicked Operator settings panel exposes a read-only provider health snapshot.
+It shows whether persistence is available, provider cooldown availability,
+consecutive failures, the last fixed failure classification, HTTP status when
+present, and the cooldown end time. Refreshing the view does not send test
+requests or mutate provider state. An available provider is not a reachability
+guarantee; it means only that no active cooldown is recorded.
