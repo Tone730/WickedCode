@@ -1929,6 +1929,23 @@ export default definePlugin({
     await ctx.session.hook("experimental.model.resolve", async (event) => {
       const customProfile = customAgentRegistry.get(event.agent);
       const assignments = assignmentState.read();
+      const savedPolicy = await readDispatchPolicy();
+      const isModelEligible = createModelDispatchEligibility({
+        ...savedPolicy,
+        isLocalProvider: (provider) => new Set([
+          "ollama", "lmstudio", "lm-studio", "llamacpp", "llama.cpp",
+          "wicked-llamacpp", "local", "localai", "vllm", "jan", "gpt4all", "koboldcpp",
+        ]).has(provider.toLowerCase()),
+        isProviderAvailable: (provider) => {
+          try { return providerHealth.get(provider).available; }
+          catch { return true; }
+        },
+        getQuotaAvailability: (reference) => modelQuotaLedger.get({
+          provider: reference.provider,
+          accountId: reference.provider,
+          modelId: reference.modelId,
+        }).status,
+      });
       const shouldCheckCustomModel = customProfile && !customProfile.disabled &&
         customProfile.model && (customProfile.mode === "all" || customProfile.mode === event.kind);
       if (shouldCheckCustomModel) {
@@ -1939,7 +1956,7 @@ export default definePlugin({
           event.model,
           models as unknown as Array<{ providerID: string; id: string; enabled?: boolean }>,
         );
-        if (selected) {
+        if (selected && !isModelEligible({ provider: selected.providerID, modelId: selected.id })) {
           event.model = { ...event.model, ...selected } as typeof event.model;
           return;
         }
@@ -1952,6 +1969,7 @@ export default definePlugin({
         current: event.model,
         config: routing,
         models: models as unknown as readonly OpenCodeModelRecord[],
+        isEligible: isModelEligible,
       });
       if (result.routed && result.model) event.model = result.model as typeof event.model;
     });
