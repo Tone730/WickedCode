@@ -86,7 +86,8 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [dispatchAllowlist, setDispatchAllowlist] = createSignal("");
   const [dispatchPolicyMessage, setDispatchPolicyMessage] = createSignal("");
   const [usageSummary, setUsageSummary] = createSignal<Array<{ provider: string; accountId: string; modelId: string; requestCount: number; totalTokens: number; costUsd: number; lastUsedAt: number }>>([]);
-  const [quotaSnapshots, setQuotaSnapshots] = createSignal<Array<{ provider: string; accountId: string; modelId: string; limit?: number; used?: number; resetAt?: number; source: string }>>([]);
+  const [quotaSnapshots, setQuotaSnapshots] = createSignal<Array<{ provider: string; accountId: string; modelId: string; limit?: number; used?: number; resetAt?: number; observedAt: number; source: string }>>([]);
+  const [quotaLastLoadedAt, setQuotaLastLoadedAt] = createSignal(0);
   const [quotaProvider, setQuotaProvider] = createSignal("");
   const [quotaModel, setQuotaModel] = createSignal("");
   const [quotaLimit, setQuotaLimit] = createSignal("");
@@ -212,6 +213,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
       setDispatchAllowlist((policy.policy.allowedProviders ?? []).join(", "));
       setUsageSummary(usage.models.slice(0, 100));
       setQuotaSnapshots(quotas.quotas.slice(0, 100));
+      setQuotaLastLoadedAt(Date.now());
     } catch (cause) {
       setDispatchPolicyMessage(cause instanceof Error ? cause.message : "Could not load model dispatch policy and usage.");
     }
@@ -968,10 +970,16 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
             <label><span>Quota used</span><input type="number" min="0" value={quotaUsed()} onInput={(event) => setQuotaUsed(event.currentTarget.value)} placeholder="Known usage" disabled={busy()} /></label>
             <label><span>Quota reset time (optional)</span><input type="datetime-local" value={quotaResetAt()} onInput={(event) => setQuotaResetAt(event.currentTarget.value)} disabled={busy()} /></label>
             <Button variant="neutral" busy={busy()} onClick={() => void saveModelQuota()}>Save quota snapshot</Button>
+            <Button variant="ghost" busy={busy()} onClick={() => void refreshModelDispatchState()}>Reload saved quota and usage</Button>
+            <Show when={quotaLastLoadedAt() > 0}><p class="wicked-operator-note">Saved quota data loaded {new Date(quotaLastLoadedAt()).toLocaleString()}. Reload reads local saved data; it does not contact provider quota APIs.</p></Show>
             <Show when={quotaMessage()}><p class="wicked-operator-note">{quotaMessage()}</p></Show>
             <Show when={quotaSnapshots().length > 0}>
               <div><strong>Saved quota snapshots</strong></div>
-              <For each={quotaSnapshots()}>{(item) => <div class="wicked-operator-llama-actions"><span>{item.provider}/{item.modelId} · {item.accountId}</span><span>{item.limit === undefined || item.used === undefined ? "Unknown" : item.used.toLocaleString() + " / " + item.limit.toLocaleString()} · {item.source}{item.resetAt ? " · resets " + new Date(item.resetAt).toLocaleString() : ""}</span></div>}</For>
+              <For each={quotaSnapshots()}>{(item) => {
+                const age = Date.now() - item.observedAt;
+                const freshness = age > 7 * 24 * 60 * 60 * 1000 ? "STALE · treated as unknown" : item.resetAt !== undefined && item.resetAt <= Date.now() ? "RESET DUE · refresh provider data" : "Fresh snapshot";
+                return <div class="wicked-operator-llama-actions"><span>{item.provider}/{item.modelId} · account {item.accountId}</span><span>{item.limit === undefined || item.used === undefined ? "Unknown usage" : item.used.toLocaleString() + " / " + item.limit.toLocaleString()} · {item.source} · {freshness} · observed {new Date(item.observedAt).toLocaleString()}{item.resetAt ? " · resets " + new Date(item.resetAt).toLocaleString() : ""}</span></div>;
+              }}</For>
             </Show>
             <div><strong>Recent model usage</strong></div>
             <Show when={usageSummary().length > 0} fallback={<p class="wicked-operator-note">No provider token-usage metadata has been recorded yet. Some providers do not report usage.</p>}>

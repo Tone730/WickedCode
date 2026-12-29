@@ -51,6 +51,26 @@ describe("account and model aware routing", () => {
     expect(quota.get({ provider: "cloud-a", accountId: "acct-1", modelId: "fast-coder" }).status).toBe("unknown");
   });
 
+
+  test("treats stale quota without a reset timestamp as unknown", () => {
+    const now = 10 * 24 * 60 * 60 * 1000;
+    const quota = createModelQuotaLedger(() => now);
+    quota.update({ provider: "cloud-a", accountId: "acct-1", modelId: "large-coder", limit: 10, used: 10, observedAt: now - 8 * 24 * 60 * 60 * 1000, source: "provider" });
+    expect(quota.get({ provider: "cloud-a", accountId: "acct-1", modelId: "large-coder" })).toMatchObject({ status: "unknown", reason: "Quota snapshot is stale; refresh provider data before treating it as exhausted." });
+  });
+
+  test("allows a caller to configure the quota freshness window", () => {
+    const quota = createModelQuotaLedger(() => 10_000, { maxAgeMs: 20_000 });
+    quota.update({ provider: "cloud-a", accountId: "acct-1", modelId: "fast-coder", limit: 10, used: 10, observedAt: 1, source: "provider" });
+    expect(quota.get({ provider: "cloud-a", accountId: "acct-1", modelId: "fast-coder" }).status).toBe("exhausted");
+  });
+
+  test("rejects invalid freshness windows and clocks", () => {
+    expect(() => createModelQuotaLedger(Date.now, { maxAgeMs: 0 })).toThrow("maxAgeMs");
+    const quota = createModelQuotaLedger(() => Number.NaN);
+    expect(() => quota.get({ provider: "cloud-a", accountId: "acct-1", modelId: "large-coder" })).toThrow("clock");
+  });
+
   test("rejects malformed quota identifiers and values", () => {
     const quota = createModelQuotaLedger();
     expect(() => quota.update({ provider: "../evil", accountId: "a", modelId: "m", limit: 1, used: 0, observedAt: 1, source: "provider" })).toThrow("safe");

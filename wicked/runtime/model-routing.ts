@@ -84,9 +84,15 @@ function validateQuota(value: ModelQuotaSnapshot): ModelQuotaSnapshot {
 /**
  * Tracks quota independently for each provider/account/model tuple.
  * Missing provider data remains unknown; this ledger never invents a free-tier
- * limit, reset time, or exhaustion state. Persistence belongs to the host.
+ * limit, reset time, or exhaustion state. Snapshots older than the configured
+ * freshness window (seven days by default) become unknown. Persistence belongs
+ * to the host.
  */
-export function createModelQuotaLedger(now: () => number = Date.now) {
+const DEFAULT_QUOTA_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
+export function createModelQuotaLedger(now: () => number = Date.now, options: { maxAgeMs?: number } = {}) {
+  const maxAgeMs = options.maxAgeMs ?? DEFAULT_QUOTA_MAX_AGE_MS;
+  if (!Number.isSafeInteger(maxAgeMs) || maxAgeMs < 1) throw new Error("Quota snapshot maxAgeMs must be a positive safe integer.");
   const entries = new Map<string, ModelQuotaSnapshot>();
   return {
     update(raw: ModelQuotaSnapshot): ModelQuotaSnapshot {
@@ -98,9 +104,14 @@ export function createModelQuotaLedger(now: () => number = Date.now) {
       return { ...value };
     },
     get(identity: Pick<ModelQuotaSnapshot, "provider" | "accountId" | "modelId">) {
+      const currentTime = now();
+      if (!Number.isSafeInteger(currentTime) || currentTime < 0) throw new Error("Quota ledger clock must return a non-negative safe integer.");
       const value = entries.get(quotaKey(identity));
       if (!value) return { status: "unknown" as const };
-      if (value.resetAt !== undefined && value.resetAt <= now()) {
+      if (currentTime - value.observedAt > maxAgeMs) {
+        return { status: "unknown" as const, snapshot: { ...value }, reason: "Quota snapshot is stale; refresh provider data before treating it as exhausted." };
+      }
+      if (value.resetAt !== undefined && value.resetAt <= currentTime) {
         return { status: "unknown" as const, snapshot: { ...value }, reason: "Provider quota window may have reset; refresh provider data." };
       }
       if (value.limit === undefined || value.used === undefined) {
