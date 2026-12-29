@@ -1,11 +1,40 @@
 import { describe, expect, test } from "bun:test";
-import { createModelQuotaLedger, selectModelRoute, type ModelRouteCandidate } from "./model-routing";
+import { createUserConfiguredQuotaSnapshot, createModelQuotaLedger, selectModelRoute, type ModelRouteCandidate } from "./model-routing";
 
 const candidates: ModelRouteCandidate[] = [
   { provider: "cloud-a", accountId: "acct-1", modelId: "large-coder", tasks: ["coding", "reasoning"], locality: "hosted", enabled: true, providerAvailable: true },
   { provider: "cloud-a", accountId: "acct-1", modelId: "fast-coder", tasks: ["coding"], locality: "hosted", enabled: true, providerAvailable: true },
   { provider: "local-llama", accountId: "local", modelId: "qwen-local", tasks: ["coding", "general"], locality: "local", enabled: true, providerAvailable: true },
 ];
+
+describe("manual quota snapshot input", () => {
+  test("accepts valid numeric snapshots and stamps them with host time", () => {
+    expect(createUserConfiguredQuotaSnapshot({
+      provider: "cloud-a", modelId: "large-coder", limit: 10, used: 12, resetAt: 500,
+    }, () => 100)).toEqual({
+      provider: "cloud-a", accountId: "cloud-a", modelId: "large-coder",
+      limit: 10, used: 12, resetAt: 500, observedAt: 100, source: "user-configured",
+    });
+  });
+
+  test.each([
+    null, [], "cloud-a",
+    { provider: {}, modelId: "model" },
+    { provider: "cloud-a", modelId: 42 },
+    { provider: "cloud-a", modelId: "model", limit: "10", used: 1 },
+    { provider: "cloud-a", modelId: "model", limit: 10, used: -1 },
+    { provider: "cloud-a", modelId: "model", limit: 10 },
+    { provider: "cloud-a", modelId: "model", limit: 10, used: 1, resetAt: 1.5 },
+  ])("rejects malformed manual quota input: %j", (input) => {
+    expect(() => createUserConfiguredQuotaSnapshot(input, () => 100)).toThrow();
+  });
+
+  test("rejects an invalid host clock", () => {
+    expect(() => createUserConfiguredQuotaSnapshot({
+      provider: "cloud-a", modelId: "model",
+    }, () => Number.NaN)).toThrow("clock");
+  });
+});
 
 describe("account and model aware routing", () => {
   test("tracks quota separately for each model under the same account", () => {
