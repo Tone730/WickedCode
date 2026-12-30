@@ -208,7 +208,6 @@ try {
   foreach ($required in @(
     (Join-Path $repoRoot "wicked\plugin\dist\server.js"),
     (Join-Path $repoRoot "wicked\plugin\dist\gui-experimental.js"),
-    (Join-Path $repoRoot "wicked\plugin\node_modules\effect\package.json"),
     (Join-Path $repoRoot "wicked\plugin\agents\reviewer.md"),
     (Join-Path $repoRoot "training\peft-worker\worker.py"),
     (Join-Path $repoRoot "training\peft-worker\requirements.txt")
