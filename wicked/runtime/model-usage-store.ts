@@ -1,7 +1,7 @@
 export interface ModelUsageRecord {
   id: string;
   provider: string;
-  /** OpenCode provider instance ID; use separate provider instances for separate credential accounts. */
+  /** Verified saved-credential bucket when available; otherwise the provider-instance bucket. */
   accountId: string;
   modelId: string;
   sessionId: string;

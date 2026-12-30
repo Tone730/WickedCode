@@ -105,3 +105,11 @@ integration ID differs from its provider ID also retains the provider-level
 bucket until an explicit trusted mapping exists. This is intentionally
 conservative; credential-scoped quota separation is available only where the
 host can verify the selected credential.
+
+Usage accounting follows the same trusted identity resolution at the response
+boundary. When a saved credential identity is verified, token and cost records
+are grouped under that credential bucket and model. If the host cannot verify
+the active account, the usage record is skipped rather than attributed to a
+potentially incorrect provider-default bucket. Environment/config-only
+connections continue to use the provider-level bucket because the underlying
+service account is not exposed by the integration API.
