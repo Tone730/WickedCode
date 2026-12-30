@@ -12,7 +12,7 @@ const server = await Bun.build({
   naming: "server.js",
   target: "node",
   format: "esm",
-  external: ["@opencode/plugin", "effect"],
+  external: ["@opencode/plugin"],
 });
 if (!server.success) {
   for (const log of server.logs) console.error(log);
@@ -26,7 +26,7 @@ const gui = await Bun.build({
   target: "node",
   format: "cjs",
   jsx: { runtime: "automatic", importSource: "solid-js" },
-  external: ["@opencode/plugin/gui", "effect", "solid-js", "electron"],
+  external: ["@opencode/plugin/gui", "solid-js", "electron"],
 });
 if (!gui.success) {
   for (const log of gui.logs) console.error(log);
@@ -36,4 +36,4 @@ if (!gui.success) {
 await copyFile(join(root, "../operator/windows-uia-snapshot.ps1"), join(outdir, "windows-uia-snapshot.ps1"));
 await copyFile(join(root, "../operator/windows-uia-action.ps1"), join(outdir, "windows-uia-action.ps1"));
 
-console.log("Built Wicked Code server and gui-experimental plugin entries, including the Windows UIA snapshot and guarded action helpers.");
+console.log("Built Wicked Code server and gui-experimental plugin entries with Effect bundled into the runtime artifacts, including the Windows UIA snapshot and guarded action helpers.");
