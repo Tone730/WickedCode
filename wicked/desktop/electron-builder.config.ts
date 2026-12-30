@@ -49,10 +49,9 @@ export default {
       filter: ["*.md"],
     },
     {
-      // The desktop first-run bootstrap reads agent profiles from resources/agents
-      // before copying them into the user's OpenCode plugin directory.
+      // The desktop first-run bootstrap reads agent profiles from resources/app.asar.unpacked/agents.
       from: path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../plugin/agents"),
-      to: "agents",
+      to: "app.asar.unpacked/agents",
       filter: ["*.md"],
     },
   ],
