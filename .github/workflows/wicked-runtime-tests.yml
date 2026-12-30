@@ -88,6 +88,28 @@ jobs:
           if (-not $installer) { throw "No Wicked Code Windows x64 installer was produced." }
           if ($installer.Length -lt 50MB) { throw "Installer is unexpectedly small: $($installer.Length) bytes" }
           Get-FileHash -Algorithm SHA256 $installer.FullName | Format-List
+      - name: Smoke-test packaged Windows desktop startup
+        shell: pwsh
+        run: |
+          $app = Join-Path $PWD "upstream/opencode/packages/desktop/dist/win-unpacked/Wicked Code.exe"
+          if (-not (Test-Path -LiteralPath $app -PathType Leaf)) {
+            throw "Packaged Wicked Code desktop executable is missing: $app"
+          }
+          $stdout = Join-Path $env:RUNNER_TEMP "wicked-code-smoke.stdout.log"
+          $stderr = Join-Path $env:RUNNER_TEMP "wicked-code-smoke.stderr.log"
+          $process = Start-Process -FilePath $app -ArgumentList @("--disable-gpu", "--no-sandbox") -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+          try {
+            Start-Sleep -Seconds 20
+            $process.Refresh()
+            if ($process.HasExited) {
+              $out = if (Test-Path $stdout) { Get-Content $stdout -Raw } else { "" }
+              $err = if (Test-Path $stderr) { Get-Content $stderr -Raw } else { "" }
+              throw "Wicked Code exited during the 20-second startup smoke test (exit code $($process.ExitCode)). stdout: $out stderr: $err"
+            }
+            Write-Host "Wicked Code remained running for 20 seconds after packaged desktop launch."
+          } finally {
+            if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue }
+          }
       - name: Upload Wicked Code Windows installer
         uses: actions/upload-artifact@v4
         with:
