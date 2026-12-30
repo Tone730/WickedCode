@@ -2074,11 +2074,19 @@ export default definePlugin({
       try {
         const usage = await readProviderUsage(event.response.clone());
         if (!usage) return;
+        // Resolve the active saved credential at response time so usage totals
+        // stay aligned with the same account buckets used by quota eligibility.
+        // If identity cannot be verified, omit this usage record rather than
+        // misattributing it to the provider-default account.
+        const accountId = await getQuotaAccountId(event.model.providerID);
+        if (!isQuotaAccountIdentityAvailable(quotaAccountIdentityUnavailable, event.model.providerID)) {
+          console.warn("[wicked.agent-router] Usage metadata was skipped because the provider account identity could not be verified.");
+          return;
+        }
         await modelUsageStore.append({
           id: randomUUID(),
           provider: event.model.providerID,
-          // OpenCode exposes the provider instance, not a separate credential account ID.
-          accountId: event.model.providerID,
+          accountId,
           modelId: event.model.id,
           sessionId: event.sessionID,
           requestKind: event.kind,
