@@ -19,6 +19,29 @@ Record the following before testing:
 
 Run the matrix on separate machines where possible. A machine with both AMD and NVIDIA hardware should be recorded as a separate configuration; do not assume both backends can be active in one inference process.
 
+## 0. Packaged Windows installer (first-user test)
+
+Use the exact installer artifact from the successful PR #124 Windows CI run:
+- Actions run: [52828012100](https://github.com/Tone730/WickedCode/actions/runs/52828012100)
+- Artifact: [wicked-code-windows-x64-installer](https://github.com/Tone730/WickedCode/actions/runs/52828012100/artifacts/18273507172)
+- Expected SHA-256: `5e27dd563e0bd2856ff6d60d467e27d41fae7736ad4c313be99ca11e90b500e2`
+
+1. Download and extract the artifact. In PowerShell, calculate the installer hash:
+   ```powershell
+   Get-FileHash .\WickedCode-Setup-*-x64.exe -Algorithm SHA256
+   ```
+   Confirm it exactly matches the SHA-256 above before running it.
+2. Run the installer normally and complete the interactive installation. Do not bypass Windows security warnings or disable security controls.
+3. Launch **Wicked Code** from the installed shortcut. Confirm the window appears and the original missing-agent-profile startup error does not return.
+4. Navigate through the main interface and settings. Record any blank panels, renderer errors, missing agent profiles, or repeated startup dialogs.
+5. Close Wicked Code completely, launch it again, and confirm it starts without the first-run error.
+6. If the app opens, test model discovery and a small local/remote task only when the relevant provider/runtime is configured. Record the selected provider, model, and any error; do not treat a visible GPU name as proof of acceleration.
+7. Test uninstall from Windows Installed Apps only after recording results. Confirm unrelated OpenCode settings and files remain intact.
+
+**Pass criteria:** hash matches, installer completes, the desktop window is visible, the missing-agent error is absent, the app can be closed and reopened, and uninstall does not remove unrelated user data.
+
+**Important boundary:** CI run 52828012100 verified silent install, executable presence, a 20-second process-liveness check with `--disable-gpu`, and silent uninstall. It did not inspect the visible UI, initialize AMD/NVIDIA acceleration, download a model, or run image/code generation. Complete sections 2–5 below before calling the full Windows validation gate passed.
+
 ## 1. Clean install and plugin discovery
 
 1. Start from a disposable Windows user profile or a backed-up OpenCode configuration directory.
