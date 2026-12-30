@@ -10,11 +10,7 @@ Run from a Windows PowerShell session with the repository submodule initialized 
 .\scripts\build-windows-desktop.ps1 -Architecture x64
 ```
 
-For Windows ARM64:
-
-```powershell
-.\scripts\build-windows-desktop.ps1 -Architecture arm64
-```
+The current offline runtime and model payload is validated for Windows x64 only. ARM64 builds are deliberately disabled by the build script until native runtime and model payloads are validated.
 
 The script installs the pinned upstream and Wicked plugin dependencies, builds the server and GUI plugin bundles, applies a guarded bootstrap patch to the disposable upstream checkout, builds the desktop renderer/main/preload bundles, then invokes electron-builder with the Wicked-owned configuration. The resulting installer is copied to `dist/desktop/`.
 
