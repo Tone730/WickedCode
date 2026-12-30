@@ -4,7 +4,7 @@
 
 Wicked Code is a local-first AI development workspace built on the OpenCode ecosystem. It aims to combine a familiar coding-agent workflow with a polished cyberpunk glass interface, a flexible model hub, and reliable Windows-native local inference.
 
- > Status: OpenCode is pinned as a Git submodule. CI verifies the Wicked overlay, builds the plugin bundles, stages them through OpenCode's supported local-plugin discovery layout, and resolves both plugin entrypoints. A Windows graphical desktop smoke test is still pending.
+ > Status: OpenCode is pinned as a Git submodule. CI verifies the Wicked overlay, builds the plugin bundles, stages them through OpenCode's supported local-plugin discovery layout, and resolves both plugin entrypoints. The Windows x64 installer has also passed automated packaging, resource verification, silent install, a 20-second packaged-process startup check, and silent uninstall (CI run `52828012100`). A real-user Windows graphical test, AMD/NVIDIA accelerator initialization, model installation, and end-to-end generation are still pending.
 
 ## Project principles
 
