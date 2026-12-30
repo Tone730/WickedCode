@@ -88,6 +88,17 @@ jobs:
           if (-not $installer) { throw "No Wicked Code Windows x64 installer was produced." }
           if ($installer.Length -lt 50MB) { throw "Installer is unexpectedly small: $($installer.Length) bytes" }
           Get-FileHash -Algorithm SHA256 $installer.FullName | Format-List
+      - name: Verify desktop bootstrap agent resources
+        shell: pwsh
+        run: |
+          $resourceRoot = Join-Path $PWD "upstream/opencode/packages/desktop/dist/win-unpacked/resources"
+          $requiredAgent = Join-Path $resourceRoot "agents/ai-media-generation.md"
+          if (-not (Test-Path -LiteralPath $requiredAgent -PathType Leaf)) {
+            throw "Packaged desktop bootstrap agent is missing at the exact runtime path: $requiredAgent"
+          }
+          $agentCount = @(Get-ChildItem -LiteralPath (Join-Path $resourceRoot "agents") -Filter "*.md" -File).Count
+          if ($agentCount -lt 8) { throw "Only $agentCount agent profiles were packaged at resources/agents; expected at least eight." }
+          Write-Host "Verified $agentCount specialist agent profiles at resources/agents."
       - name: Install and launch the packaged Windows application
         shell: pwsh
         timeout-minutes: 15
