@@ -91,7 +91,7 @@ jobs:
       - name: Verify desktop bootstrap agent resources
         shell: pwsh
         run: |
-          $resourceRoot = Join-Path $PWD "upstream/opencode/packages/desktop/dist/win-unpacked/resources"
+          $resourceRoot = Join-Path $PWD "upstream/opencode/packages/desktop/dist/win-unpacked/resources/app.asar.unpacked"
           $requiredAgent = Join-Path $resourceRoot "agents/ai-media-generation.md"
           if (-not (Test-Path -LiteralPath $requiredAgent -PathType Leaf)) {
             throw "Packaged desktop bootstrap agent is missing at the exact runtime path: $requiredAgent"
