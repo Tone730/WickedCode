@@ -1278,3 +1278,18 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 
 The documented 12 GB VRAM / 16 GB system RAM target is an inference target, not a guarantee that local fine-tuning will fit. Training must use fresh worker-reported requirements and may legitimately defer on this configuration. Windows installer CI proves packaging/build steps only; it does not prove a physical Windows install or AMD/NVIDIA acceleration. PR #30 currently hardens the process worker's bounded output and readiness protocol; do not mark those changes complete until its required checks and installer artifact pass and the PR is merged.
 
+
+
+## Windows desktop installer CI verification — 2026-12-30
+
+- [x] Build the Windows x64 NSIS installer in GitHub Actions.
+- [x] Verify bundled runtime/model/license/plugin payloads at their actual Electron Builder resource roots.
+- [x] Verify all eight Wicked agent Markdown profiles are present at the exact bootstrap path: `resources/app.asar.unpacked/agents/`.
+- [x] Run the installer silently on a clean Windows CI runner and verify the installed `Wicked Code.exe` exists.
+- [x] Launch the packaged executable with GPU disabled for a 20-second process-liveness smoke test; the process remained running.
+- [x] Run the generated uninstaller silently and verify a successful exit.
+- [x] Publish the installer artifact with a recorded SHA-256 digest.
+
+**Evidence:** PR #124 commit `cb0d132a2c779c396a00f9cb728a948afed1d371`; GitHub Actions run [52828012100](https://github.com/Tone730/WickedCode/actions/runs/52828012100), conclusion `success`. Installer artifact [18273507172](https://github.com/Tone730/WickedCode/actions/runs/52828012100/artifacts/18273507172), approximately 2.95 GB, SHA-256 `5e27dd563e0bd2856ff6d60d467e27d41fae7736ad4c313be99ca11e90b500e2`, retained until 2027-01-13.
+
+**Still not verified:** a physical user's Windows desktop session, visible UI correctness, AMD or NVIDIA driver/backend initialization, local model download/import, and real image/code generation. The CI launch used `--disable-gpu`; do not treat it as an accelerator test or mark the manual Windows release gate complete. The PR chain (#120, #121, #123, #124) remains draft and unmerged; the artifact was built from the cumulative PR #124 head.
