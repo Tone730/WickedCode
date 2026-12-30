@@ -48,6 +48,12 @@ export default {
       to: "wicked-code/agents",
       filter: ["*.md"],
     },
+    {
+      // The desktop first-run bootstrap reads agent profiles from resources/app.asar.unpacked/agents.
+      from: path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../plugin/agents"),
+      to: "app.asar.unpacked/agents",
+      filter: ["*.md"],
+    },
   ],
   appId: "com.wickedcode.desktop",
   productName: "Wicked Code",
