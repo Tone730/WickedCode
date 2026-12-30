@@ -46,3 +46,26 @@ export function formatQuotaAccountLabel(accountId: string, provider: string): st
 export function isQuotaAccountIdentityAvailable(unavailableProviders: ReadonlySet<string>, provider: string): boolean {
   return !unavailableProviders.has(provider);
 }
+
+/**
+ * Resolve the account bucket for a usage event only while the host identity is
+ * verifiably available. The availability check is repeated after the async
+ * lookup because a failed/concurrent refresh may invalidate identity meanwhile.
+ * Fail closed: callers should omit the usage record instead of guessing a bucket.
+ */
+export async function resolveVerifiedUsageAccountId(
+  provider: string,
+  resolveAccountId: (provider: string) => Promise<string>,
+  isAvailable: (provider: string) => boolean,
+): Promise<string | undefined> {
+  if (!isAvailable(provider)) return undefined;
+  try {
+    const accountId = await resolveAccountId(provider);
+    if (!isAvailable(provider)) return undefined;
+    if (typeof accountId !== "string" || !IDENTIFIER.test(accountId)) return undefined;
+    return accountId;
+  } catch {
+    return undefined;
+  }
+}
+
