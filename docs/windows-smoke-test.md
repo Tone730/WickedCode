@@ -19,32 +19,22 @@ Record the following before testing:
 
 Run the matrix on separate machines where possible. A machine with both AMD and NVIDIA hardware should be recorded as a separate configuration; do not assume both backends can be active in one inference process.
 
-## 1. Clean install and plugin discovery
+## 1. Standalone desktop install and first launch
 
-1. Start from a disposable Windows user profile or a backed-up OpenCode configuration directory.
-2. Clone Wicked Code on `develop` with recursive submodules:
-   ```powershell
-   git clone --recurse-submodules --branch develop https://github.com/Tone730/WickedCode.git
-   Set-Location WickedCode
-   ```
-3. Confirm the upstream checkout is exactly the pinned revision:
-   ```powershell
-   git -C upstream/opencode rev-parse HEAD
-   ```
-4. Run the prerequisite check and resolve every blocking failure:
-   ```powershell
-   ./scripts/check-windows-prerequisites.ps1
-   ```
-   The check also reports optional FFmpeg, FFprobe, and llama-server tools. Their absence does not block plugin installation, but the related local workflows will not be available.
-5. Run the installer:
-   ```powershell
-   ./scripts/install-windows.ps1
-   ```
-5. Launch OpenCode and confirm the Wicked Model Hub and Wicked Operator settings pages appear.
-6. Confirm all eight shipped Wicked agent profiles are discoverable: reviewer, debugger, tester, documentation, game-developer, roblox-luau, fivem, and game-security.
-7. Inspect logs for plugin load errors and verify no API keys, tokens, or other secrets are written to logs.
+1. Use a disposable Windows x64 machine/profile where possible. Otherwise, back up the existing OpenCode configuration directory before installing.
+2. Download the `wicked-code-windows-x64-installer` artifact from a successful `windows-desktop-exe` job in the [Wicked Code Actions workflow](https://github.com/Tone730/WickedCode/actions/workflows/wicked-runtime-tests.yml). Open the successful run, expand **Artifacts**, and download the installer ZIP. Extract the `.exe` from the ZIP.
+3. Record the workflow run URL, source commit SHA, installer file size, and SHA-256. The CI job prints the SHA-256 after verifying that the installer was produced.
+4. Run the installer as a per-user install and choose the installation directory. The installer is currently unsigned; Windows SmartScreen may show an unfamiliar-publisher warning. Do not bypass a warning unless you have confirmed that the installer came from the expected Wicked Code Actions run and that its SHA-256 matches the run log.
+5. Launch **Wicked Code** from the installed shortcut. Confirm the app opens and displays the Wicked Code product identity.
+6. On first launch, confirm the bundled Wicked payload is copied into the active OpenCode config root. The bootstrap must preserve the existing `opencode.json`, provider credentials, permissions, unrelated plugins, unrelated agents, existing model files, and customized Wicked agent profiles.
+7. Confirm the Wicked Model Hub and Wicked Operator settings pages appear. Verify the eight shipped specialist agent profiles are discoverable: reviewer, debugger, tester, documentation, game-developer, roblox-luau, fivem, and game-security.
+8. Confirm the three bundled GGUF models are present: Qwen2.5-Coder 1.5B, SmolLM2 1.7B, and Qwen2.5 0.5B. Confirm the bundled llama.cpp CPU and Vulkan runtime files are present.
+9. Inspect application/plugin logs for load errors and verify no API keys, tokens, or other secrets are written to logs.
 
-**Pass criteria:** installer completes without rewriting unrelated user configuration; server and GUI plugin entrypoints load; all eight profiles are visible.
+The standalone desktop installer already includes the Wicked plugin and bundled offline inference payload. Do **not** run `scripts/install-windows.ps1` for this test; that script is a separate plugin-overlay installer for an existing OpenCode installation. Git, Bun, and the source submodule are needed to build Wicked Code from source, not to install the packaged desktop application.
+
+**Pass criteria:** the per-user installer completes; Wicked Code launches; bundled plugin and agent payloads are discovered; the three bundled models and CPU/Vulkan runtime files are present; and existing user configuration is preserved.
+
 
 ## 2. Model Hub persistence and routing
 
