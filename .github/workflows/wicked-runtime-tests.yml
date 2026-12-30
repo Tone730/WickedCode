@@ -145,6 +145,8 @@ jobs:
           }
 
           $env:ELECTRON_DISABLE_GPU = "1"
+          $testConfigRoot = Join-Path $installRoot "isolated-opencode-config"
+          $env:OPENCODE_CONFIG_DIR = $testConfigRoot
           $process = Start-Process -FilePath $app -ArgumentList @("--disable-gpu") -PassThru
           Start-Sleep -Seconds 20
           $running = Get-Process -Id $process.Id -ErrorAction SilentlyContinue
@@ -154,6 +156,41 @@ jobs:
           Write-Host "Packaged Wicked Code stayed running for 20 seconds after installation (PID $($process.Id))."
           Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
 
+          # Verify the actual first-run bootstrap copied its payload into an isolated config root.
+          $seededFiles = @(
+            "plugins/wicked-code/dist/server.js",
+            "agents/wicked-code/reviewer.md",
+            "wicked-code/runtime/win-x64/llama-server.exe",
+            "wicked-code/runtime/win-x64-vulkan/llama-server.exe",
+            "models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+            "models/smollm2-1.7b-instruct-q4_k_m.gguf",
+            "models/qwen2.5-0.5b-instruct-q4_k_m.gguf"
+          )
+          foreach ($relativePath in $seededFiles) {
+            $seededPath = Join-Path $testConfigRoot $relativePath
+            if (-not (Test-Path -LiteralPath $seededPath -PathType Leaf)) {
+              throw "First-run bootstrap did not seed the expected file: $seededPath"
+            }
+          }
+          Write-Host "Verified first-run plugin, agent, CPU/Vulkan runtime, and all three offline model files in the isolated config root."
+
+          # User-customized agent profiles must survive subsequent launches.
+          $customAgent = Join-Path $testConfigRoot "agents/wicked-code/reviewer.md"
+          $customContent = "# User-customized reviewer profile. Preserve this local customization."
+          Set-Content -LiteralPath $customAgent -Value $customContent -Encoding utf8
+          $second = Start-Process -FilePath $app -ArgumentList @("--disable-gpu") -PassThru
+          Start-Sleep -Seconds 15
+          if (-not (Get-Process -Id $second.Id -ErrorAction SilentlyContinue)) {
+            throw "Wicked Code exited during the repeat-launch bootstrap test (PID $($second.Id))."
+          }
+          Stop-Process -Id $second.Id -Force -ErrorAction SilentlyContinue
+          $actualCustomContent = Get-Content -LiteralPath $customAgent -Raw
+          if (-not $actualCustomContent.Contains("Preserve this local customization.")) {
+            throw "Wicked Code overwrote a user-customized agent profile on repeat launch."
+          }
+          Write-Host "Verified repeat launch preserves a user-customized agent profile."
+
+          Remove-Item Env:OPENCODE_CONFIG_DIR -ErrorAction SilentlyContinue
           $uninstaller = Join-Path $installDir "Uninstall Wicked Code.exe"
           if (Test-Path -LiteralPath $uninstaller -PathType Leaf) {
             $remove = Start-Process -FilePath $uninstaller -ArgumentList @("/S") -Wait -PassThru
