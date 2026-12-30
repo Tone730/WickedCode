@@ -48,6 +48,13 @@ export default {
       to: "wicked-code/agents",
       filter: ["*.md"],
     },
+    {
+      // The desktop first-run bootstrap reads agent profiles from resources/agents
+      // before copying them into the user's OpenCode plugin directory.
+      from: path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../plugin/agents"),
+      to: "agents",
+      filter: ["*.md"],
+    },
   ],
   appId: "com.wickedcode.desktop",
   productName: "Wicked Code",
