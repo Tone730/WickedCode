@@ -88,6 +88,45 @@ jobs:
           if (-not $installer) { throw "No Wicked Code Windows x64 installer was produced." }
           if ($installer.Length -lt 50MB) { throw "Installer is unexpectedly small: $($installer.Length) bytes" }
           Get-FileHash -Algorithm SHA256 $installer.FullName | Format-List
+      - name: Install and launch the packaged Windows application
+        shell: pwsh
+        timeout-minutes: 15
+        run: |
+          $installer = Get-ChildItem -Path "dist/desktop/WickedCode-Setup-*-x64.exe" -File | Select-Object -First 1
+          if (-not $installer) { throw "Installer disappeared before smoke test." }
+
+          $installRoot = Join-Path $env:RUNNER_TEMP "WickedCode-Smoke"
+          $installDir = Join-Path $installRoot "app"
+          New-Item -ItemType Directory -Path $installRoot -Force | Out-Null
+
+          # NSIS requires /D=... to be the final argument.
+          $install = Start-Process -FilePath $installer.FullName -ArgumentList @("/S", "/D=$installDir") -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "Silent installer failed with exit code $($install.ExitCode)." }
+
+          $app = Join-Path $installDir "Wicked Code.exe"
+          if (-not (Test-Path -LiteralPath $app -PathType Leaf)) {
+            Get-ChildItem -LiteralPath $installRoot -Recurse -File | Select-Object -First 40 FullName | Format-Table | Out-String | Write-Host
+            throw "Installed Wicked Code executable was not found at $app."
+          }
+
+          $env:ELECTRON_DISABLE_GPU = "1"
+          $process = Start-Process -FilePath $app -ArgumentList @("--disable-gpu") -PassThru
+          Start-Sleep -Seconds 20
+          $running = Get-Process -Id $process.Id -ErrorAction SilentlyContinue
+          if (-not $running) {
+            throw "Wicked Code exited during the 20-second packaged-app startup smoke test (PID $($process.Id))."
+          }
+          Write-Host "Packaged Wicked Code stayed running for 20 seconds after installation (PID $($process.Id))."
+          Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
+
+          $uninstaller = Join-Path $installDir "Uninstall Wicked Code.exe"
+          if (Test-Path -LiteralPath $uninstaller -PathType Leaf) {
+            $remove = Start-Process -FilePath $uninstaller -ArgumentList @("/S") -Wait -PassThru
+            if ($remove.ExitCode -ne 0) { throw "Smoke-test uninstall failed with exit code $($remove.ExitCode)." }
+          } else {
+            Write-Warning "Uninstaller was not found; temporary runner workspace will be discarded."
+          }
+
       - name: Upload Wicked Code Windows installer
         uses: actions/upload-artifact@v4
         with:
