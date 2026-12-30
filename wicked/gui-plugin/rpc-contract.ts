@@ -715,7 +715,7 @@ export const AgentRouterRpc = {
             type: "object", additionalProperties: false,
             properties: {
               nodeType: { type: "string" }, nodeName: { type: "string" }, inputName: { type: "string" },
-              kind: { type: "string", enum: ["checkpoint", "lora", "vae", "controlnet", "upscaler", "embedding", "clip", "unet", "other"] },
+              kind: { type: "string", enum: ["checkpoint", "lora", "vae", "controlnet", "upscaler", "embedding", "clip", "clip_vision", "style_model", "ipadapter", "motion_model", "hypernetwork", "gligen", "unet", "other"] },
               choices: { type: "array", items: { type: "string" } },
             }, required: ["nodeType", "nodeName", "inputName", "kind", "choices"],
           } },
