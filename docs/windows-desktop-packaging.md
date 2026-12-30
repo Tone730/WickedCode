@@ -29,7 +29,7 @@ Wicked-owned product metadata lives in `wicked/desktop/`; upstream submodule fil
 | Clean-machine install, upgrade, repair, rollback, uninstall tests | Pending; requires graphical Windows smoke testing |
 | AMD/NVIDIA hardware acceleration validation | Pending on physical hardware |
 
-The existing `scripts/install-windows.ps1` remains a plugin-overlay installer for an existing OpenCode installation. The desktop installer does not yet bundle that overlay. The app shell identity is Wicked Code and the installer includes the server plugin, GUI extension, runtime dependency, specialist agent profiles, pinned llama.cpp CPU/Vulkan runtimes, and three offline Apache-2.0 GGUF models:
+The existing `scripts/install-windows.ps1` remains a separate plugin-overlay installer for people who already have OpenCode; it is not required when using the standalone Wicked Code desktop installer. The desktop installer itself bundles the Wicked server plugin, GUI extension, Effect runtime dependency, specialist agent profiles, PEFT worker source, pinned llama.cpp CPU and Vulkan x64 runtimes, and three offline Apache-2.0 GGUF models:
 - Qwen2.5-Coder 1.5B Instruct Q4_K_M (~1.12 GB) for coding.
 - SmolLM2 1.7B Instruct Q4_K_M (~1.06 GB) as a compact general model and separate evaluator candidate.
 - Qwen2.5 0.5B Instruct Q4_K_M (~491 MB) as a lightweight local model.
