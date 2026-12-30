@@ -91,16 +91,18 @@ jobs:
       - name: Verify desktop bootstrap agent resources
         shell: pwsh
         run: |
-          $resourceRoot = Join-Path $PWD "upstream/opencode/packages/desktop/dist/win-unpacked/resources/app.asar.unpacked"
-          $requiredAgent = Join-Path $resourceRoot "agents/ai-media-generation.md"
+          $resourcesRoot = Join-Path $PWD "upstream/opencode/packages/desktop/dist/win-unpacked/resources"
+          $unpackedRoot = Join-Path $resourcesRoot "app.asar.unpacked"
+          $requiredAgent = Join-Path $unpackedRoot "agents/ai-media-generation.md"
           if (-not (Test-Path -LiteralPath $requiredAgent -PathType Leaf)) {
             throw "Packaged desktop bootstrap agent is missing at the exact runtime path: $requiredAgent"
           }
-          $agentCount = @(Get-ChildItem -LiteralPath (Join-Path $resourceRoot "agents") -Filter "*.md" -File).Count
-          if ($agentCount -lt 8) { throw "Only $agentCount agent profiles were packaged at resources/agents; expected at least eight." }
-          Write-Host "Verified $agentCount specialist agent profiles at resources/agents."
+          $agentCount = @(Get-ChildItem -LiteralPath (Join-Path $unpackedRoot "agents") -Filter "*.md" -File).Count
+          if ($agentCount -lt 8) { throw "Only $agentCount agent profiles were packaged at resources/app.asar.unpacked/agents; expected at least eight." }
+          Write-Host "Verified $agentCount specialist agent profiles at resources/app.asar.unpacked/agents."
 
-          # Assert every first-run bootstrap dependency exists at its exact extraResources path.
+          # electron-builder extraResources are copied directly under resources/, not app.asar.unpacked/.
+          # Keep this root separate from the agent profiles that the bootstrap reads from app.asar.unpacked.
           $requiredPayload = @(
             "wicked-code/plugins/wicked-code/dist/server.js",
             "wicked-code/plugins/wicked-code/dist/gui-experimental.js",
@@ -115,12 +117,12 @@ jobs:
             "wicked-code/licenses/MIT.txt"
           )
           foreach ($relativePath in $requiredPayload) {
-            $payloadPath = Join-Path $resourceRoot $relativePath
+            $payloadPath = Join-Path $resourcesRoot $relativePath
             if (-not (Test-Path -LiteralPath $payloadPath -PathType Leaf)) {
-              throw "Required first-run Wicked Code payload is missing from the packaged installer: $payloadPath"
+              throw "Required first-run Wicked Code payload is missing from resources/: $payloadPath"
             }
           }
-          Write-Host "Verified plugin, training worker, CPU/Vulkan runtimes, three offline models, and license notices in packaged resources."
+          Write-Host "Verified plugin, training worker, CPU/Vulkan runtimes, three offline models, and license notices under resources/."
       - name: Install and launch the packaged Windows application
         shell: pwsh
         timeout-minutes: 15
