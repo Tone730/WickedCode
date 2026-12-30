@@ -102,8 +102,6 @@ function installWickedCodePayload() {
 
   if (!existsSync(path.join(pluginSource, "dist", "server.js")))
     throw new Error("Wicked Code server plugin payload is missing from the desktop installation")
-  if (!existsSync(path.join(pluginSource, "node_modules", "effect", "package.json")))
-    throw new Error("Wicked Code plugin runtime dependency is missing from the desktop installation")
   if (!existsSync(path.join(agentsSource, "reviewer.md")))
     throw new Error("Wicked Code specialist agent payload is missing from the desktop installation")
   if (!existsSync(path.join(trainingWorkerSource, "worker.py")) || !existsSync(path.join(trainingWorkerSource, "requirements.txt")))
