@@ -36,7 +36,7 @@ export default {
     {
       from: path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../plugin"),
       to: "wicked-code/plugins/wicked-code",
-      filter: ["package.json", "README.md", "dist/**/*", "node_modules/effect/**/*"],
+      filter: ["package.json", "README.md", "dist/**/*"],
     },
     {
       from: path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../training/peft-worker"),
