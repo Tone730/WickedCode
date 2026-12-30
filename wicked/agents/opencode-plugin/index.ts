@@ -14,7 +14,7 @@ import { dispatchAgentWorkerTasks, type AgentWorkerTask } from "../worker-sessio
 import { createModelDispatchEligibility } from "../model-dispatch-policy";
 import { createModelUsageStore, readProviderUsage } from "../../runtime/model-usage-store";
 import { createModelQuotaLedger, createUserConfiguredQuotaSnapshot, type ModelQuotaSnapshot } from "../../runtime/model-routing";
-import { isQuotaAccountIdentityAvailable, resolveModelQuotaAccountId } from "../../runtime/model-account-identity";
+import { isQuotaAccountIdentityAvailable, resolveModelQuotaAccountId, resolveVerifiedUsageAccountId } from "../../runtime/model-account-identity";
 import { createProviderQuotaAdapterRegistry } from "../../runtime/provider-quota-adapters";
 import { PersistentProviderHealthRegistry } from "../../runtime/persistent-provider-health";
 import { classifyProviderRetryType } from "../../runtime/provider-request-health";
@@ -2078,8 +2078,12 @@ export default definePlugin({
         // stay aligned with the same account buckets used by quota eligibility.
         // If identity cannot be verified, omit this usage record rather than
         // misattributing it to the provider-default account.
-        const accountId = await getQuotaAccountId(event.model.providerID);
-        if (!isQuotaAccountIdentityAvailable(quotaAccountIdentityUnavailable, event.model.providerID)) {
+        const accountId = await resolveVerifiedUsageAccountId(
+          event.model.providerID,
+          getQuotaAccountId,
+          (provider) => isQuotaAccountIdentityAvailable(quotaAccountIdentityUnavailable, provider),
+        );
+        if (!accountId) {
           console.warn("[wicked.agent-router] Usage metadata was skipped because the provider account identity could not be verified.");
           return;
         }
