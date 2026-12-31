@@ -1,6 +1,6 @@
 # Game development integrations
 
-Wicked Code's game-development workspace is designed around project-aware agents, editor connections, local toolchains, asset pipelines, and approval-gated deployment. The specialist profiles are available to the agent router; this guide separates implemented connections from workflows that still require an external application or user-installed plugin.
+Wicked Code's game-development workspace is designed around project-aware agents, editor connections, local toolchains, asset pipelines, and approval-gated deployment. The specialist profiles are available to the agent router. Wicked Operator now exposes a read-only game-toolchain scan using the shared developer-tool catalog; it checks trusted PATH entries for known CLI executables and reports GUI applications/add-ons as manual verification. The scan never launches tools or installs software. This guide separates implemented connections from workflows that still require an external application or user-installed plugin.
 
 ## Roblox Creator Studio
 
@@ -64,11 +64,11 @@ The existing Unreal/UEFN editor connection remains a loopback-only MCP integrati
 | --- | --- |
 | Roblox Studio local MCP | Existing connection toggle in Wicked Operator |
 | Unreal / UEFN local MCP | Existing loopback connection toggle |
-| Roblox Luau / Rojo / Wally / Foreman toolchain | Specialist-agent guidance; local tool detection/setup automation is a follow-up |
-| FiveM / RedM / FXServer / txAdmin | Specialist-agent guidance and guarded command workflows; no universal MCP connection yet |
+| Roblox Luau / Rojo / Wally / Foreman toolchain | Specialist-agent guidance plus read-only PATH detection for CLI tools; version checks and setup automation remain follow-up work |
+| FiveM / RedM / FXServer / txAdmin | Specialist-agent guidance plus read-only FXServer PATH detection; txAdmin and GUI/server paths require manual verification; no universal MCP connection yet |
 | QBCore / ESX / ox ecosystem | Version-aware specialist workflows; resources remain user/project installed |
-| Blender / Sollumz | Specialist-agent guidance; external app/addon detection and setup automation are follow-up work |
-| OpenIV / CodeWalker | Specialist-agent guidance; external desktop tools, not bundled or auto-installed |
+| Blender / Sollumz | Blender PATH detection plus manual verification for the Sollumz add-on; version-aware setup automation remains follow-up work |
+| OpenIV / CodeWalker | Manual verification in the toolchain scan; external desktop tools, not bundled or auto-installed |
 | Unreal / Unity | Existing editor workflow foundations; validate local versions and connections |
 
 A catalog entry or agent profile is not proof that an external application is installed, connected, licensed, or working. Before a connector is marked connected, Wicked Code must verify the executable or endpoint, perform a safe read-only health check, and show the user which permissions it receives.

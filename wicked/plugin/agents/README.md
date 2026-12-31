@@ -41,6 +41,6 @@ These project/global agent files complement OpenCode's pinned built-ins:
 | `wicked730-deep` | researcher | Wicked730 DeepSeek-R1 derivative for reasoning and research |
 | `wicked730-vision` | researcher | Wicked730 Qwen2.5-VL derivative for screenshots and documents |
 
-The profile IDs are declared explicitly in Markdown frontmatter. OpenCode discovers them from the global or project `agents/` directory. The 27 shipped profiles are staged under `agents/wicked-code/` to avoid overwriting similarly named user-owned files elsewhere. Their explicit `name` frontmatter preserves the stable IDs in the router map.
+The profile IDs are declared explicitly in Markdown frontmatter. OpenCode discovers them from the global or project `agents/` directory. The 36 shipped profiles are staged under `agents/wicked-code/` to avoid overwriting similarly named user-owned files elsewhere. Their explicit `name` frontmatter preserves the stable IDs in the router map.
 
 The server plugin defaults to these exact IDs for the pinned OpenCode revision. An explicit `agentRoles` option can override or extend the defaults. If OpenCode changes its built-in IDs in a future upstream update, update the mapping and its tests alongside the pin.
