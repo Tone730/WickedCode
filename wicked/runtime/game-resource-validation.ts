@@ -108,7 +108,7 @@ export function inspectFiveMResourceManifest(source: string): FiveMManifestInspe
 
   const gameLine = lines.find((line) => /^game\s+/.test(line.trim()));
   if (gameLine) {
-    const gameValue = gameLine.trim().match(/^game\\s+['"]([^'"]+)['"]/i)?.[1].toLowerCase();
+    const gameValue = gameLine.trim().match(/^game\s+['"]([^'"]+)['"]/i)?.[1].toLowerCase();
     if (!gameValue) {
       diagnostics.push({
         severity: "error",
