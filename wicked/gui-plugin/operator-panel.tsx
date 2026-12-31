@@ -166,7 +166,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     setBlenderAssetMessage("");
     setBlenderAssetPlan(undefined);
     try {
-      const request = JSON.parse(blenderAssetJson()) as { name: string; kind: "weapon-prop" | "prop" | "map-blockout" | "chain" | "clothing"; target: "roblox" | "fivem" | "rust" | "unity" | "unreal" | "generic"; specPath: string; outputDirectory: string; segments?: number; gridWidth?: number; gridDepth?: number };
+      const request = JSON.parse(blenderAssetJson()) as { name: string; kind: "weapon-prop" | "prop" | "map-blockout" | "chain" | "clothing" | "foliage" | "vehicle-part" | "accessory"; target: "roblox" | "fivem" | "rust" | "unity" | "unreal" | "generic"; specPath: string; outputDirectory: string; segments?: number; gridWidth?: number; gridDepth?: number };
       const plan = await router().createBlenderGameAssetJobPlan(request);
       setBlenderAssetPlan(plan);
       setBlenderAssetMessage("Plan created only. Blender has not been launched and no output files have been written.");
