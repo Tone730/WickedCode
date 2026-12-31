@@ -68,6 +68,11 @@ export const DEFAULT_AGENT_ROLES = {
   "media-pipeline": "coder",
   "short-form-video": "coder",
   "ai-media-generation": "coder",
+  "blender-3d": "coder",
+  "gta-mod-tooling": "coder",
+  "roblox-studio": "roblox-luau",
+  "fivem-ecosystem": "fivem",
+  "game-asset-pipeline": "coder",
 } as const satisfies Readonly<Record<string, AgentRole>>;
 
 const roles = new Set<AgentRole>([
