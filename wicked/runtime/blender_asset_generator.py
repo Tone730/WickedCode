@@ -70,8 +70,8 @@ def build_materials(spec):
             {"name": "Wicked Accent", "baseColor": [0.08, 0.55, 0.8], "metallic": 0.35, "roughness": 0.55},
             {"name": "Wicked Dark", "baseColor": [0.025, 0.03, 0.04], "metallic": 0.15, "roughness": 0.72},
         ]
-    if not isinstance(presets, list) or len(presets) < 1 or len(presets) > 8:
-        raise ValueError("materials must contain between 1 and 8 material presets.")
+    if not isinstance(presets, list) or len(presets) < 3 or len(presets) > 8:
+        raise ValueError("materials must contain between 3 and 8 material presets.")
     result = []
     for index, preset in enumerate(presets):
         if not isinstance(preset, dict):
