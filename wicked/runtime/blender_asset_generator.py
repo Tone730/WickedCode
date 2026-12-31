@@ -331,8 +331,35 @@ def render_turntable_previews(camera, objects, output, stem):
     return rendered
 
 
+def create_collision_proxies(objects):
+    """Create editable, non-rendering bounding-box helpers for target-engine collision setup."""
+    collection = bpy.data.collections.new("Wicked Collision Proxies")
+    bpy.context.scene.collection.children.link(collection)
+    created = []
+    for obj in objects:
+        if obj.type != "MESH" or obj.get("wicked_collision_proxy", False):
+            continue
+        dimensions = tuple(max(float(value), 0.01) for value in obj.dimensions)
+        bpy.ops.mesh.primitive_cube_add(size=1.0, location=obj.location)
+        proxy = bpy.context.object
+        proxy.name = "WICKED_COLLISION_" + obj.name[:48]
+        proxy.dimensions = dimensions
+        proxy.rotation_euler = obj.rotation_euler.copy()
+        proxy.display_type = "WIRE"
+        proxy.hide_render = True
+        proxy["wicked_collision_proxy"] = True
+        proxy["wicked_collision_source"] = obj.name[:128]
+        for existing in list(proxy.users_collection):
+            existing.objects.unlink(proxy)
+        collection.objects.link(proxy)
+        created.append(proxy)
+    bpy.ops.object.select_all(action="DESELECT")
+    return created
+
+
 def build_geometry_report(objects):
-    meshes = [obj for obj in objects if obj.type == "MESH"]
+    meshes = [obj for obj in objects if obj.type == "MESH" and not obj.get("wicked_collision_proxy", False)]
+    collision_proxy_count = sum(1 for obj in objects if obj.type == "MESH" and obj.get("wicked_collision_proxy", False))
     vertices = sum(len(obj.data.vertices) for obj in meshes)
     polygons = sum(len(obj.data.polygons) for obj in meshes)
     material_names = sorted({slot.material.name for obj in meshes for slot in obj.material_slots if slot.material})
@@ -356,7 +383,7 @@ def build_geometry_report(objects):
     if polygons > 50000:
         warnings.append("Blockout exceeds 50,000 base mesh polygons; review target-specific budgets and add LODs.")
     return {
-        "meshObjects": len(meshes), "vertices": vertices, "polygons": polygons,
+        "meshObjects": len(meshes), "collisionProxyObjects": collision_proxy_count, "vertices": vertices, "polygons": polygons,
         "uvMappedMeshObjects": uv_meshes, "materialNames": material_names,
         "dimensions": dimensions, "warnings": warnings,
         "status": "blockout_review_required",
@@ -395,6 +422,7 @@ def main():
     else:
         builders[kind](spec, mats)
     uv_warnings = generate_smart_uvs(list(bpy.context.scene.objects))
+    collision_proxies = create_collision_proxies(list(bpy.context.scene.objects))
     setup_preview()
     fit_preview_camera(bpy.context.scene.camera, list(bpy.context.scene.objects))
     target = spec.get("target", "generic")
@@ -411,9 +439,9 @@ def main():
     warnings = []
     bpy.ops.object.select_all(action="DESELECT")
     for obj in bpy.context.scene.objects:
-        if obj.type == "MESH":
+        if obj.type == "MESH" and not obj.get("wicked_collision_proxy", False):
             obj.select_set(True)
-    bpy.context.view_layer.objects.active = next((obj for obj in bpy.context.scene.objects if obj.type == "MESH"), None)
+    bpy.context.view_layer.objects.active = next((obj for obj in bpy.context.scene.objects if obj.type == "MESH" and not obj.get("wicked_collision_proxy", False)), None)
     try:
         bpy.ops.export_scene.fbx(filepath=str(output / (stem + ".fbx")), use_selection=True, apply_scale_options="FBX_SCALE_ALL", bake_space_transform=False)
         exported.append(stem + ".fbx")
