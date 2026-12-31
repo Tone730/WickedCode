@@ -373,6 +373,23 @@ def build_geometry_report(objects):
         minimum = Vector((min(v.x for v in bounds), min(v.y for v in bounds), min(v.z for v in bounds)))
         maximum = Vector((max(v.x for v in bounds), max(v.y for v in bounds), max(v.z for v in bounds)))
         dimensions = [round(float(v), 4) for v in (maximum - minimum)]
+    object_reports = []
+    for obj in meshes:
+        object_materials = sorted({slot.material.name for slot in obj.material_slots if slot.material})
+        object_warnings = []
+        if not object_materials:
+            object_warnings.append("No material assigned.")
+        if len(obj.data.polygons) > 10000:
+            object_warnings.append("More than 10,000 polygons; review target-specific budgets and LODs.")
+        object_reports.append({
+            "name": obj.name[:128],
+            "vertices": len(obj.data.vertices),
+            "polygons": len(obj.data.polygons),
+            "materials": object_materials,
+            "hasUVMap": len(obj.data.uv_layers) > 0,
+            "dimensions": [round(float(value), 4) for value in obj.dimensions],
+            "warnings": object_warnings,
+        })
     warnings = []
     if not meshes:
         warnings.append("No mesh objects were generated.")
@@ -384,7 +401,7 @@ def build_geometry_report(objects):
         warnings.append("Blockout exceeds 50,000 base mesh polygons; review target-specific budgets and add LODs.")
     return {
         "meshObjects": len(meshes), "collisionProxyObjects": collision_proxy_count, "vertices": vertices, "polygons": polygons,
-        "uvMappedMeshObjects": uv_meshes, "materialNames": material_names,
+        "uvMappedMeshObjects": uv_meshes, "materialNames": material_names, "objects": object_reports,
         "dimensions": dimensions, "warnings": warnings,
         "status": "blockout_review_required",
     }
