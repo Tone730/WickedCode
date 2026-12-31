@@ -237,7 +237,7 @@ def main():
     except Exception as exc:
         warnings.append("FBX exporter unavailable: " + str(exc)[:240])
     try:
-        bpy.ops.export_scene.gltf(filepath=str(output / (stem + ".glb")), export_format="GLB")
+        bpy.ops.export_scene.gltf(filepath=str(output / (stem + ".glb")), export_format="GLB", use_selection=True)
         exported.append(stem + ".glb")
     except Exception as exc:
         warnings.append("glTF exporter unavailable: " + str(exc)[:240])
