@@ -156,6 +156,64 @@ def build_accessory(spec, mats):
     add_cube("Accessory strap placeholder", (0, 0.18, 0.9), (0.8, 0.08, 0.12), dark, 0.03)
 
 
+def _vector3(value, label, minimum=-100.0, maximum=100.0):
+    if not isinstance(value, list) or len(value) != 3:
+        raise ValueError(label + " must be a three-number array.")
+    result = []
+    for number in value:
+        if isinstance(number, bool) or not isinstance(number, (int, float)) or not math.isfinite(number) or number < minimum or number > maximum:
+            raise ValueError(label + " contains an invalid or out-of-range number.")
+        result.append(float(number))
+    return result
+
+
+def build_custom_components(components, mats):
+    """Build user-requested compositions from a small allowlisted primitive vocabulary."""
+    if not isinstance(components, list) or not components or len(components) > 256:
+        raise ValueError("components must be a non-empty array containing at most 256 items.")
+    for index, component in enumerate(components):
+        if not isinstance(component, dict):
+            raise ValueError("Each component must be a JSON object.")
+        kind = component.get("type")
+        if kind not in {"cube", "cylinder", "sphere", "torus"}:
+            raise ValueError("Unsupported component primitive at index %d." % index)
+        name = component.get("name", "Asset part %03d" % (index + 1))
+        if not isinstance(name, str) or not name.strip() or len(name) > 80:
+            raise ValueError("Component name must be 1–80 characters.")
+        location = _vector3(component.get("location", [0, 0, 0]), "component location")
+        rotation = _vector3(component.get("rotation", [0, 0, 0]), "component rotation", -6.284, 6.284)
+        material_index = component.get("material", 0)
+        if isinstance(material_index, bool) or not isinstance(material_index, int) or material_index < 0 or material_index >= len(mats):
+            raise ValueError("Component material index must be 0, 1, or 2.")
+        mat = mats[material_index]
+        if kind == "cube":
+            scale = _vector3(component.get("scale", [1, 1, 1]), "component scale", 0.01, 100.0)
+            obj = add_cube(name, location, scale, mat, min(0.04, min(scale) * 0.08))
+        elif kind == "cylinder":
+            radius = component.get("radius", 0.5)
+            depth = component.get("depth", 1.0)
+            if any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v <= 0 or v > 50 for v in (radius, depth)):
+                raise ValueError("Cylinder radius and depth must be positive and no greater than 50.")
+            obj = add_cylinder(name, location, float(radius), float(depth), mat)
+        elif kind == "sphere":
+            radius = component.get("radius", 0.5)
+            if isinstance(radius, bool) or not isinstance(radius, (int, float)) or not math.isfinite(radius) or radius <= 0 or radius > 50:
+                raise ValueError("Sphere radius must be positive and no greater than 50.")
+            bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=12, radius=float(radius), location=location)
+            obj = bpy.context.object
+            obj.data.materials.append(mat)
+        else:
+            major_radius = component.get("majorRadius", 0.5)
+            minor_radius = component.get("minorRadius", 0.08)
+            if any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v <= 0 or v > 25 for v in (major_radius, minor_radius)):
+                raise ValueError("Torus radii must be positive and no greater than 25.")
+            bpy.ops.mesh.primitive_torus_add(major_radius=float(major_radius), minor_radius=float(minor_radius), major_segments=24, minor_segments=12, location=location)
+            obj = bpy.context.object
+            obj.data.materials.append(mat)
+        obj.name = name
+        obj.rotation_euler = rotation
+
+
 def setup_preview():
     scene = bpy.context.scene
     bpy.ops.object.camera_add(location=(5.5, -7.5, 5.2))
@@ -216,7 +274,10 @@ def main():
         "vehicle-part": build_vehicle_part,
         "accessory": build_accessory,
     }
-    builders[kind](spec, mats)
+    if "components" in spec:
+        build_custom_components(spec["components"], mats)
+    else:
+        builders[kind](spec, mats)
     setup_preview()
     target = spec.get("target", "generic")
     stem = re.sub(r"[^a-zA-Z0-9_-]+", "-", str(spec.get("name", "wicked-asset")))[:64].strip("-") or "wicked-asset"
