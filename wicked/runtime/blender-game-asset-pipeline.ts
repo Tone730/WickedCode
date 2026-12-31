@@ -68,6 +68,10 @@ export function createBlenderGameAssetJobPlan(
     resolve(outputDirectory, stem + ".fbx"),
     resolve(outputDirectory, stem + ".glb"),
     resolve(outputDirectory, stem + "-preview.png"),
+    resolve(outputDirectory, stem + "-turntable-01.png"),
+    resolve(outputDirectory, stem + "-turntable-02.png"),
+    resolve(outputDirectory, stem + "-turntable-03.png"),
+    resolve(outputDirectory, stem + "-turntable-04.png"),
     resolve(outputDirectory, stem + "-manifest.json"),
   ];
   const limitations = [

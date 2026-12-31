@@ -152,6 +152,10 @@ The first implementation is intentionally small and honest: it creates a scene b
 The goal is a repeatable loop: describe the asset, create a draft, preview it, request revisions, optimize it for the target engine, import it into a private test project, and only then package or publish with approval. Each stage must report its own result; a successful Blender render is not proof of a successful game import.
 
 
+### Multi-angle asset previews
+
+The Blender generator renders a four-angle turntable set after the primary preview. These images are listed in the output manifest and job plan so the agent can inspect silhouettes from multiple sides before requesting revisions. This is a review aid, not a substitute for opening the editable scene or testing imports in the target game editor.
+
 ### Geometry preflight and preview framing
 
 The Blender generator now frames its preview camera from the generated mesh bounds rather than relying on a fixed camera distance. Its manifest records mesh-object count, base vertex and polygon totals, world-space bounding dimensions, material names, UV-mapped mesh count, and review warnings. It flags missing UVs/material slots and high base polygon counts. This is a blockout preflight only: it does not evaluate final modifier topology, texture memory, collisions, LODs, engine import rules, or in-game performance.
