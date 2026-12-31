@@ -545,7 +545,7 @@ export const AgentRouterRpc = {
         type: "object", additionalProperties: false,
         properties: {
           name: { type: "string", minLength: 1, maxLength: 80 },
-          kind: { type: "string", enum: ["weapon-prop", "prop", "map-blockout", "chain", "clothing"] },
+          kind: { type: "string", enum: ["weapon-prop", "prop", "map-blockout", "chain", "clothing", "foliage", "vehicle-part", "accessory"] },
           target: { type: "string", enum: ["roblox", "fivem", "rust", "unity", "unreal", "generic"] },
           specPath: { type: "string", minLength: 1, maxLength: 512 },
           outputDirectory: { type: "string", minLength: 1, maxLength: 512 },
