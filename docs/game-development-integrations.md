@@ -62,7 +62,7 @@ The existing Unreal/UEFN editor connection remains a loopback-only MCP integrati
 
 | Integration | Current status |
 | --- | --- |
-| Roblox Studio local MCP | Existing connection toggle in Wicked Operator |
+| Roblox Studio local MCP | Existing connection toggle plus live OpenCode MCP server status in Wicked Operator (`connected`, `pending`, `failed`, `needs_auth`, or not configured) |
 | Unreal / UEFN local MCP | Existing loopback connection toggle |
 | Roblox Luau / Rojo / Wally / Foreman toolchain | Specialist-agent guidance plus read-only PATH detection for CLI tools; version checks and setup automation remain follow-up work |
 | FiveM / RedM / FXServer / txAdmin | Specialist-agent guidance plus read-only FXServer PATH detection; txAdmin and GUI/server paths require manual verification; no universal MCP connection yet |
@@ -72,6 +72,8 @@ The existing Unreal/UEFN editor connection remains a loopback-only MCP integrati
 | Unreal / Unity | Existing editor workflow foundations; validate local versions and connections |
 
 A catalog entry or agent profile is not proof that an external application is installed, connected, licensed, or working. Before a connector is marked connected, Wicked Code must verify the executable or endpoint, perform a safe read-only health check, and show the user which permissions it receives.
+
+For Roblox Studio, the Operator panel distinguishes the saved connection toggle from the live MCP server state. Enabling the toggle only registers the official local launcher; it does not prove Studio has enabled its MCP server. Use **Check connection** to refresh the host-reported server state. A `pending` result means the launcher is configured but the server has not reported connected; `failed` and `needs_auth` remain visible rather than being presented as success.
 
 ## Integration principles
 
