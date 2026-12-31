@@ -341,7 +341,7 @@ const DeveloperToolDetectionResult = {
     id: { type: "string" },
     name: { type: "string" },
     category: { type: "string" },
-    status: { type: "string", enum: ["available", "missing", "manual"] },
+    status: { type: "string", enum: ["available", "missing", "manual", "detected"] },
     detectedCommand: { type: "string" },
     note: { type: "string" },
   },

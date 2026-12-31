@@ -1,6 +1,6 @@
 # Game development integrations
 
-Wicked Code's game-development workspace is designed around project-aware agents, editor connections, local toolchains, asset pipelines, and approval-gated deployment. The specialist profiles are available to the agent router. Wicked Operator now exposes a read-only game-toolchain scan using the shared developer-tool catalog; it checks trusted PATH entries for known CLI executables and reports GUI applications/add-ons as manual verification. The scan never launches tools or installs software. This guide separates implemented connections from workflows that still require an external application or user-installed plugin.
+Wicked Code's game-development workspace is designed around project-aware agents, editor connections, local toolchains, asset pipelines, and approval-gated deployment. The specialist profiles are available to the agent router. Wicked Operator now exposes a read-only game-toolchain scan using the shared developer-tool catalog; it checks trusted PATH entries for known CLI executables and checks standard Blender user add-on folders for Sollumz files. A Sollumz file match is reported as detected-but-unverified, not as enabled, compatible, trusted, or working. Other GUI applications remain manual verification. The scan never launches tools or installs software. This guide separates implemented connections from workflows that still require an external application or user-installed plugin.
 
 ## Roblox Creator Studio
 
@@ -67,7 +67,7 @@ The existing Unreal/UEFN editor connection remains a loopback-only MCP integrati
 | Roblox Luau / Rojo / Wally / Foreman toolchain | Specialist-agent guidance plus read-only PATH detection for CLI tools; version checks and setup automation remain follow-up work |
 | FiveM / RedM / FXServer / txAdmin | Specialist-agent guidance plus read-only FXServer PATH detection; txAdmin and GUI/server paths require manual verification; no universal MCP connection yet |
 | QBCore / ESX / ox ecosystem | Version-aware specialist workflows; resources remain user/project installed |
-| Blender / Sollumz | Blender PATH detection plus manual verification for the Sollumz add-on; version-aware setup automation remains follow-up work |
+| Blender / Sollumz | Blender executable PATH detection plus read-only Sollumz file discovery in standard per-user Blender add-on/extension folders; presence is unverified and does not prove enabled/compatible; version-aware setup automation remains follow-up work |
 | OpenIV / CodeWalker | Manual verification in the toolchain scan; external desktop tools, not bundled or auto-installed |
 | Unreal / Unity | Existing editor workflow foundations; validate local versions and connections |
 
@@ -107,3 +107,8 @@ These are candidate projects, not dependencies bundled by Wicked Code. Each need
 The archived [PatrykIti/blender-ai-mcp](https://github.com/PatrykIti/blender-ai-mcp) project was not selected because its own README states it is discontinued. OpenIV and CodeWalker currently have no verified maintained MCP adapter in this review; use their supported desktop workflows and local file tooling until a safe, maintained connector is identified.
 
 Wicked Code should maintain a reviewed connector manifest with source repository, license, supported host, tested versions, permission scope, install method, health check, and last review date. Third-party MCP servers must run with the minimum required filesystem/network scope and must never receive credentials as command-line arguments or plain-text project configuration.
+
+
+## Blender and Sollumz file discovery
+
+The game-toolchain scan checks the current user's standard Blender preferences directories for version folders, then looks for Sollumz's add-on entry point in the legacy `scripts/addons` folder and the newer `extensions/user_default` folder. It reports the exact matching path as **Files found · unverified**. This is only a filesystem presence check: it does not import Python modules, start Blender, inspect add-on code, verify the Blender/Sollumz compatibility matrix, or prove that the add-on is enabled in the active Blender profile. Custom portable installs, custom extension repositories, and nonstandard paths may still require manual verification. No add-on is installed or enabled automatically.
