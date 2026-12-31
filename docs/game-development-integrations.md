@@ -152,6 +152,10 @@ The first implementation is intentionally small and honest: it creates a scene b
 The goal is a repeatable loop: describe the asset, create a draft, preview it, request revisions, optimize it for the target engine, import it into a private test project, and only then package or publish with approval. Each stage must report its own result; a successful Blender render is not proof of a successful game import.
 
 
+### Non-destructive LOD blockouts
+
+The generator creates two separate copies per visual mesh in a `Wicked LOD Blockouts` collection. Each copy has a live Decimate modifier at a nominal 50% or 25% ratio; the source mesh is never modified and modifiers remain editable. LOD copies are hidden from rendering and excluded from the default FBX/GLB visual export, but remain in the saved Blender scene for review. Polygon reduction is topology-dependent and the ratios are targets, not guaranteed exact counts or platform-specific LOD budgets. Review silhouettes, normals, UVs, collision and transition distances in Blender and the target engine.
+
 ### Per-mesh geometry and material audit
 
 The manifest includes a report for each generated visual mesh: vertex and polygon counts, material assignments, UV-map presence, dimensions, and basic review warnings. This helps the agent identify which pieces need topology reduction, UV repair, or material work before export. Counts are diagnostic only; each game's performance budgets and import settings still need validation in its editor.
