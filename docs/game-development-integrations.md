@@ -116,9 +116,9 @@ The game-toolchain scan checks the current user's standard Blender preferences d
 
 ## AI-assisted Blender asset creation (initial blockout stage)
 
-Wicked Code now includes a bundled Blender Python blockout generator and an approval-gated job planner. The current supported asset classes are fictional non-functional weapon props, generic props, chain links, clothing/wearable blockouts, and modular map grayboxes. The agent writes a small JSON spec in the workspace, then calls `createBlenderGameAssetJobPlan`; the RPC checks that the spec and output directory resolve inside the active workspace, checks the JSON metadata, and returns a command using the bundled generator. The plan does not execute Blender. The host's normal command approval must authorize execution.
+Wicked Code now includes a bundled Blender Python blockout generator and an approval-gated job planner. The current supported asset classes are fictional non-functional weapon props, generic props, chain links, clothing/wearable blockouts, foliage, vehicle-part and accessory blockouts, and modular map grayboxes. The agent writes a small JSON spec in the workspace, then calls `createBlenderGameAssetJobPlan`; the RPC checks that the spec and output directory resolve inside the active workspace, checks the JSON metadata, and returns a command using the bundled generator. The plan does not execute Blender. The host's normal command approval must authorize execution.
 
-The generator saves an editable `.blend` and attempts FBX and GLB interchange exports. Exporter failures are recorded in the manifest and do not erase the source scene. The current output is a procedural blockout, not finished game-ready content. UVs, high-quality topology, detailed textures, rigging/weights, animation, collision meshes, LODs, target-engine import, packaging, and in-game validation remain follow-up steps.
+The generator saves an editable `.blend`, renders a preview PNG, and attempts FBX and GLB interchange exports. Exporter failures are recorded in the manifest and do not erase the source scene. The current output is a procedural blockout, not finished game-ready content. UVs, high-quality topology, detailed textures, rigging/weights, animation, collision meshes, LODs, target-engine import, packaging, and in-game validation remain follow-up steps.
 
 ### Supported target profiles and limits
 
