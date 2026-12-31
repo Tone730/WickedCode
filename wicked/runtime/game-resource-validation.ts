@@ -13,6 +13,57 @@ export interface FiveMManifestInspection {
   diagnostics: FiveMManifestDiagnostic[];
 }
 
+/** Removes Lua comments without evaluating or executing any manifest content. */
+function stripLuaComments(source: string): string {
+  let output = "";
+  let quote: "'" | '"' | undefined;
+  let longCommentClose: string | undefined;
+
+  for (let cursor = 0; cursor < source.length; cursor += 1) {
+    if (longCommentClose) {
+      if (source.startsWith(longCommentClose, cursor)) {
+        output += " ".repeat(longCommentClose.length);
+        cursor += longCommentClose.length - 1;
+        longCommentClose = undefined;
+      } else {
+        output += source[cursor] === "\n" ? "\n" : " ";
+      }
+      continue;
+    }
+
+    const character = source[cursor];
+    if (quote) {
+      output += character;
+      if (character === quote && source[cursor - 1] !== "\\") quote = undefined;
+      continue;
+    }
+    if (character === "'" || character === '"') {
+      quote = character;
+      output += character;
+      continue;
+    }
+    if (character === "-" && source[cursor + 1] === "-") {
+      const longOpen = source.slice(cursor + 2).match(/^\[(=*)\[/);
+      if (longOpen) {
+        const equals = longOpen[1];
+        longCommentClose = "]" + equals + "]";
+        const consumed = 2 + longOpen[0].length;
+        output += " ".repeat(consumed);
+        cursor += consumed - 1;
+      } else {
+        while (cursor < source.length && source[cursor] !== "\n") {
+          output += " ";
+          cursor += 1;
+        }
+        if (cursor < source.length) output += "\n";
+      }
+      continue;
+    }
+    output += character;
+  }
+  return output;
+}
+
 /**
  * Performs a deliberately conservative, text-only inspection of an fxmanifest.lua.
  * It never evaluates Lua, resolves paths, reads referenced files, or starts FXServer.
@@ -21,25 +72,10 @@ export function inspectFiveMResourceManifest(source: string): FiveMManifestInspe
   const diagnostics: FiveMManifestDiagnostic[] = [];
   const directives: string[] = [];
   const occurrences = new Map<string, number[]>();
-  const lines = source.replace(/^\uFEFF/, "").split(/\r?\n/);
+  const lines = stripLuaComments(source.replace(/^\uFEFF/, "")).split(/\r?\n/);
 
   for (let index = 0; index < lines.length; index += 1) {
-    // Strip Lua comments only when they are outside simple quoted strings.
-    const line = lines[index];
-    let quote: "'" | '"' | undefined;
-    let commentAt = -1;
-    for (let cursor = 0; cursor < line.length; cursor += 1) {
-      const character = line[cursor];
-      if (quote) {
-        if (character === quote && line[cursor - 1] !== "\\") quote = undefined;
-      } else if (character === "'" || character === '"') {
-        quote = character;
-      } else if (character === "-" && line[cursor + 1] === "-") {
-        commentAt = cursor;
-        break;
-      }
-    }
-    const code = (commentAt >= 0 ? line.slice(0, commentAt) : line).trim();
+    const code = lines[index].trim();
     if (!code) continue;
 
     const match = code.match(/^([A-Za-z_][A-Za-z0-9_]*)\s*(?=\s|\(|\{|$)/);
