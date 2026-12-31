@@ -293,6 +293,44 @@ def fit_preview_camera(camera, objects):
     camera.data.clip_end = max(100.0, span * 8.0)
 
 
+def render_turntable_previews(camera, objects, output, stem):
+    """Render four consistent orbit angles for quick visual review."""
+    bounds = []
+    for obj in objects:
+        if obj.type != "MESH":
+            continue
+        for corner in obj.bound_box:
+            bounds.append(obj.matrix_world @ Vector(corner))
+    if not bounds:
+        return []
+    minimum = Vector((min(v.x for v in bounds), min(v.y for v in bounds), min(v.z for v in bounds)))
+    maximum = Vector((max(v.x for v in bounds), max(v.y for v in bounds), max(v.z for v in bounds)))
+    center = (minimum + maximum) * 0.5
+    original_location = camera.location.copy()
+    original_rotation = camera.rotation_euler.copy()
+    dx = original_location.x - center.x
+    dy = original_location.y - center.y
+    dz = original_location.z - center.z
+    rendered = []
+    try:
+        for index, degrees in enumerate((0, 90, 180, 270), start=1):
+            angle = math.radians(degrees)
+            camera.location = (
+                center.x + dx * math.cos(angle) - dy * math.sin(angle),
+                center.y + dx * math.sin(angle) + dy * math.cos(angle),
+                center.z + dz,
+            )
+            camera.rotation_euler = (center - camera.location).to_track_quat("-Z", "Y").to_euler()
+            path = output / (stem + "-turntable-%02d.png" % index)
+            bpy.context.scene.render.filepath = str(path)
+            bpy.ops.render.render(write_still=True)
+            rendered.append(path.name)
+    finally:
+        camera.location = original_location
+        camera.rotation_euler = original_rotation
+    return rendered
+
+
 def build_geometry_report(objects):
     meshes = [obj for obj in objects if obj.type == "MESH"]
     vertices = sum(len(obj.data.vertices) for obj in meshes)
@@ -366,9 +404,10 @@ def main():
     preview_path = output / (stem + "-preview.png")
     bpy.context.scene.render.filepath = str(preview_path)
     bpy.ops.render.render(write_still=True)
+    turntable_previews = render_turntable_previews(bpy.context.scene.camera, list(bpy.context.scene.objects), output, stem)
     # Interchange exports only. GTA/FiveM still requires the reviewed Sollumz workflow;
     # Roblox/Rust/Unity/Unreal import and packaging must be completed in their target tools.
-    exported = [blend_path.name, preview_path.name]
+    exported = [blend_path.name, preview_path.name] + turntable_previews
     warnings = []
     bpy.ops.object.select_all(action="DESELECT")
     for obj in bpy.context.scene.objects:
