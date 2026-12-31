@@ -113,7 +113,7 @@ export function inspectFiveMResourceManifest(source: string): FiveMManifestInspe
         severity: "error",
         code: "invalid-game-value",
         message: "The game directive must use a quoted literal such as 'gta5' or 'rdr3'. Dynamic Lua expressions are not evaluated by this inspector.",
-        line: lines.indexOf(gameLine) + 1,
+        line: lines.findIndex((line) => /^game\\s+/.test(line.trim())) + 1,
       });
     } else if (gameValue !== "gta5" && gameValue !== "rdr3") {
       diagnostics.push({
