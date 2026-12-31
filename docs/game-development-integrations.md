@@ -132,3 +132,21 @@ The generator saves an editable `.blend`, renders a preview PNG, and attempts FB
 | Generic | Editable .blend + interchange | User-defined engine profile and validation |
 
 The first implementation is intentionally small and honest: it creates a scene blockout and a plan, not a finished asset marketplace package. No uploads, game publishing, archive replacement, or server deployment are automated.
+
+
+## Game asset production roadmap
+
+| Capability | Current state | Next production step |
+| --- | --- | --- |
+| Prompt-to-blockout | AI can prepare bounded JSON primitive compositions and Blender job plans | Add a guided asset brief with reference images, dimensions, scale, style, poly budget, and material palette |
+| Blender scene generation | Bundled script creates editable scenes for supported asset classes and custom primitive compositions | Add richer geometry-node recipes, bevel/topology refinement, reusable modular kits, and scene iteration |
+| Preview | Camera, lighting, and preview PNG are generated | Add turntable previews, multi-angle review, and automated visual QA |
+| Materials and textures | Three simple material slots are available | Connect the existing ComfyUI image workflow for original texture concepts and PBR maps; generate UV-aware base color, normal, roughness, metallic, and AO maps |
+| Game optimization | FBX/GLB interchange and an output manifest | Add polygon/texture budgets, pivots, LODs, collision meshes, naming checks, and target-specific scale rules |
+| Roblox | Studio MCP connection status plus FBX/GLB handoff | Import into a private place, validate mesh/accessory limits, preview, and require confirmation for uploads/publishing |
+| FiveM/GTA V | Sollumz discovery plus Blender interchange | Version-aware Sollumz conversion, CodeWalker validation, resource packaging, and private FXServer smoke tests |
+| Rust | Dedicated Rust asset specialist and Unity interchange handoff | Confirm the authorized Unity/project pipeline, build target assets, and validate on a private modded server |
+| Unity / Unreal | Engine target profiles and interchange handoff | Editor connection, version-aware import presets, automated validation, and project build checks |
+| Clothing and animation | Basic clothing blockout | Production garment topology, UVs, avatar fitting, skeletons, weights, and animation validation |
+
+The goal is a repeatable loop: describe the asset, create a draft, preview it, request revisions, optimize it for the target engine, import it into a private test project, and only then package or publish with approval. Each stage must report its own result; a successful Blender render is not proof of a successful game import.
