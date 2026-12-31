@@ -53,7 +53,7 @@ describe("FiveM resource manifest inspection", () => {
       "fx_version 'cerulean'",
       "game 'gta5'",
       "client_script 'client.lua'",
-    ].join("\\n"));
+    ].join("\n"));
     expect(result.valid).toBe(true);
     expect(result.directives).toEqual(["fx_version", "game", "client_script"]);
   });
@@ -63,7 +63,7 @@ describe("FiveM resource manifest inspection", () => {
       "fx_version 'cerulean'",
       "game GetConvar('resource_game', 'gta5')",
       "client_script 'client.lua'",
-    ].join("\\n"));
+    ].join("\n"));
     expect(result.valid).toBe(false);
     expect(result.diagnostics.map((item) => item.code)).toContain("invalid-game-value");
   });
@@ -73,7 +73,7 @@ describe("FiveM resource manifest inspection", () => {
       "fx_version 'cerulean'",
       "game 'custom-runtime'",
       "client_script 'client.lua'",
-    ].join("\\n"));
+    ].join("\n"));
     expect(result.valid).toBe(true);
     expect(result.diagnostics.map((item) => item.code)).toContain("unrecognized-game-value");
   });
