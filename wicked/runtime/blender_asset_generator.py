@@ -247,6 +247,31 @@ def setup_preview():
     scene.world.color = (0.035, 0.045, 0.06)
 
 
+def generate_smart_uvs(objects):
+    """Create a usable first-pass UV map per mesh; artists should still inspect seams and packing."""
+    warnings = []
+    for obj in objects:
+        if obj.type != "MESH" or obj.data.uv_layers:
+            continue
+        try:
+            bpy.ops.object.select_all(action="DESELECT")
+            obj.select_set(True)
+            bpy.context.view_layer.objects.active = obj
+            bpy.ops.object.mode_set(mode="EDIT")
+            bpy.ops.mesh.select_all(action="SELECT")
+            bpy.ops.uv.smart_project(island_margin=0.02)
+            bpy.ops.object.mode_set(mode="OBJECT")
+        except Exception as exc:
+            try:
+                if bpy.context.object and bpy.context.object.mode != "OBJECT":
+                    bpy.ops.object.mode_set(mode="OBJECT")
+            except Exception:
+                pass
+            warnings.append("UV unwrap failed for " + obj.name[:80] + ": " + str(exc)[:160])
+    bpy.ops.object.select_all(action="DESELECT")
+    return warnings
+
+
 def fit_preview_camera(camera, objects):
     bounds = []
     for obj in objects:
@@ -331,6 +356,7 @@ def main():
         build_custom_components(spec["components"], mats)
     else:
         builders[kind](spec, mats)
+    uv_warnings = generate_smart_uvs(list(bpy.context.scene.objects))
     setup_preview()
     fit_preview_camera(bpy.context.scene.camera, list(bpy.context.scene.objects))
     target = spec.get("target", "generic")
@@ -362,7 +388,7 @@ def main():
     geometry = build_geometry_report(list(bpy.context.scene.objects))
     (output / (stem + "-manifest.json")).write_text(json.dumps({
         "name": stem, "kind": kind, "target": target, "generator": "Wicked Code Blender blockout generator",
-        "status": "blockout_review_required", "outputs": exported, "exportWarnings": warnings,
+        "status": "blockout_review_required", "outputs": exported, "exportWarnings": warnings, "uvWarnings": uv_warnings,
         "geometry": geometry,
         "note": "Review scale, topology, UVs, materials, collisions, LODs, rigging, licenses, and target-game import settings before release."
     }, indent=2), encoding="utf-8")
