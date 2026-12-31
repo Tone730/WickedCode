@@ -152,6 +152,10 @@ The first implementation is intentionally small and honest: it creates a scene b
 The goal is a repeatable loop: describe the asset, create a draft, preview it, request revisions, optimize it for the target engine, import it into a private test project, and only then package or publish with approval. Each stage must report its own result; a successful Blender render is not proof of a successful game import.
 
 
+### Collision proxy blockouts
+
+The generator adds editable, non-rendering wireframe bounding-box helpers in a dedicated `Wicked Collision Proxies` collection. Each helper records its source mesh name and is reported in the geometry manifest. FBX/GLB visual exports intentionally exclude these helpers so they do not accidentally become visible game geometry. Artists must review and adapt collision shapes in the target editor; these coarse boxes are not final physics meshes or proof of engine collision compatibility.
+
 ### Multi-angle asset previews
 
 The Blender generator renders a four-angle turntable set after the primary preview. These images are listed in the output manifest and job plan so the agent can inspect silhouettes from multiple sides before requesting revisions. This is a review aid, not a substitute for opening the editable scene or testing imports in the target game editor.
