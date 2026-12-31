@@ -73,6 +73,7 @@ export const DEFAULT_AGENT_ROLES = {
   "roblox-studio": "roblox-luau",
   "fivem-ecosystem": "fivem",
   "game-asset-pipeline": "coder",
+  "rust-game-assets": "game-developer",
 } as const satisfies Readonly<Record<string, AgentRole>>;
 
 const roles = new Set<AgentRole>([
