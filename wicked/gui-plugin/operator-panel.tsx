@@ -934,7 +934,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
       </section>
       <section class="wicked-operator-toolchain">
         <div class="wicked-operator-section-heading">
-          <div><strong>AI Blender game-asset generator</strong><p>Prepare a procedural 3D blockout job for props, fictional weapon props, chains, clothing, and map grayboxes. The AI can create the JSON spec in your workspace, then prepare this Blender command for approval.</p></div>
+          <div><strong>AI Blender game-asset generator</strong><p>Prepare a Blender job for props, fictional weapon props, chains, clothing, foliage, vehicles, accessories, and map grayboxes. It creates a preview render, first-pass UVs, a geometry report, and best-effort FBX/GLB exports. The AI can create the JSON spec in your workspace, then prepare this Blender command for approval.</p></div>
           <Button variant="neutral" busy={blenderAssetBusy()} disabled={blenderAssetBusy()} onClick={() => void planBlenderGameAsset()}>Prepare Blender job</Button>
         </div>
         <label><span>Asset job JSON (workspace-relative paths)</span><textarea rows={5} value={blenderAssetJson()} onInput={(event) => setBlenderAssetJson(event.currentTarget.value)} disabled={blenderAssetBusy()} /></label>
