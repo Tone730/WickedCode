@@ -35,7 +35,7 @@ On Windows, run from PowerShell:
 .\scripts\install-windows.ps1
 ```
 
-The installer honors `OPENCODE_CONFIG_DIR`, then `XDG_CONFIG_HOME`, and otherwise uses OpenCode's `~/.config/opencode` default. It builds the bundles if needed, then copies the package to `plugins/wicked-code` and the 22 additional agent profiles to `agents/wicked-code`. It does not modify the user's existing `opencode.json`, provider credentials, permissions, or policies. Restart OpenCode Desktop after installation; its sidecar discovers the server plugin and the desktop host loads its GUI bundle from that server.
+The installer honors `OPENCODE_CONFIG_DIR`, then `XDG_CONFIG_HOME`, and otherwise uses OpenCode's `~/.config/opencode` default. It builds the bundles if needed, then copies the package to `plugins/wicked-code` and all bundled specialist agent profiles to `agents/wicked-code`. It does not modify the user's existing `opencode.json`, provider credentials, permissions, or policies. Restart OpenCode Desktop after installation; its sidecar discovers the server plugin and the desktop host loads its GUI bundle from that server.
 
 Uninstall on Windows:
 
@@ -78,7 +78,7 @@ For the pinned OpenCode revision, the router uses these exact agent IDs:
 | `fivem` | fivem |
 | `game-security` | game-security |
 
-The 22 custom profiles are installed under `agents/wicked-code/` and declare stable IDs in their frontmatter. The router uses these defaults even when the plugin is auto-discovered without options. An explicit `agentRoles` plugin option can override or extend them; unknown or malformed mappings disable routing instead of being guessed.
+The custom profiles are installed under `agents/wicked-code/` and declare stable IDs in their frontmatter. The router uses these defaults even when the plugin is auto-discovered without options. An explicit `agentRoles` plugin option can override or extend them; unknown or malformed mappings disable routing instead of being guessed.
 
 ## Model Hub and dispatch behavior
 
@@ -121,3 +121,10 @@ The catalog is advisory metadata, not an installer. The Model Hub now has a **Vi
 ## MCP server status visibility
 
 The Wicked Model Hub queries the OpenCode MCP registry through the server RPC bridge and displays each registered server's live state (connected, pending, disabled, failed, or needs authentication), with bounded error details when available. This is the host's current connection state, not a claim that a server is authenticated or that all of its tools are authorized. OAuth and remote transport remain owned by OpenCode.
+
+
+## Game development toolchains
+
+Wicked Code includes specialist agents for Roblox Creator Studio, FiveM/RedM, Blender, GTA V asset workflows, and cross-engine game assets. The profiles cover Roblox Studio, Rojo, Wally, Foreman, StyLua, Selene, Lune, FXServer, txAdmin, QBCore, ESX, ox_lib, ox_inventory, ox_target, pma-voice, Blender, Sollumz, OpenIV, and CodeWalker.
+
+The Roblox Studio and Unreal/UEFN MCP connection toggles are existing integrations. FiveM/RedM, Blender, OpenIV, CodeWalker, Sollumz, and most supporting CLI tools are currently specialist-agent workflows, not bundled applications or automatically installed plugins. Wicked Code must detect the local tool/version and verify a safe connection before marking any such integration ready. See [Game development integrations](../../docs/game-development-integrations.md) for the supported workflow and current status.

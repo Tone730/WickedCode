@@ -1,6 +1,6 @@
 # Wicked Code agent profiles
 
-These 27 project/global agent files complement OpenCode's pinned built-ins:
+These project/global agent files complement OpenCode's pinned built-ins:
 
 | Agent ID | Wicked role | Purpose |
 | --- | --- | --- |
@@ -32,6 +32,11 @@ These 27 project/global agent files complement OpenCode's pinned built-ins:
 | `media-pipeline` | coder | Blender, FFmpeg, and batch creative workflows |
 | `short-form-video` | coder | Reviewable YouTube Shorts/TikTok clip selection, reframing, captions, and export |
 | `ai-media-generation` | coder | Local image, animation, GIF, and video generation workflows, plus connected ElevenLabs creative models |
+| `blender-3d` | coder | Blender modeling, geometry nodes, materials, rigging, animation, Python automation, and game-ready exports |
+| `gta-mod-tooling` | coder | OpenIV, CodeWalker, Sollumz, GTA V asset formats, and authorized FiveM mod pipelines |
+| `roblox-studio` | roblox-luau | Roblox Creator Studio production, Studio plugins, Rojo, Wally, Foreman, and Luau toolchains |
+| `fivem-ecosystem` | fivem | FXServer, txAdmin, QBCore, ESX, ox_lib, inventory, targeting, voice, SQL, and NUI |
+| `game-asset-pipeline` | coder | Cross-engine Blender, Roblox, FiveM, Unreal, Unity, texture, audio, and animation asset workflows |
 | `wicked730-code` | coder | Wicked730 Qwen3-Coder derivative for coding and tool use |
 | `wicked730-deep` | researcher | Wicked730 DeepSeek-R1 derivative for reasoning and research |
 | `wicked730-vision` | researcher | Wicked730 Qwen2.5-VL derivative for screenshots and documents |
