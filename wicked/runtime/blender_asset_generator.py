@@ -161,12 +161,21 @@ def main():
     bpy.ops.wm.save_as_mainfile(filepath=str(blend_path))
     # Interchange exports only. GTA/FiveM still requires the reviewed Sollumz workflow;
     # Roblox/Rust/Unity/Unreal import and packaging must be completed in their target tools.
-    if target in {"roblox", "fivem", "rust", "unity", "unreal", "generic"}:
+    exported = [blend_path.name]
+    warnings = []
+    try:
         bpy.ops.export_scene.fbx(filepath=str(output / (stem + ".fbx")), use_selection=False, apply_scale_options="FBX_SCALE_ALL", bake_space_transform=False)
-    bpy.ops.export_scene.gltf(filepath=str(output / (stem + ".glb")), export_format="GLB")
+        exported.append(stem + ".fbx")
+    except Exception as exc:
+        warnings.append("FBX exporter unavailable: " + str(exc)[:240])
+    try:
+        bpy.ops.export_scene.gltf(filepath=str(output / (stem + ".glb")), export_format="GLB")
+        exported.append(stem + ".glb")
+    except Exception as exc:
+        warnings.append("glTF exporter unavailable: " + str(exc)[:240])
     (output / (stem + "-manifest.json")).write_text(json.dumps({
         "name": stem, "kind": kind, "target": target, "generator": "Wicked Code Blender blockout generator",
-        "status": "blockout", "outputs": [blend_path.name, stem + ".fbx", stem + ".glb"],
+        "status": "blockout", "outputs": exported, "warnings": warnings,
         "note": "Review scale, topology, UVs, materials, collisions, LODs, rigging, licenses, and target-game import settings before release."
     }, indent=2), encoding="utf-8")
 
