@@ -215,6 +215,19 @@ try {
   )) {
     if (-not (Test-Path -LiteralPath $required -PathType Leaf)) { throw "Wicked desktop payload input is missing: $required" }
   }
+  # The dev npm dist-tag can resolve to a version whose platform CLI tarball is not published yet.
+  # Build the pinned source checkout's Windows x64 baseline CLI locally, then let the desktop
+  # build copy that exact package from packages/cli/dist instead of downloading a missing tarball.
+  $cliRoot = Join-Path $upstreamRoot "packages\cli"
+  Invoke-Bun -Arguments @("run", "build", "--single", "--baseline") -WorkingDirectory $cliRoot
+  $localCli = Join-Path $cliRoot "dist\cli-windows-x64-baseline"
+  $localCliBinary = Join-Path $localCli "bin\opencode.exe"
+  $localCliManifest = Join-Path $localCli "package.json"
+  foreach ($requiredCliFile in @($localCliBinary, $localCliManifest)) {
+    if (-not (Test-Path -LiteralPath $requiredCliFile -PathType Leaf)) {
+      throw "Locally built Windows CLI package is incomplete: $requiredCliFile"
+    }
+  }
   Invoke-Bun -Arguments @("run", "build") -WorkingDirectory $desktopRoot
 
   Push-Location $desktopRoot
