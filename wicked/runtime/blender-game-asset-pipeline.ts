@@ -58,12 +58,6 @@ export function createBlenderGameAssetJobPlan(
     if (value !== undefined && (!Number.isInteger(value) || value < 2 || value > 32)) throw new Error(label + " must be an integer from 2 to 32.");
   }
   if (!isAbsolute(generatorScriptPath)) throw new Error("Bundled Blender generator path must be absolute.");
-  const spec = {
-    name: input.name.trim(), kind: input.kind, target: input.target,
-    ...(input.segments === undefined ? {} : { segments: input.segments }),
-    ...(input.gridWidth === undefined ? {} : { gridWidth: input.gridWidth }),
-    ...(input.gridDepth === undefined ? {} : { gridDepth: input.gridDepth }),
-  };
   const args = [
     "--background", "--factory-startup", "--python", generatorScriptPath, "--",
     "--spec", specPath, "--output", outputDirectory,
