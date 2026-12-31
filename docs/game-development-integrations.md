@@ -152,6 +152,10 @@ The first implementation is intentionally small and honest: it creates a scene b
 The goal is a repeatable loop: describe the asset, create a draft, preview it, request revisions, optimize it for the target engine, import it into a private test project, and only then package or publish with approval. Each stage must report its own result; a successful Blender render is not proof of a successful game import.
 
 
+### Per-mesh geometry and material audit
+
+The manifest includes a report for each generated visual mesh: vertex and polygon counts, material assignments, UV-map presence, dimensions, and basic review warnings. This helps the agent identify which pieces need topology reduction, UV repair, or material work before export. Counts are diagnostic only; each game's performance budgets and import settings still need validation in its editor.
+
 ### Collision proxy blockouts
 
 The generator adds editable, non-rendering wireframe bounding-box helpers in a dedicated `Wicked Collision Proxies` collection. Each helper records its source mesh name and is reported in the geometry manifest. FBX/GLB visual exports intentionally exclude these helpers so they do not accidentally become visible game geometry. Artists must review and adapt collision shapes in the target editor; these coarse boxes are not final physics meshes or proof of engine collision compatibility.
