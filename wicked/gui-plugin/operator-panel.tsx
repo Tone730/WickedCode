@@ -943,7 +943,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
           <p class="wicked-operator-note">{plan().summary}</p>
           <pre class="wicked-operator-output">{JSON.stringify({ executable: plan().executable, args: plan().args, outputs: plan().outputs }, null, 2)}</pre>
           <p class="wicked-operator-note">Approval required: {String(plan().approvalRequired)}. This panel prepares the command only.</p>
-          <For each={plan().limitations}><p class="wicked-operator-note">{item}</p></For>
+          <For each={plan().limitations}>{(item) => <p class="wicked-operator-note">{item}</p>}</For>
         </>}</Show>
       </section>
       <div class="wicked-operator-roblox">
