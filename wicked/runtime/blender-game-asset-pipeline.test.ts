@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { createBlenderGameAssetJobPlan } from "./blender-game-asset-pipeline";
 
-const root = "C:/workspace";
-const script = "C:/app/plugins/wicked-code/dist/blender_asset_generator.py";
+const root = process.platform === "win32" ? "C:/workspace" : "/workspace";
+const script = process.platform === "win32" ? "C:/app/plugins/wicked-code/dist/blender_asset_generator.py" : "/app/plugins/wicked-code/dist/blender_asset_generator.py";
 
 describe("Blender game asset job planner", () => {
   test("creates an approval-gated Roblox prop blockout command", () => {
@@ -14,9 +14,9 @@ describe("Blender game asset job planner", () => {
     expect(plan.approvalRequired).toBe(true);
     expect(plan.executable).toBe("blender");
     expect(plan.args).toContain("--background");
-    expect(plan.args).toContain("C:/workspace/assets/crate.json");
-    expect(plan.args).toContain("C:/workspace/exports/crate");
-    expect(plan.outputs[0]).toBe("C:/workspace/exports/crate/sci-fi-crate.blend");
+    expect(plan.args).toContain(root + "/assets/crate.json");
+    expect(plan.args).toContain(root + "/exports/crate");
+    expect(plan.outputs[0]).toBe(root + "/exports/crate/sci-fi-crate.blend");
     expect(plan.limitations.join(" ")).toContain("not a Roblox place upload");
   });
 
