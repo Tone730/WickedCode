@@ -88,7 +88,7 @@ A catalog entry or agent profile is not proof that an external application is in
 
 The runtime includes a conservative text-only inspector for `fxmanifest.lua` files. It checks for required `fx_version` and `game` directives, detects duplicates, reports missing client/server/shared script declarations, and warns about uncommon game target values. It strips Lua line and long comments before inspection and never evaluates Lua, resolves referenced file paths, executes resource scripts, or contacts FXServer.
 
-This helper is a validation foundation, not a full Lua parser or server health check. Dynamic Lua expressions are intentionally not evaluated; manifests that build directives programmatically require manual review. It is covered by unit tests, but is not yet exposed as a project-scoped Operator action. A future UI action must constrain the selected manifest to the active workspace and show diagnostics without silently editing or restarting a server.
+This helper is a validation foundation, not a full Lua parser or server health check. Dynamic Lua expressions are intentionally not evaluated; manifests that build directives programmatically require manual review. Wicked Operator exposes an explicit inspection action that accepts a workspace-relative path, resolves symlinks before checking confinement, accepts only a regular file named `fxmanifest.lua`, and enforces a 1 MiB size limit. It returns diagnostics in the panel without editing files, executing Lua, resolving referenced assets, or restarting a server.
 
 ## Plugin and MCP projects reviewed for possible adapters
 
