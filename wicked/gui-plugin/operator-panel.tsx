@@ -46,7 +46,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const router = () => ctx.client.rpc(AgentRouterRpc) as unknown as {
     detectDeveloperTools(input: Record<string, never>): Promise<{ tools: Array<{ id: string; name: string; category: string; status: "available" | "missing" | "manual"; detectedCommand?: string; note: string }> }>;
     inspectFiveMManifest(input: { manifestPath: string }): Promise<{ filePath: string; valid: boolean; directives: string[]; diagnostics: Array<{ severity: "error" | "warning"; code: string; message: string; line?: number }> }>;
-    getRobloxStudioMcp(input: Record<string, never>): Promise<{ enabled: boolean }>;
+    getRobloxStudioMcp(input: Record<string, never>): Promise<{ enabled: boolean; status: "connected" | "pending" | "disabled" | "failed" | "needs_auth" | "not_configured"; title?: string; error?: string }>;
     setRobloxStudioMcp(input: { enabled: boolean }, options?: { signal?: AbortSignal }): Promise<{ enabled: boolean; message: string }>;
     getUnrealMcp(input: Record<string, never>): Promise<{ enabled: boolean; port: number }>;
     setUnrealMcp(input: { enabled: boolean; port: number }, options?: { signal?: AbortSignal }): Promise<{ enabled: boolean; port: number; message: string }>;
@@ -99,6 +99,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [fiveMManifestReport, setFiveMManifestReport] = createSignal<{ filePath: string; valid: boolean; directives: string[]; diagnostics: Array<{ severity: "error" | "warning"; code: string; message: string; line?: number }> }>();
   const [fiveMManifestMessage, setFiveMManifestMessage] = createSignal("");
   const [robloxMcpEnabled, setRobloxMcpEnabled] = createSignal(false);
+  const [robloxMcpStatus, setRobloxMcpStatus] = createSignal<"connected" | "pending" | "disabled" | "failed" | "needs_auth" | "not_configured">("not_configured");
   const [robloxMcpMessage, setRobloxMcpMessage] = createSignal("");
   const [unrealMcpEnabled, setUnrealMcpEnabled] = createSignal(false);
   const [unrealMcpPort, setUnrealMcpPort] = createSignal("8000");
@@ -156,8 +157,17 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   };
 
   const refreshRobloxMcp = async () => {
-    try { setRobloxMcpEnabled((await router().getRobloxStudioMcp({})).enabled); }
-    catch (cause) { setRobloxMcpMessage(cause instanceof Error ? cause.message : "Could not read Roblox Studio MCP state."); }
+    try {
+      const state = await router().getRobloxStudioMcp({});
+      setRobloxMcpEnabled(state.enabled);
+      setRobloxMcpStatus(state.status);
+      if (state.error) setRobloxMcpMessage(state.error);
+      else if (state.title) setRobloxMcpMessage(state.title);
+      else setRobloxMcpMessage("");
+    } catch (cause) {
+      setRobloxMcpStatus("failed");
+      setRobloxMcpMessage(cause instanceof Error ? cause.message : "Could not read Roblox Studio MCP connection status.");
+    }
   };
 
   const refreshUnrealMcp = async () => {
@@ -187,6 +197,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     try {
       const result = await router().setRobloxStudioMcp({ enabled: !robloxMcpEnabled() }, { signal: ctx.signal });
       setRobloxMcpEnabled(result.enabled);
+      await refreshRobloxMcp();
       setRobloxMcpMessage(result.message);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not update Roblox Studio MCP connection.");
@@ -904,7 +915,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
       </section>
       <div class="wicked-operator-roblox">
         <div><strong>Roblox Studio MCP</strong><p>Connect Wicked Code to your local Roblox Studio session for Luau editing, asset workflows, and private-place playtesting.</p></div>
-        <Button variant="neutral" busy={busy()} onClick={() => void toggleRobloxMcp()}>{robloxMcpEnabled() ? "Disconnect Studio" : "Connect Studio"}</Button>
+        <div class="wicked-operator-llama-actions"><span>Connection: {robloxMcpStatus().replace("_", " ")}</span><Button variant="ghost" busy={busy()} onClick={() => void refreshRobloxMcp()}>Check connection</Button><Button variant="neutral" busy={busy()} onClick={() => void toggleRobloxMcp()}>{robloxMcpEnabled() ? "Disconnect Studio" : "Connect Studio"}</Button></div>
       </div>
       <Show when={robloxMcpMessage()}><p class="wicked-operator-note">{robloxMcpMessage()}</p></Show>
       <div class="wicked-operator-roblox">

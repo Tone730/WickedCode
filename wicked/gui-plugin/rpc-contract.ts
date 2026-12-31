@@ -589,7 +589,7 @@ export const AgentRouterRpc = {
     },
     getRobloxStudioMcp: {
       input: { type: "object", additionalProperties: false, properties: {} },
-      output: { type: "object", additionalProperties: false, properties: { enabled: { type: "boolean" } }, required: ["enabled"] },
+      output: { type: "object", additionalProperties: false, properties: { enabled: { type: "boolean" }, status: { type: "string", enum: ["connected", "pending", "disabled", "failed", "needs_auth", "not_configured"] }, title: { type: "string" }, error: { type: "string" } }, required: ["enabled", "status"] },
     },
     setRobloxStudioMcp: {
       input: RobloxMcpToggle,
