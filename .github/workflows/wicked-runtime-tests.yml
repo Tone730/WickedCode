@@ -166,6 +166,10 @@ jobs:
             "models/smollm2-1.7b-instruct-q4_k_m.gguf",
             "models/qwen2.5-0.5b-instruct-q4_k_m.gguf"
           )
+          Write-Host "First-run isolated config contents (diagnostic):"
+          Get-ChildItem -LiteralPath $testConfigRoot -Recurse -File -ErrorAction SilentlyContinue |
+            ForEach-Object { Write-Host ("  " + $_.FullName.Substring($testConfigRoot.Length).TrimStart([IO.Path]::DirectorySeparatorChar)) }
+
           foreach ($relativePath in $seededFiles) {
             $seededPath = Join-Path $testConfigRoot $relativePath
             if (-not (Test-Path -LiteralPath $seededPath -PathType Leaf)) {
