@@ -357,9 +357,41 @@ def create_collision_proxies(objects):
     return created
 
 
+def create_lod_blockouts(objects):
+    """Create separate, non-destructive LOD copies with live Decimate modifiers."""
+    collection = bpy.data.collections.new("Wicked LOD Blockouts")
+    bpy.context.scene.collection.children.link(collection)
+    created = []
+    for source in objects:
+        if source.type != "MESH" or source.get("wicked_collision_proxy", False) or source.get("wicked_lod_level"):
+            continue
+        for level, ratio in ((1, 0.5), (2, 0.25)):
+            lod = source.copy()
+            lod.data = source.data.copy()
+            lod.name = source.name[:48] + "_LOD" + str(level)
+            collection.objects.link(lod)
+            lod["wicked_lod_level"] = level
+            lod["wicked_lod_source"] = source.name[:128]
+            lod["wicked_lod_target_ratio"] = ratio
+            lod.hide_render = True
+            modifier = lod.modifiers.new("Wicked LOD" + str(level) + " Decimate", "DECIMATE")
+            modifier.ratio = ratio
+            modifier.show_viewport = True
+            modifier.show_render = False
+            created.append(lod)
+    bpy.ops.object.select_all(action="DESELECT")
+    return created
+
+
 def build_geometry_report(objects):
-    meshes = [obj for obj in objects if obj.type == "MESH" and not obj.get("wicked_collision_proxy", False)]
+    meshes = [obj for obj in objects if obj.type == "MESH" and not obj.get("wicked_collision_proxy", False) and not obj.get("wicked_lod_level")]
     collision_proxy_count = sum(1 for obj in objects if obj.type == "MESH" and obj.get("wicked_collision_proxy", False))
+    lod_reports = [{
+        "name": obj.name[:128], "source": obj.get("wicked_lod_source", ""),
+        "level": int(obj.get("wicked_lod_level", 0)),
+        "targetRatio": float(obj.get("wicked_lod_target_ratio", 1.0)),
+        "basePolygons": len(obj.data.polygons),
+    } for obj in objects if obj.type == "MESH" and obj.get("wicked_lod_level")]
     vertices = sum(len(obj.data.vertices) for obj in meshes)
     polygons = sum(len(obj.data.polygons) for obj in meshes)
     material_names = sorted({slot.material.name for obj in meshes for slot in obj.material_slots if slot.material})
@@ -400,7 +432,7 @@ def build_geometry_report(objects):
     if polygons > 50000:
         warnings.append("Blockout exceeds 50,000 base mesh polygons; review target-specific budgets and add LODs.")
     return {
-        "meshObjects": len(meshes), "collisionProxyObjects": collision_proxy_count, "vertices": vertices, "polygons": polygons,
+        "meshObjects": len(meshes), "collisionProxyObjects": collision_proxy_count, "lodBlockouts": lod_reports, "vertices": vertices, "polygons": polygons,
         "uvMappedMeshObjects": uv_meshes, "materialNames": material_names, "objects": object_reports,
         "dimensions": dimensions, "warnings": warnings,
         "status": "blockout_review_required",
@@ -440,6 +472,7 @@ def main():
         builders[kind](spec, mats)
     uv_warnings = generate_smart_uvs(list(bpy.context.scene.objects))
     collision_proxies = create_collision_proxies(list(bpy.context.scene.objects))
+    lod_blockouts = create_lod_blockouts(list(bpy.context.scene.objects))
     setup_preview()
     fit_preview_camera(bpy.context.scene.camera, list(bpy.context.scene.objects))
     target = spec.get("target", "generic")
@@ -456,9 +489,9 @@ def main():
     warnings = []
     bpy.ops.object.select_all(action="DESELECT")
     for obj in bpy.context.scene.objects:
-        if obj.type == "MESH" and not obj.get("wicked_collision_proxy", False):
+        if obj.type == "MESH" and not obj.get("wicked_collision_proxy", False) and not obj.get("wicked_lod_level"):
             obj.select_set(True)
-    bpy.context.view_layer.objects.active = next((obj for obj in bpy.context.scene.objects if obj.type == "MESH" and not obj.get("wicked_collision_proxy", False)), None)
+    bpy.context.view_layer.objects.active = next((obj for obj in bpy.context.scene.objects if obj.type == "MESH" and not obj.get("wicked_collision_proxy", False) and not obj.get("wicked_lod_level")), None)
     try:
         bpy.ops.export_scene.fbx(filepath=str(output / (stem + ".fbx")), use_selection=True, apply_scale_options="FBX_SCALE_ALL", bake_space_transform=False)
         exported.append(stem + ".fbx")
