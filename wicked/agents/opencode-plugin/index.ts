@@ -6,7 +6,8 @@ import type { Plugin as OpenCodePlugin } from "@opencode/plugin";
 import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 import { Effect, Schema } from "effect";
-import { join, resolve, relative, isAbsolute } from "node:path";
+import { join, resolve, relative, isAbsolute, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 import { readFile, realpath, stat } from "node:fs/promises";
 import { AgentRouterRpc } from "../../gui-plugin/rpc-contract";
 import { createAgentAssignmentController } from "./assignment-rpc";
@@ -36,6 +37,7 @@ import { detectDeveloperTools } from "../../runtime/tool-detection";
 import { createDeveloperToolSetupPlan } from "../../runtime/tool-setup-plan";
 import { inspectFiveMResourceManifest } from "../../runtime/game-resource-validation";
 import { resolveRobloxStudioMcpStatus } from "../../runtime/roblox-studio-mcp-status";
+import { createBlenderGameAssetJobPlan } from "../../runtime/blender-game-asset-pipeline";
 import { createClipBatchPlan, createGifPlan, createShortFormPlan } from "../../runtime/media-pipeline";
 import { createMediaProjectPlan, createMediaTimeline, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, parseMediaQualityReport } from "../../runtime/media-project";
 import { createComfyUiClient } from "../../runtime/comfyui";
@@ -734,6 +736,40 @@ export default definePlugin({
         if (value.id === "recovery-latest") { await mediaRecoveryStore.clear(); return { removed: true }; }
         await mediaProjectRevisionHistory.removeProject(value.id);
         return { removed: await mediaProjectLibrary.remove(value.id) };
+      },
+      createBlenderGameAssetJobPlan: async (input: unknown) => {
+        const value = input as {
+          name?: unknown; kind?: unknown; target?: unknown; specPath?: unknown; outputDirectory?: unknown;
+          segments?: unknown; gridWidth?: unknown; gridDepth?: unknown;
+        };
+        if (typeof value?.name !== "string" || typeof value.kind !== "string" || typeof value.target !== "string" ||
+            typeof value.specPath !== "string" || typeof value.outputDirectory !== "string") {
+          throw new Error("A complete Blender asset request is required.");
+        }
+        const root = await realpath(ctx.location.directory);
+        const specPath = await realpath(resolve(root, value.specPath));
+        const specRelative = relative(root, specPath);
+        if (!specRelative || specRelative.startsWith("..") || isAbsolute(specRelative)) throw new Error("Asset spec must resolve inside the current workspace.");
+        const specMetadata = await stat(specPath);
+        if (!specMetadata.isFile() || specMetadata.size > 64 * 1024 || !specPath.toLowerCase().endsWith(".json")) {
+          throw new Error("Asset spec must be a regular JSON file no larger than 64 KiB.");
+        }
+        const outputPath = await realpath(resolve(root, value.outputDirectory));
+        const outputRelative = relative(root, outputPath);
+        if (!outputRelative || outputRelative.startsWith("..") || isAbsolute(outputRelative)) throw new Error("Asset output directory must resolve inside the current workspace.");
+        if (!(await stat(outputPath)).isDirectory()) throw new Error("Asset output path must be an existing directory.");
+        const parsed = JSON.parse(await readFile(specPath, "utf8")) as Record<string, unknown>;
+        if (parsed.name !== value.name || parsed.kind !== value.kind || parsed.target !== value.target) {
+          throw new Error("Asset JSON name, kind, and target must match the requested job.");
+        }
+        const generatorPath = join(dirname(fileURLToPath(import.meta.url)), "blender_asset_generator.py");
+        return createBlenderGameAssetJobPlan({
+          name: value.name, kind: value.kind, target: value.target,
+          specPath: specRelative, outputDirectory: outputRelative,
+          ...(value.segments === undefined ? {} : { segments: value.segments as number }),
+          ...(value.gridWidth === undefined ? {} : { gridWidth: value.gridWidth as number }),
+          ...(value.gridDepth === undefined ? {} : { gridDepth: value.gridDepth as number }),
+        }, root, generatorPath);
       },
       detectDeveloperTools: async () => ({ tools: detectDeveloperTools() }),
       inspectFiveMManifest: async (input: unknown) => {
