@@ -219,7 +219,15 @@ try {
   # Build the pinned source checkout's Windows x64 baseline CLI locally, then let the desktop
   # build copy that exact package from packages/cli/dist instead of downloading a missing tarball.
   $cliRoot = Join-Path $upstreamRoot "packages\cli"
-  Invoke-Bun -Arguments @("run", "build", "--single", "--baseline") -WorkingDirectory $cliRoot
+  # OPENCODE_TARGET is the desktop's windows-x64 selector; the CLI build uses the
+  # full targetName, including the baseline suffix, to select this package.
+  $desktopTarget = $env:OPENCODE_TARGET
+  try {
+    $env:OPENCODE_TARGET = "windows-x64-baseline"
+    Invoke-Bun -Arguments @("run", "build") -WorkingDirectory $cliRoot
+  } finally {
+    $env:OPENCODE_TARGET = $desktopTarget
+  }
   $localCli = Join-Path $cliRoot "dist\cli-windows-x64-baseline"
   $localCliBinary = Join-Path $localCli "bin\opencode.exe"
   $localCliManifest = Join-Path $localCli "package.json"
