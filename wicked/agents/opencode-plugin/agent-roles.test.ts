@@ -33,6 +33,11 @@ describe("default OpenCode agent role mapping", () => {
       "media-pipeline": "coder",
       "short-form-video": "coder",
       "ai-media-generation": "coder",
+      "blender-3d": "coder",
+      "gta-mod-tooling": "coder",
+      "roblox-studio": "roblox-luau",
+      "fivem-ecosystem": "fivem",
+      "game-asset-pipeline": "coder",
     });
   });
 
