@@ -43,6 +43,8 @@ describe("developer tool setup plans", () => {
       expect(plan.commands).toHaveLength(1);
       expect(plan.commands[0].phase).toBe("inspect");
       expect(plan.commands[0].args).toEqual(["--version"]);
+      expect(plan.commands[0].purpose.toLowerCase()).toContain("version");
+      expect(plan.commands.some((command) => command.phase === "install")).toBe(false);
     }
   });
 
