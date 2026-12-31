@@ -106,7 +106,7 @@ export function inspectFiveMResourceManifest(source: string): FiveMManifestInspe
     }
   }
 
-  const gameLine = lines.find((line) => /^game\\s+/.test(line.trim()));
+  const gameLine = lines.find((line) => /^game\s+/.test(line.trim()));
   if (gameLine) {
     const gameValue = gameLine.trim().match(/^game\\s+['"]([^'"]+)['"]/i)?.[1].toLowerCase();
     if (!gameValue) {
@@ -114,7 +114,7 @@ export function inspectFiveMResourceManifest(source: string): FiveMManifestInspe
         severity: "error",
         code: "invalid-game-value",
         message: "The game directive must use a quoted literal such as 'gta5' or 'rdr3'. Dynamic Lua expressions are not evaluated by this inspector.",
-        line: lines.findIndex((line) => /^game\\s+/.test(line.trim())) + 1,
+        line: lines.findIndex((line) => /^game\s+/.test(line.trim())) + 1,
       });
     } else if (gameValue !== "gta5" && gameValue !== "rdr3") {
       diagnostics.push({
