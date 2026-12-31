@@ -341,6 +341,7 @@ jobs:
           test -s ../../wicked/plugin/dist/gui-experimental.js
           test -s ../../wicked/plugin/dist/windows-uia-snapshot.ps1
           test -s ../../wicked/plugin/dist/windows-uia-action.ps1
+          test -s ../../wicked/plugin/dist/blender_asset_generator.py
       - name: Stage Wicked Code plugin into OpenCode config discovery
         shell: bash
         run: |
@@ -351,6 +352,7 @@ jobs:
           test -s .opencode/plugins/wicked-code/dist/gui-experimental.js
           test -s .opencode/plugins/wicked-code/dist/windows-uia-snapshot.ps1
           test -s .opencode/plugins/wicked-code/dist/windows-uia-action.ps1
+          test -s .opencode/plugins/wicked-code/dist/blender_asset_generator.py
           test -s .opencode/agents/wicked-code/reviewer.md
           test -s .opencode/plugins/wicked-code/node_modules/effect/package.json
           bun -e 'const pkg = await Bun.file("./.opencode/plugins/wicked-code/node_modules/effect/package.json").json(); if (pkg.version !== "4.1.0") throw new Error("Expected Effect 4.1.0, got " + pkg.version)'
@@ -431,7 +433,7 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Compile offline training worker
-        run: python -m py_compile training/peft-worker/worker.py
+      - name: Compile offline training worker and Blender generator syntax
+        run: python -m py_compile training/peft-worker/worker.py wicked/runtime/blender_asset_generator.py
       - name: Run dependency-free worker safety tests
         run: python -m unittest discover -s training/peft-worker -p "test_*.py" -v
