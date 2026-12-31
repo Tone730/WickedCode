@@ -769,7 +769,7 @@ export default definePlugin({
           ...(value.segments === undefined ? {} : { segments: value.segments as number }),
           ...(value.gridWidth === undefined ? {} : { gridWidth: value.gridWidth as number }),
           ...(value.gridDepth === undefined ? {} : { gridDepth: value.gridDepth as number }),
-        }, root, generatorPath);
+        } as Parameters<typeof createBlenderGameAssetJobPlan>[0], root, generatorPath);
       },
       detectDeveloperTools: async () => ({ tools: detectDeveloperTools() }),
       inspectFiveMManifest: async (input: unknown) => {
