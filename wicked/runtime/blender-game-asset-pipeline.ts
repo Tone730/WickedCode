@@ -68,11 +68,12 @@ export function createBlenderGameAssetJobPlan(
     "--background", "--factory-startup", "--python", generatorScriptPath, "--",
     "--spec", specPath, "--output", outputDirectory,
   ];
+  const stem = input.name.trim().replace(/[^a-zA-Z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64) || "wicked-asset";
   const outputs = [
-    resolve(outputDirectory, input.name.trim() + ".blend"),
-    resolve(outputDirectory, input.name.trim() + ".fbx"),
-    resolve(outputDirectory, input.name.trim() + ".glb"),
-    resolve(outputDirectory, input.name.trim() + "-manifest.json"),
+    resolve(outputDirectory, stem + ".blend"),
+    resolve(outputDirectory, stem + ".fbx"),
+    resolve(outputDirectory, stem + ".glb"),
+    resolve(outputDirectory, stem + "-manifest.json"),
   ];
   const limitations = [
     "This first generator creates procedural blockouts, not finished production-quality meshes; refine geometry, UVs, textures, rigging, collisions, and LODs in Blender.",
