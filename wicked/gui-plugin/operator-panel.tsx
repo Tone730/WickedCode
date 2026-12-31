@@ -44,7 +44,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const ctx = props.ctx;
   const operator = ctx.main(OperatorIpc);
   const router = () => ctx.client.rpc(AgentRouterRpc) as unknown as {
-    detectDeveloperTools(input: Record<string, never>): Promise<{ tools: Array<{ id: string; name: string; category: string; status: "available" | "missing" | "manual"; detectedCommand?: string; note: string }> }>;
+    detectDeveloperTools(input: Record<string, never>): Promise<{ tools: Array<{ id: string; name: string; category: string; status: "available" | "missing" | "manual" | "detected"; detectedCommand?: string; note: string }> }>;
     inspectFiveMManifest(input: { manifestPath: string }): Promise<{ filePath: string; valid: boolean; directives: string[]; diagnostics: Array<{ severity: "error" | "warning"; code: string; message: string; line?: number }> }>;
     getRobloxStudioMcp(input: Record<string, never>): Promise<{ enabled: boolean; status: "connected" | "pending" | "disabled" | "failed" | "needs_auth" | "not_configured"; title?: string; error?: string }>;
     setRobloxStudioMcp(input: { enabled: boolean }, options?: { signal?: AbortSignal }): Promise<{ enabled: boolean; message: string }>;
@@ -91,7 +91,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [busy, setBusy] = createSignal(false);
   const [output, setOutput] = createSignal("");
   const [error, setError] = createSignal("");
-  const [developerTools, setDeveloperTools] = createSignal<Array<{ id: string; name: string; category: string; status: "available" | "missing" | "manual"; detectedCommand?: string; note: string }>>([]);
+  const [developerTools, setDeveloperTools] = createSignal<Array<{ id: string; name: string; category: string; status: "available" | "missing" | "manual" | "detected"; detectedCommand?: string; note: string }>>([]);
   const [developerToolsMessage, setDeveloperToolsMessage] = createSignal("");
   const [developerToolsBusy, setDeveloperToolsBusy] = createSignal(false);
   const [fiveMManifestPath, setFiveMManifestPath] = createSignal("fxmanifest.lua");
@@ -887,7 +887,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
           <For each={developerTools().filter((tool) => tool.category === "game-development" || tool.id === "blender")}>
             {(tool) => <div class="wicked-operator-tool-row">
               <div><strong>{tool.name}</strong><p>{tool.detectedCommand ? "Found: " + tool.detectedCommand : tool.note}</p></div>
-              <span class={"wicked-operator-tool-status is-" + tool.status}>{tool.status === "available" ? "Found" : tool.status === "missing" ? "Not on PATH" : "Manual check"}</span>
+              <span class={"wicked-operator-tool-status is-" + tool.status}>{tool.status === "available" ? "Found on PATH" : tool.status === "detected" ? "Files found · unverified" : tool.status === "missing" ? "Not on PATH" : "Manual check"}</span>
             </div>}
           </For>
         </div>
