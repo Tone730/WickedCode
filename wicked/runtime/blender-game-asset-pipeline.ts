@@ -1,6 +1,6 @@
 import { isAbsolute, normalize, relative, resolve, sep } from "node:path";
 
-export type GameAssetKind = "weapon-prop" | "prop" | "map-blockout" | "chain" | "clothing";
+export type GameAssetKind = "weapon-prop" | "prop" | "map-blockout" | "chain" | "clothing" | "foliage" | "vehicle-part" | "accessory";
 export type GameAssetTarget = "roblox" | "fivem" | "rust" | "unity" | "unreal" | "generic";
 
 export interface BlenderGameAssetRequest {
@@ -24,7 +24,7 @@ export interface BlenderGameAssetJobPlan {
   limitations: string[];
 }
 
-const KINDS = new Set<GameAssetKind>(["weapon-prop", "prop", "map-blockout", "chain", "clothing"]);
+const KINDS = new Set<GameAssetKind>(["weapon-prop", "prop", "map-blockout", "chain", "clothing", "foliage", "vehicle-part", "accessory"]);
 const TARGETS = new Set<GameAssetTarget>(["roblox", "fivem", "rust", "unity", "unreal", "generic"]);
 
 function workspacePath(root: string, value: string, label: string): string {
@@ -67,10 +67,11 @@ export function createBlenderGameAssetJobPlan(
     resolve(outputDirectory, stem + ".blend"),
     resolve(outputDirectory, stem + ".fbx"),
     resolve(outputDirectory, stem + ".glb"),
+    resolve(outputDirectory, stem + "-preview.png"),
     resolve(outputDirectory, stem + "-manifest.json"),
   ];
   const limitations = [
-    "This first generator creates procedural blockouts, not finished production-quality meshes; refine geometry, UVs, textures, rigging, collisions, and LODs in Blender.",
+    "This first generator creates procedural blockouts and a preview render, not finished production-quality meshes; refine geometry, UVs, textures, rigging, collisions, and LODs in Blender.",
     "FBX and GLB are interchange exports. They are not a Roblox place upload, FiveM resource, Rust Unity asset bundle, or Unreal cooked asset.",
     "FiveM/GTA V final export still requires a compatible Sollumz version and review in the target game toolchain.",
     "Weapon-shaped assets are fictional, non-functional game props only; the generator does not model working mechanisms.",
