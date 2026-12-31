@@ -32,7 +32,9 @@ This directory contains Wicked Code-owned runtime planning and model-management 
 - `install-state.ts`: provider-neutral install state machine, progress tracking, retry handling, and strict descriptor validation.
 - `download.ts`: streamed HTTPS artifact downloader with exact-host validation, redirect rejection, cancellation (including explicit response-reader cancellation on failures), size/SHA-256 verification, opaque filenames, and no-overwrite publication. Interrupted transfers currently restart rather than resume.
 - `ollama-pull.ts`: native fixed-loopback Ollama `/api/pull` adapter with streamed status/progress parsing, bounded event buffering, and cancellation.
-- `llama-server.ts`: validates absolute GGUF model paths and bounded launch settings, then builds loopback-only llama-server argv and a fixed health URL. It is a launch-configuration foundation only; it does not spawn, supervise, restart, or stop a process yet.
+- `llama-server.ts`: validates absolute GGUF model paths and bounded launch settings, then builds loopback-only llama-server argv and a fixed health URL.
+- `managed-process.ts`, `student-llama-server-manager.ts`, and `teacher-llama-server-manager.ts`: spawn and supervise dedicated local inference processes with `shell: false`, loopback health checks, cancellation, bounded startup/stop timeouts, CPU fallback when GPU startup fails, and serialized model swaps. Student adapters are accepted only after compatibility-manifest and artifact verification.
+- `managed-teacher-inference.ts` and `background-teacher-desktop-service.ts`: connect the teacher server manager to the opt-in background-teacher host, serializing teacher/evaluator model loads and applying idle-time, quiet-hour, RAM, and VRAM scheduling gates. This is a separate teacher workflow, not proof that every chat session is routed through the bundled local server.
 - `install-store.ts`: atomic, hashed-filename persistence for install records; IDs never become filesystem paths.
 - `../agents/model-assignment.ts`: per-role primary/fallback model routing for specialized agents.
 - `../agents/capability-routing.ts`: runtime capability checks for tool calling, vision, availability, and minimum context before choosing primary or fallback.
@@ -67,9 +69,11 @@ This is the safe, user-configurable counterpart to an Auto-JB-style toggle: it g
 
 The desktop panel resolves the selected workspace and executable to real paths, refuses workspace escape, launches argv without a shell, filters inherited environment variables, caps output and duration, and uses a native approval dialog for builds, writes, installs, and network actions. The model-callable `wicked_operator` tool shares the command-risk policy and delegates to OpenCode's native bash tool so its normal permission prompts still apply. Shell wrappers, inline code evaluation, unknown executables, credential-bearing arguments, and destructive history/deletion commands are blocked.
 
-## llama.cpp server lifecycle
+## llama.cpp server lifecycle and packaged inference
 
-The Wicked Operator can start and stop a separately installed `llama-server` executable against a verified GGUF file in the configured model directory. It binds only to `127.0.0.1`, uses a user-approved process launch, and exposes context size and GPU-layer controls. The server binary is not yet bundled or downloaded by the installer: install a llama.cpp build appropriate to the machine's CPU/GPU and place `llama-server` on the system PATH. GPU acceleration is only available when that binary was built for a compatible backend and the driver can initialize it. A successful local health check does not prove CUDA/Vulkan/ROCm acceleration.
+The Windows x64 installer bundles separate llama.cpp CPU and Vulkan runtime builds plus three small Apache-2.0 GGUF starter models. The first-run bootstrap seeds those payloads into the Wicked Code configuration directory without overwriting existing model files. The runtime managers can supervise dedicated student-training and background-teacher inference processes; they bind health checks and API traffic to `127.0.0.1`, launch with `shell: false`, wait for health, stop managed children, and use CPU fallback when a requested GPU-layer launch fails.
+
+The bundled Vulkan executable is an available backend candidate, not a guarantee of acceleration on every GPU/driver. The hardware probe reports candidates separately from initialized/usable backends; it does not claim that AMD ROCm or NVIDIA CUDA is bundled or validated. A successful process launch or HTTP health check alone does not prove GPU acceleration or successful text generation. Physical AMD/NVIDIA hardware validation and a complete user-facing local-chat model lifecycle remain separate acceptance items.
 
 ## Download safety contract
 
