@@ -1,6 +1,6 @@
 # Wicked Code agent profiles
 
-These 27 project/global agent files complement OpenCode's pinned built-ins:
+These project/global agent files complement OpenCode's pinned built-ins:
 
 | Agent ID | Wicked role | Purpose |
 | --- | --- | --- |
