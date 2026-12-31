@@ -69,7 +69,6 @@ export function createBlenderGameAssetJobPlan(
     resolve(outputDirectory, stem + ".glb"),
     resolve(outputDirectory, stem + "-preview.png"),
     resolve(outputDirectory, stem + "-manifest.json"),
-    resolve(outputDirectory, stem + "-manifest.json"),
   ];
   const limitations = [
     "This first generator creates procedural blockouts and a preview render, not finished production-quality meshes; refine geometry, UVs, textures, rigging, collisions, and LODs in Blender.",
