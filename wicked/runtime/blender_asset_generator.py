@@ -247,6 +247,59 @@ def setup_preview():
     scene.world.color = (0.035, 0.045, 0.06)
 
 
+def fit_preview_camera(camera, objects):
+    bounds = []
+    for obj in objects:
+        if obj.type != "MESH":
+            continue
+        for corner in obj.bound_box:
+            bounds.append(obj.matrix_world @ Vector(corner))
+    if not bounds:
+        return
+    minimum = Vector((min(v.x for v in bounds), min(v.y for v in bounds), min(v.z for v in bounds)))
+    maximum = Vector((max(v.x for v in bounds), max(v.y for v in bounds), max(v.z for v in bounds)))
+    center = (minimum + maximum) * 0.5
+    extent = maximum - minimum
+    span = max(extent.x, extent.y, extent.z, 1.0)
+    direction = Vector((1.0, -1.35, 0.9)).normalized()
+    camera.location = center + direction * span * 2.35
+    camera.rotation_euler = (center - camera.location).to_track_quat("-Z", "Y").to_euler()
+    camera.data.lens = 52
+    camera.data.clip_end = max(100.0, span * 8.0)
+
+
+def build_geometry_report(objects):
+    meshes = [obj for obj in objects if obj.type == "MESH"]
+    vertices = sum(len(obj.data.vertices) for obj in meshes)
+    polygons = sum(len(obj.data.polygons) for obj in meshes)
+    material_names = sorted({slot.material.name for obj in meshes for slot in obj.material_slots if slot.material})
+    uv_meshes = sum(1 for obj in meshes if len(obj.data.uv_layers) > 0)
+    bounds = []
+    for obj in meshes:
+        for corner in obj.bound_box:
+            bounds.append(obj.matrix_world @ Vector(corner))
+    dimensions = None
+    if bounds:
+        minimum = Vector((min(v.x for v in bounds), min(v.y for v in bounds), min(v.z for v in bounds)))
+        maximum = Vector((max(v.x for v in bounds), max(v.y for v in bounds), max(v.z for v in bounds)))
+        dimensions = [round(float(v), 4) for v in (maximum - minimum)]
+    warnings = []
+    if not meshes:
+        warnings.append("No mesh objects were generated.")
+    if meshes and uv_meshes != len(meshes):
+        warnings.append("One or more mesh objects have no UV map; create and inspect UVs before texturing/export.")
+    if meshes and not material_names:
+        warnings.append("No material slots were found.")
+    if polygons > 50000:
+        warnings.append("Blockout exceeds 50,000 base mesh polygons; review target-specific budgets and add LODs.")
+    return {
+        "meshObjects": len(meshes), "vertices": vertices, "polygons": polygons,
+        "uvMappedMeshObjects": uv_meshes, "materialNames": material_names,
+        "dimensions": dimensions, "warnings": warnings,
+        "status": "blockout_review_required",
+    }
+
+
 def main():
     args = parse_args()
     spec_path = Path(args.spec).resolve(strict=True)
@@ -255,7 +308,7 @@ def main():
     if not isinstance(spec, dict):
         raise ValueError("Asset spec must be a JSON object.")
     kind = spec.get("kind")
-    if kind not in {"weapon-prop", "prop", "map-blockout", "chain", "clothing", "foliage", "vehicle-part", "accessory", "foliage", "vehicle-part", "accessory"}:
+    if kind not in {"weapon-prop", "prop", "map-blockout", "chain", "clothing", "foliage", "vehicle-part", "accessory"}:
         raise ValueError("Unsupported asset kind.")
     output.mkdir(parents=True, exist_ok=True)
     clean_scene()
@@ -279,6 +332,7 @@ def main():
     else:
         builders[kind](spec, mats)
     setup_preview()
+    fit_preview_camera(bpy.context.scene.camera, list(bpy.context.scene.objects))
     target = spec.get("target", "generic")
     stem = re.sub(r"[^a-zA-Z0-9_-]+", "-", str(spec.get("name", "wicked-asset")))[:64].strip("-") or "wicked-asset"
     blend_path = output / (stem + ".blend")
@@ -305,9 +359,11 @@ def main():
         exported.append(stem + ".glb")
     except Exception as exc:
         warnings.append("glTF exporter unavailable: " + str(exc)[:240])
+    geometry = build_geometry_report(list(bpy.context.scene.objects))
     (output / (stem + "-manifest.json")).write_text(json.dumps({
         "name": stem, "kind": kind, "target": target, "generator": "Wicked Code Blender blockout generator",
-        "status": "blockout", "outputs": exported, "warnings": warnings,
+        "status": "blockout_review_required", "outputs": exported, "exportWarnings": warnings,
+        "geometry": geometry,
         "note": "Review scale, topology, UVs, materials, collisions, LODs, rigging, licenses, and target-game import settings before release."
     }, indent=2), encoding="utf-8")
 
