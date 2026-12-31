@@ -155,3 +155,17 @@ The goal is a repeatable loop: describe the asset, create a draft, preview it, r
 ### Geometry preflight and preview framing
 
 The Blender generator now frames its preview camera from the generated mesh bounds rather than relying on a fixed camera distance. Its manifest records mesh-object count, base vertex and polygon totals, world-space bounding dimensions, material names, UV-mapped mesh count, and review warnings. It flags missing UVs/material slots and high base polygon counts. This is a blockout preflight only: it does not evaluate final modifier topology, texture memory, collisions, LODs, engine import rules, or in-game performance.
+
+
+### AI asset iteration loop
+
+For each request, the asset specialist should:
+1. Read the target project's scale, naming, and performance conventions and inspect the existing asset folder before generating.
+2. Create a bounded JSON specification, using named asset types or an allowlisted custom primitive composition.
+3. Prepare the workspace-confined Blender command plan and wait for native approval.
+4. Inspect the preview PNG and geometry manifest; revise the spec when proportions, silhouette, or bounds are wrong.
+5. Review generated smart UVs, create target-specific materials and texture maps, and optimize mesh topology.
+6. Export interchange files, then import them into the actual target editor and run that editor's validation.
+7. Record evidence separately for Blender generation, preview, UV review, export, engine import, and private in-game test.
+
+Texture generation should reuse the user's installed ComfyUI workflow presets where appropriate. The agent must inspect the selected API-format workflow, required custom nodes and model choices, and expected image outputs before submitting. ComfyUI workflow submission remains approval-gated. A generated texture image is not automatically a valid UV-aligned PBR map; the agent must verify resolution, color space, UV alignment, channel meaning, and material assignment before calling it usable.
