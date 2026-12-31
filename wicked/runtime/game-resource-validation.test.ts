@@ -44,6 +44,20 @@ describe("FiveM resource manifest inspection", () => {
     expect(result.diagnostics.map((item) => item.code)).toContain("no-script-directives");
   });
 
+  test("ignores directives inside Lua long comments", () => {
+    const result = inspectFiveMResourceManifest([
+      "--[[",
+      "fx_version 'invalid'",
+      "game 'rdr3'",
+      "]]",
+      "fx_version 'cerulean'",
+      "game 'gta5'",
+      "client_script 'client.lua'",
+    ].join("\\n"));
+    expect(result.valid).toBe(true);
+    expect(result.directives).toEqual(["fx_version", "game", "client_script"]);
+  });
+
   test("flags an empty manifest", () => {
     const result = inspectFiveMResourceManifest("  \n-- comment only");
     expect(result.valid).toBe(false);
