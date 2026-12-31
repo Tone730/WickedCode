@@ -152,6 +152,10 @@ The first implementation is intentionally small and honest: it creates a scene b
 The goal is a repeatable loop: describe the asset, create a draft, preview it, request revisions, optimize it for the target engine, import it into a private test project, and only then package or publish with approval. Each stage must report its own result; a successful Blender render is not proof of a successful game import.
 
 
+### Configurable PBR material authoring
+
+Asset specifications may provide up to eight material presets with a name, linear RGB base color, metallic value, roughness value, and optional `proceduralNoise` switch. The procedural option creates a UV-driven Noise/ColorRamp/Bump node network for Blender look development. Component specifications can assign any configured material by index. The manifest records the material parameters and whether procedural nodes are present. These node networks are not baked texture maps and may not survive every FBX/GLB/game-engine workflow; baking, image-map export, shader conversion, and target-engine review remain separate required steps.
+
 ### Target-aware export preflight
 
 The asset manifest now includes a target review profile for Roblox, FiveM/GTA V, Rust, Unity, Unreal, or generic interchange. Each profile records the available interchange handoff formats, a scale policy that deliberately preserves the Blender source dimensions, and a checklist for the actual editor import and validation stage. FiveM's checklist includes Sollumz and CodeWalker; Roblox includes Studio import and private-place review; Rust includes the authorized Unity pipeline and private modded-server review. The profile is guidance only: it does not rescale geometry, create a native game package, upload assets, or prove the target editor accepted the export.
