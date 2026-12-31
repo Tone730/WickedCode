@@ -72,7 +72,8 @@ export function inspectFiveMResourceManifest(source: string): FiveMManifestInspe
   const diagnostics: FiveMManifestDiagnostic[] = [];
   const directives: string[] = [];
   const occurrences = new Map<string, number[]>();
-  const lines = stripLuaComments(source.replace(/^\uFEFF/, "")).split(/\r?\n/);
+  const uncommentedSource = stripLuaComments(source.replace(/^\uFEFF/, ""));
+  const lines = uncommentedSource.split(/\r?\n/);
 
   for (let index = 0; index < lines.length; index += 1) {
     const code = lines[index].trim();
@@ -105,15 +106,15 @@ export function inspectFiveMResourceManifest(source: string): FiveMManifestInspe
     }
   }
 
-  const gameLine = lines.find((line) => /^game\\s+/.test(line.trim()));
+  const gameLine = lines.find((line) => /^game\s+/.test(line.trim()));
   if (gameLine) {
-    const gameValue = gameLine.trim().match(/^game\\s+['"]([^'"]+)['"]/i)?.[1].toLowerCase();
+    const gameValue = gameLine.trim().match(/^game\s+['"]([^'"]+)['"]/i)?.[1].toLowerCase();
     if (!gameValue) {
       diagnostics.push({
         severity: "error",
         code: "invalid-game-value",
         message: "The game directive must use a quoted literal such as 'gta5' or 'rdr3'. Dynamic Lua expressions are not evaluated by this inspector.",
-        line: lines.findIndex((line) => /^game\\s+/.test(line.trim())) + 1,
+        line: lines.findIndex((line) => /^game\s+/.test(line.trim())) + 1,
       });
     } else if (gameValue !== "gta5" && gameValue !== "rdr3") {
       diagnostics.push({
@@ -133,7 +134,7 @@ export function inspectFiveMResourceManifest(source: string): FiveMManifestInspe
     });
   }
 
-  if (source.trim().length === 0) {
+  if (uncommentedSource.trim().length === 0) {
     diagnostics.push({
       severity: "error",
       code: "empty-manifest",
