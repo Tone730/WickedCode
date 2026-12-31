@@ -45,6 +45,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const operator = ctx.main(OperatorIpc);
   const router = () => ctx.client.rpc(AgentRouterRpc) as unknown as {
     detectDeveloperTools(input: Record<string, never>): Promise<{ tools: Array<{ id: string; name: string; category: string; status: "available" | "missing" | "manual" | "detected"; detectedCommand?: string; note: string }> }>;
+    createBlenderGameAssetJobPlan(input: { name: string; kind: "weapon-prop" | "prop" | "map-blockout" | "chain" | "clothing"; target: "roblox" | "fivem" | "rust" | "unity" | "unreal" | "generic"; specPath: string; outputDirectory: string; segments?: number; gridWidth?: number; gridDepth?: number }): Promise<{ status: "ready-for-approval"; approvalRequired: boolean; executable: string; args: string[]; summary: string; outputs: string[]; limitations: string[] }>;
     inspectFiveMManifest(input: { manifestPath: string }): Promise<{ filePath: string; valid: boolean; directives: string[]; diagnostics: Array<{ severity: "error" | "warning"; code: string; message: string; line?: number }> }>;
     getRobloxStudioMcp(input: Record<string, never>): Promise<{ enabled: boolean; status: "connected" | "pending" | "disabled" | "failed" | "needs_auth" | "not_configured"; title?: string; error?: string }>;
     setRobloxStudioMcp(input: { enabled: boolean }, options?: { signal?: AbortSignal }): Promise<{ enabled: boolean; message: string }>;
@@ -98,6 +99,10 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [fiveMManifestBusy, setFiveMManifestBusy] = createSignal(false);
   const [fiveMManifestReport, setFiveMManifestReport] = createSignal<{ filePath: string; valid: boolean; directives: string[]; diagnostics: Array<{ severity: "error" | "warning"; code: string; message: string; line?: number }> }>();
   const [fiveMManifestMessage, setFiveMManifestMessage] = createSignal("");
+  const [blenderAssetJson, setBlenderAssetJson] = createSignal('{"name":"sci-fi-crate","kind":"prop","target":"roblox","specPath":"assets/sci-fi-crate.json","outputDirectory":"assets/generated"}');
+  const [blenderAssetPlan, setBlenderAssetPlan] = createSignal<{ status: string; approvalRequired: boolean; executable: string; args: string[]; summary: string; outputs: string[]; limitations: string[] }>();
+  const [blenderAssetMessage, setBlenderAssetMessage] = createSignal("");
+  const [blenderAssetBusy, setBlenderAssetBusy] = createSignal(false);
   const [robloxMcpEnabled, setRobloxMcpEnabled] = createSignal(false);
   const [robloxMcpStatus, setRobloxMcpStatus] = createSignal<"connected" | "pending" | "disabled" | "failed" | "needs_auth" | "not_configured">("not_configured");
   const [robloxMcpMessage, setRobloxMcpMessage] = createSignal("");
@@ -154,6 +159,20 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     } catch (cause) {
       setFiveMManifestMessage(cause instanceof Error ? cause.message : "Could not inspect the FiveM manifest.");
     } finally { setFiveMManifestBusy(false); }
+  };
+
+  const planBlenderGameAsset = async () => {
+    setBlenderAssetBusy(true);
+    setBlenderAssetMessage("");
+    setBlenderAssetPlan(undefined);
+    try {
+      const request = JSON.parse(blenderAssetJson()) as { name: string; kind: "weapon-prop" | "prop" | "map-blockout" | "chain" | "clothing"; target: "roblox" | "fivem" | "rust" | "unity" | "unreal" | "generic"; specPath: string; outputDirectory: string; segments?: number; gridWidth?: number; gridDepth?: number };
+      const plan = await router().createBlenderGameAssetJobPlan(request);
+      setBlenderAssetPlan(plan);
+      setBlenderAssetMessage("Plan created only. Blender has not been launched and no output files have been written.");
+    } catch (cause) {
+      setBlenderAssetMessage(cause instanceof Error ? cause.message : "Could not prepare the Blender asset job.");
+    } finally { setBlenderAssetBusy(false); }
   };
 
   const refreshRobloxMcp = async () => {
@@ -912,6 +931,20 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
           </Show>
         </>}</Show>
         <p class="wicked-operator-note">Read-only, workspace-confined, limited to fxmanifest.lua files up to 1 MiB. Lua expressions, referenced paths, and server behavior are not evaluated.</p>
+      </section>
+      <section class="wicked-operator-toolchain">
+        <div class="wicked-operator-section-heading">
+          <div><strong>AI Blender game-asset generator</strong><p>Prepare a procedural 3D blockout job for props, fictional weapon props, chains, clothing, and map grayboxes. The AI can create the JSON spec in your workspace, then prepare this Blender command for approval.</p></div>
+          <Button variant="neutral" busy={blenderAssetBusy()} disabled={blenderAssetBusy()} onClick={() => void planBlenderGameAsset()}>Prepare Blender job</Button>
+        </div>
+        <label><span>Asset job JSON (workspace-relative paths)</span><textarea rows={5} value={blenderAssetJson()} onInput={(event) => setBlenderAssetJson(event.currentTarget.value)} disabled={blenderAssetBusy()} /></label>
+        <Show when={blenderAssetMessage()}><p class="wicked-operator-note">{blenderAssetMessage()}</p></Show>
+        <Show when={blenderAssetPlan()}>{(plan) => <>
+          <p class="wicked-operator-note">{plan().summary}</p>
+          <pre class="wicked-operator-output">{JSON.stringify({ executable: plan().executable, args: plan().args, outputs: plan().outputs }, null, 2)}</pre>
+          <p class="wicked-operator-note">Approval required: {String(plan().approvalRequired)}. This panel prepares the command only.</p>
+          <For each={plan().limitations}><p class="wicked-operator-note">{item}</p></For>
+        </>}</Show>
       </section>
       <div class="wicked-operator-roblox">
         <div><strong>Roblox Studio MCP</strong><p>Connect Wicked Code to your local Roblox Studio session for Luau editing, asset workflows, and private-place playtesting.</p></div>
