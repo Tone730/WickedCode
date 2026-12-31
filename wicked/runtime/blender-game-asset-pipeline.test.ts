@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { resolve } from "node:path";
 import { createBlenderGameAssetJobPlan } from "./blender-game-asset-pipeline";
 
 const root = process.platform === "win32" ? "C:/workspace" : "/workspace";
@@ -14,9 +15,9 @@ describe("Blender game asset job planner", () => {
     expect(plan.approvalRequired).toBe(true);
     expect(plan.executable).toBe("blender");
     expect(plan.args).toContain("--background");
-    expect(plan.args).toContain(root + "/assets/crate.json");
-    expect(plan.args).toContain(root + "/exports/crate");
-    expect(plan.outputs[0]).toBe(root + "/exports/crate/sci-fi-crate.blend");
+    expect(plan.args).toContain(resolve(root, "assets/crate.json"));
+    expect(plan.args).toContain(resolve(root, "exports/crate"));
+    expect(plan.outputs[0]).toBe(resolve(root, "exports/crate/sci-fi-crate.blend"));
     expect(plan.limitations.join(" ")).toContain("not a Roblox place upload");
   });
 
