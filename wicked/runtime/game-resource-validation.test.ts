@@ -58,6 +58,26 @@ describe("FiveM resource manifest inspection", () => {
     expect(result.directives).toEqual(["fx_version", "game", "client_script"]);
   });
 
+  test("rejects a dynamic or unquoted game directive without evaluating Lua", () => {
+    const result = inspectFiveMResourceManifest([
+      "fx_version 'cerulean'",
+      "game GetConvar('resource_game', 'gta5')",
+      "client_script 'client.lua'",
+    ].join("\\n"));
+    expect(result.valid).toBe(false);
+    expect(result.diagnostics.map((item) => item.code)).toContain("invalid-game-value");
+  });
+
+  test("warns about an uncommon game target without rejecting the manifest", () => {
+    const result = inspectFiveMResourceManifest([
+      "fx_version 'cerulean'",
+      "game 'custom-runtime'",
+      "client_script 'client.lua'",
+    ].join("\\n"));
+    expect(result.valid).toBe(true);
+    expect(result.diagnostics.map((item) => item.code)).toContain("unrecognized-game-value");
+  });
+
   test("flags an empty manifest", () => {
     const result = inspectFiveMResourceManifest("  \n-- comment only");
     expect(result.valid).toBe(false);
