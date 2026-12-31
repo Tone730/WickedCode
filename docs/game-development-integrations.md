@@ -81,3 +81,20 @@ A catalog entry or agent profile is not proof that an external application is in
 4. Run commands with argument arrays, workspace confinement, timeouts, bounded output, and native approval for writes, installs, migrations, publishing, and server restarts.
 5. Keep credentials in the host's secure credential store; never place tokens in project files, logs, or prompts.
 6. Test on private projects/servers before deployment. Do not automate cheating, exploit execution, anti-cheat evasion, or unauthorized modification of third-party environments.
+
+
+## Plugin and MCP projects reviewed for possible adapters
+
+These are candidate projects, not dependencies bundled by Wicked Code. Each needs a version/license/security review and a host compatibility test before being offered as a one-click installer.
+
+| Project | What it offers | Integration decision |
+| --- | --- | --- |
+| [Roblox/roblox-studio-agent-plugin](https://github.com/Roblox/roblox-studio-agent-plugin) | Roblox Corporation's official Studio agent plugin and setup/skill guidance; Studio's own MCP server provides live place tools | Use as the official workflow reference. Its published client list names ChatGPT desktop, Codex CLI, and Claude; OpenCode-specific plugin compatibility still needs an adapter test. |
+| [djeada/blender-mcp-server](https://github.com/djeada/blender-mcp-server) | Blender MCP server with typed modeling, scene, animation, and asset workflows | Candidate for a local Blender connector after code, dependency, license, and Blender-version audit. |
+| [scenario-labs/blender-plugin](https://github.com/scenario-labs/blender-plugin) | Blender extension with image/video/3D/PBR/audio generation and local MCP surface | Optional cloud creative integration only; requires Blender 5+, Scenario account/API access, internet, and usage credits. Not a keyless default. |
+| [mkcrw/fivem-server-doctor-mcp](https://github.com/mkcrw/fivem-server-doctor-mcp) | Local FiveM/txAdmin config, resource-manifest, and log diagnostics; writes disabled by default | Strong read-only candidate for FiveM project diagnostics. Must keep configured root confinement and verify all proposed patches before enabling writes. |
+| [SaxxSaxx/txadmin-mcp](https://github.com/SaxxSaxx/txadmin-mcp) | Community MCP client for txAdmin server/player/resource administration | Not enabled by default. It uses txAdmin's private web API and can expose high-impact administration; any future adapter must use a dedicated least-privilege account, read-only mode first, and separate explicit approval for every server-changing action. |
+
+The archived [PatrykIti/blender-ai-mcp](https://github.com/PatrykIti/blender-ai-mcp) project was not selected because its own README states it is discontinued. OpenIV and CodeWalker currently have no verified maintained MCP adapter in this review; use their supported desktop workflows and local file tooling until a safe, maintained connector is identified.
+
+Wicked Code should maintain a reviewed connector manifest with source repository, license, supported host, tested versions, permission scope, install method, health check, and last review date. Third-party MCP servers must run with the minimum required filesystem/network scope and must never receive credentials as command-line arguments or plain-text project configuration.
