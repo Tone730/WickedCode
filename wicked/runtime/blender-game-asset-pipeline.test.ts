@@ -34,8 +34,8 @@ describe("Blender game asset job planner", () => {
     expect(chain.args).toContain("--spec");
   });
 
-  test("supports map and clothing blockout kinds", () => {
-    for (const kind of ["map-blockout", "clothing"] as const) {
+  test("supports map, clothing, foliage, vehicle, and accessory blockouts", () => {
+    for (const kind of ["map-blockout", "clothing", "foliage", "vehicle-part", "accessory"] as const) {
       const plan = createBlenderGameAssetJobPlan({
         name: kind, kind, target: "rust", specPath: "spec.json",
         outputDirectory: "out", gridWidth: 32, gridDepth: 32,
