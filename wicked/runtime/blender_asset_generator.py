@@ -383,6 +383,55 @@ def create_lod_blockouts(objects):
     return created
 
 
+TARGET_EXPORT_PROFILES = {
+    "roblox": {
+        "handoff": ["FBX", "GLB"],
+        "scalePolicy": "Preserve Blender scene scale; confirm studs and object dimensions in Roblox Studio.",
+        "checks": ["Studio import result", "mesh and texture budgets for the current asset type", "pivot/origin", "collision fidelity", "avatar attachment rules when applicable", "private-place test"],
+    },
+    "fivem": {
+        "handoff": ["FBX", "GLB", "BLEND"],
+        "scalePolicy": "Preserve source dimensions; perform GTA unit conversion in the reviewed Sollumz workflow.",
+        "checks": ["Blender/Sollumz version compatibility", "drawable and archetype setup", "collision bounds", "LODs", "texture dictionary", "CodeWalker inspection", "private FXServer resource test"],
+    },
+    "rust": {
+        "handoff": ["FBX", "GLB", "BLEND"],
+        "scalePolicy": "Preserve source dimensions; confirm project units and import scale in the authorized Unity pipeline.",
+        "checks": ["Unity project version", "material/shader compatibility", "mesh and texture budgets", "colliders", "LODs", "private modded-server test"],
+    },
+    "unity": {
+        "handoff": ["FBX", "GLB", "BLEND"],
+        "scalePolicy": "Preserve source dimensions; confirm project unit and import scale in Unity.",
+        "checks": ["project version", "materials and shaders", "pivot/origin", "colliders", "LODs", "prefab setup", "build validation"],
+    },
+    "unreal": {
+        "handoff": ["FBX", "GLB", "BLEND"],
+        "scalePolicy": "Preserve source dimensions; confirm Unreal import scale and project conventions.",
+        "checks": ["engine version", "materials and texture compression", "pivot/origin", "collision naming", "LODs or Nanite suitability", "sockets where needed", "package/build validation"],
+    },
+    "generic": {
+        "handoff": ["FBX", "GLB", "BLEND"],
+        "scalePolicy": "Preserve source dimensions; target engine units are unspecified.",
+        "checks": ["target engine units", "mesh and texture budgets", "materials", "UVs", "collision", "LODs", "engine import"],
+    },
+}
+
+
+def build_target_export_profile(target):
+    """Return review guidance only; do not silently rescale or claim native game packaging."""
+    if target not in TARGET_EXPORT_PROFILES:
+        raise ValueError("Unsupported target export profile.")
+    profile = TARGET_EXPORT_PROFILES[target]
+    return {
+        "target": target,
+        "handoffFormats": list(profile["handoff"]),
+        "scalePolicy": profile["scalePolicy"],
+        "requiredReviewChecks": list(profile["checks"]),
+        "nativeGamePackageGenerated": False,
+        "status": "editor_validation_required",
+    }
+
+
 def build_geometry_report(objects):
     meshes = [obj for obj in objects if obj.type == "MESH" and not obj.get("wicked_collision_proxy", False) and not obj.get("wicked_lod_level")]
     collision_proxy_count = sum(1 for obj in objects if obj.type == "MESH" and obj.get("wicked_collision_proxy", False))
@@ -476,6 +525,7 @@ def main():
     setup_preview()
     fit_preview_camera(bpy.context.scene.camera, list(bpy.context.scene.objects))
     target = spec.get("target", "generic")
+    target_profile = build_target_export_profile(target)
     stem = re.sub(r"[^a-zA-Z0-9_-]+", "-", str(spec.get("name", "wicked-asset")))[:64].strip("-") or "wicked-asset"
     blend_path = output / (stem + ".blend")
     bpy.ops.wm.save_as_mainfile(filepath=str(blend_path))
@@ -506,7 +556,7 @@ def main():
     (output / (stem + "-manifest.json")).write_text(json.dumps({
         "name": stem, "kind": kind, "target": target, "generator": "Wicked Code Blender blockout generator",
         "status": "blockout_review_required", "outputs": exported, "exportWarnings": warnings, "uvWarnings": uv_warnings,
-        "geometry": geometry,
+        "geometry": geometry, "targetExportProfile": target_profile,
         "note": "Review scale, topology, UVs, materials, collisions, LODs, rigging, licenses, and target-game import settings before release."
     }, indent=2), encoding="utf-8")
 
