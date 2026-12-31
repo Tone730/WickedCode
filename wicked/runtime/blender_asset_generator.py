@@ -129,6 +129,63 @@ def build_generic_prop(spec, mats):
     add_cube("Prop base", (0, 0, 0.25), (1.4, 0.85, 0.15), dark)
 
 
+def build_foliage(spec, mats):
+    trunk, leaves, accent = mats
+    add_cylinder("Tree trunk", (0, 0, 1.0), 0.16, 2.0, trunk)
+    for x, y, z, radius in [(0, 0, 2.2, 0.85), (-0.45, 0.1, 1.9, 0.55), (0.45, -0.1, 1.95, 0.58)]:
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=radius, location=(x, y, z))
+        bpy.context.object.name = "Foliage canopy"
+        bpy.context.object.data.materials.append(leaves)
+
+
+def build_vehicle_part(spec, mats):
+    body, trim, rubber = mats
+    add_cube("Vehicle body blockout", (0, 0, 0.8), (2.2, 1.1, 0.55), body, 0.12)
+    add_cube("Vehicle upper panel", (0, 0, 1.18), (1.1, 0.95, 0.35), trim, 0.12)
+    for x in (-0.72, 0.72):
+        for y in (-0.62, 0.62):
+            bpy.ops.mesh.primitive_torus_add(major_radius=0.24, minor_radius=0.11, major_segments=20, minor_segments=10, location=(x, y, 0.42), rotation=(math.pi / 2, 0, 0))
+            bpy.context.object.name = "Vehicle wheel placeholder"
+            bpy.context.object.data.materials.append(rubber)
+
+
+def build_accessory(spec, mats):
+    base, accent, dark = mats
+    add_cube("Accessory body blockout", (0, 0, 0.8), (0.65, 0.3, 0.85), base, 0.12)
+    add_cube("Accessory front detail", (0, -0.17, 0.82), (0.42, 0.035, 0.42), accent, 0.04)
+    add_cube("Accessory strap placeholder", (0, 0.18, 0.9), (0.8, 0.08, 0.12), dark, 0.03)
+
+
+def setup_preview():
+    scene = bpy.context.scene
+    bpy.ops.object.camera_add(location=(5.5, -7.5, 5.2))
+    camera = bpy.context.object
+    camera.name = "Wicked preview camera"
+    camera.rotation_euler = (Vector((0, 0, 0.9)) - camera.location).to_track_quat("-Z", "Y").to_euler()
+    camera.data.lens = 52
+    scene.camera = camera
+    bpy.ops.object.light_add(type="AREA", location=(1.5, -4.0, 6.0))
+    key = bpy.context.object
+    key.name = "Wicked key light"
+    key.data.energy = 950
+    key.data.shape = "DISK"
+    key.data.size = 5
+    key.rotation_euler = (Vector((0, 0, 0.8)) - key.location).to_track_quat("-Z", "Y").to_euler()
+    bpy.ops.object.light_add(type="AREA", location=(-4.0, 1.5, 3.5))
+    fill = bpy.context.object
+    fill.name = "Wicked fill light"
+    fill.data.energy = 450
+    fill.data.size = 4
+    fill.rotation_euler = (Vector((0, 0, 0.8)) - fill.location).to_track_quat("-Z", "Y").to_euler()
+    scene.render.engine = "BLENDER_EEVEE_NEXT"
+    scene.render.resolution_x = 768
+    scene.render.resolution_y = 768
+    scene.render.resolution_percentage = 75
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.film_transparent = False
+    scene.world.color = (0.035, 0.045, 0.06)
+
+
 def main():
     args = parse_args()
     spec_path = Path(args.spec).resolve(strict=True)
@@ -137,7 +194,7 @@ def main():
     if not isinstance(spec, dict):
         raise ValueError("Asset spec must be a JSON object.")
     kind = spec.get("kind")
-    if kind not in {"weapon-prop", "prop", "map-blockout", "chain", "clothing"}:
+    if kind not in {"weapon-prop", "prop", "map-blockout", "chain", "clothing", "foliage", "vehicle-part", "accessory", "foliage", "vehicle-part", "accessory"}:
         raise ValueError("Unsupported asset kind.")
     output.mkdir(parents=True, exist_ok=True)
     clean_scene()
@@ -152,20 +209,30 @@ def main():
         "map-blockout": build_environment,
         "chain": build_chain,
         "clothing": build_clothing_blockout,
+        "foliage": build_foliage,
+        "vehicle-part": build_vehicle_part,
+        "accessory": build_accessory,
     }
     builders[kind](spec, mats)
-    bpy.ops.object.select_all(action="SELECT")
-    bpy.context.view_layer.objects.active = bpy.context.selected_objects[0] if bpy.context.selected_objects else None
+    setup_preview()
     target = spec.get("target", "generic")
     stem = re.sub(r"[^a-zA-Z0-9_-]+", "-", str(spec.get("name", "wicked-asset")))[:64].strip("-") or "wicked-asset"
     blend_path = output / (stem + ".blend")
     bpy.ops.wm.save_as_mainfile(filepath=str(blend_path))
+    preview_path = output / (stem + "-preview.png")
+    bpy.context.scene.render.filepath = str(preview_path)
+    bpy.ops.render.render(write_still=True)
     # Interchange exports only. GTA/FiveM still requires the reviewed Sollumz workflow;
     # Roblox/Rust/Unity/Unreal import and packaging must be completed in their target tools.
-    exported = [blend_path.name]
+    exported = [blend_path.name, preview_path.name]
     warnings = []
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in bpy.context.scene.objects:
+        if obj.type == "MESH":
+            obj.select_set(True)
+    bpy.context.view_layer.objects.active = next((obj for obj in bpy.context.scene.objects if obj.type == "MESH"), None)
     try:
-        bpy.ops.export_scene.fbx(filepath=str(output / (stem + ".fbx")), use_selection=False, apply_scale_options="FBX_SCALE_ALL", bake_space_transform=False)
+        bpy.ops.export_scene.fbx(filepath=str(output / (stem + ".fbx")), use_selection=True, apply_scale_options="FBX_SCALE_ALL", bake_space_transform=False)
         exported.append(stem + ".fbx")
     except Exception as exc:
         warnings.append("FBX exporter unavailable: " + str(exc)[:240])
