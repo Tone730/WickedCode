@@ -50,7 +50,7 @@ describe("Blender game asset job planner", () => {
     }, root, script)).toThrow("inside the selected workspace");
     expect(() => createBlenderGameAssetJobPlan({
       name: "bad", kind: "prop", target: "roblox",
-      specPath: "spec.json", outputDirectory: "C:/outside",
+      specPath: "spec.json", outputDirectory: "/outside",
     }, root, script)).toThrow("relative workspace path");
   });
 
