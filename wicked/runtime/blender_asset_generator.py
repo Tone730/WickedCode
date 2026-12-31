@@ -8,6 +8,7 @@ import argparse
 import json
 import math
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -156,7 +157,7 @@ def main():
     bpy.ops.object.select_all(action="SELECT")
     bpy.context.view_layer.objects.active = bpy.context.selected_objects[0] if bpy.context.selected_objects else None
     target = spec.get("target", "generic")
-    stem = "".join(c if c.isalnum() or c in "-_" else "-" for c in str(spec.get("name", "wicked-asset")))[:64].strip("-") or "wicked-asset"
+    stem = re.sub(r"[^a-zA-Z0-9_-]+", "-", str(spec.get("name", "wicked-asset")))[:64].strip("-") or "wicked-asset"
     blend_path = output / (stem + ".blend")
     bpy.ops.wm.save_as_mainfile(filepath=str(blend_path))
     # Interchange exports only. GTA/FiveM still requires the reviewed Sollumz workflow;
