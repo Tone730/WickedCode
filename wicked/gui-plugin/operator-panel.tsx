@@ -44,6 +44,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const ctx = props.ctx;
   const operator = ctx.main(OperatorIpc);
   const router = () => ctx.client.rpc(AgentRouterRpc) as unknown as {
+    detectDeveloperTools(input: Record<string, never>): Promise<{ tools: Array<{ id: string; name: string; category: string; status: "available" | "missing" | "manual"; detectedCommand?: string; note: string }> }>;
     getRobloxStudioMcp(input: Record<string, never>): Promise<{ enabled: boolean }>;
     setRobloxStudioMcp(input: { enabled: boolean }, options?: { signal?: AbortSignal }): Promise<{ enabled: boolean; message: string }>;
     getUnrealMcp(input: Record<string, never>): Promise<{ enabled: boolean; port: number }>;
@@ -89,6 +90,9 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [busy, setBusy] = createSignal(false);
   const [output, setOutput] = createSignal("");
   const [error, setError] = createSignal("");
+  const [developerTools, setDeveloperTools] = createSignal<Array<{ id: string; name: string; category: string; status: "available" | "missing" | "manual"; detectedCommand?: string; note: string }>>([]);
+  const [developerToolsMessage, setDeveloperToolsMessage] = createSignal("");
+  const [developerToolsBusy, setDeveloperToolsBusy] = createSignal(false);
   const [robloxMcpEnabled, setRobloxMcpEnabled] = createSignal(false);
   const [robloxMcpMessage, setRobloxMcpMessage] = createSignal("");
   const [unrealMcpEnabled, setUnrealMcpEnabled] = createSignal(false);
@@ -119,7 +123,19 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [teacherMessage, setTeacherMessage] = createSignal("");
 
 
-  onMount(() => { void refreshRobloxMcp(); void refreshUnrealMcp(); void refreshLlamaRuntime().then(() => refreshBackgroundTeachers()); void refreshActionHistory(); void refreshScreenDisplays(); void refreshVisionSessions(); void refreshUiaControlState(); void refreshTaskTemplates(); void refreshSavedTaskPlans(); });
+  onMount(() => { void refreshDeveloperTools(); void refreshRobloxMcp(); void refreshUnrealMcp(); void refreshLlamaRuntime().then(() => refreshBackgroundTeachers()); void refreshActionHistory(); void refreshScreenDisplays(); void refreshVisionSessions(); void refreshUiaControlState(); void refreshTaskTemplates(); void refreshSavedTaskPlans(); });
+
+  const refreshDeveloperTools = async () => {
+    setDeveloperToolsBusy(true);
+    setDeveloperToolsMessage("");
+    try {
+      const result = await router().detectDeveloperTools({});
+      setDeveloperTools([...result.tools]);
+      setDeveloperToolsMessage("PATH scan only. Available means an executable was found; version and runtime compatibility are not yet verified. GUI apps and add-ons may require manual confirmation.");
+    } catch (cause) {
+      setDeveloperToolsMessage(cause instanceof Error ? cause.message : "Could not scan the developer toolchain.");
+    } finally { setDeveloperToolsBusy(false); }
+  };
 
   const refreshRobloxMcp = async () => {
     try { setRobloxMcpEnabled((await router().getRobloxStudioMcp({})).enabled); }
