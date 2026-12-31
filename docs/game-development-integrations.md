@@ -112,3 +112,23 @@ Wicked Code should maintain a reviewed connector manifest with source repository
 ## Blender and Sollumz file discovery
 
 The game-toolchain scan checks the current user's standard Blender preferences directories for version folders, then looks for Sollumz's add-on entry point in the legacy `scripts/addons` folder and the newer `extensions/user_default` folder. It reports the exact matching path as **Files found · unverified**. This is only a filesystem presence check: it does not import Python modules, start Blender, inspect add-on code, verify the Blender/Sollumz compatibility matrix, or prove that the add-on is enabled in the active Blender profile. Custom portable installs, custom extension repositories, and nonstandard paths may still require manual verification. No add-on is installed or enabled automatically.
+
+
+## AI-assisted Blender asset creation (initial blockout stage)
+
+Wicked Code now includes a bundled Blender Python blockout generator and an approval-gated job planner. The current supported asset classes are fictional non-functional weapon props, generic props, chain links, clothing/wearable blockouts, and modular map grayboxes. The agent writes a small JSON spec in the workspace, then calls `createBlenderGameAssetJobPlan`; the RPC checks that the spec and output directory resolve inside the active workspace, checks the JSON metadata, and returns a command using the bundled generator. The plan does not execute Blender. The host's normal command approval must authorize execution.
+
+The generator saves an editable `.blend` and attempts FBX and GLB interchange exports. Exporter failures are recorded in the manifest and do not erase the source scene. The current output is a procedural blockout, not finished game-ready content. UVs, high-quality topology, detailed textures, rigging/weights, animation, collision meshes, LODs, target-engine import, packaging, and in-game validation remain follow-up steps.
+
+### Supported target profiles and limits
+
+| Target | Current handoff | Required finishing step |
+| --- | --- | --- |
+| Roblox | FBX/GLB blockout | Import through Studio; verify scale, triangle/texture budgets, pivots, collision, avatar attachments, then private-place test |
+| FiveM / GTA V | FBX/GLB + editable Blender source | Compatible Sollumz conversion and CodeWalker/OpenIV validation; create and test the resource on a private server |
+| Rust | FBX/GLB interchange | Import/build through the correct Unity version and authorized project pipeline; test on a private server |
+| Unity | FBX/GLB interchange | Project-specific materials, colliders, LODs, prefabs, and build validation |
+| Unreal | FBX/GLB interchange | Engine-version import, materials, collision, sockets, LOD/Nanite validation |
+| Generic | Editable .blend + interchange | User-defined engine profile and validation |
+
+The first implementation is intentionally small and honest: it creates a scene blockout and a plan, not a finished asset marketplace package. No uploads, game publishing, archive replacement, or server deployment are automated.
