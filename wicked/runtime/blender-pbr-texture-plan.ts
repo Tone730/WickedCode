@@ -1,0 +1,119 @@
+import { isAbsolute, normalize, relative, resolve, sep } from "node:path";
+
+export type PbrTextureMap = "baseColor" | "normal" | "roughness" | "metallic" | "ambientOcclusion" | "height" | "emissive";
+export type PbrTextureInput = Partial<Record<PbrTextureMap, string>>;
+
+export interface BlenderPbrMaterialRequest {
+  name: string;
+  target: "roblox" | "fivem" | "rust" | "unity" | "unreal" | "generic";
+  textureDirectory: string;
+  outputDirectory: string;
+  textures: PbrTextureInput;
+  baseColor?: [number, number, number, number];
+  metallic?: number;
+  roughness?: number;
+}
+
+export interface BlenderPbrMaterialPlan {
+  status: "ready-for-approval";
+  approvalRequired: true;
+  materialName: string;
+  target: BlenderPbrMaterialRequest["target"];
+  outputManifest: string;
+  textureInputs: Array<{ map: PbrTextureMap; path: string; colorSpace: "sRGB" | "Non-Color" }>;
+  scalarDefaults: { baseColor: [number, number, number, number]; metallic: number; roughness: number };
+  checks: string[];
+  limitations: string[];
+}
+
+const MAPS: PbrTextureMap[] = ["baseColor", "normal", "roughness", "metallic", "ambientOcclusion", "height", "emissive"];
+const NON_COLOR = new Set<PbrTextureMap>(["normal", "roughness", "metallic", "ambientOcclusion", "height"]);
+const TARGETS = new Set(["roblox", "fivem", "rust", "unity", "unreal", "generic"]);
+
+function workspaceFile(root: string, value: string, label: string): string {
+  if (typeof value !== "string" || !value.trim() || value.length > 512 || isAbsolute(value)) {
+    throw new Error(label + " must be a relative workspace path.");
+  }
+  const result = resolve(root, normalize(value));
+  const rel = relative(resolve(root), result);
+  if (!rel || rel === "." || rel === ".." || rel.startsWith(".." + sep) || isAbsolute(rel)) {
+    throw new Error(label + " must stay inside the selected workspace.");
+  }
+  return result;
+}
+
+function unit(value: number | undefined, fallback: number, label: string): number {
+  const actual = value ?? fallback;
+  if (typeof actual !== "number" || !Number.isFinite(actual) || actual < 0 || actual > 1) {
+    throw new Error(label + " must be between 0 and 1.");
+  }
+  return actual;
+}
+
+/**
+ * Builds an approval-gated PBR texture handoff for Blender. It validates paths and
+ * color-space intent but never runs Blender, loads images, or claims textures exist.
+ */
+export function createBlenderPbrMaterialPlan(
+  input: BlenderPbrMaterialRequest,
+  workspaceRoot: string,
+): BlenderPbrMaterialPlan {
+  if (!input || typeof input !== "object") throw new Error("PBR material request is required.");
+  if (typeof input.name !== "string" || !input.name.trim() || input.name.length > 80 || /[\\/\0]/.test(input.name)) {
+    throw new Error("Material name must be 1–80 characters and cannot contain path separators.");
+  }
+  if (!TARGETS.has(input.target)) throw new Error("Unsupported game target.");
+  const textureDirectory = workspaceFile(workspaceRoot, input.textureDirectory, "Texture directory");
+  const outputDirectory = workspaceFile(workspaceRoot, input.outputDirectory, "Output directory");
+  if (!input.textures || typeof input.textures !== "object" || Array.isArray(input.textures)) {
+    throw new Error("Texture map assignments must be an object.");
+  }
+  const textureInputs: BlenderPbrMaterialPlan["textureInputs"] = [];
+  for (const [rawMap, rawPath] of Object.entries(input.textures)) {
+    if (!MAPS.includes(rawMap as PbrTextureMap)) throw new Error("Unsupported PBR texture map: " + rawMap);
+    if (typeof rawPath !== "string" || !rawPath.trim()) throw new Error("Texture map paths must be non-empty relative paths.");
+    const path = workspaceFile(workspaceRoot, rawPath, "Texture map " + rawMap);
+    const rel = relative(textureDirectory, path);
+    if (!rel || rel === ".." || rel.startsWith(".." + sep) || isAbsolute(rel)) {
+      throw new Error("Texture map " + rawMap + " must be inside the selected texture directory.");
+    }
+    textureInputs.push({
+      map: rawMap as PbrTextureMap,
+      path,
+      colorSpace: NON_COLOR.has(rawMap as PbrTextureMap) ? "Non-Color" : "sRGB",
+    });
+  }
+  const baseColor = input.baseColor ?? [0.8, 0.8, 0.8, 1];
+  if (!Array.isArray(baseColor) || baseColor.length !== 4 ||
+      baseColor.some((value) => typeof value !== "number" || !Number.isFinite(value) || value < 0 || value > 1)) {
+    throw new Error("Base color must contain four values between 0 and 1.");
+  }
+  const stem = input.name.trim().replace(/[^a-zA-Z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64) || "wicked-material";
+  return {
+    status: "ready-for-approval",
+    approvalRequired: true,
+    materialName: stem,
+    target: input.target,
+    outputManifest: resolve(outputDirectory, stem + "-pbr-material.json"),
+    textureInputs,
+    scalarDefaults: {
+      baseColor: [...baseColor] as [number, number, number, number],
+      metallic: unit(input.metallic, 0, "Metallic"),
+      roughness: unit(input.roughness, 0.65, "Roughness"),
+    },
+    checks: [
+      "Confirm every texture file exists and is readable before applying it in Blender.",
+      "Verify UV coverage, texel density, seams, and texture resolution on the target mesh.",
+      "Keep base-color and emissive maps in sRGB; interpret normal, roughness, metallic, AO, and height maps as Non-Color data.",
+      "Inspect normal-map channel convention and strength; do not assume DirectX and OpenGL normal maps are interchangeable.",
+      "Review target-engine shader, channel packing, compression, and texture-memory budgets.",
+      "Bake or generate missing maps only after explicit approval; inspect generated results before export.",
+    ],
+    limitations: [
+      "This is a validated handoff plan, not an image generator or a Blender material application command.",
+      "Texture paths are workspace-relative inputs; this plan does not verify file existence or image contents.",
+      "No native Roblox, FiveM/GTA V, Rust, Unity, or Unreal package is created.",
+      "ComfyUI generation remains a separate approved job; generated files must be reviewed and assigned before export.",
+    ],
+  };
+}
