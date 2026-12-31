@@ -540,6 +540,33 @@ export const AgentRouterRpc = {
       input: { type: "object", additionalProperties: false, properties: {} },
       output: { type: "object", additionalProperties: false, properties: { disconnected: { type: "boolean" } }, required: ["disconnected"] },
     },
+    createBlenderGameAssetJobPlan: {
+      input: {
+        type: "object", additionalProperties: false,
+        properties: {
+          name: { type: "string", minLength: 1, maxLength: 80 },
+          kind: { type: "string", enum: ["weapon-prop", "prop", "map-blockout", "chain", "clothing", "foliage", "vehicle-part", "accessory"] },
+          target: { type: "string", enum: ["roblox", "fivem", "rust", "unity", "unreal", "generic"] },
+          specPath: { type: "string", minLength: 1, maxLength: 512 },
+          outputDirectory: { type: "string", minLength: 1, maxLength: 512 },
+          segments: { type: "integer", minimum: 2, maximum: 64 },
+          gridWidth: { type: "integer", minimum: 2, maximum: 32 },
+          gridDepth: { type: "integer", minimum: 2, maximum: 32 },
+        },
+        required: ["name", "kind", "target", "specPath", "outputDirectory"],
+      },
+      output: {
+        type: "object", additionalProperties: false,
+        properties: {
+          status: { type: "string", enum: ["ready-for-approval"] },
+          approvalRequired: { type: "boolean" }, executable: { type: "string" },
+          args: { type: "array", items: { type: "string" } }, summary: { type: "string" },
+          outputs: { type: "array", items: { type: "string" } },
+          limitations: { type: "array", items: { type: "string" } },
+        },
+        required: ["status", "approvalRequired", "executable", "args", "summary", "outputs", "limitations"],
+      },
+    },
     detectDeveloperTools: {
       input: { type: "object", additionalProperties: false, properties: {} },
       output: { type: "object", additionalProperties: false, properties: { tools: { type: "array", items: DeveloperToolDetectionResult } }, required: ["tools"] },

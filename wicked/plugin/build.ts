@@ -35,5 +35,6 @@ if (!gui.success) {
 
 await copyFile(join(root, "../operator/windows-uia-snapshot.ps1"), join(outdir, "windows-uia-snapshot.ps1"));
 await copyFile(join(root, "../operator/windows-uia-action.ps1"), join(outdir, "windows-uia-action.ps1"));
+await copyFile(join(root, "../runtime/blender_asset_generator.py"), join(outdir, "blender_asset_generator.py"));
 
 console.log("Built Wicked Code server and gui-experimental plugin entries with Effect bundled into the runtime artifacts, including the Windows UIA snapshot and guarded action helpers.");

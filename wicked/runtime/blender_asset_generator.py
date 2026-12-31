@@ -1,0 +1,398 @@
+"""Procedural, non-destructive Blender blockout generator for Wicked Code.
+
+Input is a JSON asset specification passed after --. This creates game-asset
+blockouts and exports interchange files; it does not produce proprietary game
+archives or execute user-supplied Python.
+"""
+import argparse
+import json
+import math
+import os
+import re
+import sys
+from pathlib import Path
+
+import bpy
+from mathutils import Vector
+
+
+def parse_args():
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--spec", required=True)
+    parser.add_argument("--output", required=True)
+    return parser.parse_args(argv)
+
+
+def clean_scene():
+    bpy.ops.object.select_all(action="SELECT")
+    bpy.ops.object.delete(use_global=False)
+
+
+def material(name, color, metallic=0.0, roughness=0.65):
+    mat = bpy.data.materials.new(name)
+    mat.diffuse_color = (*color, 1.0)
+    mat.use_nodes = True
+    bsdf = mat.node_tree.nodes.get("Principled BSDF")
+    if bsdf:
+        bsdf.inputs["Base Color"].default_value = (*color, 1.0)
+        bsdf.inputs["Metallic"].default_value = metallic
+        bsdf.inputs["Roughness"].default_value = roughness
+    return mat
+
+
+def add_cube(name, location, scale, mat, bevel=0.04):
+    bpy.ops.mesh.primitive_cube_add(size=1.0, location=location)
+    obj = bpy.context.object
+    obj.name = name
+    obj.dimensions = scale
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    if mat:
+        obj.data.materials.append(mat)
+    if bevel:
+        mod = obj.modifiers.new("Edge bevel", "BEVEL")
+        mod.width = bevel
+        mod.segments = 2
+        obj.modifiers.new("Weighted normals", "WEIGHTED_NORMAL")
+    return obj
+
+
+def add_cylinder(name, location, radius, depth, mat, rotation=None):
+    bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=radius, depth=depth, location=location, rotation=rotation or (0, 0, 0))
+    obj = bpy.context.object
+    obj.name = name
+    if mat:
+        obj.data.materials.append(mat)
+    bevel = obj.modifiers.new("Edge bevel", "BEVEL")
+    bevel.width = min(radius * 0.12, 0.025)
+    bevel.segments = 2
+    obj.modifiers.new("Weighted normals", "WEIGHTED_NORMAL")
+    return obj
+
+
+def build_weapon_prop(spec, mats):
+    # Fictional, non-functional game prop silhouette only; no internal mechanism.
+    metal, accent, dark = mats
+    add_cube("Prop receiver", (0, 0, 1.0), (1.25, 0.22, 0.28), metal)
+    add_cube("Prop stock", (-0.88, 0, 0.98), (0.58, 0.2, 0.24), dark)
+    add_cube("Prop grip", (-0.18, 0, 0.72), (0.2, 0.18, 0.48), dark, 0.025)
+    add_cylinder("Prop barrel", (0.92, 0, 1.0), 0.065, 0.9, metal, (0, math.pi / 2, 0))
+    add_cube("Prop sight", (0.12, 0, 1.2), (0.3, 0.16, 0.12), accent, 0.02)
+    add_cube("Prop side detail", (0.18, -0.125, 1.0), (0.34, 0.025, 0.12), accent, 0.01)
+
+
+def build_chain(spec, mats):
+    metal = mats[0]
+    count = max(2, min(64, int(spec.get("segments", 12))))
+    spacing = 0.22
+    for i in range(count):
+        x = (i - (count - 1) / 2) * spacing
+        bpy.ops.mesh.primitive_torus_add(major_radius=0.12, minor_radius=0.035, major_segments=16, minor_segments=8, location=(x, 0, 0.9))
+        obj = bpy.context.object
+        obj.name = "Chain link %02d" % (i + 1)
+        obj.rotation_euler[1] = math.pi / 2 if i % 2 else 0
+        obj.data.materials.append(metal)
+
+
+def build_environment(spec, mats):
+    concrete, accent, dark = mats
+    width = max(2, min(32, int(spec.get("gridWidth", 6))))
+    depth = max(2, min(32, int(spec.get("gridDepth", 6))))
+    spacing = 3.0
+    for x in range(width):
+        for y in range(depth):
+            height = 0.15
+            add_cube("Blockout floor %02d_%02d" % (x, y), ((x - width / 2) * spacing, (y - depth / 2) * spacing, -height / 2), (spacing - 0.06, spacing - 0.06, height), concrete, 0.015)
+    # Simple perimeter walls and landmarks make a navigable graybox.
+    for x in range(width):
+        add_cube("Perimeter wall", ((x - width / 2) * spacing, -depth * spacing / 2, 1.5), (spacing, 0.25, 3), dark)
+        add_cube("Perimeter wall", ((x - width / 2) * spacing, depth * spacing / 2, 1.5), (spacing, 0.25, 3), dark)
+    for y in range(depth):
+        add_cube("Perimeter wall", (-width * spacing / 2, (y - depth / 2) * spacing, 1.5), (0.25, spacing, 3), dark)
+        add_cube("Perimeter wall", (width * spacing / 2, (y - depth / 2) * spacing, 1.5), (0.25, spacing, 3), dark)
+    add_cube("Landmark platform", (0, 0, 0.25), (4, 4, 0.5), accent)
+
+
+def build_clothing_blockout(spec, mats):
+    fabric, trim, dark = mats
+    add_cube("Wearable torso blockout", (0, 0, 1.2), (0.8, 0.42, 1.0), fabric, 0.12)
+    add_cube("Wearable front panel", (0, -0.22, 1.25), (0.42, 0.035, 0.58), trim, 0.025)
+    for side in (-1, 1):
+        add_cube("Wearable sleeve", (side * 0.55, 0, 1.32), (0.32, 0.34, 0.72), fabric, 0.1)
+        add_cube("Wearable cuff", (side * 0.55, 0, 0.98), (0.34, 0.36, 0.12), dark, 0.025)
+
+
+def build_generic_prop(spec, mats):
+    base, accent, dark = mats
+    add_cube("Prop main body", (0, 0, 0.8), (1.2, 0.7, 0.8), base)
+    add_cube("Prop accent", (0, -0.36, 0.85), (0.6, 0.035, 0.28), accent)
+    add_cube("Prop base", (0, 0, 0.25), (1.4, 0.85, 0.15), dark)
+
+
+def build_foliage(spec, mats):
+    trunk, leaves, accent = mats
+    add_cylinder("Tree trunk", (0, 0, 1.0), 0.16, 2.0, trunk)
+    for x, y, z, radius in [(0, 0, 2.2, 0.85), (-0.45, 0.1, 1.9, 0.55), (0.45, -0.1, 1.95, 0.58)]:
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=radius, location=(x, y, z))
+        bpy.context.object.name = "Foliage canopy"
+        bpy.context.object.data.materials.append(leaves)
+
+
+def build_vehicle_part(spec, mats):
+    body, trim, rubber = mats
+    add_cube("Vehicle body blockout", (0, 0, 0.8), (2.2, 1.1, 0.55), body, 0.12)
+    add_cube("Vehicle upper panel", (0, 0, 1.18), (1.1, 0.95, 0.35), trim, 0.12)
+    for x in (-0.72, 0.72):
+        for y in (-0.62, 0.62):
+            bpy.ops.mesh.primitive_torus_add(major_radius=0.24, minor_radius=0.11, major_segments=20, minor_segments=10, location=(x, y, 0.42), rotation=(math.pi / 2, 0, 0))
+            bpy.context.object.name = "Vehicle wheel placeholder"
+            bpy.context.object.data.materials.append(rubber)
+
+
+def build_accessory(spec, mats):
+    base, accent, dark = mats
+    add_cube("Accessory body blockout", (0, 0, 0.8), (0.65, 0.3, 0.85), base, 0.12)
+    add_cube("Accessory front detail", (0, -0.17, 0.82), (0.42, 0.035, 0.42), accent, 0.04)
+    add_cube("Accessory strap placeholder", (0, 0.18, 0.9), (0.8, 0.08, 0.12), dark, 0.03)
+
+
+def _vector3(value, label, minimum=-100.0, maximum=100.0):
+    if not isinstance(value, list) or len(value) != 3:
+        raise ValueError(label + " must be a three-number array.")
+    result = []
+    for number in value:
+        if isinstance(number, bool) or not isinstance(number, (int, float)) or not math.isfinite(number) or number < minimum or number > maximum:
+            raise ValueError(label + " contains an invalid or out-of-range number.")
+        result.append(float(number))
+    return result
+
+
+def build_custom_components(components, mats):
+    """Build user-requested compositions from a small allowlisted primitive vocabulary."""
+    if not isinstance(components, list) or not components or len(components) > 256:
+        raise ValueError("components must be a non-empty array containing at most 256 items.")
+    for index, component in enumerate(components):
+        if not isinstance(component, dict):
+            raise ValueError("Each component must be a JSON object.")
+        kind = component.get("type")
+        if kind not in {"cube", "cylinder", "sphere", "torus"}:
+            raise ValueError("Unsupported component primitive at index %d." % index)
+        name = component.get("name", "Asset part %03d" % (index + 1))
+        if not isinstance(name, str) or not name.strip() or len(name) > 80:
+            raise ValueError("Component name must be 1–80 characters.")
+        location = _vector3(component.get("location", [0, 0, 0]), "component location")
+        rotation = _vector3(component.get("rotation", [0, 0, 0]), "component rotation", -6.284, 6.284)
+        material_index = component.get("material", 0)
+        if isinstance(material_index, bool) or not isinstance(material_index, int) or material_index < 0 or material_index >= len(mats):
+            raise ValueError("Component material index must be 0, 1, or 2.")
+        mat = mats[material_index]
+        if kind == "cube":
+            scale = _vector3(component.get("scale", [1, 1, 1]), "component scale", 0.01, 100.0)
+            obj = add_cube(name, location, scale, mat, min(0.04, min(scale) * 0.08))
+        elif kind == "cylinder":
+            radius = component.get("radius", 0.5)
+            depth = component.get("depth", 1.0)
+            if any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v <= 0 or v > 50 for v in (radius, depth)):
+                raise ValueError("Cylinder radius and depth must be positive and no greater than 50.")
+            obj = add_cylinder(name, location, float(radius), float(depth), mat)
+        elif kind == "sphere":
+            radius = component.get("radius", 0.5)
+            if isinstance(radius, bool) or not isinstance(radius, (int, float)) or not math.isfinite(radius) or radius <= 0 or radius > 50:
+                raise ValueError("Sphere radius must be positive and no greater than 50.")
+            bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=12, radius=float(radius), location=location)
+            obj = bpy.context.object
+            obj.data.materials.append(mat)
+        else:
+            major_radius = component.get("majorRadius", 0.5)
+            minor_radius = component.get("minorRadius", 0.08)
+            if any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v <= 0 or v > 25 for v in (major_radius, minor_radius)):
+                raise ValueError("Torus radii must be positive and no greater than 25.")
+            bpy.ops.mesh.primitive_torus_add(major_radius=float(major_radius), minor_radius=float(minor_radius), major_segments=24, minor_segments=12, location=location)
+            obj = bpy.context.object
+            obj.data.materials.append(mat)
+        obj.name = name
+        obj.rotation_euler = rotation
+
+
+def setup_preview():
+    scene = bpy.context.scene
+    bpy.ops.object.camera_add(location=(5.5, -7.5, 5.2))
+    camera = bpy.context.object
+    camera.name = "Wicked preview camera"
+    camera.rotation_euler = (Vector((0, 0, 0.9)) - camera.location).to_track_quat("-Z", "Y").to_euler()
+    camera.data.lens = 52
+    scene.camera = camera
+    bpy.ops.object.light_add(type="AREA", location=(1.5, -4.0, 6.0))
+    key = bpy.context.object
+    key.name = "Wicked key light"
+    key.data.energy = 950
+    key.data.shape = "DISK"
+    key.data.size = 5
+    key.rotation_euler = (Vector((0, 0, 0.8)) - key.location).to_track_quat("-Z", "Y").to_euler()
+    bpy.ops.object.light_add(type="AREA", location=(-4.0, 1.5, 3.5))
+    fill = bpy.context.object
+    fill.name = "Wicked fill light"
+    fill.data.energy = 450
+    fill.data.size = 4
+    fill.rotation_euler = (Vector((0, 0, 0.8)) - fill.location).to_track_quat("-Z", "Y").to_euler()
+    try:
+        scene.render.engine = "BLENDER_EEVEE_NEXT"
+    except TypeError:
+        scene.render.engine = "BLENDER_EEVEE"
+    scene.render.resolution_x = 768
+    scene.render.resolution_y = 768
+    scene.render.resolution_percentage = 75
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.film_transparent = False
+    scene.world.color = (0.035, 0.045, 0.06)
+
+
+def generate_smart_uvs(objects):
+    """Create a usable first-pass UV map per mesh; artists should still inspect seams and packing."""
+    warnings = []
+    for obj in objects:
+        if obj.type != "MESH" or obj.data.uv_layers:
+            continue
+        try:
+            bpy.ops.object.select_all(action="DESELECT")
+            obj.select_set(True)
+            bpy.context.view_layer.objects.active = obj
+            bpy.ops.object.mode_set(mode="EDIT")
+            bpy.ops.mesh.select_all(action="SELECT")
+            bpy.ops.uv.smart_project(island_margin=0.02)
+            bpy.ops.object.mode_set(mode="OBJECT")
+        except Exception as exc:
+            try:
+                if bpy.context.object and bpy.context.object.mode != "OBJECT":
+                    bpy.ops.object.mode_set(mode="OBJECT")
+            except Exception:
+                pass
+            warnings.append("UV unwrap failed for " + obj.name[:80] + ": " + str(exc)[:160])
+    bpy.ops.object.select_all(action="DESELECT")
+    return warnings
+
+
+def fit_preview_camera(camera, objects):
+    bounds = []
+    for obj in objects:
+        if obj.type != "MESH":
+            continue
+        for corner in obj.bound_box:
+            bounds.append(obj.matrix_world @ Vector(corner))
+    if not bounds:
+        return
+    minimum = Vector((min(v.x for v in bounds), min(v.y for v in bounds), min(v.z for v in bounds)))
+    maximum = Vector((max(v.x for v in bounds), max(v.y for v in bounds), max(v.z for v in bounds)))
+    center = (minimum + maximum) * 0.5
+    extent = maximum - minimum
+    span = max(extent.x, extent.y, extent.z, 1.0)
+    direction = Vector((1.0, -1.35, 0.9)).normalized()
+    camera.location = center + direction * span * 2.35
+    camera.rotation_euler = (center - camera.location).to_track_quat("-Z", "Y").to_euler()
+    camera.data.lens = 52
+    camera.data.clip_end = max(100.0, span * 8.0)
+
+
+def build_geometry_report(objects):
+    meshes = [obj for obj in objects if obj.type == "MESH"]
+    vertices = sum(len(obj.data.vertices) for obj in meshes)
+    polygons = sum(len(obj.data.polygons) for obj in meshes)
+    material_names = sorted({slot.material.name for obj in meshes for slot in obj.material_slots if slot.material})
+    uv_meshes = sum(1 for obj in meshes if len(obj.data.uv_layers) > 0)
+    bounds = []
+    for obj in meshes:
+        for corner in obj.bound_box:
+            bounds.append(obj.matrix_world @ Vector(corner))
+    dimensions = None
+    if bounds:
+        minimum = Vector((min(v.x for v in bounds), min(v.y for v in bounds), min(v.z for v in bounds)))
+        maximum = Vector((max(v.x for v in bounds), max(v.y for v in bounds), max(v.z for v in bounds)))
+        dimensions = [round(float(v), 4) for v in (maximum - minimum)]
+    warnings = []
+    if not meshes:
+        warnings.append("No mesh objects were generated.")
+    if meshes and uv_meshes != len(meshes):
+        warnings.append("One or more mesh objects have no UV map; create and inspect UVs before texturing/export.")
+    if meshes and not material_names:
+        warnings.append("No material slots were found.")
+    if polygons > 50000:
+        warnings.append("Blockout exceeds 50,000 base mesh polygons; review target-specific budgets and add LODs.")
+    return {
+        "meshObjects": len(meshes), "vertices": vertices, "polygons": polygons,
+        "uvMappedMeshObjects": uv_meshes, "materialNames": material_names,
+        "dimensions": dimensions, "warnings": warnings,
+        "status": "blockout_review_required",
+    }
+
+
+def main():
+    args = parse_args()
+    spec_path = Path(args.spec).resolve(strict=True)
+    output = Path(args.output).resolve()
+    spec = json.loads(spec_path.read_text(encoding="utf-8"))
+    if not isinstance(spec, dict):
+        raise ValueError("Asset spec must be a JSON object.")
+    kind = spec.get("kind")
+    if kind not in {"weapon-prop", "prop", "map-blockout", "chain", "clothing", "foliage", "vehicle-part", "accessory"}:
+        raise ValueError("Unsupported asset kind.")
+    output.mkdir(parents=True, exist_ok=True)
+    clean_scene()
+    mats = (
+        material("Wicked Base", (0.12, 0.16, 0.2), 0.55),
+        material("Wicked Accent", (0.08, 0.55, 0.8), 0.35),
+        material("Wicked Dark", (0.025, 0.03, 0.04), 0.15),
+    )
+    builders = {
+        "weapon-prop": build_weapon_prop,
+        "prop": build_generic_prop,
+        "map-blockout": build_environment,
+        "chain": build_chain,
+        "clothing": build_clothing_blockout,
+        "foliage": build_foliage,
+        "vehicle-part": build_vehicle_part,
+        "accessory": build_accessory,
+    }
+    if "components" in spec:
+        build_custom_components(spec["components"], mats)
+    else:
+        builders[kind](spec, mats)
+    uv_warnings = generate_smart_uvs(list(bpy.context.scene.objects))
+    setup_preview()
+    fit_preview_camera(bpy.context.scene.camera, list(bpy.context.scene.objects))
+    target = spec.get("target", "generic")
+    stem = re.sub(r"[^a-zA-Z0-9_-]+", "-", str(spec.get("name", "wicked-asset")))[:64].strip("-") or "wicked-asset"
+    blend_path = output / (stem + ".blend")
+    bpy.ops.wm.save_as_mainfile(filepath=str(blend_path))
+    preview_path = output / (stem + "-preview.png")
+    bpy.context.scene.render.filepath = str(preview_path)
+    bpy.ops.render.render(write_still=True)
+    # Interchange exports only. GTA/FiveM still requires the reviewed Sollumz workflow;
+    # Roblox/Rust/Unity/Unreal import and packaging must be completed in their target tools.
+    exported = [blend_path.name, preview_path.name]
+    warnings = []
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in bpy.context.scene.objects:
+        if obj.type == "MESH":
+            obj.select_set(True)
+    bpy.context.view_layer.objects.active = next((obj for obj in bpy.context.scene.objects if obj.type == "MESH"), None)
+    try:
+        bpy.ops.export_scene.fbx(filepath=str(output / (stem + ".fbx")), use_selection=True, apply_scale_options="FBX_SCALE_ALL", bake_space_transform=False)
+        exported.append(stem + ".fbx")
+    except Exception as exc:
+        warnings.append("FBX exporter unavailable: " + str(exc)[:240])
+    try:
+        bpy.ops.export_scene.gltf(filepath=str(output / (stem + ".glb")), export_format="GLB", use_selection=True)
+        exported.append(stem + ".glb")
+    except Exception as exc:
+        warnings.append("glTF exporter unavailable: " + str(exc)[:240])
+    geometry = build_geometry_report(list(bpy.context.scene.objects))
+    (output / (stem + "-manifest.json")).write_text(json.dumps({
+        "name": stem, "kind": kind, "target": target, "generator": "Wicked Code Blender blockout generator",
+        "status": "blockout_review_required", "outputs": exported, "exportWarnings": warnings, "uvWarnings": uv_warnings,
+        "geometry": geometry,
+        "note": "Review scale, topology, UVs, materials, collisions, LODs, rigging, licenses, and target-game import settings before release."
+    }, indent=2), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()

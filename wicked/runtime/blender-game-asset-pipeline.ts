@@ -1,0 +1,86 @@
+import { isAbsolute, normalize, relative, resolve, sep } from "node:path";
+
+export type GameAssetKind = "weapon-prop" | "prop" | "map-blockout" | "chain" | "clothing" | "foliage" | "vehicle-part" | "accessory";
+export type GameAssetTarget = "roblox" | "fivem" | "rust" | "unity" | "unreal" | "generic";
+
+export interface BlenderGameAssetRequest {
+  name: string;
+  kind: GameAssetKind;
+  target: GameAssetTarget;
+  specPath: string;
+  outputDirectory: string;
+  segments?: number;
+  gridWidth?: number;
+  gridDepth?: number;
+}
+
+export interface BlenderGameAssetJobPlan {
+  status: "ready-for-approval";
+  approvalRequired: true;
+  executable: "blender";
+  args: string[];
+  summary: string;
+  outputs: string[];
+  limitations: string[];
+}
+
+const KINDS = new Set<GameAssetKind>(["weapon-prop", "prop", "map-blockout", "chain", "clothing", "foliage", "vehicle-part", "accessory"]);
+const TARGETS = new Set<GameAssetTarget>(["roblox", "fivem", "rust", "unity", "unreal", "generic"]);
+
+function workspacePath(root: string, value: string, label: string): string {
+  if (!value.trim() || value.length > 512 || isAbsolute(value)) throw new Error(label + " must be a relative workspace path.");
+  const resolved = resolve(root, normalize(value));
+  const rel = relative(resolve(root), resolved);
+  if (!rel || rel === "." || rel === ".." || rel.startsWith(".." + sep) || isAbsolute(rel)) {
+    throw new Error(label + " must stay inside the selected workspace.");
+  }
+  return resolved;
+}
+
+/** Creates an approval-gated Blender CLI plan. It never launches Blender or writes files. */
+export function createBlenderGameAssetJobPlan(
+  input: BlenderGameAssetRequest,
+  workspaceRoot: string,
+  generatorScriptPath: string,
+): BlenderGameAssetJobPlan {
+  if (!input || typeof input !== "object") throw new Error("Asset request is required.");
+  if (typeof input.name !== "string" || !input.name.trim() || input.name.length > 80 || /[\\/\0]/.test(input.name)) {
+    throw new Error("Asset name must be 1–80 characters and cannot contain path separators.");
+  }
+  if (!KINDS.has(input.kind)) throw new Error("Unsupported game asset kind.");
+  if (!TARGETS.has(input.target)) throw new Error("Unsupported game target.");
+  const specPath = workspacePath(workspaceRoot, input.specPath, "Asset spec path");
+  const outputDirectory = workspacePath(workspaceRoot, input.outputDirectory, "Output directory");
+  if (input.segments !== undefined && (!Number.isInteger(input.segments) || input.segments < 2 || input.segments > 64)) {
+    throw new Error("Chain segments must be an integer from 2 to 64.");
+  }
+  for (const [label, value] of [["Grid width", input.gridWidth], ["Grid depth", input.gridDepth]] as const) {
+    if (value !== undefined && (!Number.isInteger(value) || value < 2 || value > 32)) throw new Error(label + " must be an integer from 2 to 32.");
+  }
+  if (!isAbsolute(generatorScriptPath)) throw new Error("Bundled Blender generator path must be absolute.");
+  const args = [
+    "--background", "--factory-startup", "--python", generatorScriptPath, "--",
+    "--spec", specPath, "--output", outputDirectory,
+  ];
+  const stem = input.name.trim().replace(/[^a-zA-Z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64) || "wicked-asset";
+  const outputs = [
+    resolve(outputDirectory, stem + ".blend"),
+    resolve(outputDirectory, stem + ".fbx"),
+    resolve(outputDirectory, stem + ".glb"),
+    resolve(outputDirectory, stem + "-preview.png"),
+    resolve(outputDirectory, stem + "-manifest.json"),
+    resolve(outputDirectory, stem + "-manifest.json"),
+  ];
+  const limitations = [
+    "This first generator creates procedural blockouts and a preview render, not finished production-quality meshes; refine geometry, UVs, textures, rigging, collisions, and LODs in Blender.",
+    "FBX and GLB are interchange exports. They are not a Roblox place upload, FiveM resource, Rust Unity asset bundle, or Unreal cooked asset.",
+    "FiveM/GTA V final export still requires a compatible Sollumz version and review in the target game toolchain.",
+    "Weapon-shaped assets are fictional, non-functional game props only; the generator does not model working mechanisms.",
+    "The command is a proposal only. The host must request user approval before running Blender or writing outputs.",
+  ];
+  return {
+    status: "ready-for-approval", approvalRequired: true, executable: "blender", args,
+    summary: "Generate a Blender scene and FBX/GLB interchange blockout for " + input.target + ". Review the exact command and output paths before approval.",
+    outputs, limitations,
+  };
+}

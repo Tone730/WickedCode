@@ -112,3 +112,60 @@ Wicked Code should maintain a reviewed connector manifest with source repository
 ## Blender and Sollumz file discovery
 
 The game-toolchain scan checks the current user's standard Blender preferences directories for version folders, then looks for Sollumz's add-on entry point in the legacy `scripts/addons` folder and the newer `extensions/user_default` folder. It reports the exact matching path as **Files found · unverified**. This is only a filesystem presence check: it does not import Python modules, start Blender, inspect add-on code, verify the Blender/Sollumz compatibility matrix, or prove that the add-on is enabled in the active Blender profile. Custom portable installs, custom extension repositories, and nonstandard paths may still require manual verification. No add-on is installed or enabled automatically.
+
+
+## AI-assisted Blender asset creation (initial blockout stage)
+
+Wicked Code now includes a bundled Blender Python blockout generator and an approval-gated job planner. The current supported asset classes are fictional non-functional weapon props, generic props, chain links, clothing/wearable blockouts, foliage, vehicle-part and accessory blockouts, and modular map grayboxes. The AI can also compose custom silhouettes from up to 256 allowlisted cube, cylinder, sphere, and torus components with bounded transforms and material slots, without executing arbitrary Python. The agent writes a small JSON spec in the workspace, then calls `createBlenderGameAssetJobPlan`; the RPC checks that the spec and output directory resolve inside the active workspace, checks the JSON metadata, and returns a command using the bundled generator. The plan does not execute Blender. The host's normal command approval must authorize execution.
+
+The generator saves an editable `.blend`, generates first-pass smart UVs for mesh objects, fits and renders a preview PNG, records a geometry/UV report, and attempts FBX and GLB interchange exports. Smart UV projection is a starting point only; manual seam cleanup, texel-density matching, and atlas packing are not yet automated. Exporter failures are recorded in the manifest and do not erase the source scene. The current output is a procedural blockout, not finished game-ready content. UVs, high-quality topology, detailed textures, rigging/weights, animation, collision meshes, LODs, target-engine import, packaging, and in-game validation remain follow-up steps.
+
+### Supported target profiles and limits
+
+| Target | Current handoff | Required finishing step |
+| --- | --- | --- |
+| Roblox | FBX/GLB blockout | Import through Studio; verify scale, triangle/texture budgets, pivots, collision, avatar attachments, then private-place test |
+| FiveM / GTA V | FBX/GLB + editable Blender source | Compatible Sollumz conversion and CodeWalker/OpenIV validation; create and test the resource on a private server |
+| Rust | FBX/GLB interchange | Import/build through the correct Unity version and authorized project pipeline; test on a private server |
+| Unity | FBX/GLB interchange | Project-specific materials, colliders, LODs, prefabs, and build validation |
+| Unreal | FBX/GLB interchange | Engine-version import, materials, collision, sockets, LOD/Nanite validation |
+| Generic | Editable .blend + interchange | User-defined engine profile and validation |
+
+The first implementation is intentionally small and honest: it creates a scene blockout and a plan, not a finished asset marketplace package. No uploads, game publishing, archive replacement, or server deployment are automated.
+
+
+## Game asset production roadmap
+
+| Capability | Current state | Next production step |
+| --- | --- | --- |
+| Prompt-to-blockout | AI can prepare bounded JSON primitive compositions and Blender job plans | Add a guided asset brief with reference images, dimensions, scale, style, poly budget, and material palette |
+| Blender scene generation | Bundled script creates editable scenes for supported asset classes and custom primitive compositions | Add richer geometry-node recipes, bevel/topology refinement, reusable modular kits, and scene iteration |
+| Preview | Camera, lighting, and preview PNG are generated | Add turntable previews, multi-angle review, and automated visual QA |
+| Materials and textures | Three simple material slots are available | Connect the existing ComfyUI image workflow for original texture concepts and PBR maps; generate UV-aware base color, normal, roughness, metallic, and AO maps |
+| Game optimization | FBX/GLB interchange and an output manifest | Add polygon/texture budgets, pivots, LODs, collision meshes, naming checks, and target-specific scale rules |
+| Roblox | Studio MCP connection status plus FBX/GLB handoff | Import into a private place, validate mesh/accessory limits, preview, and require confirmation for uploads/publishing |
+| FiveM/GTA V | Sollumz discovery plus Blender interchange | Version-aware Sollumz conversion, CodeWalker validation, resource packaging, and private FXServer smoke tests |
+| Rust | Dedicated Rust asset specialist and Unity interchange handoff | Confirm the authorized Unity/project pipeline, build target assets, and validate on a private modded server |
+| Unity / Unreal | Engine target profiles and interchange handoff | Editor connection, version-aware import presets, automated validation, and project build checks |
+| Clothing and animation | Basic clothing blockout | Production garment topology, UVs, avatar fitting, skeletons, weights, and animation validation |
+
+The goal is a repeatable loop: describe the asset, create a draft, preview it, request revisions, optimize it for the target engine, import it into a private test project, and only then package or publish with approval. Each stage must report its own result; a successful Blender render is not proof of a successful game import.
+
+
+### Geometry preflight and preview framing
+
+The Blender generator now frames its preview camera from the generated mesh bounds rather than relying on a fixed camera distance. Its manifest records mesh-object count, base vertex and polygon totals, world-space bounding dimensions, material names, UV-mapped mesh count, and review warnings. It flags missing UVs/material slots and high base polygon counts. This is a blockout preflight only: it does not evaluate final modifier topology, texture memory, collisions, LODs, engine import rules, or in-game performance.
+
+
+### AI asset iteration loop
+
+For each request, the asset specialist should:
+1. Read the target project's scale, naming, and performance conventions and inspect the existing asset folder before generating.
+2. Create a bounded JSON specification, using named asset types or an allowlisted custom primitive composition.
+3. Prepare the workspace-confined Blender command plan and wait for native approval.
+4. Inspect the preview PNG and geometry manifest; revise the spec when proportions, silhouette, or bounds are wrong.
+5. Review generated smart UVs, create target-specific materials and texture maps, and optimize mesh topology.
+6. Export interchange files, then import them into the actual target editor and run that editor's validation.
+7. Record evidence separately for Blender generation, preview, UV review, export, engine import, and private in-game test.
+
+Texture generation should reuse the user's installed ComfyUI workflow presets where appropriate. The agent must inspect the selected API-format workflow, required custom nodes and model choices, and expected image outputs before submitting. ComfyUI workflow submission remains approval-gated. A generated texture image is not automatically a valid UV-aligned PBR map; the agent must verify resolution, color space, UV alignment, channel meaning, and material assignment before calling it usable.

@@ -1,0 +1,81 @@
+import { describe, expect, test } from "bun:test";
+import { resolve } from "node:path";
+import { createBlenderGameAssetJobPlan } from "./blender-game-asset-pipeline";
+
+const root = process.platform === "win32" ? "C:/workspace" : "/workspace";
+const script = process.platform === "win32" ? "C:/app/plugins/wicked-code/dist/blender_asset_generator.py" : "/app/plugins/wicked-code/dist/blender_asset_generator.py";
+
+describe("Blender game asset job planner", () => {
+  test("creates an approval-gated Roblox prop blockout command", () => {
+    const plan = createBlenderGameAssetJobPlan({
+      name: "sci-fi crate", kind: "prop", target: "roblox",
+      specPath: "assets/crate.json", outputDirectory: "exports/crate",
+    }, root, script);
+    expect(plan.status).toBe("ready-for-approval");
+    expect(plan.approvalRequired).toBe(true);
+    expect(plan.executable).toBe("blender");
+    expect(plan.args).toContain("--background");
+    expect(plan.args).toContain(resolve(root, "assets/crate.json"));
+    expect(plan.args).toContain(resolve(root, "exports/crate"));
+    expect(plan.outputs[0]).toBe(resolve(root, "exports/crate/sci-fi-crate.blend"));
+    expect(plan.outputs).toContain(resolve(root, "exports/crate/sci-fi-crate-preview.png"));
+    expect(plan.outputs).toContain(resolve(root, "exports/crate/sci-fi-crate-manifest.json"));
+    expect(plan.limitations.join(" ")).toContain("not a Roblox place upload");
+  });
+
+  test("supports a fictional weapon prop and bounded chain settings", () => {
+    const weapon = createBlenderGameAssetJobPlan({
+      name: "neon-rifle-prop", kind: "weapon-prop", target: "fivem",
+      specPath: "asset.json", outputDirectory: "out",
+    }, root, script);
+    expect(weapon.limitations.join(" ")).toContain("non-functional game props");
+    const chain = createBlenderGameAssetJobPlan({
+      name: "chain", kind: "chain", target: "generic", specPath: "chain.json",
+      outputDirectory: "out", segments: 64,
+    }, root, script);
+    expect(chain.args).toContain("--spec");
+  });
+
+  test("supports map, clothing, foliage, vehicle, and accessory blockouts", () => {
+    for (const kind of ["map-blockout", "clothing", "foliage", "vehicle-part", "accessory"] as const) {
+      const plan = createBlenderGameAssetJobPlan({
+        name: kind, kind, target: "rust", specPath: "spec.json",
+        outputDirectory: "out", gridWidth: 32, gridDepth: 32,
+      }, root, script);
+      expect(plan.status).toBe("ready-for-approval");
+    }
+  });
+
+  test("rejects workspace escapes and absolute paths", () => {
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "bad", kind: "prop", target: "roblox",
+      specPath: "../outside.json", outputDirectory: "out",
+    }, root, script)).toThrow("inside the selected workspace");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "bad", kind: "prop", target: "roblox",
+      specPath: "spec.json", outputDirectory: "/outside",
+    }, root, script)).toThrow("relative workspace path");
+  });
+
+  test("bounds geometry settings and rejects unsafe names", () => {
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "chain", kind: "chain", target: "generic", specPath: "spec.json",
+      outputDirectory: "out", segments: 1000,
+    }, root, script)).toThrow("2 to 64");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "../oops", kind: "prop", target: "roblox",
+      specPath: "spec.json", outputDirectory: "out",
+    }, root, script)).toThrow("cannot contain path separators");
+  });
+
+  test("rejects relative generator paths and unknown targets", () => {
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "prop", kind: "prop", target: "roblox",
+      specPath: "spec.json", outputDirectory: "out",
+    }, root, "generator.py")).toThrow("must be absolute");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "prop", kind: "prop", target: "source" as never,
+      specPath: "spec.json", outputDirectory: "out",
+    }, root, script)).toThrow("Unsupported game target");
+  });
+});
