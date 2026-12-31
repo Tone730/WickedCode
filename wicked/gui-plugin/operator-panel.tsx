@@ -848,6 +848,22 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
         <Show when={llamaState().log}><pre class="wicked-operator-output">{llamaState().log}</pre></Show>
         <p class="wicked-operator-note">Requires a compatible llama.cpp build with llama-server on PATH. Wicked Code binds it to 127.0.0.1 only; GPU acceleration depends on the installed binary and drivers.</p>
       </div>
+      <section class="wicked-operator-toolchain">
+        <div class="wicked-operator-section-heading">
+          <div><strong>Game development toolchain</strong><p>Detect Roblox, Luau, FiveM, Blender, and GTA modding tools available on this computer.</p></div>
+          <Button variant="neutral" busy={developerToolsBusy()} onClick={() => void refreshDeveloperTools()}>Scan tools</Button>
+        </div>
+        <Show when={developerToolsMessage()}><p class="wicked-operator-note">{developerToolsMessage()}</p></Show>
+        <div class="wicked-operator-tool-list">
+          <For each={developerTools().filter((tool) => tool.category === "game-development" || tool.id === "blender")}>
+            {(tool) => <div class="wicked-operator-tool-row">
+              <div><strong>{tool.name}</strong><p>{tool.detectedCommand ? "Found: " + tool.detectedCommand : tool.note}</p></div>
+              <span class={"wicked-operator-tool-status is-" + tool.status}>{tool.status === "available" ? "Found" : tool.status === "missing" ? "Not on PATH" : "Manual check"}</span>
+            </div>}
+          </For>
+        </div>
+        <p class="wicked-operator-note">Scanning does not install or launch applications/add-ons. Version and runtime compatibility still need verification.</p>
+      </section>
       <div class="wicked-operator-roblox">
         <div><strong>Roblox Studio MCP</strong><p>Connect Wicked Code to your local Roblox Studio session for Luau editing, asset workflows, and private-place playtesting.</p></div>
         <Button variant="neutral" busy={busy()} onClick={() => void toggleRobloxMcp()}>{robloxMcpEnabled() ? "Disconnect Studio" : "Connect Studio"}</Button>
