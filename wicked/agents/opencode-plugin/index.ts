@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 import { Effect, Schema } from "effect";
 import { join, resolve, relative, isAbsolute } from "node:path";
-import { realpath, stat } from "node:fs/promises";
+import { readFile, realpath, stat } from "node:fs/promises";
 import { AgentRouterRpc } from "../../gui-plugin/rpc-contract";
 import { createAgentAssignmentController } from "./assignment-rpc";
 import {
@@ -34,6 +34,7 @@ import { searchHuggingFaceModels as searchHuggingFaceModelCatalog } from "../../
 import { GAME_MODEL_CANDIDATES } from "../../runtime/model-profiles";
 import { detectDeveloperTools } from "../../runtime/tool-detection";
 import { createDeveloperToolSetupPlan } from "../../runtime/tool-setup-plan";
+import { inspectFiveMResourceManifest } from "../../runtime/game-resource-validation";
 import { createClipBatchPlan, createGifPlan, createShortFormPlan } from "../../runtime/media-pipeline";
 import { createMediaProjectPlan, createMediaTimeline, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, parseMediaQualityReport } from "../../runtime/media-project";
 import { createComfyUiClient } from "../../runtime/comfyui";
@@ -734,6 +735,26 @@ export default definePlugin({
         return { removed: await mediaProjectLibrary.remove(value.id) };
       },
       detectDeveloperTools: async () => ({ tools: detectDeveloperTools() }),
+      inspectFiveMManifest: async (input: unknown) => {
+        const value = input as { manifestPath?: unknown };
+        if (typeof value?.manifestPath !== "string" || !value.manifestPath.trim() || value.manifestPath.length > 512 || isAbsolute(value.manifestPath)) {
+          throw new Error("Manifest path must be a relative path inside the current workspace.");
+        }
+        const root = await realpath(ctx.location.directory);
+        const manifestPath = await realpath(resolve(root, value.manifestPath));
+        const relativePath = relative(root, manifestPath);
+        if (!relativePath || relativePath === "." || relativePath.startsWith("..") || isAbsolute(relativePath)) {
+          throw new Error("Manifest must resolve to a file inside the current workspace.");
+        }
+        const fileName = manifestPath.split("/").pop()?.split(String.fromCharCode(92)).pop()?.toLowerCase();
+        if (fileName !== "fxmanifest.lua") throw new Error("Only a file named fxmanifest.lua can be inspected.");
+        const metadata = await stat(manifestPath);
+        if (!metadata.isFile()) throw new Error("Manifest path must be a regular file.");
+        if (metadata.size > 1024 * 1024) throw new Error("Manifest exceeds the 1 MiB inspection limit.");
+        const source = await readFile(manifestPath, "utf8");
+        const report = inspectFiveMResourceManifest(source);
+        return { filePath: relativePath.split(String.fromCharCode(92)).join("/"), ...report };
+      },
       getDeveloperToolSetupPlan: async (input: unknown) => {
         const value = input as { toolId?: unknown };
         if (typeof value?.toolId !== "string" || value.toolId.length < 1 || value.toolId.length > 96) throw new Error("Developer tool ID is invalid.");

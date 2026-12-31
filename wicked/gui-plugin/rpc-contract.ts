@@ -544,6 +544,21 @@ export const AgentRouterRpc = {
       input: { type: "object", additionalProperties: false, properties: {} },
       output: { type: "object", additionalProperties: false, properties: { tools: { type: "array", items: DeveloperToolDetectionResult } }, required: ["tools"] },
     },
+    inspectFiveMManifest: {
+      input: { type: "object", additionalProperties: false, properties: { manifestPath: { type: "string", minLength: 1, maxLength: 512 } }, required: ["manifestPath"] },
+      output: {
+        type: "object", additionalProperties: false,
+        properties: {
+          filePath: { type: "string" }, valid: { type: "boolean" },
+          directives: { type: "array", items: { type: "string" } },
+          diagnostics: { type: "array", items: { type: "object", additionalProperties: false, properties: {
+            severity: { type: "string", enum: ["error", "warning"] }, code: { type: "string" },
+            message: { type: "string" }, line: { type: "integer", minimum: 1 },
+          }, required: ["severity", "code", "message"] } },
+        },
+        required: ["filePath", "valid", "directives", "diagnostics"],
+      },
+    },
     getDeveloperToolSetupPlan: {
       input: { type: "object", additionalProperties: false, properties: { toolId: { type: "string", minLength: 1, maxLength: 96 } }, required: ["toolId"] },
       output: DeveloperToolSetupPlan,
