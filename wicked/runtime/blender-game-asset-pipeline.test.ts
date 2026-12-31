@@ -18,6 +18,7 @@ describe("Blender game asset job planner", () => {
     expect(plan.args).toContain(resolve(root, "assets/crate.json"));
     expect(plan.args).toContain(resolve(root, "exports/crate"));
     expect(plan.outputs[0]).toBe(resolve(root, "exports/crate/sci-fi-crate.blend"));
+    expect(plan.outputs).toContain(resolve(root, "exports/crate/sci-fi-crate-preview.png"));
     expect(plan.limitations.join(" ")).toContain("not a Roblox place upload");
   });
 
