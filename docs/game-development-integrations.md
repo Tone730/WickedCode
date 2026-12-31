@@ -152,6 +152,10 @@ The first implementation is intentionally small and honest: it creates a scene b
 The goal is a repeatable loop: describe the asset, create a draft, preview it, request revisions, optimize it for the target engine, import it into a private test project, and only then package or publish with approval. Each stage must report its own result; a successful Blender render is not proof of a successful game import.
 
 
+### Target-aware export preflight
+
+The asset manifest now includes a target review profile for Roblox, FiveM/GTA V, Rust, Unity, Unreal, or generic interchange. Each profile records the available interchange handoff formats, a scale policy that deliberately preserves the Blender source dimensions, and a checklist for the actual editor import and validation stage. FiveM's checklist includes Sollumz and CodeWalker; Roblox includes Studio import and private-place review; Rust includes the authorized Unity pipeline and private modded-server review. The profile is guidance only: it does not rescale geometry, create a native game package, upload assets, or prove the target editor accepted the export.
+
 ### Non-destructive LOD blockouts
 
 The generator creates two separate copies per visual mesh in a `Wicked LOD Blockouts` collection. Each copy has a live Decimate modifier at a nominal 50% or 25% ratio; the source mesh is never modified and modifiers remain editable. LOD copies are hidden from rendering and excluded from the default FBX/GLB visual export, but remain in the saved Blender scene for review. Polygon reduction is topology-dependent and the ratios are targets, not guaranteed exact counts or platform-specific LOD budgets. Review silhouettes, normals, UVs, collision and transition distances in Blender and the target engine.
