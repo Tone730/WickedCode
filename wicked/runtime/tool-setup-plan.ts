@@ -41,6 +41,16 @@ const PROJECT_DEPENDENCIES: Record<string, SetupCommand[]> = {
   pytest: [{ executable: "uv", args: ["add", "--dev", "pytest"], purpose: "Add pytest to the active Python project.", phase: "install" }],
 };
 
+const GAME_TOOL_VERSION_CHECKS: Record<string, { executable: string; args: string[]; note: string }> = {
+  rojo: { executable: "rojo", args: ["--version"], note: "Rojo CLI version" },
+  wally: { executable: "wally", args: ["--version"], note: "Wally CLI version" },
+  lune: { executable: "lune", args: ["--version"], note: "Lune CLI version" },
+  stylua: { executable: "stylua", args: ["--version"], note: "StyLua formatter version" },
+  selene: { executable: "selene", args: ["--version"], note: "Selene linter version" },
+  "luau-analyze": { executable: "luau-analyze", args: ["--version"], note: "Luau Analyzer version" },
+  blender: { executable: "blender", args: ["--version"], note: "Blender version" },
+};
+
 const SYSTEM_PACKAGES: Record<string, { package: string; description: string }> = {
   dig: { package: "dnsutils (Debian/Ubuntu), bind-utils (Fedora)", description: "DNS query utility" },
   mtr: { package: "mtr", description: "Route and packet-loss diagnostics" },
@@ -89,6 +99,20 @@ export function createDeveloperToolSetupPlan(toolId: string, platform = process.
       toolId, toolName: tool.name, platform: host, status: "supported",
       summary: "Project-local setup. Review the workspace and dependency changes before approving the install command.",
       commands: projectCommands, approvalRequired: true,
+    };
+  }
+  const gameToolCheck = GAME_TOOL_VERSION_CHECKS[toolId];
+  if (gameToolCheck) {
+    return {
+      toolId, toolName: tool.name, platform: host, status: host === "unknown" ? "manual" : "supported",
+      summary: "Read-only version preflight for " + gameToolCheck.note + ". It does not install, update, or launch a project/server workflow; review the executable path and output before relying on compatibility.",
+      commands: host === "unknown" ? [] : [{
+        executable: gameToolCheck.executable,
+        args: gameToolCheck.args,
+        purpose: "Read the installed " + gameToolCheck.note + " without changing the system or project.",
+        phase: "inspect",
+      }],
+      approvalRequired: true,
     };
   }
   const systemPackage = SYSTEM_PACKAGES[toolId];

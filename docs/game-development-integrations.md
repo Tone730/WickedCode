@@ -90,6 +90,13 @@ The runtime includes a conservative text-only inspector for `fxmanifest.lua` fil
 
 This helper is a validation foundation, not a full Lua parser or server health check. Dynamic Lua expressions are intentionally not evaluated; manifests that build directives programmatically require manual review. It is covered by unit tests, but is not yet exposed as a project-scoped Operator action. A future UI action must constrain the selected manifest to the active workspace and show diagnostics without silently editing or restarting a server.
 
+
+## Game tool version preflight plans
+
+Wicked Operator can prepare explicit, read-only `--version` checks for Rojo, Wally, Lune, StyLua, Selene, Luau Analyzer, and Blender. These are inspection commands only: they do not install or update tools, start an FXServer instance, sync a Roblox place, or modify project files. The user must still review the executable and approve command execution through the existing Operator command policy.
+
+FXServer, txAdmin, Roblox Studio, OpenIV, CodeWalker, and Sollumz remain manual-verification entries. Their setup is intentionally not guessed from package names or launched automatically.
+
 ## Plugin and MCP projects reviewed for possible adapters
 
 These are candidate projects, not dependencies bundled by Wicked Code. Each needs a version/license/security review and a host compatibility test before being offered as a one-click installer.

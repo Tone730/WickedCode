@@ -36,6 +36,35 @@ describe("developer tool setup plans", () => {
     expect(plan.commands).toHaveLength(0);
   });
 
+  test("offers read-only version checks for Roblox and Luau CLI tools", () => {
+    for (const toolId of ["rojo", "wally", "lune", "stylua", "selene", "luau-analyze"]) {
+      const plan = createDeveloperToolSetupPlan(toolId, "win32");
+      expect(plan).toMatchObject({ status: "supported", approvalRequired: true });
+      expect(plan.commands).toHaveLength(1);
+      expect(plan.commands[0].phase).toBe("inspect");
+      expect(plan.commands[0].args).toEqual(["--version"]);
+    }
+  });
+
+  test("offers Blender version inspection without guessing an installer", () => {
+    const plan = createDeveloperToolSetupPlan("blender", "win32");
+    expect(plan.status).toBe("supported");
+    expect(plan.commands).toEqual([{
+      executable: "blender",
+      args: ["--version"],
+      purpose: "Read the installed Blender version without changing the system or project.",
+      phase: "inspect",
+    }]);
+  });
+
+  test("keeps server administration applications on manual setup guidance", () => {
+    for (const toolId of ["fxserver", "txadmin", "openiv", "codewalker", "sollumz", "roblox-studio"]) {
+      const plan = createDeveloperToolSetupPlan(toolId, "win32");
+      expect(plan.status).toBe("manual");
+      expect(plan.commands).toHaveLength(0);
+    }
+  });
+
   test("rejects unknown tool IDs", () => {
     expect(() => createDeveloperToolSetupPlan("unknown-tool", "linux")).toThrow("Unknown developer tool");
   });
