@@ -35,6 +35,7 @@ import { GAME_MODEL_CANDIDATES } from "../../runtime/model-profiles";
 import { detectDeveloperTools } from "../../runtime/tool-detection";
 import { createDeveloperToolSetupPlan } from "../../runtime/tool-setup-plan";
 import { inspectFiveMResourceManifest } from "../../runtime/game-resource-validation";
+import { resolveRobloxStudioMcpStatus } from "../../runtime/roblox-studio-mcp-status";
 import { createClipBatchPlan, createGifPlan, createShortFormPlan } from "../../runtime/media-pipeline";
 import { createMediaProjectPlan, createMediaTimeline, createMediaTimelineRenderPlan, createMediaQualityCheckPlan, parseMediaQualityReport } from "../../runtime/media-project";
 import { createComfyUiClient } from "../../runtime/comfyui";
@@ -991,7 +992,16 @@ export default definePlugin({
           throw error;
         }
       },
-      getRobloxStudioMcp: async () => ({ enabled: await ctx.storage.get(ROBLOX_MCP_STORAGE_KEY) === true }),
+      getRobloxStudioMcp: async () => {
+        const enabled = await ctx.storage.get(ROBLOX_MCP_STORAGE_KEY) === true;
+        const servers = (await ctx.mcp.list()).data.map((server) => ({
+          name: server.name,
+          status: server.status.status,
+          ...(server.title ? { title: server.title } : {}),
+          ...("error" in server.status && server.status.error ? { error: server.status.error } : {}),
+        }));
+        return resolveRobloxStudioMcpStatus(enabled, servers);
+      },
       setRobloxStudioMcp: async (input: unknown) => configureRobloxStudioMcp((input as { enabled: boolean }).enabled),
       getGitHubMcp: async () => ({
         enabled: await ctx.storage.get(GITHUB_MCP_STORAGE_KEY) === true,
