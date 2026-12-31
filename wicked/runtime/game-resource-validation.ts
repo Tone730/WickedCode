@@ -105,6 +105,26 @@ export function inspectFiveMResourceManifest(source: string): FiveMManifestInspe
     }
   }
 
+  const gameLine = lines.find((line) => /^game\\s+/.test(line.trim()));
+  if (gameLine) {
+    const gameValue = gameLine.trim().match(/^game\\s+['"]([^'"]+)['"]/i)?.[1].toLowerCase();
+    if (!gameValue) {
+      diagnostics.push({
+        severity: "error",
+        code: "invalid-game-value",
+        message: "The game directive must use a quoted literal such as 'gta5' or 'rdr3'. Dynamic Lua expressions are not evaluated by this inspector.",
+        line: lines.indexOf(gameLine) + 1,
+      });
+    } else if (gameValue !== "gta5" && gameValue !== "rdr3") {
+      diagnostics.push({
+        severity: "warning",
+        code: "unrecognized-game-value",
+        message: "The game directive value '" + gameValue + "' is not one of the commonly supported values gta5 or rdr3; verify the target runtime.",
+        line: lines.indexOf(gameLine) + 1,
+      });
+    }
+  }
+
   if (!["client_script", "client_scripts", "server_script", "server_scripts", "shared_script", "shared_scripts"].some((key) => occurrences.has(key))) {
     diagnostics.push({
       severity: "warning",
