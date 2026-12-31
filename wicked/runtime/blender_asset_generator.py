@@ -29,16 +29,72 @@ def clean_scene():
     bpy.ops.object.delete(use_global=False)
 
 
-def material(name, color, metallic=0.0, roughness=0.65):
+def material(name, color, metallic=0.0, roughness=0.65, procedural=False):
     mat = bpy.data.materials.new(name)
     mat.diffuse_color = (*color, 1.0)
     mat.use_nodes = True
-    bsdf = mat.node_tree.nodes.get("Principled BSDF")
+    nodes = mat.node_tree.nodes
+    links = mat.node_tree.links
+    bsdf = nodes.get("Principled BSDF")
     if bsdf:
         bsdf.inputs["Base Color"].default_value = (*color, 1.0)
         bsdf.inputs["Metallic"].default_value = metallic
         bsdf.inputs["Roughness"].default_value = roughness
+        if procedural:
+            texcoord = nodes.new("ShaderNodeTexCoord")
+            mapping = nodes.new("ShaderNodeMapping")
+            noise = nodes.new("ShaderNodeTexNoise")
+            noise.inputs["Scale"].default_value = 5.0
+            ramp = nodes.new("ShaderNodeValToRGB")
+            ramp.color_ramp.elements[0].position = 0.28
+            ramp.color_ramp.elements[0].color = (*[v * 0.72 for v in color], 1.0)
+            ramp.color_ramp.elements[1].position = 0.78
+            ramp.color_ramp.elements[1].color = (*[min(1.0, v * 1.18) for v in color], 1.0)
+            bump = nodes.new("ShaderNodeBump")
+            bump.inputs["Strength"].default_value = 0.12
+            bump.inputs["Distance"].default_value = 0.035
+            links.new(texcoord.outputs["UV"], mapping.inputs["Vector"])
+            links.new(mapping.outputs["Vector"], noise.inputs["Vector"])
+            links.new(noise.outputs["Fac"], ramp.inputs["Fac"])
+            links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
+            links.new(noise.outputs["Fac"], bump.inputs["Height"])
+            links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
     return mat
+
+
+def build_materials(spec):
+    presets = spec.get("materials")
+    if presets is None:
+        presets = [
+            {"name": "Wicked Base", "baseColor": [0.12, 0.16, 0.2], "metallic": 0.55, "roughness": 0.65},
+            {"name": "Wicked Accent", "baseColor": [0.08, 0.55, 0.8], "metallic": 0.35, "roughness": 0.55},
+            {"name": "Wicked Dark", "baseColor": [0.025, 0.03, 0.04], "metallic": 0.15, "roughness": 0.72},
+        ]
+    if not isinstance(presets, list) or len(presets) < 3 or len(presets) > 8:
+        raise ValueError("materials must contain between 3 and 8 material presets.")
+    result = []
+    for index, preset in enumerate(presets):
+        if not isinstance(preset, dict):
+            raise ValueError("Each material preset must be an object.")
+        name = preset.get("name", "Wicked Material %02d" % (index + 1))
+        if not isinstance(name, str) or not name.strip() or len(name) > 64:
+            raise ValueError("Material names must be 1–64 characters.")
+        color = preset.get("baseColor", [0.12, 0.16, 0.2])
+        if not isinstance(color, list) or len(color) != 3:
+            raise ValueError("Material baseColor must contain three numbers.")
+        for value in color:
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0 or value > 1:
+                raise ValueError("Material baseColor channels must be between 0 and 1.")
+        metallic = preset.get("metallic", 0.0)
+        roughness = preset.get("roughness", 0.65)
+        for label, value in (("metallic", metallic), ("roughness", roughness)):
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0 or value > 1:
+                raise ValueError("Material %s must be between 0 and 1." % label)
+        procedural = preset.get("proceduralNoise", False)
+        if not isinstance(procedural, bool):
+            raise ValueError("proceduralNoise must be true or false.")
+        result.append(material(name, [float(v) for v in color], float(metallic), float(roughness), procedural))
+    return result
 
 
 def add_cube(name, location, scale, mat, bevel=0.04):
@@ -184,7 +240,7 @@ def build_custom_components(components, mats):
         rotation = _vector3(component.get("rotation", [0, 0, 0]), "component rotation", -6.284, 6.284)
         material_index = component.get("material", 0)
         if isinstance(material_index, bool) or not isinstance(material_index, int) or material_index < 0 or material_index >= len(mats):
-            raise ValueError("Component material index must be 0, 1, or 2.")
+            raise ValueError("Component material index must reference a configured material.")
         mat = mats[material_index]
         if kind == "cube":
             scale = _vector3(component.get("scale", [1, 1, 1]), "component scale", 0.01, 100.0)
@@ -500,11 +556,7 @@ def main():
         raise ValueError("Unsupported asset kind.")
     output.mkdir(parents=True, exist_ok=True)
     clean_scene()
-    mats = (
-        material("Wicked Base", (0.12, 0.16, 0.2), 0.55),
-        material("Wicked Accent", (0.08, 0.55, 0.8), 0.35),
-        material("Wicked Dark", (0.025, 0.03, 0.04), 0.15),
-    )
+    mats = build_materials(spec)
     builders = {
         "weapon-prop": build_weapon_prop,
         "prop": build_generic_prop,
@@ -557,6 +609,14 @@ def main():
         "name": stem, "kind": kind, "target": target, "generator": "Wicked Code Blender blockout generator",
         "status": "blockout_review_required", "outputs": exported, "exportWarnings": warnings, "uvWarnings": uv_warnings,
         "geometry": geometry, "targetExportProfile": target_profile,
+        "materialAuthoring": [{
+            "name": mat.name,
+            "baseColor": list(mat.diffuse_color[:3]),
+            "metallic": float(mat.node_tree.nodes.get("Principled BSDF").inputs["Metallic"].default_value),
+            "roughness": float(mat.node_tree.nodes.get("Principled BSDF").inputs["Roughness"].default_value),
+            "proceduralNodes": any(node.bl_idname == "ShaderNodeTexNoise" for node in mat.node_tree.nodes),
+            "textureMapsBaked": False,
+        } for mat in mats],
         "note": "Review scale, topology, UVs, materials, collisions, LODs, rigging, licenses, and target-game import settings before release."
     }, indent=2), encoding="utf-8")
 
