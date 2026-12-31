@@ -45,6 +45,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const operator = ctx.main(OperatorIpc);
   const router = () => ctx.client.rpc(AgentRouterRpc) as unknown as {
     detectDeveloperTools(input: Record<string, never>): Promise<{ tools: Array<{ id: string; name: string; category: string; status: "available" | "missing" | "manual"; detectedCommand?: string; note: string }> }>;
+    inspectFiveMManifest(input: { manifestPath: string }): Promise<{ filePath: string; valid: boolean; directives: string[]; diagnostics: Array<{ severity: "error" | "warning"; code: string; message: string; line?: number }> }>;
     getRobloxStudioMcp(input: Record<string, never>): Promise<{ enabled: boolean }>;
     setRobloxStudioMcp(input: { enabled: boolean }, options?: { signal?: AbortSignal }): Promise<{ enabled: boolean; message: string }>;
     getUnrealMcp(input: Record<string, never>): Promise<{ enabled: boolean; port: number }>;
@@ -93,6 +94,10 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [developerTools, setDeveloperTools] = createSignal<Array<{ id: string; name: string; category: string; status: "available" | "missing" | "manual"; detectedCommand?: string; note: string }>>([]);
   const [developerToolsMessage, setDeveloperToolsMessage] = createSignal("");
   const [developerToolsBusy, setDeveloperToolsBusy] = createSignal(false);
+  const [fiveMManifestPath, setFiveMManifestPath] = createSignal("fxmanifest.lua");
+  const [fiveMManifestBusy, setFiveMManifestBusy] = createSignal(false);
+  const [fiveMManifestReport, setFiveMManifestReport] = createSignal<{ filePath: string; valid: boolean; directives: string[]; diagnostics: Array<{ severity: "error" | "warning"; code: string; message: string; line?: number }> }>();
+  const [fiveMManifestMessage, setFiveMManifestMessage] = createSignal("");
   const [robloxMcpEnabled, setRobloxMcpEnabled] = createSignal(false);
   const [robloxMcpMessage, setRobloxMcpMessage] = createSignal("");
   const [unrealMcpEnabled, setUnrealMcpEnabled] = createSignal(false);
@@ -135,6 +140,19 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     } catch (cause) {
       setDeveloperToolsMessage(cause instanceof Error ? cause.message : "Could not scan the developer toolchain.");
     } finally { setDeveloperToolsBusy(false); }
+  };
+
+  const inspectFiveMManifest = async () => {
+    setFiveMManifestBusy(true);
+    setFiveMManifestMessage("");
+    setFiveMManifestReport(undefined);
+    try {
+      const report = await router().inspectFiveMManifest({ manifestPath: fiveMManifestPath().trim() });
+      setFiveMManifestReport(report);
+      setFiveMManifestMessage("Read-only inspection completed. No Lua was executed and no files were changed.");
+    } catch (cause) {
+      setFiveMManifestMessage(cause instanceof Error ? cause.message : "Could not inspect the FiveM manifest.");
+    } finally { setFiveMManifestBusy(false); }
   };
 
   const refreshRobloxMcp = async () => {
@@ -863,6 +881,26 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
           </For>
         </div>
         <p class="wicked-operator-note">Scanning does not install or launch applications/add-ons. Version and runtime compatibility still need verification.</p>
+      </section>
+      <section class="wicked-operator-toolchain">
+        <div class="wicked-operator-section-heading">
+          <div><strong>FiveM resource manifest inspector</strong><p>Check an fxmanifest.lua in the current workspace for required directives and common configuration issues.</p></div>
+          <Button variant="neutral" busy={fiveMManifestBusy()} disabled={fiveMManifestBusy() || !fiveMManifestPath().trim()} onClick={() => void inspectFiveMManifest()}>Inspect manifest</Button>
+        </div>
+        <label><span>Workspace-relative manifest path</span><input value={fiveMManifestPath()} onInput={(event) => setFiveMManifestPath(event.currentTarget.value)} placeholder="resources/my-resource/fxmanifest.lua" disabled={fiveMManifestBusy()} /></label>
+        <Show when={fiveMManifestMessage()}><p class="wicked-operator-note">{fiveMManifestMessage()}</p></Show>
+        <Show when={fiveMManifestReport()}>{(report) => <>
+          <p class="wicked-operator-note">{report().filePath} · {report().valid ? "No blocking issues found" : "Blocking issues found"} · Directives: {report().directives.length ? report().directives.join(", ") : "none detected"}</p>
+          <Show when={report().diagnostics.length > 0} fallback={<p class="wicked-operator-note">No diagnostics reported.</p>}>
+            <div class="wicked-operator-tool-list">
+              <For each={report().diagnostics}>{(item) => <div class="wicked-operator-tool-row">
+                <div><strong>{item.severity.toUpperCase()} · {item.code}{item.line ? " · line " + item.line : ""}</strong><p>{item.message}</p></div>
+                <span class={"wicked-operator-tool-status is-" + (item.severity === "error" ? "missing" : "manual")}>{item.severity}</span>
+              </div>}</For>
+            </div>
+          </Show>
+        </>}</Show>
+        <p class="wicked-operator-note">Read-only, workspace-confined, limited to fxmanifest.lua files up to 1 MiB. Lua expressions, referenced paths, and server behavior are not evaluated.</p>
       </section>
       <div class="wicked-operator-roblox">
         <div><strong>Roblox Studio MCP</strong><p>Connect Wicked Code to your local Roblox Studio session for Luau editing, asset workflows, and private-place playtesting.</p></div>
