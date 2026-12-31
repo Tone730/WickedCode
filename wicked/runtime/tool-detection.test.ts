@@ -8,6 +8,7 @@ describe("developer tool detection", () => {
       platform: "linux",
       pathValue: "/usr/bin:/opt/tools",
       canAccess: (path) => { checked.push(path); return path === "/usr/bin/ffmpeg"; },
+      blenderVersionRoots: [],
     });
     expect(results.find((item) => item.id === "ffmpeg")).toMatchObject({ status: "available", detectedCommand: "ffmpeg" });
     expect(checked.length).toBeGreaterThan(0);
@@ -20,12 +21,13 @@ describe("developer tool detection", () => {
       pathValue: "C:\\Tools",
       pathExt: ".EXE;.CMD",
       canAccess: (path) => path === "C:\\Tools\\uv.EXE",
+      blenderVersionRoots: [],
     });
     expect(results.find((item) => item.id === "uv")).toMatchObject({ status: "available", detectedCommand: "uv.EXE" });
   });
 
   test("reports missing commands without false installation claims", () => {
-    const results = detectDeveloperTools({ platform: "linux", pathValue: "/empty", canAccess: () => false });
+    const results = detectDeveloperTools({ platform: "linux", pathValue: "/empty", canAccess: () => false, blenderVersionRoots: [] });
     expect(results.find((item) => item.id === "cargo-nextest")).toMatchObject({ status: "manual" });
     expect(results.find((item) => item.id === "dear-imgui")).toMatchObject({ status: "manual" });
   });
@@ -36,14 +38,31 @@ describe("developer tool detection", () => {
       pathValue: "C:\\Tools",
       pathExt: ".EXE;.CMD",
       canAccess: (path) => path === "C:\\Tools\\rojo.EXE" || path === "C:\\Tools\\lune.EXE",
+      blenderVersionRoots: [],
     });
     expect(results.find((item) => item.id === "rojo")).toMatchObject({ status: "available", detectedCommand: "rojo.EXE" });
     expect(results.find((item) => item.id === "lune")).toMatchObject({ status: "available", detectedCommand: "lune.EXE" });
   });
 
-  test("keeps GUI applications and Blender add-ons in manual verification state", () => {
-    const results = detectDeveloperTools({ platform: "win32", pathValue: "C:\\Tools", canAccess: () => false });
-    for (const id of ["roblox-studio", "openiv", "codewalker", "sollumz", "txadmin"]) {
+  test("detects Sollumz files without claiming the add-on is enabled or compatible", () => {
+    const root = "C:\\Users\\Tester\\AppData\\Roaming\\Blender Foundation\\Blender\\4.2";
+    const expected = root + "\\extensions\\user_default\\sollumz\\__init__.py";
+    const results = detectDeveloperTools({
+      platform: "win32",
+      pathValue: "",
+      blenderVersionRoots: [root],
+      canAccess: (path) => path === expected,
+    });
+    expect(results.find((item) => item.id === "sollumz")).toMatchObject({
+      status: "detected",
+      detectedCommand: expected,
+    });
+    expect(results.find((item) => item.id === "sollumz")?.note).toContain("does not prove the add-on is enabled");
+  });
+
+  test("keeps GUI applications and absent Blender add-ons in manual verification state", () => {
+    const results = detectDeveloperTools({ platform: "win32", pathValue: "C:\\Tools", canAccess: () => false, blenderVersionRoots: [] });
+    for (const id of ["roblox-studio", "openiv", "codewalker", "txadmin", "sollumz"]) {
       expect(results.find((item) => item.id === id)).toMatchObject({ status: "manual" });
     }
   });
@@ -54,6 +73,7 @@ describe("developer tool detection", () => {
       pathValue: "C:\\FXServer",
       pathExt: ".EXE",
       canAccess: (path) => path === "C:\\FXServer\\FXServer.EXE",
+      blenderVersionRoots: [],
     });
     expect(results.find((item) => item.id === "fxserver")).toMatchObject({ status: "available", detectedCommand: "FXServer.EXE" });
   });
