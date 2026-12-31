@@ -71,7 +71,7 @@ describe("Blender game asset job planner", () => {
       specPath: "spec.json", outputDirectory: "out",
     }, root, "generator.py")).toThrow("must be absolute");
     expect(() => createBlenderGameAssetJobPlan({
-      name: "prop", kind: "prop", target: "source", as never,
+      name: "prop", kind: "prop", target: "source" as never,
       specPath: "spec.json", outputDirectory: "out",
     }, root, script)).toThrow("Unsupported game target");
   });
