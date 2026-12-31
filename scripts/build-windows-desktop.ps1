@@ -134,7 +134,8 @@ function installWickedCodePayload() {
   const licensesDestination = path.join(configRoot, "wicked-code", "licenses")
   const trainingWorkerDestination = path.join(configRoot, "wicked-code", "training", "peft-worker")
   mkdirSync(path.dirname(pluginDestination), { recursive: true })
-  mkdirSync(path.dirname(agentsDestination), { recursive: true })
+  // Agent profiles are copied as individual files, so create their full destination directory.
+  mkdirSync(agentsDestination, { recursive: true })
   mkdirSync(runtimeDestination, { recursive: true })
   mkdirSync(vulkanRuntimeDestination, { recursive: true })
   mkdirSync(modelsDestination, { recursive: true })
@@ -157,6 +158,8 @@ function installWickedCodePayload() {
     const destination = path.join(agentsDestination, entry.name)
     if (!existsSync(destination)) copyFileSync(path.join(agentsSource, entry.name), destination)
   }
+  if (!existsSync(path.join(agentsDestination, "reviewer.md")))
+    throw new Error("Wicked Code reviewer profile was not seeded into the active OpenCode config directory")
 }
 '@
   },
