@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -181,6 +181,8 @@ def build_environment(spec, mats):
         raise ValueError("Warehouse staff amenities require both building and roads features.")
     if "warehouse-quality-control" in selected and ("building" not in selected or "roads" not in selected):
         raise ValueError("Warehouse quality control requires both building and roads features.")
+    if "warehouse-access-control" in selected and ("building" not in selected or "roads" not in selected):
+        raise ValueError("Warehouse access control requires both building and roads features.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -869,6 +871,59 @@ def build_environment(spec, mats):
         # Panel seams make the insulated modular construction legible in a blockout.
         for panel_x in (-1.8, -0.6, 0.6, 1.8):
             add_cube("Cold room rear panel seam", (panel_x, cold_y + 1.89, 1.8), (0.025, 0.025, 3.35), cold_trim, 0.004)
+    if "warehouse-access-control" in selected:
+        # Static editable staff entrance with turnstiles, badge readers and visitor reception.
+        access_steel = material("Warehouse access steel", (0.14, 0.18, 0.21), metallic=0.84, roughness=0.32)
+        access_glass = material("Warehouse access glass", (0.12, 0.34, 0.42), metallic=0.18, roughness=0.2)
+        access_blue = material("Warehouse access reader blue", (0.025, 0.2, 0.46), metallic=0.42, roughness=0.34)
+        access_green = material("Warehouse access granted green", (0.06, 0.52, 0.19), metallic=0.12, roughness=0.4)
+        access_red = material("Warehouse access denied red", (0.62, 0.035, 0.025), metallic=0.12, roughness=0.42)
+        access_yellow = material("Warehouse access safety yellow", (0.98, 0.62, 0.02), metallic=0.12, roughness=0.48)
+        access_x, access_y = min(width * spacing * 0.2, 4.5), -min(depth * spacing * 0.22, 4.5)
+        # Three waist-high tripod turnstiles with central hubs and arms.
+        for gate_i in range(3):
+            gx = access_x - 1.45 + gate_i * 1.45
+            add_cube("Warehouse staff turnstile base", (gx, access_y, 0.16), (0.72, 0.82, 0.28), access_steel, 0.055)
+            add_cylinder("Warehouse staff turnstile pedestal", (gx, access_y, 0.72), 0.13, 0.86, access_steel)
+            add_cylinder("Warehouse staff turnstile hub", (gx, access_y - 0.03, 1.0), 0.2, 0.22, access_steel, (math.pi / 2, 0, 0))
+            for arm_i in range(3):
+                angle = arm_i * (2.0 * math.pi / 3.0)
+                add_cube("Warehouse turnstile barrier arm", (gx + math.cos(angle) * 0.48, access_y - 0.03 + math.sin(angle) * 0.48, 1.0), (0.92, 0.07, 0.065), access_steel, 0.018)
+            add_cube("Warehouse turnstile status indicator", (gx, access_y - 0.25, 1.35), (0.18, 0.08, 0.12), access_green if gate_i != 2 else access_red, 0.015)
+        # Badge readers and card presentation pads at each lane.
+        for reader_i in range(3):
+            rx = access_x - 1.45 + reader_i * 1.45 + 0.5
+            add_cube("Warehouse badge reader post", (rx, access_y - 0.62, 0.68), (0.16, 0.16, 1.3), access_steel, 0.02)
+            add_cube("Warehouse badge reader housing", (rx, access_y - 0.74, 1.15), (0.32, 0.14, 0.34), access_blue, 0.025)
+            add_cube("Warehouse badge reader screen", (rx, access_y - 0.82, 1.19), (0.2, 0.025, 0.14), access_green, 0.008)
+            add_cube("Warehouse card tap symbol plate", (rx, access_y - 0.83, 0.98), (0.16, 0.025, 0.08), access_yellow, 0.006)
+        # Visitor check-in counter with monitor, keyboard, desk bell and sign.
+        reception_x, reception_y = access_x + 3.7, access_y - 0.2
+        add_cube("Warehouse visitor check-in counter", (reception_x, reception_y, 0.58), (2.5, 0.9, 1.05), access_steel, 0.045)
+        add_cube("Warehouse visitor reception countertop", (reception_x, reception_y, 1.14), (2.65, 1.0, 0.1), access_glass, 0.025)
+        add_cube("Warehouse visitor check-in monitor", (reception_x - 0.48, reception_y + 0.18, 1.65), (0.82, 0.14, 0.62), access_steel, 0.025)
+        add_cube("Warehouse visitor check-in display", (reception_x - 0.48, reception_y + 0.095, 1.66), (0.68, 0.025, 0.44), access_blue, 0.01)
+        add_cube("Warehouse visitor check-in keyboard", (reception_x + 0.35, reception_y - 0.12, 1.22), (0.56, 0.28, 0.045), access_steel, 0.01)
+        add_cylinder("Warehouse visitor desk bell", (reception_x + 0.85, reception_y - 0.22, 1.22), 0.09, 0.06, access_yellow)
+        add_cube("Warehouse visitor sign panel", (reception_x, reception_y + 0.58, 2.25), (2.0, 0.08, 0.52), access_blue, 0.02)
+        # Badge printer and visitor pass holder.
+        add_cube("Warehouse visitor badge printer", (reception_x + 1.75, reception_y - 0.05, 1.38), (0.48, 0.46, 0.42), access_steel, 0.025)
+        add_cube("Warehouse visitor badge printer output", (reception_x + 1.75, reception_y - 0.3, 1.3), (0.28, 0.025, 0.06), access_yellow, 0.006)
+        add_cube("Warehouse visitor pass holder", (reception_x + 1.25, reception_y + 0.12, 1.22), (0.22, 0.12, 0.3), access_glass, 0.012)
+        # Queue guide rails and bollards keep the entry lanes organized.
+        for rail_x in (access_x - 2.5, access_x + 2.2):
+            for post_y in (access_y - 1.7, access_y - 3.2):
+                add_cylinder("Warehouse entrance queue rail post", (rail_x, post_y, 0.52), 0.055, 1.04, access_steel)
+            add_cube("Warehouse entrance queue rail", (rail_x, access_y - 2.45, 0.82), (0.07, 1.55, 0.07), access_steel, 0.015)
+        for bollard_x in (access_x - 3.0, access_x + 3.0):
+            add_cylinder("Warehouse entrance protective bollard", (bollard_x, access_y - 0.1, 0.55), 0.11, 1.1, access_yellow)
+        # Floor lane markings and a separate accessible walk-through gate.
+        for lane_i in range(4):
+            lane_x = access_x - 2.15 + lane_i * 1.45
+            add_cube("Warehouse staff entry floor lane stripe", (lane_x, access_y - 2.0, 0.035), (0.055, 4.0, 0.035), access_yellow, 0.004)
+        add_cube("Warehouse accessible entry gate frame", (access_x + 2.9, access_y, 1.2), (0.12, 0.12, 2.4), access_steel, 0.02)
+        add_cube("Warehouse accessible entry gate crossbar", (access_x + 3.45, access_y, 2.3), (1.2, 0.12, 0.12), access_steel, 0.02)
+        add_cube("Warehouse accessible entry gate swing panel", (access_x + 3.45, access_y - 0.42, 1.1), (1.0, 0.045, 1.8), access_glass, 0.018)
     if "warehouse-quality-control" in selected:
         # Static editable receiving-inspection and QA hold/release station.
         qa_steel = material("Warehouse QA steel", (0.16, 0.2, 0.23), metallic=0.82, roughness=0.34)
