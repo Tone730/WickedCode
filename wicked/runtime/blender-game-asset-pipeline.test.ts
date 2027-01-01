@@ -230,6 +230,20 @@ describe("Blender game asset job planner", () => {
     }, root, script)).toThrow("Checkpoint surveillance requires perimeter-fencing and security-booths features.");
   });
 
+  test("requires loading docks for dock equipment", () => {
+    const plan = createBlenderGameAssetJobPlan({
+      name: "warehouse-dock-safety", kind: "map-blockout", target: "fivem",
+      specPath: "maps/warehouse.json", outputDirectory: "exports/warehouse",
+      mapFeatures: ["building", "roads", "loading-docks", "dock-equipment"],
+    }, root, script);
+    expect(plan.status).toBe("ready-for-approval");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "warehouse-dock-safety", kind: "map-blockout", target: "fivem",
+      specPath: "maps/warehouse.json", outputDirectory: "exports/warehouse",
+      mapFeatures: ["dock-equipment"],
+    }, root, script)).toThrow("Dock equipment requires loading-docks features.");
+  });
+
   test("requires building and roads for forklift props", () => {
     const plan = createBlenderGameAssetJobPlan({
       name: "warehouse-forklift", kind: "map-blockout", target: "fivem",
