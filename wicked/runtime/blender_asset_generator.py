@@ -1483,6 +1483,52 @@ def build_environment(spec, mats):
             add_cube("Warehouse returns bin lid", (bx, ret_y - 4.4, 1.42), (1.42, 1.05, 0.1), ret_steel, 0.018)
         add_cube("Warehouse returns processing station sign", (ret_x, ret_y + 2.0, 2.9), (4.2, 0.1, 0.42), ret_blue, 0.018)
     if "warehouse-staff-amenities" in selected:
+        staff_wall = material("Staff amenities warm wall", (0.68, 0.64, 0.53), metallic=0.05, roughness=0.82)
+        staff_blue = material("Staff amenities locker blue", (0.055, 0.19, 0.38), metallic=0.42, roughness=0.48)
+        staff_trim = material("Staff amenities dark trim", (0.12, 0.15, 0.18), metallic=0.58, roughness=0.42)
+        staff_table = material("Staff amenities table laminate", (0.42, 0.26, 0.13), metallic=0.08, roughness=0.62)
+        staff_seat = material("Staff amenities chair", (0.12, 0.22, 0.28), metallic=0.24, roughness=0.55)
+        staff_white = material("Staff amenities appliance enamel", (0.78, 0.8, 0.78), metallic=0.24, roughness=0.4)
+        staff_green = material("Staff amenities plant foliage", (0.08, 0.28, 0.12), metallic=0.0, roughness=0.9)
+        staff_x, staff_y = min(width * spacing * 0.18, 4.0), min(depth * spacing * 0.18, 4.0)
+        # Compact locker bank with individual doors, vents and handles.
+        for locker_i in range(6):
+            lx = staff_x - 2.0 + locker_i * 0.68
+            add_cube("Staff locker cabinet", (lx, staff_y, 1.05), (0.62, 0.62, 2.0), staff_blue, 0.025)
+            add_cube("Staff locker door inset", (lx, staff_y - 0.325, 1.08), (0.53, 0.035, 1.78), staff_trim, 0.012)
+            add_cube("Staff locker door panel", (lx, staff_y - 0.35, 1.08), (0.47, 0.025, 1.7), staff_blue, 0.012)
+            add_cube("Staff locker handle", (lx + 0.16, staff_y - 0.38, 1.05), (0.035, 0.035, 0.18), staff_white, 0.008)
+            for vent_i in range(3):
+                add_cube("Staff locker ventilation slot", (lx, staff_y - 0.38, 1.72 + vent_i * 0.07), (0.2, 0.02, 0.025), staff_trim, 0.004)
+        # Communal table, four seats and a wall-mounted notice board.
+        table_x, table_y = staff_x, staff_y - 2.0
+        add_cube("Staff break room table top", (table_x, table_y, 0.82), (2.7, 1.25, 0.12), staff_table, 0.035)
+        for tx in (-1.15, 1.15):
+            for ty in (-0.48, 0.48):
+                add_cube("Staff break room table leg", (table_x + tx, table_y + ty, 0.4), (0.08, 0.08, 0.8), staff_trim, 0.012)
+        for seat_x in (-0.9, 0.9):
+            for seat_y in (-0.95, 0.95):
+                add_cube("Staff break room chair seat", (table_x + seat_x, table_y + seat_y, 0.48), (0.58, 0.55, 0.12), staff_seat, 0.025)
+                add_cube("Staff break room chair back", (table_x + seat_x, table_y + seat_y + (0.22 if seat_y < 0 else -0.22), 0.85), (0.58, 0.08, 0.72), staff_seat, 0.025)
+        add_cube("Staff notice board", (staff_x, staff_y - 0.42, 2.3), (2.3, 0.08, 1.0), staff_trim, 0.02)
+        for note_i in range(4):
+            add_cube("Staff notice board paper", (staff_x - 0.78 + note_i * 0.52, staff_y - 0.47, 2.32), (0.38, 0.025, 0.62), staff_white, 0.008)
+        # Refreshment counter with microwave, water cooler and vending machine.
+        counter_x, counter_y = staff_x + 3.0, staff_y - 1.8
+        add_cube("Staff refreshment counter cabinet", (counter_x, counter_y, 0.48), (1.35, 0.68, 0.9), staff_trim, 0.025)
+        add_cube("Staff refreshment counter top", (counter_x, counter_y, 0.96), (1.45, 0.76, 0.1), staff_white, 0.02)
+        add_cube("Staff microwave body", (counter_x - 0.32, counter_y, 1.35), (0.62, 0.48, 0.55), staff_white, 0.025)
+        add_cube("Staff microwave window", (counter_x - 0.3, counter_y - 0.25, 1.36), (0.42, 0.025, 0.32), staff_trim, 0.012)
+        add_cube("Staff vending machine body", (counter_x + 1.35, counter_y, 1.05), (0.95, 0.78, 2.1), staff_trim, 0.035)
+        add_cube("Staff vending machine display", (counter_x + 1.35, counter_y - 0.405, 1.28), (0.7, 0.025, 1.05), staff_white, 0.012)
+        add_cube("Staff vending machine dispensing slot", (counter_x + 1.35, counter_y - 0.42, 0.48), (0.62, 0.035, 0.18), staff_blue, 0.01)
+        add_cylinder("Staff water cooler bottle", (counter_x - 1.25, counter_y, 1.55), 0.2, 0.62, staff_white)
+        add_cube("Staff water cooler base", (counter_x - 1.25, counter_y, 0.68), (0.48, 0.45, 0.8), staff_white, 0.025)
+        # Wall clock and potted plant complete the break area.
+        add_cylinder("Staff break room wall clock", (staff_x - 2.3, staff_y - 0.5, 2.5), 0.28, 0.06, staff_white, (math.pi / 2, 0, 0))
+        add_cube("Staff break room plant pot", (staff_x + 3.4, staff_y - 3.0, 0.28), (0.42, 0.42, 0.55), staff_table, 0.025)
+        for leaf_i in range(5):
+            add_cylinder("Staff break room plant leaf", (staff_x + 3.4 + (leaf_i - 2) * 0.08, staff_y - 3.0, 0.72 + (leaf_i % 2) * 0.08), 0.055, 0.55, staff_green)
     if "urban-street-market" in selected:
         # Static editable street-market stalls, shade canopies and vendor display props.
         market_blue = material("Urban market canopy blue", (0.035, 0.18, 0.38), metallic=0.08, roughness=0.68)
@@ -1543,52 +1589,6 @@ def build_environment(spec, mats):
             add_cube("Urban market folded crate stack", (-9.0, market_y - 1.1 + stack_i * 0.02, 0.28 + stack_i * 0.42), (0.85, 0.68, 0.36), market_wood, 0.018)
         add_cube("Urban market district sign", (0, market_y + 2.2, 3.0), (4.8, 0.1, 0.48), market_blue, 0.02)
         # Static editable staff break-room and changing-area blockout.
-        staff_wall = material("Staff amenities warm wall", (0.68, 0.64, 0.53), metallic=0.05, roughness=0.82)
-        staff_blue = material("Staff amenities locker blue", (0.055, 0.19, 0.38), metallic=0.42, roughness=0.48)
-        staff_trim = material("Staff amenities dark trim", (0.12, 0.15, 0.18), metallic=0.58, roughness=0.42)
-        staff_table = material("Staff amenities table laminate", (0.42, 0.26, 0.13), metallic=0.08, roughness=0.62)
-        staff_seat = material("Staff amenities chair", (0.12, 0.22, 0.28), metallic=0.24, roughness=0.55)
-        staff_white = material("Staff amenities appliance enamel", (0.78, 0.8, 0.78), metallic=0.24, roughness=0.4)
-        staff_green = material("Staff amenities plant foliage", (0.08, 0.28, 0.12), metallic=0.0, roughness=0.9)
-        staff_x, staff_y = min(width * spacing * 0.18, 4.0), min(depth * spacing * 0.18, 4.0)
-        # Compact locker bank with individual doors, vents and handles.
-        for locker_i in range(6):
-            lx = staff_x - 2.0 + locker_i * 0.68
-            add_cube("Staff locker cabinet", (lx, staff_y, 1.05), (0.62, 0.62, 2.0), staff_blue, 0.025)
-            add_cube("Staff locker door inset", (lx, staff_y - 0.325, 1.08), (0.53, 0.035, 1.78), staff_trim, 0.012)
-            add_cube("Staff locker door panel", (lx, staff_y - 0.35, 1.08), (0.47, 0.025, 1.7), staff_blue, 0.012)
-            add_cube("Staff locker handle", (lx + 0.16, staff_y - 0.38, 1.05), (0.035, 0.035, 0.18), staff_white, 0.008)
-            for vent_i in range(3):
-                add_cube("Staff locker ventilation slot", (lx, staff_y - 0.38, 1.72 + vent_i * 0.07), (0.2, 0.02, 0.025), staff_trim, 0.004)
-        # Communal table, four seats and a wall-mounted notice board.
-        table_x, table_y = staff_x, staff_y - 2.0
-        add_cube("Staff break room table top", (table_x, table_y, 0.82), (2.7, 1.25, 0.12), staff_table, 0.035)
-        for tx in (-1.15, 1.15):
-            for ty in (-0.48, 0.48):
-                add_cube("Staff break room table leg", (table_x + tx, table_y + ty, 0.4), (0.08, 0.08, 0.8), staff_trim, 0.012)
-        for seat_x in (-0.9, 0.9):
-            for seat_y in (-0.95, 0.95):
-                add_cube("Staff break room chair seat", (table_x + seat_x, table_y + seat_y, 0.48), (0.58, 0.55, 0.12), staff_seat, 0.025)
-                add_cube("Staff break room chair back", (table_x + seat_x, table_y + seat_y + (0.22 if seat_y < 0 else -0.22), 0.85), (0.58, 0.08, 0.72), staff_seat, 0.025)
-        add_cube("Staff notice board", (staff_x, staff_y - 0.42, 2.3), (2.3, 0.08, 1.0), staff_trim, 0.02)
-        for note_i in range(4):
-            add_cube("Staff notice board paper", (staff_x - 0.78 + note_i * 0.52, staff_y - 0.47, 2.32), (0.38, 0.025, 0.62), staff_white, 0.008)
-        # Refreshment counter with microwave, water cooler and vending machine.
-        counter_x, counter_y = staff_x + 3.0, staff_y - 1.8
-        add_cube("Staff refreshment counter cabinet", (counter_x, counter_y, 0.48), (1.35, 0.68, 0.9), staff_trim, 0.025)
-        add_cube("Staff refreshment counter top", (counter_x, counter_y, 0.96), (1.45, 0.76, 0.1), staff_white, 0.02)
-        add_cube("Staff microwave body", (counter_x - 0.32, counter_y, 1.35), (0.62, 0.48, 0.55), staff_white, 0.025)
-        add_cube("Staff microwave window", (counter_x - 0.3, counter_y - 0.25, 1.36), (0.42, 0.025, 0.32), staff_trim, 0.012)
-        add_cube("Staff vending machine body", (counter_x + 1.35, counter_y, 1.05), (0.95, 0.78, 2.1), staff_trim, 0.035)
-        add_cube("Staff vending machine display", (counter_x + 1.35, counter_y - 0.405, 1.28), (0.7, 0.025, 1.05), staff_white, 0.012)
-        add_cube("Staff vending machine dispensing slot", (counter_x + 1.35, counter_y - 0.42, 0.48), (0.62, 0.035, 0.18), staff_blue, 0.01)
-        add_cylinder("Staff water cooler bottle", (counter_x - 1.25, counter_y, 1.55), 0.2, 0.62, staff_white)
-        add_cube("Staff water cooler base", (counter_x - 1.25, counter_y, 0.68), (0.48, 0.45, 0.8), staff_white, 0.025)
-        # Wall clock and potted plant complete the break area.
-        add_cylinder("Staff break room wall clock", (staff_x - 2.3, staff_y - 0.5, 2.5), 0.28, 0.06, staff_white, (math.pi / 2, 0, 0))
-        add_cube("Staff break room plant pot", (staff_x + 3.4, staff_y - 3.0, 0.28), (0.42, 0.42, 0.55), staff_table, 0.025)
-        for leaf_i in range(5):
-            add_cylinder("Staff break room plant leaf", (staff_x + 3.4 + (leaf_i - 2) * 0.08, staff_y - 3.0, 0.72 + (leaf_i % 2) * 0.08), 0.055, 0.55, staff_green)
     if "warehouse-maintenance" in selected:
         # Static editable maintenance bay for servicing warehouse handling equipment.
         shop_steel = material("Maintenance workshop steel", (0.16, 0.2, 0.23), metallic=0.82, roughness=0.38)
