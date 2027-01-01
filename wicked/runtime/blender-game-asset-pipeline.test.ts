@@ -697,6 +697,20 @@ describe("Blender game asset job planner", () => {
     }, root, script)).toThrow("Vehicle dealership showroom requires both roads and building features.");
   });
 
+  test("requires roads and perimeter fencing for vehicle impound yard", () => {
+    const plan = createBlenderGameAssetJobPlan({
+      name: "vehicle-impound-yard", kind: "map-blockout", target: "fivem",
+      specPath: "impound-yard.json", outputDirectory: "out",
+      mapFeatures: ["roads", "perimeter", "perimeter-fencing", "vehicle-impound-yard"],
+    }, root, script);
+    expect(plan.status).toBe("ready-for-approval");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "vehicle-impound-yard", kind: "map-blockout", target: "fivem",
+      specPath: "impound-yard.json", outputDirectory: "out",
+      mapFeatures: ["vehicle-impound-yard"],
+    }, root, script)).toThrow("Vehicle impound yard requires roads, perimeter, and perimeter-fencing features.");
+  });
+
   test("requires roads and building for vehicle rental depot", () => {
     const plan = createBlenderGameAssetJobPlan({
       name: "vehicle-rental-depot", kind: "map-blockout", target: "fivem",
