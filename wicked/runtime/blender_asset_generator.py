@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -151,6 +151,8 @@ def build_environment(spec, mats):
         raise ValueError("Checkpoint surveillance requires perimeter-fencing and security-booths features.")
     if "industrial-containers" in selected and ("building" not in selected or "roads" not in selected):
         raise ValueError("Industrial containers require both building and roads features.")
+    if "pallet-stacks" in selected and ("building" not in selected or "roads" not in selected):
+        raise ValueError("Pallet stacks require both building and roads features.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -494,6 +496,31 @@ def build_environment(spec, mats):
             add_cube(label + " container identification plate", (cx, container_y - 0.635, 1.16), (0.38, 0.025, 0.2), container_lid, 0.012)
         # Shared service-yard hardstand keeps the bin cluster visually grounded.
         add_cube("Industrial container service pad", (0, container_y, 0.045), (6.1, 1.75, 0.09), concrete, 0.035)
+    if "pallet-stacks" in selected:
+        # Editable timber pallets and stacked freight crates for warehouse yards.
+        timber = material("Pallet timber", (0.34, 0.19, 0.075), roughness=0.82)
+        timber_edge = material("Pallet timber edge", (0.48, 0.29, 0.12), roughness=0.78)
+        crate_a = material("Freight crate olive", (0.24, 0.29, 0.16), roughness=0.72)
+        crate_b = material("Freight crate charcoal", (0.16, 0.19, 0.2), metallic=0.12, roughness=0.68)
+        crate_mark = material("Freight crate markings", (0.72, 0.66, 0.43), roughness=0.7)
+        pallet_y = depth * spacing * 0.22
+        for stack_index, (px, py_offset, crate_material) in enumerate(((-2.4, 0.0, crate_a), (0.0, 0.0, crate_b), (2.4, 0.0, crate_a))):
+            base_x = px
+            base_y = pallet_y + py_offset
+            # Three runners and five deck boards form an individual reusable pallet.
+            for runner_x in (-0.48, 0.0, 0.48):
+                add_cube("Pallet %d runner" % (stack_index + 1), (base_x + runner_x, base_y, 0.13), (0.14, 1.12, 0.2), timber, 0.018)
+            for board_index in range(5):
+                board_y = base_y - 0.48 + board_index * 0.24
+                add_cube("Pallet %d deck board" % (stack_index + 1), (base_x, board_y, 0.25), (1.18, 0.19, 0.07), timber_edge, 0.012)
+            # Two stacked freight cases remain distinct meshes for later replacement/rigging.
+            for tier in range(2):
+                z = 0.82 + tier * 1.08
+                add_cube("Freight stack %d crate %d" % (stack_index + 1, tier + 1), (base_x, base_y, z), (1.08, 0.96, 1.0), crate_material, 0.045)
+                for strap_x in (-0.39, 0.39):
+                    add_cube("Freight crate vertical strap", (base_x + strap_x, base_y - 0.49, z), (0.055, 0.025, 0.9), container_dark if "industrial-containers" in selected else timber, 0.008)
+                add_cube("Freight crate shipping label", (base_x, base_y - 0.505, z), (0.34, 0.025, 0.2), crate_mark, 0.01)
+        add_cube("Pallet storage hardstand", (0, pallet_y, 0.045), (8.0, 2.5, 0.09), concrete, 0.035)
     if "security-booths" in selected:
         # Compact guard shack beside the front access gate; glass, door and fittings remain separate meshes.
         booth_wall = material("Security booth painted wall", (0.22, 0.27, 0.3), metallic=0.18, roughness=0.72)
