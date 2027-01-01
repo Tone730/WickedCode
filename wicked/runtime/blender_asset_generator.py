@@ -1583,9 +1583,13 @@ def build_environment(spec, mats):
         # Two broad ramp runs connect the decks as fixed geometry.
         for level in range(levels - 1):
             ramp_z = 0.55 + level * level_height
-            add_cube("Parking garage connecting ramp", (gx + 10.0, gy, ramp_z + level_height / 2), (4.6, 17.0, 0.28), garage_concrete, 0.025)
-            add_cube("Parking garage ramp side barrier", (gx + 7.65, gy, ramp_z + level_height / 2 + 0.5), (0.18, 17.0, 1.0), garage_dark, 0.02)
-            add_cube("Parking garage ramp outer barrier", (gx + 12.35, gy, ramp_z + level_height / 2 + 0.5), (0.18, 17.0, 1.0), garage_dark, 0.02)
+            ramp_angle = math.atan(level_height / 17.0)
+            ramp_deck = add_cube("Parking garage connecting ramp", (gx + 10.0, gy, ramp_z + level_height / 2), (4.6, 17.0, 0.28), garage_concrete, 0.025)
+            ramp_deck.rotation_euler[0] = ramp_angle
+            ramp_side = add_cube("Parking garage ramp side barrier", (gx + 7.65, gy, ramp_z + level_height / 2 + 0.5), (0.18, 17.0, 1.0), garage_dark, 0.02)
+            ramp_side.rotation_euler[0] = ramp_angle
+            ramp_outer = add_cube("Parking garage ramp outer barrier", (gx + 12.35, gy, ramp_z + level_height / 2 + 0.5), (0.18, 17.0, 1.0), garage_dark, 0.02)
+            ramp_outer.rotation_euler[0] = ramp_angle
         # Elevator/stair core, pedestrian access lobby, and rooftop plant screen.
         add_cube("Parking garage elevator core", (gx - 10.0, gy, 6.4), (5.0, 5.0, 13.0), garage_wall, 0.04)
         for level in range(levels):
