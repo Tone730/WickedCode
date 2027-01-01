@@ -488,6 +488,97 @@ def build_geometry_report(objects):
     }
 
 
+
+def apply_pbr_material_spec(spec, spec_directory, objects):
+    """Apply reviewed image maps to Principled BSDF materials; all paths stay under the spec directory."""
+    requests = spec.get("pbrMaterials", [])
+    if not isinstance(requests, list) or len(requests) > 64:
+        raise ValueError("pbrMaterials must be an array containing at most 64 materials.")
+    report = []
+    allowed_maps = {"baseColor", "normal", "roughness", "metallic", "ambientOcclusion", "height", "emissive"}
+    non_color = {"normal", "roughness", "metallic", "ambientOcclusion", "height"}
+    for item in requests:
+        if not isinstance(item, dict):
+            raise ValueError("Each PBR material request must be an object.")
+        name = item.get("name")
+        if not isinstance(name, str) or not name.strip() or len(name) > 80 or re.search(r"[\\\\/\\0]", name):
+            raise ValueError("PBR material names must be 1–80 safe characters.")
+        maps = item.get("textures", {})
+        if not isinstance(maps, dict) or not maps or len(maps) > len(allowed_maps):
+            raise ValueError("PBR textures must contain one to seven map paths.")
+        mat = bpy.data.materials.new(name.strip())
+        mat.use_nodes = True
+        nodes = mat.node_tree.nodes
+        links = mat.node_tree.links
+        bsdf = nodes.get("Principled BSDF")
+        output_node = nodes.get("Material Output")
+        if not bsdf or not output_node:
+            raise RuntimeError("Blender Principled BSDF material nodes are unavailable.")
+        scalar = item.get("scalars", {})
+        if not isinstance(scalar, dict):
+            raise ValueError("PBR scalar defaults must be an object.")
+        for key, default in (("metallic", 0.0), ("roughness", 0.65)):
+            value = scalar.get(key, default)
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0 or value > 1:
+                raise ValueError("PBR " + key + " must be between 0 and 1.")
+            bsdf.inputs[key.title()].default_value = float(value)
+        base_color = scalar.get("baseColor", [0.8, 0.8, 0.8, 1.0])
+        if not isinstance(base_color, list) or len(base_color) != 4 or any(
+            isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v < 0 or v > 1 for v in base_color
+        ):
+            raise ValueError("PBR baseColor must contain four values between 0 and 1.")
+        bsdf.inputs["Base Color"].default_value = tuple(float(v) for v in base_color)
+        loaded = []
+        for map_name, relative_path in maps.items():
+            if map_name not in allowed_maps:
+                raise ValueError("Unsupported PBR texture map: " + str(map_name))
+            if not isinstance(relative_path, str) or not relative_path.strip() or len(relative_path) > 512:
+                raise ValueError("PBR texture paths must be non-empty relative paths.")
+            candidate = (spec_directory / relative_path).resolve(strict=True)
+            try:
+                candidate.relative_to(spec_directory.resolve())
+            except ValueError:
+                raise ValueError("PBR texture paths must stay inside the asset spec directory.")
+            if not candidate.is_file() or candidate.stat().st_size <= 0 or candidate.stat().st_size > 128 * 1024 * 1024:
+                raise ValueError("PBR texture must be a non-empty image file no larger than 128 MiB.")
+            image = bpy.data.images.load(str(candidate), check_existing=True)
+            image.colorspace_settings.name = "Non-Color" if map_name in non_color else "sRGB"
+            texture = nodes.new("ShaderNodeTexImage")
+            texture.name = "Wicked " + map_name
+            texture.label = map_name
+            texture.image = image
+            if map_name == "baseColor":
+                links.new(texture.outputs["Color"], bsdf.inputs["Base Color"])
+            elif map_name == "normal":
+                normal = nodes.new("ShaderNodeNormalMap")
+                links.new(texture.outputs["Color"], normal.inputs["Color"])
+                links.new(normal.outputs["Normal"], bsdf.inputs["Normal"])
+            elif map_name == "roughness":
+                links.new(texture.outputs["Color"], bsdf.inputs["Roughness"])
+            elif map_name == "metallic":
+                links.new(texture.outputs["Color"], bsdf.inputs["Metallic"])
+            elif map_name == "height":
+                bump = nodes.new("ShaderNodeBump")
+                links.new(texture.outputs["Color"], bump.inputs["Height"])
+                links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+            elif map_name == "emissive":
+                emission_socket = bsdf.inputs.get("Emission Color") or bsdf.inputs.get("Emission")
+                if emission_socket:
+                    links.new(texture.outputs["Color"], emission_socket)
+            elif map_name == "ambientOcclusion":
+                loaded.append("ambientOcclusion")
+            loaded.append(map_name)
+        for obj in objects:
+            if obj.type == "MESH" and not obj.get("wicked_collision_proxy", False) and not obj.get("wicked_lod_level"):
+                obj.data.materials.append(mat)
+        report.append({"name": mat.name, "mapsApplied": loaded, "assignedMeshCount": sum(
+            1 for obj in objects if obj.type == "MESH" and not obj.get("wicked_collision_proxy", False) and not obj.get("wicked_lod_level")
+        ), "status": "applied_in_blender", "warnings": (
+            ["AO image loaded for review; automatic AO shader mixing is intentionally not applied."]
+            if "ambientOcclusion" in loaded else []
+        )})
+    return report
+
 def main():
     args = parse_args()
     spec_path = Path(args.spec).resolve(strict=True)
@@ -519,6 +610,7 @@ def main():
         build_custom_components(spec["components"], mats)
     else:
         builders[kind](spec, mats)
+    pbr_material_report = apply_pbr_material_spec(spec, spec_path.parent, list(bpy.context.scene.objects))
     uv_warnings = generate_smart_uvs(list(bpy.context.scene.objects))
     collision_proxies = create_collision_proxies(list(bpy.context.scene.objects))
     lod_blockouts = create_lod_blockouts(list(bpy.context.scene.objects))
@@ -556,7 +648,7 @@ def main():
     (output / (stem + "-manifest.json")).write_text(json.dumps({
         "name": stem, "kind": kind, "target": target, "generator": "Wicked Code Blender blockout generator",
         "status": "blockout_review_required", "outputs": exported, "exportWarnings": warnings, "uvWarnings": uv_warnings,
-        "geometry": geometry, "targetExportProfile": target_profile,
+        "geometry": geometry, "targetExportProfile": target_profile, "pbrMaterials": pbr_material_report,
         "note": "Review scale, topology, UVs, materials, collisions, LODs, rigging, licenses, and target-game import settings before release."
     }, indent=2), encoding="utf-8")
 
