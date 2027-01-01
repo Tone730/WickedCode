@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ComfyUiPbrWorkspaceImportResult } from "./comfyui-pbr-workspace-import";
-import { createComfyUiPbrBlenderHandoff } from "./comfyui-pbr-blender-handoff";
+import { createComfyUiPbrBlenderHandoff, mergeComfyUiPbrMaterialIntoAssetSpec } from "./comfyui-pbr-blender-handoff";
 
 const roots: string[] = [];
 async function workspace(): Promise<string> {
@@ -85,6 +85,37 @@ describe("ComfyUI PBR to Blender handoff", () => {
     expect(() => createComfyUiPbrBlenderHandoff({ ...request(root), textureDirectory: "../outside" }, root)).toThrow(/safe relative workspace path/);
     expect(() => createComfyUiPbrBlenderHandoff({ ...request(root), textureDirectory: "assets/../outside" }, root)).toThrow(/safe relative workspace path/);
     expect(() => createComfyUiPbrBlenderHandoff({ ...request(root), textureDirectory: join(root, "absolute") }, root)).toThrow(/safe relative workspace path/);
+  });
+
+  test("merges the reviewed material into an existing Blender asset spec without dropping fields", async () => {
+    const root = await workspace();
+    const handoff = createComfyUiPbrBlenderHandoff(request(root), root);
+    const original = { kind: "prop", name: "rifle-prop", target: "fivem", components: [{ type: "box" }] };
+    const merged = mergeComfyUiPbrMaterialIntoAssetSpec(original, handoff, true);
+    expect(merged.kind).toBe("prop");
+    expect(merged.components).toEqual(original.components);
+    expect(merged.pbrMaterials).toEqual([handoff.generatorSpec]);
+    expect(original.pbrMaterials).toBeUndefined();
+  });
+
+  test("requires approval and rejects duplicate material names or mesh assignments", async () => {
+    const root = await workspace();
+    const handoff = createComfyUiPbrBlenderHandoff(request(root), root);
+    expect(() => mergeComfyUiPbrMaterialIntoAssetSpec({}, handoff, false)).toThrow(/explicit approval/);
+    expect(() => mergeComfyUiPbrMaterialIntoAssetSpec({
+      pbrMaterials: [{ ...handoff.generatorSpec, name: "steel" }],
+    }, handoff, true)).toThrow(/names must be unique/);
+    expect(() => mergeComfyUiPbrMaterialIntoAssetSpec({
+      pbrMaterials: [{ name: "other", objectNames: ["weapon_body"] }],
+    }, handoff, true)).toThrow(/more than one PBR material/);
+  });
+
+  test("requires explicit mesh targets when adding multiple PBR materials", async () => {
+    const root = await workspace();
+    const handoff = createComfyUiPbrBlenderHandoff({ ...request(root), objectNames: undefined }, root);
+    expect(() => mergeComfyUiPbrMaterialIntoAssetSpec({
+      pbrMaterials: [{ name: "existing", textures: { baseColor: "old.png" } }],
+    }, handoff, true)).toThrow(/specify objectNames/);
   });
 
   test("rejects imported results that are not saved-for-review", async () => {
