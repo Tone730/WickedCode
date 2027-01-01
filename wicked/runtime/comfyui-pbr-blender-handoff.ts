@@ -57,6 +57,11 @@ export function createComfyUiPbrBlenderHandoff(
   if (!Array.isArray(request.importedTextures) || request.importedTextures.length < 1 || request.importedTextures.length > 7) {
     throw new Error("One to seven imported PBR textures are required.");
   }
+  if (typeof request.textureDirectory !== "string" || !request.textureDirectory.trim() ||
+      isAbsolute(request.textureDirectory) || request.textureDirectory.includes("\\0") ||
+      request.textureDirectory.split(/[\\\\/]/).some((part) => !part || part === "." || part === "..")) {
+    throw new Error("Texture directory must be a safe relative workspace path.");
+  }
   const root = resolve(workspaceRoot);
   const textureDirectory = resolve(root, request.textureDirectory);
   if (!isInside(root, textureDirectory)) throw new Error("Texture directory must stay inside the selected workspace.");
