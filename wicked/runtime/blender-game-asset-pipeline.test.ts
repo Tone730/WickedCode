@@ -67,6 +67,20 @@ describe("Blender game asset job planner", () => {
     }, root, script)).toThrow("Sleeve depth");
   });
 
+  test("validates clothing silhouette styles", () => {
+    for (const clothingStyle of ["shirt", "hoodie", "jacket", "vest"] as const) {
+      const plan = createBlenderGameAssetJobPlan({
+        name: clothingStyle, kind: "clothing", target: "roblox",
+        specPath: "clothing.json", outputDirectory: "out", clothingStyle,
+      }, root, script);
+      expect(plan.status).toBe("ready-for-approval");
+    }
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "bad", kind: "clothing", target: "fivem",
+      specPath: "clothing.json", outputDirectory: "out", clothingStyle: "armor" as never,
+    }, root, script)).toThrow("Unsupported clothing style");
+  });
+
   test("validates accessory blockout types and dimensions", () => {
     for (const accessoryType of ["bag", "backpack", "mask", "shoe", "cap"] as const) {
       const plan = createBlenderGameAssetJobPlan({
