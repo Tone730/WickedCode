@@ -32,7 +32,7 @@ export interface BlenderGameAssetRequest {
   vehicleComponents?: ("body" | "cabin" | "wheels" | "doors" | "hood" | "bumpers" | "spoiler" | "lights")[];
   mapTileSize?: number;
   mapWallHeight?: number;
-  mapFeatures?: ("ground" | "perimeter" | "roads" | "landmarks")[];
+  mapFeatures?: ("ground" | "perimeter" | "roads" | "landmarks" | "building" | "rooms" | "stairs" | "doors" | "windows" | "terrain")[];
 }
 
 export interface BlenderGameAssetJobPlan {
