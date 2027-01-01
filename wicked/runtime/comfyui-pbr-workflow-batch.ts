@@ -1,4 +1,4 @@
-import { updateComfyUiWorkflowInput, type ComfyUiWorkflow } from "./comfyui-workflow";
+import { inspectComfyUiWorkflowReadiness, updateComfyUiWorkflowInput, type ComfyUiNodeCatalog, type ComfyUiWorkflow, type ComfyUiWorkflowReadinessReport } from "./comfyui-workflow";
 import type { ComfyUiPbrTextureBrief } from "./comfyui-pbr-texture-brief";
 
 export interface ComfyUiPbrWorkflowNodeMapping {
@@ -15,6 +15,8 @@ export interface ComfyUiPbrWorkflowJobPlan {
   workflow: ComfyUiWorkflow;
   workflowJson: string;
   checks: string[];
+  readiness: ComfyUiWorkflowReadinessReport;
+  readyToSubmit: boolean;
 }
 export interface ComfyUiPbrWorkflowBatchPlan {
   status: "ready-for-review";
@@ -42,6 +44,7 @@ export function createComfyUiPbrWorkflowBatchPlan(
   brief: ComfyUiPbrTextureBrief,
   template: ComfyUiWorkflow,
   mapping: ComfyUiPbrWorkflowNodeMapping,
+  preflight: { catalog?: ComfyUiNodeCatalog; selectors?: readonly import("./comfyui-models").ComfyUiModelSelector[]; catalogError?: boolean } = {},
 ): ComfyUiPbrWorkflowBatchPlan {
   if (!brief || brief.status !== "brief-ready" || brief.approvalRequired !== true || !Array.isArray(brief.maps) || !brief.maps.length) {
     throw new Error("A valid reviewed PBR texture brief is required.");
@@ -65,15 +68,18 @@ export function createComfyUiPbrWorkflowBatchPlan(
     if (mapping.seedNodeId && brief.seed !== undefined) {
       workflow = updateComfyUiWorkflowInput(workflow, mapping.seedNodeId, "seed", brief.seed);
     }
+    const readiness = inspectComfyUiWorkflowReadiness(workflow, preflight.catalog, preflight.selectors, preflight.catalogError ?? false);
     return {
       map: map.kind,
       colorSpace: map.colorSpace,
       approvalRequired: true as const,
       workflow,
       workflowJson: JSON.stringify(workflow, null, 2),
+      readiness,
+      readyToSubmit: readiness.readyToSubmit,
       checks: [
         "Confirm mapped nodes are the intended positive prompt, negative prompt, width, height, and seed controls.",
-        "Run the workflow through live ComfyUI node-catalog and model-availability preflight before approval.",
+        preflight.catalog ? "Review the live node-catalog preflight report and resolve every blocker before approval." : "Refresh the live ComfyUI node catalog; submission remains blocked until preflight succeeds.",
         "Confirm the selected checkpoint and sampler are suitable for texture generation at " + brief.resolution + "×" + brief.resolution + ".",
         "Inspect the resulting image and assign " + map.colorSpace + " color-space handling in Blender.",
       ],
@@ -88,7 +94,7 @@ export function createComfyUiPbrWorkflowBatchPlan(
     limitations: [
       "Jobs are prepared from the supplied API workflow template; no node graph is invented.",
       "No ComfyUI request is sent and no generation is started by this planner.",
-      "The caller must validate the workflow against the live /object_info catalog and verify selected models before user approval.",
+      "A job is marked readyToSubmit only when a supplied live node catalog and schema/model checks report no blockers; the planner itself never submits jobs.",
       "This plan does not inspect generated pixels, save files, create Blender materials, or export game packages.",
     ],
   };
