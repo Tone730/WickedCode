@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -149,6 +149,8 @@ def build_environment(spec, mats):
         raise ValueError("Checkpoint kiosk requires access-gates and security-booths features.")
     if "checkpoint-surveillance" in selected and ("perimeter-fencing" not in selected or "security-booths" not in selected):
         raise ValueError("Checkpoint surveillance requires perimeter-fencing and security-booths features.")
+    if "industrial-containers" in selected and ("building" not in selected or "roads" not in selected):
+        raise ValueError("Industrial containers require both building and roads features.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -471,6 +473,27 @@ def build_environment(spec, mats):
                 add_cube("Checkpoint floodlight bracket", (mast_x + x_side * 0.34, mast_y, mast_height - 0.28), (0.68, 0.07, 0.07), mast_metal, 0.015)
                 add_cube("Checkpoint floodlight housing", (mast_x + x_side * 0.65, mast_y - 0.02, mast_height - 0.34), (0.34, 0.24, 0.2), camera_shell, 0.025)
                 add_cube("Checkpoint floodlight lens panel", (mast_x + x_side * 0.65, mast_y - 0.15, mast_height - 0.34), (0.26, 0.025, 0.13), floodlight_face, 0.012)
+    if "industrial-containers" in selected:
+        # Three separately editable commercial waste/recycling containers for warehouse service yards.
+        container_blue = material("Industrial waste container blue", (0.035, 0.19, 0.48), metallic=0.32, roughness=0.58)
+        container_green = material("Industrial recycling container green", (0.045, 0.32, 0.16), metallic=0.28, roughness=0.58)
+        container_dark = material("Industrial container trim", (0.055, 0.07, 0.075), metallic=0.62, roughness=0.4)
+        container_lid = material("Industrial container lid", (0.12, 0.14, 0.15), metallic=0.42, roughness=0.48)
+        container_positions = [(-1.8, container_blue, "General waste"), (0.0, container_green, "Recycling"), (1.8, container_blue, "Service waste")]
+        container_y = depth * spacing * 0.28
+        for offset, body_material, label in container_positions:
+            cx = offset
+            add_cube(label + " container body", (cx, container_y, 0.78), (1.42, 1.18, 1.48), body_material, 0.055)
+            add_cube(label + " container front panel", (cx, container_y - 0.605, 0.82), (1.18, 0.035, 1.12), body_material, 0.025)
+            add_cube(label + " container lid", (cx, container_y, 1.56), (1.48, 1.24, 0.16), container_lid, 0.045)
+            add_cube(label + " container front lip", (cx, container_y - 0.63, 1.5), (1.2, 0.055, 0.1), container_dark, 0.012)
+            for wheel_x in (-0.48, 0.48):
+                add_cylinder(label + " container wheel", (cx + wheel_x, container_y - 0.48, 0.22), 0.13, 0.09, container_dark, (math.pi / 2, 0, 0))
+            for side_x in (-0.64, 0.64):
+                add_cube(label + " container side reinforcement", (cx + side_x, container_y, 0.82), (0.06, 1.05, 1.24), container_dark, 0.018)
+            add_cube(label + " container identification plate", (cx, container_y - 0.635, 1.16), (0.38, 0.025, 0.2), container_lid, 0.012)
+        # Shared service-yard hardstand keeps the bin cluster visually grounded.
+        add_cube("Industrial container service pad", (0, container_y, 0.045), (6.1, 1.75, 0.09), concrete, 0.035)
     if "security-booths" in selected:
         # Compact guard shack beside the front access gate; glass, door and fittings remain separate meshes.
         booth_wall = material("Security booth painted wall", (0.22, 0.27, 0.3), metallic=0.18, roughness=0.72)
