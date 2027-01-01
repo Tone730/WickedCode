@@ -191,14 +191,38 @@ def build_vehicle_part(spec, mats):
     width = _bounded_dimension(spec, "vehicleWidth", 1.1, 0.5, 8.0)
     height = _bounded_dimension(spec, "vehicleHeight", 0.55, 0.2, 4.0)
     wheel_radius = _bounded_dimension(spec, "wheelRadius", 0.24, 0.1, 1.5)
+    allowed = {"body", "cabin", "wheels", "doors", "hood", "bumpers", "spoiler", "lights"}
+    components = spec.get("vehicleComponents", sorted(allowed))
+    if not isinstance(components, list) or not components or len(components) > len(allowed) or len(set(components)) != len(components) or any(part not in allowed for part in components):
+        raise ValueError("vehicleComponents must be a non-empty unique list of supported vehicle parts.")
+    selected = set(components)
     wheel_z = max(wheel_radius + 0.08, height * 0.42)
-    add_cube("Vehicle body blockout", (0, 0, wheel_z + height * 0.45), (length, width, height), body, min(0.12, height * 0.2))
-    add_cube("Vehicle upper panel", (0, 0, wheel_z + height * 1.05), (length * 0.5, width * 0.86, height * 0.64), trim, min(0.12, height * 0.18))
-    for x in (-length * 0.32, length * 0.32):
-        for y in (-width * 0.5, width * 0.5):
-            bpy.ops.mesh.primitive_torus_add(major_radius=wheel_radius, minor_radius=wheel_radius * 0.38, major_segments=20, minor_segments=10, location=(x, y, wheel_z), rotation=(math.pi / 2, 0, 0))
-            bpy.context.object.name = "Vehicle wheel placeholder"
-            bpy.context.object.data.materials.append(rubber)
+    body_z = wheel_z + height * 0.45
+    if "body" in selected:
+        add_cube("Vehicle chassis body blockout", (0, 0, body_z), (length, width, height), body, min(0.12, height * 0.2))
+    if "cabin" in selected:
+        add_cube("Vehicle cabin blockout", (length * 0.04, 0, wheel_z + height * 1.05), (length * 0.5, width * 0.86, height * 0.64), trim, min(0.12, height * 0.18))
+    if "wheels" in selected:
+        for x in (-length * 0.32, length * 0.32):
+            for y in (-width * 0.5, width * 0.5):
+                bpy.ops.mesh.primitive_torus_add(major_radius=wheel_radius, minor_radius=wheel_radius * 0.38, major_segments=20, minor_segments=10, location=(x, y, wheel_z), rotation=(math.pi / 2, 0, 0))
+                bpy.context.object.name = "Vehicle wheel placeholder"
+                bpy.context.object.data.materials.append(rubber)
+    if "doors" in selected:
+        for side in (-1, 1):
+            add_cube("Vehicle side door blockout", (0, side * (width * 0.5 + 0.025), body_z + height * 0.12), (length * 0.34, 0.045, height * 0.62), trim, 0.025)
+    if "hood" in selected:
+        add_cube("Vehicle hood blockout", (-length * 0.36, 0, body_z + height * 0.58), (length * 0.25, width * 0.88, height * 0.16), trim, 0.04)
+    if "bumpers" in selected:
+        for x in (-length * 0.51, length * 0.51):
+            add_cube("Vehicle bumper blockout", (x, 0, body_z - height * 0.2), (length * 0.07, width * 1.04, height * 0.22), rubber, 0.035)
+    if "spoiler" in selected:
+        add_cube("Vehicle spoiler wing", (length * 0.43, 0, wheel_z + height * 1.2), (length * 0.16, width * 0.9, 0.07), trim, 0.025)
+        for side in (-1, 1):
+            add_cube("Vehicle spoiler support", (length * 0.43, side * width * 0.28, wheel_z + height * 1.08), (0.06, 0.06, height * 0.25), rubber, 0.015)
+    if "lights" in selected:
+        for side in (-1, 1):
+            add_cube("Vehicle headlight blockout", (-length * 0.505, side * width * 0.32, body_z + height * 0.22), (0.035, width * 0.18, height * 0.16), trim, 0.015)
 
 
 def build_accessory(spec, mats):
