@@ -526,7 +526,7 @@ def apply_pbr_material_spec(spec, spec_directory, objects):
                 raise ValueError("A mesh cannot be assigned to multiple PBR material requests: " + sorted(overlap)[0][:128])
             assigned_names.update(requested_objects)
         name = item.get("name")
-        if not isinstance(name, str) or not name.strip() or len(name) > 80 or re.search(r"[\\\\/\\0]", name):
+        if not isinstance(name, str) or not name.strip() or len(name) > 80 or re.search(r"[\\/\\x00]", name):
             raise ValueError("PBR material names must be 1–80 safe characters.")
         maps = item.get("textures", {})
         if not isinstance(maps, dict) or not maps or len(maps) > len(allowed_maps):
