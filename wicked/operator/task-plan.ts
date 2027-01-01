@@ -31,7 +31,8 @@ export function validateTaskPlan(plan: TaskPlan): string[] {
     if (!step.id.trim() || ids.has(step.id)) errors.push("Task step IDs must be unique and non-empty.");
     ids.add(step.id);
     if (!step.title.trim()) errors.push("Every task step needs a title.");
-    if ((step.kind === "command" || step.kind === "blender-pbr") && !step.requiresApproval) errors.push("Command and Blender execution steps must pass through the operator approval policy.");
+    if (step.kind === "command" && !step.requiresApproval) errors.push("Command steps must pass through the operator approval policy.");
+    if (step.kind === "blender-pbr" && !step.requiresApproval) errors.push("Blender PBR steps must pass through the operator approval policy.");
     if (step.operation !== undefined) errors.push(...validateTaskStepOperation(step.kind, step.operation));
   }
   for (const step of plan.steps) {
