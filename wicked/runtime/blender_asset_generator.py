@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -183,6 +183,8 @@ def build_environment(spec, mats):
         raise ValueError("Warehouse quality control requires both building and roads features.")
     if "warehouse-access-control" in selected and ("building" not in selected or "roads" not in selected):
         raise ValueError("Warehouse access control requires both building and roads features.")
+    if "warehouse-battery-charging" in selected and ("building" not in selected or "roads" not in selected):
+        raise ValueError("Warehouse battery charging requires both building and roads features.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -970,6 +972,44 @@ def build_environment(spec, mats):
         # Safety boundary around inspection and quarantine work zone.
         for stripe_x in (qa_x - 4.65, qa_x + 4.65):
             add_cube("Warehouse QA floor safety stripe", (stripe_x, qa_y - 0.6, 0.04), (0.08, 3.1, 0.04), qa_yellow, 0.004)
+    if "warehouse-battery-charging" in selected:
+        # Static editable electric industrial-truck charging bay; no electrical simulation.
+        charge_steel = material("Warehouse charger structural steel", (0.14, 0.18, 0.22), metallic=0.84, roughness=0.36)
+        charge_yellow = material("Warehouse charging safety yellow", (0.98, 0.62, 0.025), metallic=0.14, roughness=0.48)
+        charge_blue = material("Warehouse charging equipment blue", (0.025, 0.18, 0.42), metallic=0.28, roughness=0.42)
+        charge_black = material("Warehouse charging cable rubber", (0.025, 0.03, 0.035), roughness=0.9)
+        charge_white = material("Warehouse charging equipment white", (0.82, 0.85, 0.86), metallic=0.18, roughness=0.42)
+        charge_x, charge_y = min(width * spacing * 0.18, 4.0), min(depth * spacing * 0.18, 4.0)
+        # Three individual charger cabinets with controls and cable connection points.
+        for charger_i in range(3):
+            cx = charge_x - 2.4 + charger_i * 2.4
+            add_cube("Warehouse industrial battery charger cabinet", (cx, charge_y + 1.8, 1.35), (0.78, 0.48, 2.5), charge_blue, 0.035)
+            add_cube("Warehouse battery charger control panel", (cx, charge_y + 1.53, 1.75), (0.48, 0.035, 0.52), charge_white, 0.012)
+            add_cube("Warehouse charger status indicator", (cx, charge_y + 1.5, 2.0), (0.12, 0.025, 0.07), charge_yellow, 0.006)
+            add_cube("Warehouse charger lower ventilation grille", (cx, charge_y + 1.52, 0.72), (0.46, 0.035, 0.28), charge_steel, 0.008)
+            add_cylinder("Warehouse charger cable socket", (cx + 0.34, charge_y + 1.48, 1.05), 0.07, 0.1, charge_steel, (math.pi / 2, 0, 0))
+            # Curved cable is represented by a sequence of editable short cylinders.
+            for cable_i in range(5):
+                cable_z = 1.0 - cable_i * 0.12
+                add_cylinder("Warehouse charger hanging cable segment", (cx + 0.48, charge_y + 1.2 - cable_i * 0.04, cable_z), 0.035, 0.22, charge_black, (math.pi / 2, 0, 0))
+            add_cube("Warehouse charger connector holster", (cx + 0.5, charge_y + 1.45, 0.92), (0.14, 0.1, 0.28), charge_steel, 0.018)
+        # Marked parking/charging bays and wheel stops.
+        for bay_i in range(3):
+            bx = charge_x - 2.4 + bay_i * 2.4
+            add_cube("Warehouse battery charging bay floor", (bx, charge_y - 0.65, 0.045), (2.15, 3.8, 0.045), charge_yellow, 0.006)
+            add_cube("Warehouse charging bay wheel stop", (bx, charge_y - 1.8, 0.12), (1.6, 0.14, 0.18), charge_steel, 0.018)
+            for side_x in (-0.98, 0.98):
+                add_cube("Warehouse charging bay divider stripe", (bx + side_x, charge_y - 0.65, 0.05), (0.055, 3.75, 0.05), charge_white, 0.004)
+        # Ventilation extraction duct and a high-mounted emergency isolation switch.
+        add_cube("Warehouse charging ventilation riser", (charge_x + 4.0, charge_y + 1.6, 2.6), (0.34, 0.34, 3.8), charge_steel, 0.02)
+        add_cube("Warehouse charging ventilation hood", (charge_x + 4.0, charge_y + 1.6, 4.55), (0.9, 0.8, 0.16), charge_steel, 0.025)
+        add_cube("Warehouse charging emergency isolation box", (charge_x - 4.1, charge_y + 1.55, 1.5), (0.42, 0.24, 0.58), charge_yellow, 0.02)
+        add_cube("Warehouse charging emergency stop button", (charge_x - 4.1, charge_y + 1.4, 1.58), (0.14, 0.04, 0.14), access_red if "warehouse-access-control" in selected else charge_yellow, 0.02)
+        # Protective bollards and clear access aisle markings.
+        for bollard_x in (charge_x - 4.5, charge_x + 4.5):
+            add_cylinder("Warehouse charging bay protective bollard", (bollard_x, charge_y - 0.55, 0.55), 0.09, 1.1, charge_yellow)
+        add_cube("Warehouse charging bay aisle boundary", (charge_x, charge_y - 2.75, 0.045), (7.4, 0.08, 0.045), charge_yellow, 0.004)
+        add_cube("Warehouse battery charging identification sign", (charge_x, charge_y + 2.25, 3.25), (2.8, 0.1, 0.52), charge_blue, 0.02)
     if "warehouse-staff-amenities" in selected:
         # Static editable staff break-room and changing-area blockout.
         staff_wall = material("Staff amenities warm wall", (0.68, 0.64, 0.53), metallic=0.05, roughness=0.82)
