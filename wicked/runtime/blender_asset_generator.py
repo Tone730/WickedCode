@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -195,6 +195,8 @@ def build_environment(spec, mats):
         raise ValueError("Warehouse HVAC requires both building and roads features.")
     if "warehouse-water-utilities" in selected and ("building" not in selected or "roads" not in selected):
         raise ValueError("Warehouse water utilities require both building and roads features.")
+    if "warehouse-security-systems" in selected and ("building" not in selected or "roads" not in selected):
+        raise ValueError("Warehouse security systems require both building and roads features.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -1300,6 +1302,60 @@ def build_environment(spec, mats):
         add_cube("Warehouse utility isolation panel face", (util_x + 5.0, util_y - 2.32, 1.48), (0.78, 0.04, 1.05), water_steel, 0.015)
         for indicator_i in range(3):
             add_cube("Warehouse utility isolation status indicator", (util_x + 4.72 + indicator_i * 0.25, util_y - 2.35, 1.78), (0.09, 0.025, 0.09), water_cyan if indicator_i == 0 else water_green, 0.008)
+    if "warehouse-security-systems" in selected:
+        # Static editable indoor security and communications props; no live monitoring or alarm logic.
+        sec_blue = material("Warehouse security equipment blue", (0.035, 0.16, 0.34), metallic=0.52, roughness=0.4)
+        sec_dark = material("Warehouse security equipment dark", (0.075, 0.09, 0.12), metallic=0.68, roughness=0.38)
+        sec_steel = material("Warehouse security equipment steel", (0.48, 0.53, 0.57), metallic=0.78, roughness=0.34)
+        sec_white = material("Warehouse security equipment white", (0.82, 0.84, 0.82), metallic=0.18, roughness=0.42)
+        sec_red = material("Warehouse security alert red", (0.72, 0.035, 0.025), metallic=0.12, roughness=0.36)
+        sec_green = material("Warehouse security status green", (0.035, 0.48, 0.16), metallic=0.08, roughness=0.3)
+        sec_amber = material("Warehouse security status amber", (0.95, 0.48, 0.025), metallic=0.08, roughness=0.34)
+        sec_x, sec_y = min(width * spacing * 0.18, 4.0) + 8.5, -min(depth * spacing * 0.18, 4.0)
+        # Guard/security desk with a static monitor bank and equipment console.
+        add_cube("Warehouse security desk counter", (sec_x, sec_y, 0.82), (4.4, 1.35, 0.18), sec_steel, 0.045)
+        add_cube("Warehouse security desk front fascia", (sec_x, sec_y + 0.58, 0.43), (4.2, 0.12, 0.72), sec_blue, 0.025)
+        add_cube("Warehouse security desk worktop", (sec_x, sec_y, 0.96), (4.5, 1.42, 0.12), sec_dark, 0.025)
+        for monitor_i in range(3):
+            mx = sec_x - 1.35 + monitor_i * 1.35
+            add_cube("Warehouse security desk monitor housing", (mx, sec_y - 0.38, 1.72), (1.12, 0.12, 0.68), sec_dark, 0.025)
+            add_cube("Warehouse security desk monitor screen", (mx, sec_y - 0.45, 1.73), (0.96, 0.025, 0.5), sec_blue, 0.012)
+            add_cylinder("Warehouse security monitor stand", (mx, sec_y - 0.3, 1.27), 0.045, 0.42, sec_steel)
+        # Wall-mounted intrusion-control cabinet and separate door-controller enclosures.
+        panel_x, panel_y = sec_x + 4.2, sec_y + 1.8
+        add_cube("Warehouse security control cabinet", (panel_x, panel_y, 1.65), (1.25, 0.34, 1.75), sec_blue, 0.035)
+        add_cube("Warehouse security control cabinet door", (panel_x, panel_y - 0.19, 1.65), (1.08, 0.045, 1.55), sec_steel, 0.018)
+        add_cube("Warehouse security control cabinet display", (panel_x - 0.18, panel_y - 0.22, 1.92), (0.48, 0.025, 0.25), sec_dark, 0.008)
+        for led_i in range(3):
+            add_cylinder("Warehouse security cabinet status lamp", (panel_x + 0.34, panel_y - 0.24, 2.0 - led_i * 0.2), 0.045, 0.035, (sec_green, sec_amber, sec_red)[led_i], (math.pi / 2, 0, 0))
+        for controller_i in range(2):
+            cx = panel_x + 1.45 + controller_i * 0.78
+            add_cube("Warehouse door controller enclosure", (cx, panel_y, 1.35), (0.62, 0.3, 1.05), sec_white, 0.025)
+            add_cube("Warehouse door controller label plate", (cx, panel_y - 0.17, 1.55), (0.42, 0.025, 0.16), sec_blue, 0.006)
+            for port_i in range(3):
+                add_cube("Warehouse door controller indicator", (cx - 0.14 + port_i * 0.14, panel_y - 0.19, 1.28), (0.055, 0.025, 0.055), sec_green if port_i == 0 else sec_amber, 0.004)
+        # Door contact and magnetic sensor housings, plus ceiling PIR sensor domes.
+        for sensor_i in range(4):
+            dx = sec_x - 4.0 + sensor_i * 1.25
+            add_cube("Warehouse door contact sensor body", (dx, sec_y - 2.4, 2.15), (0.22, 0.1, 0.14), sec_white, 0.018)
+            add_cube("Warehouse door contact sensor magnet", (dx + 0.32, sec_y - 2.4, 2.15), (0.16, 0.1, 0.14), sec_steel, 0.014)
+        for pir_i in range(4):
+            px = sec_x - 3.0 + pir_i * 2.0
+            add_cylinder("Warehouse ceiling PIR sensor base", (px, sec_y - 0.5, 3.35), 0.16, 0.1, sec_steel)
+            add_cylinder("Warehouse ceiling PIR sensor dome", (px, sec_y - 0.5, 3.26), 0.13, 0.12, sec_white)
+        # Intercom stations and local panic-button props.
+        for intercom_i in range(3):
+            ix = sec_x - 3.4 + intercom_i * 2.6
+            add_cube("Warehouse wall intercom station", (ix, sec_y - 3.1, 1.55), (0.38, 0.16, 0.62), sec_blue, 0.025)
+            add_cube("Warehouse intercom speaker grille", (ix, sec_y - 3.2, 1.68), (0.22, 0.025, 0.16), sec_dark, 0.01)
+            add_cylinder("Warehouse intercom call button", (ix, sec_y - 3.22, 1.42), 0.055, 0.035, sec_green, (math.pi / 2, 0, 0))
+        for panic_i in range(2):
+            bx = sec_x + 2.8 + panic_i * 1.0
+            add_cube("Warehouse security panic button backplate", (bx, sec_y - 3.1, 1.45), (0.32, 0.12, 0.38), sec_white, 0.02)
+            add_cylinder("Warehouse security panic button cap", (bx, sec_y - 3.19, 1.48), 0.09, 0.055, sec_red, (math.pi / 2, 0, 0))
+        # Identification placards; props are not certified safety signage.
+        add_cube("Warehouse security room identification sign", (sec_x, sec_y + 1.82, 2.85), (2.8, 0.1, 0.42), sec_blue, 0.018)
+        add_cube("Warehouse security room sign inset", (sec_x, sec_y + 1.76, 2.85), (2.55, 0.025, 0.22), sec_white, 0.008)
     if "warehouse-staff-amenities" in selected:
         # Static editable staff break-room and changing-area blockout.
         staff_wall = material("Staff amenities warm wall", (0.68, 0.64, 0.53), metallic=0.05, roughness=0.82)
