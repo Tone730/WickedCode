@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -217,6 +217,8 @@ def build_environment(spec, mats):
         raise ValueError("Urban car wash requires both roads and building features.")
     if "roadside-motel" in selected and ("roads" not in selected or "building" not in selected):
         raise ValueError("Roadside motel requires both roads and building features.")
+    if "urban-apartment-complex" in selected and ("roads" not in selected or "building" not in selected):
+        raise ValueError("Urban apartment complex requires both roads and building features.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -1543,6 +1545,63 @@ def build_environment(spec, mats):
         add_cube("Staff break room plant pot", (staff_x + 3.4, staff_y - 3.0, 0.28), (0.42, 0.42, 0.55), staff_table, 0.025)
         for leaf_i in range(5):
             add_cylinder("Staff break room plant leaf", (staff_x + 3.4 + (leaf_i - 2) * 0.08, staff_y - 3.0, 0.72 + (leaf_i % 2) * 0.08), 0.055, 0.55, staff_green)
+    if "urban-apartment-complex" in selected:
+        # Static editable multi-unit housing blockout; no tenancy, access, or resident simulation.
+        apt_wall = material("Apartment exterior warm concrete", (0.68, 0.66, 0.61), roughness=0.86)
+        apt_trim = material("Apartment charcoal trim", (0.075, 0.09, 0.11), metallic=0.18, roughness=0.52)
+        apt_roof = material("Apartment roof membrane", (0.17, 0.19, 0.2), roughness=0.82)
+        apt_glass = material("Apartment blue glazing", (0.08, 0.22, 0.3), metallic=0.06, roughness=0.22)
+        apt_concrete = material("Apartment site concrete", (0.38, 0.4, 0.4), roughness=0.92)
+        apt_metal = material("Apartment balcony steel", (0.36, 0.42, 0.45), metallic=0.76, roughness=0.34)
+        apt_green = material("Apartment landscape green", (0.12, 0.3, 0.14), roughness=0.95)
+        apt_accent = material("Apartment entry accent", (0.66, 0.28, 0.09), metallic=0.12, roughness=0.48)
+        ax, ay = -width * spacing / 2 - 14.0, -depth * spacing / 2 - 4.0
+        add_cube("Apartment complex site slab", (ax, ay, 0.08), (29.0, 23.0, 0.16), apt_concrete, 0.04)
+        # Three-storey walk-up with repeated unit bays, balconies, and a flat roof.
+        add_cube("Apartment main building shell", (ax, ay + 2.0, 5.0), (22.0, 9.0, 9.8), apt_wall, 0.045)
+        add_cube("Apartment flat roof", (ax, ay + 2.0, 10.0), (22.6, 9.6, 0.35), apt_roof, 0.045)
+        add_cube("Apartment front facade band", (ax, ay - 2.58, 9.35), (22.0, 0.18, 0.28), apt_trim)
+        add_cube("Apartment ground floor base trim", (ax, ay - 2.62, 0.55), (22.0, 0.16, 0.35), apt_trim)
+        # Twelve unit fronts: doors, glazing, balcony slabs, and safety rails.
+        for floor_i in range(3):
+            z = 1.75 + floor_i * 3.05
+            for unit_i in range(4):
+                ux = ax - 8.25 + unit_i * 5.5
+                add_cube("Apartment unit entrance door", (ux - 1.05, ay - 2.64, z), (1.05, 0.12, 2.25), apt_trim, 0.025)
+                add_cube("Apartment unit window", (ux + 0.95, ay - 2.66, z + 0.18), (1.65, 0.08, 1.55), apt_glass, 0.018)
+                add_cube("Apartment balcony slab", (ux + 0.05, ay - 3.35, z - 0.8), (4.25, 1.45, 0.16), apt_concrete, 0.025)
+                add_cube("Apartment balcony front rail", (ux + 0.05, ay - 4.03, z - 0.15), (4.25, 0.07, 1.05), apt_metal, 0.02)
+                for rail_x in (-1.9, 1.9):
+                    add_cube("Apartment balcony side rail", (ux + 0.05 + rail_x, ay - 3.35, z - 0.15), (0.07, 1.35, 1.05), apt_metal, 0.015)
+        # Shared stair tower and entrance lobby are visually distinct from unit bays.
+        add_cube("Apartment stair tower", (ax + 10.9, ay + 2.0, 5.0), (1.5, 9.2, 9.8), apt_trim, 0.035)
+        for floor_i in range(3):
+            add_cube("Apartment stair tower landing window", (ax + 10.14, ay - 1.1, 1.9 + floor_i * 3.05), (0.06, 1.6, 1.4), apt_glass, 0.015)
+        add_cube("Apartment lobby canopy", (ax - 5.0, ay - 4.1, 3.0), (5.8, 2.2, 0.22), apt_accent, 0.035)
+        add_cube("Apartment lobby glazing", (ax - 5.0, ay - 2.68, 1.65), (4.8, 0.08, 2.5), apt_glass, 0.015)
+        add_cube("Apartment lobby entry door", (ax - 5.0, ay - 2.76, 1.35), (1.05, 0.1, 2.3), apt_trim, 0.02)
+        # Mail cluster, refuse/recycling enclosure, parking, bike stands, and a small play area.
+        for box_i in range(8):
+            bx = ax - 7.0 + box_i * 0.72
+            add_cube("Apartment mail compartment", (bx, ay - 5.2, 1.35), (0.62, 0.32, 1.15), apt_metal, 0.025)
+            add_cube("Apartment mail slot", (bx, ay - 5.39, 1.55), (0.34, 0.025, 0.08), apt_trim, 0.008)
+        add_cube("Apartment refuse enclosure", (ax + 13.0, ay + 7.0, 1.15), (4.0, 3.2, 2.2), apt_trim, 0.04)
+        for bin_i in range(3):
+            add_cube("Apartment waste or recycling bin", (ax + 11.8 + bin_i * 1.15, ay + 5.8, 0.7), (0.82, 0.9, 1.3), apt_green if bin_i else apt_accent, 0.035)
+        for bay_i in range(8):
+            bx = ax - 10.5 + bay_i * 3.0
+            add_cube("Apartment parking bay divider", (bx, ay - 9.0, 0.17), (0.055, 5.0, 0.025), apt_wall)
+            add_cube("Apartment parking wheel stop", (bx, ay - 6.8, 0.22), (1.5, 0.18, 0.16), apt_metal, 0.015)
+        for rack_i in range(3):
+            rx = ax + 5.0 + rack_i * 1.0
+            add_cylinder("Apartment bicycle rack hoop", (rx, ay - 5.7, 0.65), 0.42, 0.07, apt_metal, (math.pi / 2, 0, 0))
+        add_cube("Apartment playground safety pad", (ax - 11.0, ay + 7.0, 0.18), (5.5, 5.0, 0.2), apt_accent, 0.035)
+        add_cube("Apartment playground slide platform", (ax - 11.0, ay + 7.0, 1.35), (1.2, 1.2, 2.4), apt_metal, 0.035)
+        add_cube("Apartment playground slide", (ax - 10.2, ay + 6.1, 0.85), (0.7, 2.6, 0.12), apt_accent, 0.025)
+        for planter_x in (ax - 10.0, ax, ax + 10.0):
+            add_cube("Apartment landscape planter", (planter_x, ay - 1.0, 0.32), (2.2, 0.9, 0.48), apt_concrete, 0.035)
+            for shrub_i in range(3):
+                add_cylinder("Apartment landscape shrub", (planter_x + (shrub_i - 1) * 0.55, ay - 1.0, 0.78), 0.34, 0.72, apt_green)
     if "roadside-motel" in selected:
         # Static editable roadside motel blockout; no guest, booking, or room-interaction systems.
         motel_wall = material("Motel exterior stucco", (0.72, 0.68, 0.58), roughness=0.82)
