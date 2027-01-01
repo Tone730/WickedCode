@@ -30,6 +30,9 @@ export interface BlenderGameAssetRequest {
   vehicleHeight?: number;
   wheelRadius?: number;
   vehicleComponents?: ("body" | "cabin" | "wheels" | "doors" | "hood" | "bumpers" | "spoiler" | "lights")[];
+  mapTileSize?: number;
+  mapWallHeight?: number;
+  mapFeatures?: ("ground" | "perimeter" | "roads" | "landmarks")[];
 }
 
 export interface BlenderGameAssetJobPlan {
@@ -78,6 +81,13 @@ export function createBlenderGameAssetJobPlan(
   if (input.linkRadius !== undefined && input.linkThickness !== undefined && input.linkThickness >= input.linkRadius) throw new Error("Chain link thickness must be smaller than its link radius.");
   for (const [label, value] of [["Grid width", input.gridWidth], ["Grid depth", input.gridDepth]] as const) {
     if (value !== undefined && (!Number.isInteger(value) || value < 2 || value > 32)) throw new Error(label + " must be an integer from 2 to 32.");
+  }
+  for (const [label, value] of [["Map tile size", input.mapTileSize], ["Map wall height", input.mapWallHeight]] as const) {
+    if (value !== undefined && (typeof value !== "number" || !Number.isFinite(value) || value < 0.5 || value > 10)) throw new Error(label + " must be a finite number from 0.5 to 10.");
+  }
+  if (input.mapFeatures !== undefined) {
+    const allowed = new Set(["ground", "perimeter", "roads", "landmarks"]);
+    if (!Array.isArray(input.mapFeatures) || input.mapFeatures.length === 0 || input.mapFeatures.length > 4 || input.mapFeatures.some((part) => typeof part !== "string" || !allowed.has(part)) || new Set(input.mapFeatures).size !== input.mapFeatures.length) throw new Error("Map features must be a non-empty unique selection of supported features.");
   }
   for (const [label, value] of [["Torso width", input.torsoWidth], ["Torso depth", input.torsoDepth], ["Torso height", input.torsoHeight], ["Sleeve length", input.sleeveLength], ["Sleeve depth", input.sleeveDepth]] as const) {
     if (value !== undefined && (typeof value !== "number" || !Number.isFinite(value) || value < 0.1 || value > 3)) throw new Error(label + " must be a finite number from 0.1 to 3.");
