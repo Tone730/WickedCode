@@ -80,9 +80,8 @@ describe("typed task operation executor", () => {
       outputDirectory: "exports",
       generatorScriptPath: process.platform === "win32" ? "C:/app/blender_asset_generator.py" : "/app/blender_asset_generator.py",
       reviewed: true as const,
-      approved: true as const,
     };
-    const result = await executor(step(operation, "blender-pbr"), { workspace });
+    const result = await executor({ ...step(operation, "blender-pbr"), requiresApproval: true, approved: true }, { workspace });
     expect(JSON.parse(result)).toMatchObject({ status: "completed", exitCode: 0 });
     expect(command?.executable).toBe("blender");
     expect(command?.args).toContain("--background");
@@ -101,7 +100,7 @@ describe("typed task operation executor", () => {
       reviewed: true as const,
       approved: true as const,
     };
-    await expect(executor(step(operation, "blender-pbr"), { workspace })).rejects.toThrow("Approve Blender launch");
+    await expect(executor({ ...step(operation, "blender-pbr"), requiresApproval: true, approved: true }, { workspace })).rejects.toThrow("Approve Blender launch");
   });
 
   test("does not return inspection results when cancellation arrives during the host read", async () => {
