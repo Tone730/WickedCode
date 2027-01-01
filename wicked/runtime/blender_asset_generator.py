@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "urban-plaza-furniture"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -203,6 +203,8 @@ def build_environment(spec, mats):
         raise ValueError("Warehouse returns processing requires both building and roads features.")
     if "urban-street-market" in selected and ("roads" not in selected or "sidewalks" not in selected):
         raise ValueError("Urban street market requires both roads and sidewalks features.")
+    if "urban-plaza-furniture" in selected and "sidewalks" not in selected:
+        raise ValueError("Urban plaza furniture requires the sidewalks feature.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -1482,6 +1484,55 @@ def build_environment(spec, mats):
             add_cube("Warehouse returns reject and recycle bin", (bx, ret_y - 4.4, 0.72), (1.35, 1.0, 1.35), bin_mat, 0.035)
             add_cube("Warehouse returns bin lid", (bx, ret_y - 4.4, 1.42), (1.42, 1.05, 0.1), ret_steel, 0.018)
         add_cube("Warehouse returns processing station sign", (ret_x, ret_y + 2.0, 2.9), (4.2, 0.1, 0.42), ret_blue, 0.018)
+    if "urban-plaza-furniture" in selected:
+        # Static editable public-square furniture and pedestrian-space props.
+        plaza_stone = material("Urban plaza pale stone", (0.55, 0.57, 0.55), metallic=0.08, roughness=0.78)
+        plaza_dark = material("Urban plaza dark metal", (0.095, 0.12, 0.14), metallic=0.78, roughness=0.36)
+        plaza_wood = material("Urban plaza bench timber", (0.32, 0.18, 0.09), metallic=0.02, roughness=0.84)
+        plaza_green = material("Urban plaza planter foliage", (0.07, 0.29, 0.1), metallic=0.0, roughness=0.9)
+        plaza_concrete = material("Urban plaza planter concrete", (0.36, 0.38, 0.37), metallic=0.05, roughness=0.86)
+        plaza_x, plaza_y = 0.0, min(depth * spacing * 0.2, 7.0)
+        # Slatted benches with metal legs and armrests.
+        for bench_i in range(4):
+            bx = plaza_x - 6.0 + bench_i * 4.0
+            by = plaza_y
+            for slat_i in range(5):
+                add_cube("Urban plaza bench seat slat", (bx, by - 0.28 + slat_i * 0.14, 0.58), (2.0, 0.1, 0.07), plaza_wood, 0.012)
+            for slat_i in range(4):
+                add_cube("Urban plaza bench back slat", (bx, by + 0.34, 0.82 + slat_i * 0.18), (2.0, 0.07, 0.1), plaza_wood, 0.012)
+            for leg_x in (-0.78, 0.78):
+                add_cube("Urban plaza bench leg", (bx + leg_x, by, 0.32), (0.09, 0.58, 0.55), plaza_dark, 0.012)
+                add_cube("Urban plaza bench armrest", (bx + leg_x, by + 0.12, 0.83), (0.1, 0.48, 0.08), plaza_dark, 0.012)
+        # Large raised planters with low-poly shrubs.
+        for planter_i in range(4):
+            px = -6.0 + planter_i * 4.0
+            add_cube("Urban plaza raised planter body", (px, plaza_y + 3.0, 0.48), (2.4, 1.55, 0.82), plaza_concrete, 0.045)
+            add_cube("Urban plaza planter soil", (px, plaza_y + 3.0, 0.91), (2.12, 1.27, 0.08), plaza_dark, 0.015)
+            for shrub_i in range(5):
+                sx = px - 0.8 + shrub_i * 0.4
+                add_cylinder("Urban plaza planter shrub", (sx, plaza_y + 3.0, 1.25 + (shrub_i % 2) * 0.08), 0.22, 0.55, plaza_green)
+        # Decorative pedestrian bollards and public litter/recycling bins.
+        for bollard_i in range(8):
+            bx = -7.0 + bollard_i * 2.0
+            add_cylinder("Urban plaza pedestrian bollard", (bx, plaza_y - 2.0, 0.58), 0.12, 1.15, plaza_dark)
+            add_cylinder("Urban plaza bollard cap", (bx, plaza_y - 2.0, 1.16), 0.13, 0.08, plaza_stone)
+        for bin_i in range(3):
+            bin_x = -4.0 + bin_i * 4.0
+            add_cube("Urban plaza litter bin body", (bin_x, plaza_y + 1.0, 0.58), (0.48, 0.48, 1.12), plaza_dark, 0.045)
+            add_cube("Urban plaza litter bin lid", (bin_x, plaza_y + 1.0, 1.16), (0.54, 0.54, 0.1), plaza_stone, 0.025)
+        # Sheffield-style cycle stands and a timber shade pergola.
+        for rack_i in range(5):
+            rx = -4.0 + rack_i * 1.6
+            add_cube("Urban plaza bicycle rack upright", (rx, plaza_y + 5.0, 0.55), (0.07, 0.07, 0.8), plaza_dark, 0.012)
+            add_cube("Urban plaza bicycle rack top rail", (rx, plaza_y + 5.0, 0.92), (0.07, 0.72, 0.07), plaza_dark, 0.012)
+        pergola_x, pergola_y = 9.0, plaza_y + 3.0
+        for post_x in (-2.0, 2.0):
+            for post_y in (-1.2, 1.2):
+                add_cube("Urban plaza pergola post", (pergola_x + post_x, pergola_y + post_y, 1.65), (0.16, 0.16, 3.2), plaza_wood, 0.018)
+        add_cube("Urban plaza pergola beam", (pergola_x, pergola_y, 3.2), (4.2, 2.7, 0.18), plaza_wood, 0.02)
+        for beam_i in range(9):
+            add_cube("Urban plaza pergola roof slat", (pergola_x - 1.9 + beam_i * 0.48, pergola_y, 3.32), (0.12, 2.6, 0.08), plaza_wood, 0.012)
+        add_cube("Urban plaza public-space marker", (plaza_x, plaza_y + 6.7, 2.7), (4.0, 0.1, 0.42), plaza_dark, 0.02)
     if "warehouse-staff-amenities" in selected:
         staff_wall = material("Staff amenities warm wall", (0.68, 0.64, 0.53), metallic=0.05, roughness=0.82)
         staff_blue = material("Staff amenities locker blue", (0.055, 0.19, 0.38), metallic=0.42, roughness=0.48)
