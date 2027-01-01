@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -155,6 +155,8 @@ def build_environment(spec, mats):
         raise ValueError("Pallet stacks require both building and roads features.")
     if "forklift" in selected and ("building" not in selected or "roads" not in selected):
         raise ValueError("Forklift requires both building and roads features.")
+    if "dock-equipment" in selected and "loading-docks" not in selected:
+        raise ValueError("Dock equipment requires loading-docks features.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -552,6 +554,20 @@ def build_environment(spec, mats):
             for wheel_y in (lift_y - 0.62, lift_y + 0.7):
                 add_cylinder("Forklift solid tyre", (lift_x + wheel_x, wheel_y, 0.38), 0.34, 0.2, lift_dark, (0, math.pi / 2, 0))
         add_cube("Forklift floor shadow pad", (lift_x, lift_y, 0.045), (1.9, 3.5, 0.09), concrete, 0.035)
+    if "dock-equipment" in selected:
+        dock_yellow = material("Dock safety yellow", (0.94, 0.58, 0.035), metallic=0.18, roughness=0.58)
+        dock_rubber = material("Dock rubber", (0.035, 0.045, 0.05), roughness=0.92)
+        dock_metal = material("Dock equipment steel", (0.19, 0.22, 0.24), metallic=0.72, roughness=0.38)
+        dock_base_y = depth * spacing * 0.32
+        for bay_index, dock_x in enumerate((-3.0, 0.0, 3.0)):
+            for post_x in (-0.92, 0.92):
+                add_cube("Dock %d safety bollard" % (bay_index + 1), (dock_x + post_x, dock_base_y - 0.95, 0.68), (0.18, 0.18, 1.25), dock_yellow, 0.035)
+                add_cube("Dock bollard base plate", (dock_x + post_x, dock_base_y - 0.95, 0.12), (0.38, 0.38, 0.12), dock_metal, 0.025)
+            for bumper_x in (-0.72, 0.72):
+                add_cube("Dock %d rubber bumper" % (bay_index + 1), (dock_x + bumper_x, dock_base_y + 0.02, 0.72), (0.28, 0.22, 0.82), dock_rubber, 0.035)
+            add_cube("Dock %d yellow edge marker" % (bay_index + 1), (dock_x, dock_base_y - 1.08, 0.13), (1.5, 0.08, 0.08), dock_yellow, 0.012)
+            for chock_x in (-0.48, 0.48):
+                add_cube("Dock %d wheel chock" % (bay_index + 1), (dock_x + chock_x, dock_base_y - 1.55, 0.16), (0.34, 0.48, 0.25), dock_rubber, 0.025)
     if "security-booths" in selected:
         # Compact guard shack beside the front access gate; glass, door and fittings remain separate meshes.
         booth_wall = material("Security booth painted wall", (0.22, 0.27, 0.3), metallic=0.18, roughness=0.72)
