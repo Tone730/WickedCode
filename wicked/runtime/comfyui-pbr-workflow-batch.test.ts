@@ -30,6 +30,8 @@ describe("ComfyUI PBR workflow batch planner", () => {
     expect(plan.jobs[0].workflow["3"]).toMatchObject({ inputs: { width: 1024, height: 1024 } });
     expect(plan.jobs[0].workflow["4"]).toMatchObject({ inputs: { seed: 77 } });
     expect(plan.jobs[0].colorSpace).toBe("sRGB");
+    expect(plan.jobs[0].readyToSubmit).toBe(false);
+    expect(plan.jobs[0].readiness.blockers).toContain("A current ComfyUI node catalog is required before submission.");
     expect(plan.jobs[1].colorSpace).toBe("Non-Color");
     expect(template["1"].inputs.text).toBe("old positive");
   });
