@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -133,6 +133,43 @@ def build_environment(spec, mats):
         add_cube("Cross road blockout", (0, 0, 0.03), (road_width, depth * spacing, 0.05), dark)
     if "landmarks" in selected:
         add_cube("Landmark platform", (0, 0, 0.25), (min(width * spacing * 0.4, 4), min(depth * spacing * 0.4, 4), 0.5), accent, 0.04)
+    if "terrain" in selected:
+        for x in range(width):
+            for y in range(depth):
+                # Deterministic low-poly elevation variation; keep the walkable grid bounded.
+                elevation = 0.18 + 0.22 * (1 + math.sin(x * 0.7) * math.cos(y * 0.55))
+                add_cube("Terrain tile %02d_%02d" % (x, y), ((x - width / 2) * spacing, (y - depth / 2) * spacing, -0.08 + elevation / 2), (spacing - 0.08, spacing - 0.08, elevation), concrete, 0.025)
+    if "building" in selected or "rooms" in selected:
+        footprint_x = min(width * spacing * 0.55, 12.0)
+        footprint_y = min(depth * spacing * 0.55, 12.0)
+        floor_z = 0.18
+        building_height = min(wall_height, 5.0)
+        add_cube("Building foundation", (0, 0, floor_z), (footprint_x, footprint_y, 0.3), concrete, 0.04)
+        # Four perimeter walls; front wall is split to leave an obvious doorway.
+        wall = 0.18
+        add_cube("Building rear wall", (0, footprint_y / 2, floor_z + building_height / 2), (footprint_x, wall, building_height), dark)
+        for side in (-1, 1):
+            add_cube("Building side wall", (side * footprint_x / 2, 0, floor_z + building_height / 2), (wall, footprint_y, building_height), dark)
+        if "doors" in selected:
+            for side in (-1, 1):
+                add_cube("Front wall door jamb", (side * 0.65, -footprint_y / 2, floor_z + building_height * 0.32), (0.16, wall, building_height * 0.64), dark)
+            add_cube("Front wall lintel", (0, -footprint_y / 2, floor_z + building_height * 0.86), (1.45, wall, building_height * 0.28), dark)
+            add_cube("Door leaf blockout", (0, -footprint_y / 2 + 0.05, floor_z + building_height * 0.31), (1.05, 0.07, building_height * 0.62), accent)
+        else:
+            add_cube("Building front wall", (0, -footprint_y / 2, floor_z + building_height / 2), (footprint_x, wall, building_height), dark)
+        if "windows" in selected:
+            for side in (-1, 1):
+                for x in (-footprint_x * 0.28, footprint_x * 0.28):
+                    add_cube("Window opening marker", (x, side * (footprint_y / 2 + 0.02), floor_z + building_height * 0.62), (footprint_x * 0.16, 0.06, building_height * 0.22), accent)
+        if "rooms" in selected:
+            add_cube("Interior partition wall", (0, 0, floor_z + building_height / 2), (0.14, footprint_y * 0.7, building_height), dark)
+            add_cube("Interior cross partition", (footprint_x * 0.22, footprint_y * 0.18, floor_z + building_height / 2), (footprint_x * 0.42, 0.14, building_height), dark)
+    if "stairs" in selected:
+        step_count = 6
+        step_width = min(width * spacing * 0.3, 3.0)
+        step_depth = 0.32
+        for step in range(step_count):
+            add_cube("Building stair step %02d" % (step + 1), (0, -depth * spacing * 0.28 + step * step_depth, 0.12 + (step + 1) * 0.18 / 2), (step_width, step_depth, (step + 1) * 0.18), accent, 0.015)
 
 
 def _bounded_dimension(spec, key, default, minimum=0.1, maximum=3.0):
