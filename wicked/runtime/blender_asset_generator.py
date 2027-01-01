@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -209,6 +209,8 @@ def build_environment(spec, mats):
         raise ValueError("Urban construction site requires both roads and terrain features.")
     if "vehicle-service-garage" in selected and ("roads" not in selected or "building" not in selected):
         raise ValueError("Vehicle service garage requires both roads and building features.")
+    if "vehicle-dealership-showroom" in selected and ("roads" not in selected or "building" not in selected):
+        raise ValueError("Vehicle dealership showroom requires both roads and building features.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -1535,6 +1537,64 @@ def build_environment(spec, mats):
         add_cube("Staff break room plant pot", (staff_x + 3.4, staff_y - 3.0, 0.28), (0.42, 0.42, 0.55), staff_table, 0.025)
         for leaf_i in range(5):
             add_cylinder("Staff break room plant leaf", (staff_x + 3.4 + (leaf_i - 2) * 0.08, staff_y - 3.0, 0.72 + (leaf_i % 2) * 0.08), 0.055, 0.55, staff_green)
+    if "vehicle-dealership-showroom" in selected:
+        # Static editable dealership showroom; display vehicles and customer systems are not simulated.
+        show_floor = material("Dealership polished showroom floor", (0.48, 0.51, 0.52), metallic=0.18, roughness=0.28)
+        show_wall = material("Dealership showroom wall", (0.82, 0.84, 0.83), roughness=0.72)
+        show_dark = material("Dealership charcoal trim", (0.055, 0.065, 0.075), metallic=0.38, roughness=0.38)
+        show_red = material("Dealership brand accent", (0.68, 0.045, 0.035), metallic=0.12, roughness=0.45)
+        show_glass = material("Dealership storefront glass", (0.12, 0.29, 0.35), metallic=0.08, roughness=0.2)
+        show_metal = material("Dealership brushed metal", (0.48, 0.52, 0.54), metallic=0.82, roughness=0.3)
+        show_wood = material("Dealership reception timber", (0.25, 0.13, 0.065), roughness=0.52)
+        dx, dy = 0.0, -min(depth * spacing * 0.22, 7.0)
+        add_cube("Dealership showroom floor", (dx, dy, 0.12), (18.0, 13.0, 0.24), show_floor)
+        add_cube("Dealership showroom rear wall", (dx, dy + 6.35, 3.2), (18.0, 0.28, 6.1), show_wall)
+        add_cube("Dealership showroom left wall", (dx - 8.85, dy, 3.2), (0.28, 12.7, 6.1), show_wall)
+        add_cube("Dealership showroom right wall", (dx + 8.85, dy, 3.2), (0.28, 12.7, 6.1), show_wall)
+        add_cube("Dealership showroom roof", (dx, dy, 6.35), (18.0, 13.0, 0.24), show_dark)
+        add_cube("Dealership front fascia", (dx, dy - 6.2, 5.8), (18.0, 0.35, 0.8), show_dark)
+        add_cube("Dealership fascia accent", (dx, dy - 6.4, 5.65), (17.0, 0.08, 0.12), show_red)
+        # Tall glass frontage divided into fixed display panes.
+        for pane_i in range(7):
+            px = dx - 7.2 + pane_i * 2.4
+            add_cube("Dealership storefront glass pane", (px, dy - 6.15, 2.9), (2.25, 0.055, 4.9), show_glass, 0.008)
+            add_cube("Dealership storefront mullion", (px + 1.18, dy - 6.2, 2.9), (0.075, 0.12, 5.0), show_metal, 0.008)
+        # Four vehicle display pads and abstract static vehicle silhouettes.
+        for display_i in range(4):
+            vx = dx - 6.0 + display_i * 4.0
+            add_cube("Dealership vehicle display plinth", (vx, dy - 0.6, 0.18), (3.35, 4.2, 0.12), show_dark, 0.025)
+            add_cube("Dealership display vehicle lower body", (vx, dy - 0.6, 0.95), (2.65, 3.5, 0.72), show_red if display_i == 0 else show_dark, 0.12)
+            add_cube("Dealership display vehicle cabin", (vx, dy - 0.55, 1.55), (1.8, 1.8, 0.78), show_glass, 0.12)
+            for wheel_x in (-1.05, 1.05):
+                for wheel_y in (-1.1, 1.1):
+                    add_cylinder("Dealership display vehicle wheel", (vx + wheel_x, dy - 0.6 + wheel_y, 0.62), 0.38, 0.22, show_dark, (math.pi / 2, 0, 0))
+        # Reception counter, desk screens and key display wall.
+        add_cube("Dealership reception counter base", (dx - 6.2, dy + 4.8, 0.85), (3.6, 0.85, 1.55), show_wood, 0.045)
+        add_cube("Dealership reception countertop", (dx - 6.2, dy + 4.8, 1.66), (3.8, 1.0, 0.14), show_metal)
+        for screen_i in range(2):
+            add_cube("Dealership reception monitor", (dx - 6.9 + screen_i * 1.35, dy + 4.36, 2.05), (0.9, 0.12, 0.58), show_dark, 0.02)
+            add_cube("Dealership monitor display", (dx - 6.9 + screen_i * 1.35, dy + 4.28, 2.06), (0.78, 0.025, 0.42), show_glass, 0.008)
+        add_cube("Dealership vehicle key display cabinet", (dx + 6.4, dy + 5.9, 1.5), (3.2, 0.28, 2.8), show_dark, 0.025)
+        for key_i in range(6):
+            add_cube("Dealership key hook", (dx + 5.35 + (key_i % 3) * 1.0, dy + 5.72, 1.0 + (key_i // 3) * 0.85), (0.16, 0.08, 0.12), show_metal)
+        # Customer lounge seating and low tables.
+        for seat_i in range(3):
+            sx = dx + 4.2 + seat_i * 1.3
+            add_cube("Dealership lounge sofa seat", (sx, dy + 3.0, 0.58), (1.1, 0.82, 0.35), show_red, 0.06)
+            add_cube("Dealership lounge sofa back", (sx, dy + 3.38, 1.0), (1.1, 0.16, 0.62), show_red, 0.05)
+        add_cube("Dealership lounge coffee table", (dx + 5.3, dy + 1.65, 0.62), (2.2, 1.0, 0.12), show_wood, 0.025)
+        for leg_i in range(4):
+            add_cube("Dealership lounge table leg", (dx + 4.45 + (leg_i % 2) * 1.7, dy + 1.3 + (leg_i // 2) * 0.7, 0.3), (0.08, 0.08, 0.6), show_metal)
+        # Consultation desks, wall branding panel, and overhead lighting.
+        for desk_i in range(2):
+            bx = dx - 2.0 + desk_i * 3.2
+            add_cube("Dealership consultation desk", (bx, dy + 4.6, 0.85), (2.3, 0.85, 0.14), show_wood)
+            add_cube("Dealership consultation desk pedestal", (bx, dy + 4.6, 0.43), (0.18, 0.65, 0.75), show_metal)
+            add_cube("Dealership consultation chair", (bx, dy + 3.35, 0.55), (0.72, 0.72, 0.9), show_dark, 0.08)
+        add_cube("Dealership wall branding panel", (dx, dy + 6.15, 4.6), (6.0, 0.08, 1.4), show_red)
+        for light_i in range(5):
+            lx = dx - 7.0 + light_i * 3.5
+            add_cube("Dealership ceiling light housing", (lx, dy, 6.15), (2.0, 0.48, 0.1), show_glass, 0.015)
     if "vehicle-service-garage" in selected:
         # Static editable automotive workshop dressing; no powered lifts or vehicle servicing simulation.
         garage_floor = material("Vehicle garage concrete floor", (0.36, 0.38, 0.37), roughness=0.92)
