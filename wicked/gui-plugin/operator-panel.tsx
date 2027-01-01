@@ -691,7 +691,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
       }
       const result = await operator.createTextFile({
         path: request.specPath.trim(),
-        content: JSON.stringify(spec, null, 2) + "\\n",
+        content: JSON.stringify(spec, null, 2) + "\n",
       }, { signal: ctx.signal });
       setBlenderAssetReviewed(false);
       setBlenderAssetMessage("Starter asset specification created at " + result.path + ". Review its JSON and paths, then check the review confirmation before creating the executable Blender task.");
