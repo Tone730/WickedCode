@@ -310,4 +310,17 @@ describe("Blender game asset job planner", () => {
       specPath: "spec.json", outputDirectory: "out",
     }, root, script)).toThrow("Unsupported game target");
   });
+  test("requires building and roads for warehouse racking", () => {
+    const plan = createBlenderGameAssetJobPlan({
+      name: "warehouse-racking", kind: "map-blockout", target: "fivem",
+      specPath: "warehouse.json", outputDirectory: "out",
+      mapFeatures: ["building", "roads", "warehouse-racking"],
+    }, root, script);
+    expect(plan.status).toBe("ready-for-approval");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "warehouse-racking", kind: "map-blockout", target: "fivem",
+      specPath: "warehouse.json", outputDirectory: "out",
+      mapFeatures: ["warehouse-racking"],
+    }, root, script)).toThrow("Warehouse racking requires both building and roads features.");
+  });
 });

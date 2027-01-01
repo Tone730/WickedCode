@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -568,6 +568,28 @@ def build_environment(spec, mats):
             add_cube("Dock %d yellow edge marker" % (bay_index + 1), (dock_x, dock_base_y - 1.08, 0.13), (1.5, 0.08, 0.08), dock_yellow, 0.012)
             for chock_x in (-0.48, 0.48):
                 add_cube("Dock %d wheel chock" % (bay_index + 1), (dock_x + chock_x, dock_base_y - 1.55, 0.16), (0.34, 0.48, 0.25), dock_rubber, 0.025)
+    if "warehouse-racking" in selected:
+        rack_steel = material("Warehouse rack structural steel", (0.12, 0.2, 0.28), metallic=0.78, roughness=0.38)
+        rack_orange = material("Warehouse rack safety orange", (0.95, 0.24, 0.035), metallic=0.25, roughness=0.48)
+        rack_deck = material("Warehouse rack shelf decking", (0.34, 0.38, 0.4), metallic=0.48, roughness=0.55)
+        rack_box = material("Warehouse stored cartons", (0.48, 0.31, 0.16), roughness=0.86)
+        rack_guard = material("Warehouse rack floor guards", (0.95, 0.66, 0.04), metallic=0.18, roughness=0.62)
+        rack_y = depth * spacing * 0.22
+        for bay in range(3):
+            rack_x = (bay - 1) * 3.4
+            for side_x in (-1.45, 1.45):
+                add_cube("Rack upright frame", (rack_x + side_x, rack_y, 2.25), (0.12, 0.16, 4.5), rack_steel, 0.018)
+                add_cube("Rack upright foot plate", (rack_x + side_x, rack_y, 0.12), (0.34, 0.42, 0.16), rack_steel, 0.018)
+                for level_z in (0.8, 2.15, 3.5):
+                    add_cube("Rack frame cross brace", (rack_x + side_x, rack_y, level_z), (0.1, 0.1, 0.62), rack_orange, 0.012)
+            for level_z in (1.0, 2.35, 3.7):
+                for side_y in (-0.66, 0.66):
+                    add_cube("Rack load beam", (rack_x, rack_y + side_y, level_z), (3.0, 0.12, 0.14), rack_orange, 0.018)
+                add_cube("Rack shelf deck", (rack_x, rack_y, level_z - 0.1), (2.9, 1.22, 0.1), rack_deck, 0.015)
+                for carton_x in (-0.85, 0.0, 0.85):
+                    add_cube("Stored freight carton", (rack_x + carton_x, rack_y, level_z + 0.38), (0.72, 0.88, 0.62), rack_box, 0.025)
+            for guard_x in (-1.45, 1.45):
+                add_cube("Rack upright impact guard", (rack_x + guard_x, rack_y - 0.25, 0.42), (0.34, 0.48, 0.72), rack_guard, 0.035)
     if "security-booths" in selected:
         # Compact guard shack beside the front access gate; glass, door and fittings remain separate meshes.
         booth_wall = material("Security booth painted wall", (0.22, 0.27, 0.3), metallic=0.18, roughness=0.72)
