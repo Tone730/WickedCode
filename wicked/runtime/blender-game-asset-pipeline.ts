@@ -33,7 +33,7 @@ export interface BlenderGameAssetRequest {
   mapTileSize?: number;
   mapWallHeight?: number;
   buildingFloors?: number;
-  mapFeatures?: ("ground" | "perimeter" | "roads" | "landmarks" | "building" | "rooms" | "stairs" | "doors" | "windows" | "terrain" | "roof" | "ramps" | "sidewalks" | "road-markings" | "crosswalks" | "streetlights" | "traffic-lights" | "bus-stops" | "parking" | "road-signs" | "road-barriers" | "street-furniture" | "utility-infrastructure" | "perimeter-fencing" | "loading-docks" | "access-gates" | "security-booths" | "checkpoint-barriers" | "checkpoint-kiosk" | "checkpoint-surveillance" | "industrial-containers" | "pallet-stacks" | "forklift")[];
+  mapFeatures?: ("ground" | "perimeter" | "roads" | "landmarks" | "building" | "rooms" | "stairs" | "doors" | "windows" | "terrain" | "roof" | "ramps" | "sidewalks" | "road-markings" | "crosswalks" | "streetlights" | "traffic-lights" | "bus-stops" | "parking" | "road-signs" | "road-barriers" | "street-furniture" | "utility-infrastructure" | "perimeter-fencing" | "loading-docks" | "access-gates" | "security-booths" | "checkpoint-barriers" | "checkpoint-kiosk" | "checkpoint-surveillance" | "industrial-containers" | "pallet-stacks" | "forklift" | "dock-equipment")[];
 }
 
 export interface BlenderGameAssetJobPlan {
@@ -88,8 +88,8 @@ export function createBlenderGameAssetJobPlan(
   }
   if (input.buildingFloors !== undefined && (!Number.isInteger(input.buildingFloors) || input.buildingFloors < 1 || input.buildingFloors > 5)) throw new Error("Building floors must be an integer from 1 to 5.");
   if (input.mapFeatures !== undefined) {
-    const allowed = new Set(["ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift"]);
-    if (!Array.isArray(input.mapFeatures) || input.mapFeatures.length === 0 || input.mapFeatures.length > 33 || input.mapFeatures.some((part) => typeof part !== "string" || !allowed.has(part)) || new Set(input.mapFeatures).size !== input.mapFeatures.length) throw new Error("Map features must be a non-empty unique selection of supported features.");
+    const allowed = new Set(["ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment"]);
+    if (!Array.isArray(input.mapFeatures) || input.mapFeatures.length === 0 || input.mapFeatures.length > 34 || input.mapFeatures.some((part) => typeof part !== "string" || !allowed.has(part)) || new Set(input.mapFeatures).size !== input.mapFeatures.length) throw new Error("Map features must be a non-empty unique selection of supported features.");
     if (input.mapFeatures.includes("road-markings") && !input.mapFeatures.includes("roads")) throw new Error("Road markings require the roads feature.");
     if (input.mapFeatures.includes("crosswalks") && !input.mapFeatures.includes("roads")) throw new Error("Crosswalks require the roads feature.");
     if (input.mapFeatures.includes("streetlights") && !input.mapFeatures.includes("sidewalks")) throw new Error("Streetlights require the sidewalks feature.");
@@ -110,6 +110,7 @@ export function createBlenderGameAssetJobPlan(
     if (input.mapFeatures.includes("industrial-containers") && (!input.mapFeatures.includes("building") || !input.mapFeatures.includes("roads"))) throw new Error("Industrial containers require both building and roads features.");
     if (input.mapFeatures.includes("pallet-stacks") && (!input.mapFeatures.includes("building") || !input.mapFeatures.includes("roads"))) throw new Error("Pallet stacks require both building and roads features.");
     if (input.mapFeatures.includes("forklift") && (!input.mapFeatures.includes("building") || !input.mapFeatures.includes("roads"))) throw new Error("Forklift requires both building and roads features.");
+    if (input.mapFeatures.includes("dock-equipment") && !input.mapFeatures.includes("loading-docks")) throw new Error("Dock equipment requires loading-docks features.");
   }
   for (const [label, value] of [["Torso width", input.torsoWidth], ["Torso depth", input.torsoDepth], ["Torso height", input.torsoHeight], ["Sleeve length", input.sleeveLength], ["Sleeve depth", input.sleeveDepth]] as const) {
     if (value !== undefined && (typeof value !== "number" || !Number.isFinite(value) || value < 0.1 || value > 3)) throw new Error(label + " must be a finite number from 0.1 to 3.");
