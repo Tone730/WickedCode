@@ -123,6 +123,10 @@ def build_environment(spec, mats):
         raise ValueError("Streetlights require the sidewalks feature.")
     if "traffic-lights" in selected and "roads" not in selected:
         raise ValueError("Traffic lights require the roads feature.")
+    if "bus-stops" in selected and ("roads" not in selected or "sidewalks" not in selected):
+        raise ValueError("Bus stops require both roads and sidewalks features.")
+    if "parking" in selected and "roads" not in selected:
+        raise ValueError("Parking requires the roads feature.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -195,6 +199,37 @@ def build_environment(spec, mats):
                 add_cylinder("Streetlight base", (x, y, 0.22), 0.13, 0.22, accent)
                 add_cube("Streetlight arm", (x - side_x * 0.18, y, 3.08), (0.42, 0.07, 0.07), dark, 0.025)
                 add_cube("Streetlight lamp housing", (x - side_x * 0.38, y, 3.02), (0.28, 0.22, 0.12), accent, 0.035)
+    if "bus-stops" in selected:
+        # Four editable curbside bus-stop assemblies: shelter, bench, pole and sign.
+        sidewalk = max(0.6, spacing * 0.22)
+        stop_offset = max(1.0, spacing * 0.7)
+        for side in (-1, 1):
+            for axis in ("north", "south"):
+                x = side * stop_offset
+                y = (depth * spacing / 2 - sidewalk / 2) * (1 if axis == "north" else -1)
+                add_cube("Bus stop shelter platform", (x, y, 0.23), (2.4, 0.72, 0.12), accent, 0.025)
+                add_cube("Bus stop shelter roof", (x, y, 2.25), (2.4, 0.82, 0.12), dark, 0.035)
+                for post_x in (-0.95, 0.95):
+                    for post_y in (-0.28, 0.28):
+                        add_cylinder("Bus stop shelter post", (x + post_x, y + post_y, 1.22), 0.035, 2.0, dark)
+                panel_y = y + (0.31 if axis == "north" else -0.31)
+                add_cube("Bus stop rear panel", (x, panel_y, 1.25), (2.25, 0.06, 1.85), concrete, 0.015)
+                bench_y = y - (0.12 if axis == "north" else -0.12)
+                add_cube("Bus stop bench seat", (x, bench_y, 0.62), (1.45, 0.38, 0.12), dark, 0.025)
+                sign_x = x + (1.45 if side > 0 else -1.45)
+                add_cylinder("Bus stop sign pole", (sign_x, y, 1.35), 0.035, 2.5, dark)
+                add_cube("Bus stop sign plate", (sign_x, y, 2.35), (0.42, 0.07, 0.48), accent, 0.025)
+    if "parking" in selected:
+        # Six independently editable parking bays with raised painted-line blockouts.
+        bay_width = 2.5
+        bay_depth = min(5.2, max(3.8, spacing * 1.4))
+        parking_y = -depth * spacing * 0.28
+        add_cube("Parking lot surface", (0, parking_y, 0.07), (bay_width * 3 + 0.25, bay_depth, 0.08), dark, 0.015)
+        for index in range(4):
+            x = (index - 1.5) * bay_width
+            add_cube("Parking bay divider", (x, parking_y, 0.125), (0.045, bay_depth - 0.12, 0.025), accent, 0.004)
+        for side in (-1, 1):
+            add_cube("Parking lot end line", (side * bay_width * 1.5, parking_y, 0.125), (0.045, bay_depth - 0.12, 0.025), accent, 0.004)
     if "traffic-lights" in selected:
         # Four editable traffic-signal assemblies around the central road junction.
         signal_red = material("Traffic signal red", (0.8, 0.035, 0.025), roughness=0.38)
