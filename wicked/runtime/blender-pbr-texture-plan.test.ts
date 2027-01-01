@@ -60,6 +60,13 @@ describe("Blender PBR texture handoff planner", () => {
     }, root)).toThrow("inside the selected texture directory");
   });
 
+  test("rejects unsafe, duplicate, and excessive Blender mesh targets", () => {
+    const base = { name: "steel", target: "fivem" as const, textureDirectory: "textures", outputDirectory: "out", textures: {} };
+    expect(() => createBlenderPbrMaterialPlan({ ...base, objectNames: ["Body", "../escape"] }, root)).toThrow("unique safe Blender mesh");
+    expect(() => createBlenderPbrMaterialPlan({ ...base, objectNames: ["Body", "Body"] }, root)).toThrow("unique safe Blender mesh");
+    expect(() => createBlenderPbrMaterialPlan({ ...base, objectNames: Array.from({ length: 257 }, (_, i) => "Mesh" + i) }, root)).toThrow("unique safe Blender mesh");
+  });
+
   test("rejects invalid scalar values, colors, names, and targets", () => {
     const base = { name: "mat", target: "unity" as const, textureDirectory: "textures", outputDirectory: "out", textures: {} };
     expect(() => createBlenderPbrMaterialPlan({ ...base, metallic: 1.1 }, root)).toThrow("Metallic");
@@ -77,11 +84,12 @@ describe("Blender PBR generator spec serialization", () => {
       outputDirectory: "exports", textures: {
         baseColor: "assets/textures/albedo.png",
         normal: "assets/textures/normal.png",
-      }, metallic: 0.7, roughness: 0.4,
+      }, metallic: 0.7, roughness: 0.4, objectNames: ["Body_Main", "Trim_Left"],
     }, root);
     const spec = createBlenderPbrGeneratorMaterialSpec(plan, resolve(root, "assets"));
     expect(spec).toEqual({
       name: "steel",
+      objectNames: ["Body_Main", "Trim_Left"],
       textures: { baseColor: "textures/albedo.png", normal: "textures/normal.png" },
       scalars: { baseColor: [0.8, 0.8, 0.8, 1], metallic: 0.7, roughness: 0.4 },
     });
