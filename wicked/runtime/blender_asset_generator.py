@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -187,6 +187,8 @@ def build_environment(spec, mats):
         raise ValueError("Warehouse battery charging requires both building and roads features.")
     if "warehouse-fire-suppression" in selected and ("building" not in selected or "roads" not in selected):
         raise ValueError("Warehouse fire suppression requires both building and roads features.")
+    if "warehouse-electrical" in selected and ("building" not in selected or "roads" not in selected):
+        raise ValueError("Warehouse electrical infrastructure requires both building and roads features.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -1058,6 +1060,61 @@ def build_environment(spec, mats):
             add_cube("Warehouse fire extinguisher hose", (sx + 0.2, fire_y - 4.6, 0.95), (0.07, 0.06, 0.48), fire_pipe, 0.018)
             add_cube("Warehouse fire equipment floor marker", (sx, fire_y - 4.0, 0.045), (1.1, 0.7, 0.045), fire_red, 0.006)
         add_cube("Warehouse fire protection identification sign", (fire_x, fire_y + 3.2, 3.0), (2.8, 0.12, 0.58), fire_red, 0.025)
+    if "warehouse-electrical" in selected:
+        # Static editable electrical-infrastructure blockout; no live power simulation.
+        elec_steel = material("Warehouse electrical cabinet steel", (0.16, 0.2, 0.23), metallic=0.78, roughness=0.38)
+        elec_blue = material("Warehouse electrical cabinet blue", (0.035, 0.16, 0.32), metallic=0.48, roughness=0.42)
+        elec_cable = material("Warehouse electrical cable tray", (0.42, 0.47, 0.5), metallic=0.82, roughness=0.36)
+        elec_yellow = material("Warehouse electrical warning yellow", (0.96, 0.62, 0.025), metallic=0.16, roughness=0.48)
+        elec_white = material("Warehouse electrical socket enamel", (0.82, 0.84, 0.82), metallic=0.22, roughness=0.4)
+        elec_green = material("Warehouse electrical status green", (0.04, 0.58, 0.18), metallic=0.12, roughness=0.3)
+        elec_x, elec_y = -min(width * spacing * 0.18, 4.0), -min(depth * spacing * 0.18, 4.0)
+        # Main distribution cabinets with doors, warning labels and breaker rows.
+        for panel_i in range(3):
+            px = elec_x - 2.2 + panel_i * 1.65
+            add_cube("Warehouse electrical distribution cabinet", (px, elec_y, 1.45), (1.35, 0.62, 2.7), elec_blue, 0.035)
+            add_cube("Warehouse electrical cabinet door", (px, elec_y - 0.33, 1.48), (1.18, 0.045, 2.48), elec_steel, 0.02)
+            add_cube("Warehouse electrical cabinet warning label", (px, elec_y - 0.36, 2.42), (0.72, 0.025, 0.18), elec_yellow, 0.006)
+            for breaker_i in range(4):
+                bx = px - 0.34 + (breaker_i % 2) * 0.68
+                bz = 1.88 + (breaker_i // 2) * 0.34
+                add_cube("Warehouse electrical circuit breaker", (bx, elec_y - 0.39, bz), (0.24, 0.045, 0.22), elec_white, 0.008)
+            add_cube("Warehouse electrical cabinet status indicator", (px + 0.42, elec_y - 0.39, 2.08), (0.08, 0.035, 0.08), elec_green, 0.012)
+        # Overhead ladder trays with repeated cross-members and cable bundles.
+        tray_z = 4.35
+        add_cube("Warehouse overhead cable tray side rail", (elec_x, elec_y + 2.4, tray_z), (12.0, 0.08, 0.16), elec_cable, 0.012)
+        add_cube("Warehouse overhead cable tray opposite rail", (elec_x, elec_y + 3.0, tray_z), (12.0, 0.08, 0.16), elec_cable, 0.012)
+        for tray_i in range(17):
+            tx = elec_x - 5.7 + tray_i * 0.71
+            add_cube("Warehouse cable tray ladder rung", (tx, elec_y + 2.7, tray_z), (0.07, 0.58, 0.07), elec_cable, 0.008)
+        for cable_i in range(3):
+            add_cylinder("Warehouse overhead electrical cable", (elec_x, elec_y + 2.55 + cable_i * 0.16, tray_z + 0.1), 0.035, 11.6, elec_blue, (0, math.pi / 2, 0))
+        # Conduit drops and junction boxes.
+        for drop_i in range(4):
+            dx = elec_x - 4.5 + drop_i * 3.0
+            add_cylinder("Warehouse electrical conduit vertical run", (dx, elec_y + 2.35, 2.55), 0.045, 3.5, elec_cable)
+            add_cube("Warehouse electrical junction box", (dx, elec_y + 2.22, 1.0), (0.38, 0.2, 0.38), elec_steel, 0.025)
+        # Industrial wall sockets and isolator/control panel.
+        for socket_i in range(4):
+            sx = elec_x - 4.5 + socket_i * 3.0
+            add_cube("Warehouse industrial electrical socket enclosure", (sx, elec_y - 0.52, 1.05), (0.38, 0.18, 0.42), elec_white, 0.025)
+            add_cube("Warehouse industrial socket faceplate", (sx, elec_y - 0.63, 1.05), (0.27, 0.035, 0.3), elec_steel, 0.012)
+            add_cylinder("Warehouse industrial socket port", (sx, elec_y - 0.66, 1.05), 0.055, 0.035, elec_blue, (math.pi / 2, 0, 0))
+        add_cube("Warehouse lighting control isolator cabinet", (elec_x + 5.0, elec_y - 0.5, 1.55), (0.9, 0.32, 1.35), elec_blue, 0.03)
+        add_cube("Warehouse lighting control panel face", (elec_x + 5.0, elec_y - 0.68, 1.62), (0.68, 0.035, 0.95), elec_steel, 0.012)
+        for switch_i in range(3):
+            add_cube("Warehouse lighting control switch", (elec_x + 4.78 + switch_i * 0.2, elec_y - 0.72, 1.72), (0.08, 0.035, 0.12), elec_white, 0.008)
+        # Industrial high-bay fixtures and a compact standby generator blockout.
+        for light_i in range(5):
+            lx = elec_x - 4.8 + light_i * 2.4
+            add_cube("Warehouse industrial high bay light housing", (lx, elec_y + 5.2, 4.65), (0.9, 0.72, 0.18), elec_steel, 0.035)
+            add_cube("Warehouse industrial high bay diffuser", (lx, elec_y + 5.2, 4.53), (0.72, 0.56, 0.045), elec_white, 0.018)
+        gen_x, gen_y = elec_x + 5.4, elec_y + 5.0
+        add_cube("Warehouse standby generator skid", (gen_x, gen_y, 0.22), (3.4, 1.55, 0.28), elec_steel, 0.035)
+        add_cube("Warehouse standby generator enclosure", (gen_x, gen_y, 1.25), (3.1, 1.35, 1.8), elec_blue, 0.06)
+        add_cube("Warehouse standby generator service panel", (gen_x, gen_y - 0.7, 1.3), (1.1, 0.05, 0.9), elec_steel, 0.018)
+        add_cylinder("Warehouse standby generator exhaust", (gen_x + 1.15, gen_y, 2.25), 0.09, 0.65, elec_cable)
+        add_cube("Warehouse standby generator fuel tank", (gen_x - 2.0, gen_y, 0.72), (1.0, 0.8, 0.9), elec_steel, 0.04)
     if "warehouse-staff-amenities" in selected:
         # Static editable staff break-room and changing-area blockout.
         staff_wall = material("Staff amenities warm wall", (0.68, 0.64, 0.53), metallic=0.05, roughness=0.82)
