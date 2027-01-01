@@ -50,6 +50,23 @@ describe("Blender game asset job planner", () => {
     }
   });
 
+  test("validates modular vehicle component selections", () => {
+    const plan = createBlenderGameAssetJobPlan({
+      name: "vehicle-kit", kind: "vehicle-part", target: "fivem", specPath: "vehicle.json", outputDirectory: "out",
+      vehicleComponents: ["body", "wheels", "hood", "spoiler"],
+    }, root, script);
+    expect(plan.status).toBe("ready-for-approval");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "vehicle-kit", kind: "vehicle-part", target: "fivem", specPath: "vehicle.json", outputDirectory: "out", vehicleComponents: [],
+    }, root, script)).toThrow("non-empty unique selection");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "vehicle-kit", kind: "vehicle-part", target: "fivem", specPath: "vehicle.json", outputDirectory: "out", vehicleComponents: ["wheels", "wheels"],
+    }, root, script)).toThrow("non-empty unique selection");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "vehicle-kit", kind: "vehicle-part", target: "fivem", specPath: "vehicle.json", outputDirectory: "out", vehicleComponents: ["engine"] as never,
+    }, root, script)).toThrow("non-empty unique selection");
+  });
+
   test("validates configurable vehicle blockout dimensions", () => {
     const plan = createBlenderGameAssetJobPlan({
       name: "vehicle", kind: "vehicle-part", target: "fivem", specPath: "vehicle.json", outputDirectory: "out",
