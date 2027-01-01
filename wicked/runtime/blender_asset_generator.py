@@ -110,13 +110,15 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
     selected = set(features)
     if "road-markings" in selected and "roads" not in selected:
         raise ValueError("Road markings require the roads feature.")
+    if "crosswalks" in selected and "roads" not in selected:
+        raise ValueError("Crosswalks require the roads feature.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -159,6 +161,23 @@ def build_environment(spec, mats):
         add_cube("Road edge south", (0, -road_width / 2 + 0.04, 0.065), (width * spacing, 0.035, 0.025), accent, 0.005)
         add_cube("Cross-road edge east", (road_width / 2 - 0.04, 0, 0.07), (0.035, depth * spacing, 0.025), accent, 0.005)
         add_cube("Cross-road edge west", (-road_width / 2 + 0.04, 0, 0.07), (0.035, depth * spacing, 0.025), accent, 0.005)
+    if "crosswalks" in selected:
+        # Four editable zebra crossings around the central intersection.
+        # Each stripe is a separate low-profile mesh for easy recoloring/removal.
+        road_width = spacing * 0.42
+        stripe_width = min(0.14, spacing * 0.045)
+        stripe_length = road_width * 0.76
+        stripe_count = 7
+        stripe_pitch = stripe_width * 1.8
+        for side in (-1, 1):
+            crossing_x = side * road_width * 0.78
+            for index in range(stripe_count):
+                y = (index - (stripe_count - 1) / 2) * stripe_pitch
+                add_cube("Crosswalk horizontal stripe", (crossing_x, y, 0.078), (stripe_width, stripe_length, 0.025), accent, 0.006)
+            crossing_y = side * road_width * 0.78
+            for index in range(stripe_count):
+                x = (index - (stripe_count - 1) / 2) * stripe_pitch
+                add_cube("Crosswalk vertical stripe", (x, crossing_y, 0.078), (stripe_length, stripe_width, 0.025), accent, 0.006)
     if "ramps" in selected:
         ramp_length = min(max(spacing * 1.5, 1.5), 5.0)
         ramp = add_cube("Access ramp blockout", (0, -depth * spacing * 0.32, 0.38), (min(spacing, 2.0), ramp_length, 0.18), accent, 0.02)
