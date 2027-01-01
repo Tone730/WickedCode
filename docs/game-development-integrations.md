@@ -222,3 +222,10 @@ This is an integration seam, not yet a claim that the Electron desktop UI is wir
 
 
 The dispatch adapter also exposes `dispatchApprovedComfyUiPbrBlenderThroughOperatorHost`, which routes the validated Blender executable and argument array through the existing Operator `runCommand` host. This is the preferred desktop integration path: the established main-process handler remains responsible for command allowlisting, native per-command approval, managed process execution, cancellation, and captured output. Blender is already categorized as a build tool in the command policy, so it requires the host's explicit approval. The adapter treats declined approval, cancellation, and non-zero exits as non-success. The older callback-based adapter remains useful for isolated host integrations and tests.
+
+
+### Blender PBR as a first-class Operator task step
+
+The Operator task-plan executor now accepts a dedicated `blender-pbr` operation. A plan can point to the reviewed workspace-relative asset spec, an output directory, and the bundled absolute Blender generator script. Validation rejects traversal, absolute spec/output paths, missing review/approval flags, unexpected fields, and non-absolute generator paths. The task runner requires an explicit task-level approval before execution; the dispatch then passes the exact Blender argv through the existing Operator command handler, which performs its own command-policy check and native execution approval. A declined native approval pauses the task rather than marking it complete, and cancellation/non-zero process results are never reported as success.
+
+This wires the Blender bridge into the typed Operator task execution path, but does not itself add a renderer button or automatic ComfyUI workflow submission. The user-facing task planner still needs to create the operation from the reviewed spec, and a real installed Blender run plus output inspection and target-editor import remain outstanding.
