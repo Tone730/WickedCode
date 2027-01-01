@@ -175,7 +175,7 @@ def build_custom_components(components, mats):
         if not isinstance(component, dict):
             raise ValueError("Each component must be a JSON object.")
         kind = component.get("type")
-        if kind not in {"cube", "cylinder", "sphere", "torus"}:
+        if kind not in {"cube", "cylinder", "sphere", "torus", "cone", "plane"}:
             raise ValueError("Unsupported component primitive at index %d." % index)
         name = component.get("name", "Asset part %03d" % (index + 1))
         if not isinstance(name, str) or not name.strip() or len(name) > 80:
@@ -200,6 +200,24 @@ def build_custom_components(components, mats):
             if isinstance(radius, bool) or not isinstance(radius, (int, float)) or not math.isfinite(radius) or radius <= 0 or radius > 50:
                 raise ValueError("Sphere radius must be positive and no greater than 50.")
             bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=12, radius=float(radius), location=location)
+            obj = bpy.context.object
+            obj.data.materials.append(mat)
+        elif kind == "cone":
+            radius = component.get("radius", 0.5)
+            depth = component.get("depth", 1.0)
+            vertices = component.get("vertices", 24)
+            if any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v <= 0 or v > 50 for v in (radius, depth)):
+                raise ValueError("Cone radius and depth must be positive and no greater than 50.")
+            if isinstance(vertices, bool) or not isinstance(vertices, int) or vertices < 3 or vertices > 128:
+                raise ValueError("Cone vertices must be an integer from 3 to 128.")
+            bpy.ops.mesh.primitive_cone_add(vertices=vertices, radius1=float(radius), radius2=0.0, depth=float(depth), location=location)
+            obj = bpy.context.object
+            obj.data.materials.append(mat)
+        elif kind == "plane":
+            size = component.get("size", 1.0)
+            if isinstance(size, bool) or not isinstance(size, (int, float)) or not math.isfinite(size) or size <= 0 or size > 100:
+                raise ValueError("Plane size must be positive and no greater than 100.")
+            bpy.ops.mesh.primitive_plane_add(size=float(size), location=location)
             obj = bpy.context.object
             obj.data.materials.append(mat)
         else:
