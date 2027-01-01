@@ -117,7 +117,6 @@ describe("typed task operation executor", () => {
       outputDirectory: "exports",
       generatorScriptPath: process.platform === "win32" ? "C:/app/blender_asset_generator.py" : "/app/blender_asset_generator.py",
       reviewed: true as const,
-      approved: true as const,
     };
     await expect(executor({ ...step(operation, "blender-pbr"), requiresApproval: true, approved: true }, { workspace })).rejects.toThrow("Approve Blender launch");
   });
