@@ -193,7 +193,7 @@ def build_vehicle_part(spec, mats):
     wheel_radius = _bounded_dimension(spec, "wheelRadius", 0.24, 0.1, 1.5)
     allowed = {"body", "cabin", "wheels", "doors", "hood", "bumpers", "spoiler", "lights"}
     components = spec.get("vehicleComponents", sorted(allowed))
-    if not isinstance(components, list) or not components or len(components) > len(allowed) or len(set(components)) != len(components) or any(part not in allowed for part in components):
+    if not isinstance(components, list) or not components or len(components) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in components) or len(set(components)) != len(components):
         raise ValueError("vehicleComponents must be a non-empty unique list of supported vehicle parts.")
     selected = set(components)
     wheel_z = max(wheel_radius + 0.08, height * 0.42)
