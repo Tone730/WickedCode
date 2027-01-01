@@ -515,4 +515,18 @@ describe("Blender game asset job planner", () => {
     }, root, script)).toThrow("Warehouse battery charging requires both building and roads features.");
   });
 
+  test("requires building and roads for warehouse fire suppression", () => {
+    const plan = createBlenderGameAssetJobPlan({
+      name: "warehouse-fire-suppression", kind: "map-blockout", target: "fivem",
+      specPath: "warehouse.json", outputDirectory: "out",
+      mapFeatures: ["building", "roads", "warehouse-fire-suppression"],
+    }, root, script);
+    expect(plan.status).toBe("ready-for-approval");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "warehouse-fire-suppression", kind: "map-blockout", target: "fivem",
+      specPath: "warehouse.json", outputDirectory: "out",
+      mapFeatures: ["warehouse-fire-suppression"],
+    }, root, script)).toThrow("Warehouse fire suppression requires both building and roads features.");
+  });
+
 });
