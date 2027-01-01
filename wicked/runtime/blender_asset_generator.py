@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -221,6 +221,8 @@ def build_environment(spec, mats):
         raise ValueError("Urban apartment complex requires both roads and building features.")
     if "vehicle-rental-depot" in selected and ("roads" not in selected or "building" not in selected):
         raise ValueError("Vehicle rental depot requires both roads and building features.")
+    if "multistorey-parking-garage" in selected and ("roads" not in selected or "building" not in selected):
+        raise ValueError("Multistorey parking garage requires both roads and building features.")
     if "vehicle-impound-yard" in selected and ("roads" not in selected or "perimeter" not in selected or "perimeter-fencing" not in selected):
         raise ValueError("Vehicle impound yard requires roads, perimeter, and perimeter-fencing features.")
     if "ground" in selected:
@@ -1549,6 +1551,63 @@ def build_environment(spec, mats):
         add_cube("Staff break room plant pot", (staff_x + 3.4, staff_y - 3.0, 0.28), (0.42, 0.42, 0.55), staff_table, 0.025)
         for leaf_i in range(5):
             add_cylinder("Staff break room plant leaf", (staff_x + 3.4 + (leaf_i - 2) * 0.08, staff_y - 3.0, 0.72 + (leaf_i % 2) * 0.08), 0.055, 0.55, staff_green)
+    if "multistorey-parking-garage" in selected:
+        # Static editable multi-level parking structure; no vehicle routing, ticketing, or lift simulation.
+        garage_concrete = material("Parking garage reinforced concrete", (0.48, 0.5, 0.5), roughness=0.88)
+        garage_dark = material("Parking garage dark structural steel", (0.07, 0.09, 0.11), metallic=0.62, roughness=0.48)
+        garage_mark = material("Parking garage bay marking yellow", (0.92, 0.64, 0.08), roughness=0.62)
+        garage_glass = material("Parking garage stair glazing", (0.09, 0.22, 0.3), metallic=0.06, roughness=0.22)
+        garage_wall = material("Parking garage core wall", (0.68, 0.69, 0.67), roughness=0.86)
+        garage_red = material("Parking garage safety red", (0.65, 0.045, 0.03), roughness=0.52)
+        gx, gy = -width * spacing / 2 - 14.0, -depth * spacing / 2 - 6.0
+        levels = 4
+        level_height = 3.4
+        slab_w, slab_d = 27.0, 19.0
+        # Four open-deck levels with repeated columns, perimeter rails, and stall markings.
+        for level in range(levels):
+            z = 0.22 + level * level_height
+            add_cube("Parking garage level deck", (gx, gy, z), (slab_w, slab_d, 0.38), garage_concrete, 0.035)
+            for cx in (-12.0, -4.0, 4.0, 12.0):
+                for cy in (-8.0, 0.0, 8.0):
+                    add_cube("Parking garage structural column", (gx + cx, gy + cy, z + level_height / 2), (0.42, 0.42, level_height), garage_concrete, 0.025)
+            for edge_y in (-9.35, 9.35):
+                add_cube("Parking garage perimeter safety rail", (gx, gy + edge_y, z + 0.75), (slab_w, 0.12, 1.5), garage_dark, 0.02)
+            for edge_x in (-13.35, 13.35):
+                add_cube("Parking garage end safety rail", (gx + edge_x, gy, z + 0.75), (0.12, slab_d, 1.5), garage_dark, 0.02)
+            for row_i in range(2):
+                row_y = gy - 4.0 + row_i * 8.0
+                for bay_i in range(10):
+                    bay_x = gx - 11.0 + bay_i * 2.45
+                    add_cube("Parking garage stall divider", (bay_x, row_y, z + 0.22), (0.045, 6.0, 0.025), garage_mark)
+                    add_cube("Parking garage wheel stop", (bay_x, row_y + 2.5, z + 0.34), (1.35, 0.16, 0.14), garage_dark, 0.012)
+        # Two broad sloped ramp runs connect the decks as fixed editable geometry.
+        for level in range(levels - 1):
+            ramp_z = 0.55 + level * level_height
+            ramp_angle = math.atan(level_height / 17.0)
+            ramp_deck = add_cube("Parking garage connecting ramp", (gx + 10.0, gy, ramp_z + level_height / 2), (4.6, 17.0, 0.28), garage_concrete, 0.025)
+            ramp_deck.rotation_euler[0] = ramp_angle
+            ramp_side = add_cube("Parking garage ramp side barrier", (gx + 7.65, gy, ramp_z + level_height / 2 + 0.5), (0.18, 17.0, 1.0), garage_dark, 0.02)
+            ramp_side.rotation_euler[0] = ramp_angle
+            ramp_outer = add_cube("Parking garage ramp outer barrier", (gx + 12.35, gy, ramp_z + level_height / 2 + 0.5), (0.18, 17.0, 1.0), garage_dark, 0.02)
+            ramp_outer.rotation_euler[0] = ramp_angle
+        # Elevator/stair core, pedestrian access lobby, and rooftop plant screen.
+        add_cube("Parking garage elevator core", (gx - 10.0, gy, 6.4), (5.0, 5.0, 13.0), garage_wall, 0.04)
+        for level in range(levels):
+            z = 1.1 + level * level_height
+            add_cube("Parking garage elevator landing door", (gx - 7.43, gy, z), (0.08, 1.5, 2.2), garage_dark, 0.02)
+            add_cube("Parking garage level marker panel", (gx - 7.32, gy - 1.55, z + 1.25), (0.08, 0.75, 0.55), garage_mark, 0.012)
+        add_cube("Parking garage stair tower", (gx - 10.0, gy + 7.0, 6.4), (4.5, 4.0, 13.0), garage_dark, 0.035)
+        for level in range(levels):
+            add_cube("Parking garage stair glazing panel", (gx - 7.68, gy + 7.0, 1.6 + level * level_height), (0.06, 2.5, 1.7), garage_glass, 0.015)
+        add_cube("Parking garage entry ticket kiosk", (gx + 2.0, gy - 11.5, 1.15), (1.0, 0.8, 2.3), garage_dark, 0.025)
+        add_cube("Parking garage entry barrier arm", (gx + 5.0, gy - 11.5, 1.55), (5.5, 0.12, 0.14), garage_red, 0.015)
+        add_cube("Parking garage exit kiosk", (gx - 3.0, gy - 11.5, 1.15), (1.0, 0.8, 2.3), garage_dark, 0.025)
+        add_cube("Parking garage exit barrier arm", (gx - 6.0, gy - 11.5, 1.55), (5.5, 0.12, 0.14), garage_red, 0.015)
+        # Rooftop utility screen and entrance forecourt.
+        add_cube("Parking garage rooftop plant screen", (gx, gy + 8.0, 14.2), (9.0, 2.0, 1.8), garage_dark, 0.03)
+        add_cube("Parking garage entrance forecourt", (gx, gy - 12.5, 0.12), (24.0, 4.0, 0.2), garage_concrete, 0.025)
+        for post_x in (gx - 11.0, gx + 11.0):
+            add_cube("Parking garage entry clearance post", (post_x, gy - 11.0, 1.4), (0.18, 0.18, 2.8), garage_mark, 0.015)
     if "vehicle-impound-yard" in selected:
         # Static editable vehicle impound lot; no towing, evidence, police, or vehicle-release simulation.
         yard_ground = material("Impound yard asphalt", (0.19, 0.21, 0.22), roughness=0.94)
