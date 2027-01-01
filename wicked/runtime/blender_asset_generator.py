@@ -1284,7 +1284,7 @@ def build_environment(spec, mats):
         add_cylinder("Warehouse compressed air receiver tank", (air_x, air_y, 1.12), 0.62, 2.6, water_steel, (0, math.pi / 2, 0))
         for cap_x in (-1.32, 1.32):
             add_cylinder("Warehouse compressed air receiver end cap", (air_x + cap_x, air_y, 1.12), 0.59, 0.12, water_blue, (0, math.pi / 2, 0))
-        add_cylinder("Warehouse compressed air receiver pressure gauge", (air_x, air_y - 0.62, 1.65), 0.17, 0.08, water_white if "water_white" in locals() else water_steel, (math.pi / 2, 0, 0))
+        add_cylinder("Warehouse compressed air receiver pressure gauge", (air_x, air_y - 0.62, 1.65), 0.17, 0.08, water_steel, (math.pi / 2, 0, 0))
         add_cylinder("Warehouse compressed air receiver safety valve", (air_x + 0.45, air_y, 1.78), 0.09, 0.3, water_blue)
         # Floor trench drain, removable grates, catch basin and downpipe.
         drain_x, drain_y = util_x + 1.5, util_y - 2.3
