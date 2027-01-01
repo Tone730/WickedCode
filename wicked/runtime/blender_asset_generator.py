@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -133,6 +133,8 @@ def build_environment(spec, mats):
         raise ValueError("Road barriers require the roads feature.")
     if "street-furniture" in selected and "sidewalks" not in selected:
         raise ValueError("Street furniture requires the sidewalks feature.")
+    if "utility-infrastructure" in selected and "roads" not in selected:
+        raise ValueError("Utility infrastructure requires the roads feature.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -298,6 +300,30 @@ def build_environment(spec, mats):
             add_cylinder("Mailbox support post", (mail_x, y, 0.55), 0.045, 1.1, dark)
             add_cube("Mailbox body", (mail_x, y, 1.12), (0.52, 0.34, 0.42), mailbox_mat, 0.09)
             add_cube("Mailbox flag", (mail_x + side_x * 0.3, y, 1.18), (0.08, 0.045, 0.32), hydrant_mat, 0.015)
+    if "utility-infrastructure" in selected:
+        # Roadside utility poles, insulators, overhead cable runs and service cabinets.
+        pole_mat = material("Utility pole treated timber", (0.34, 0.22, 0.12), roughness=0.78)
+        hardware_mat = material("Utility hardware", (0.42, 0.45, 0.48), metallic=0.76, roughness=0.38)
+        cable_mat = material("Overhead utility cable", (0.045, 0.05, 0.055), metallic=0.28, roughness=0.5)
+        cabinet_mat = material("Utility service cabinet", (0.34, 0.39, 0.34), metallic=0.22, roughness=0.62)
+        span = max(5.0, min(width * spacing * 0.68, 26.0))
+        for side in (-1, 1):
+            y = side * depth * spacing * 0.39
+            for index in range(3):
+                x = -span / 2 + index * span / 2
+                add_cylinder("Utility pole shaft", (x, y, 3.4), 0.14, 6.8, pole_mat)
+                add_cube("Utility pole crossarm", (x, y, 6.55), (1.65, 0.14, 0.16), hardware_mat, 0.025)
+                for offset in (-0.62, 0, 0.62):
+                    add_cylinder("Utility insulator", (x + offset, y, 6.78), 0.075, 0.3, hardware_mat)
+                add_cube("Utility pole base collar", (x, y, 0.22), (0.34, 0.34, 0.42), hardware_mat, 0.035)
+            # Distinct cable spans follow the roadside line; represented as slim blockout runs.
+            for index in range(2):
+                x_mid = -span / 4 + index * span / 2
+                add_cube("Overhead utility cable", (x_mid, y, 6.82), (span / 2, 0.045, 0.045), cable_mat, 0.02)
+            cabinet_x = -span / 2 + 1.0
+            cabinet_y = y - side * 0.75
+            add_cube("Utility service cabinet", (cabinet_x, cabinet_y, 0.72), (0.9, 0.65, 1.35), cabinet_mat, 0.06)
+            add_cube("Utility cabinet access door", (cabinet_x, cabinet_y - side * 0.335, 0.72), (0.72, 0.035, 1.12), hardware_mat, 0.025)
     if "traffic-lights" in selected:
         # Four editable traffic-signal assemblies around the central road junction.
         signal_red = material("Traffic signal red", (0.8, 0.035, 0.025), roughness=0.38)
