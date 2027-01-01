@@ -103,6 +103,9 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [blenderAssetPlan, setBlenderAssetPlan] = createSignal<{ status: string; approvalRequired: boolean; executable: string; args: string[]; summary: string; outputs: string[]; limitations: string[] }>();
   const [blenderAssetMessage, setBlenderAssetMessage] = createSignal("");
   const [blenderAssetBusy, setBlenderAssetBusy] = createSignal(false);
+  const [blenderAssetReviewed, setBlenderAssetReviewed] = createSignal(false);
+  const [taskPlanRunning, setTaskPlanRunning] = createSignal(false);
+  const [taskPlanBusy, setTaskPlanBusy] = createSignal(false);
   const [robloxMcpEnabled, setRobloxMcpEnabled] = createSignal(false);
   const [robloxMcpStatus, setRobloxMcpStatus] = createSignal<"connected" | "pending" | "disabled" | "failed" | "needs_auth" | "not_configured">("not_configured");
   const [robloxMcpMessage, setRobloxMcpMessage] = createSignal("");
@@ -134,7 +137,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [teacherMessage, setTeacherMessage] = createSignal("");
 
 
-  onMount(() => { void refreshDeveloperTools(); void refreshRobloxMcp(); void refreshUnrealMcp(); void refreshLlamaRuntime().then(() => refreshBackgroundTeachers()); void refreshActionHistory(); void refreshScreenDisplays(); void refreshVisionSessions(); void refreshUiaControlState(); void refreshTaskTemplates(); void refreshSavedTaskPlans(); });
+  onMount(() => { void refreshDeveloperTools(); void refreshRobloxMcp(); void refreshUnrealMcp(); void refreshLlamaRuntime().then(() => refreshBackgroundTeachers()); void refreshActionHistory(); void refreshScreenDisplays(); void refreshVisionSessions(); void refreshUiaControlState(); void refreshTaskTemplates(); void refreshSavedTaskPlans(); void refreshTaskPlanRunning(); });
 
   const refreshDeveloperTools = async () => {
     setDeveloperToolsBusy(true);
@@ -611,6 +614,64 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     finally { setBusy(false); }
   };
 
+  const refreshTaskPlanRunning = async () => {
+    try { setTaskPlanRunning(await operator.isTaskPlanRunning({ signal: ctx.signal })); }
+    catch { setTaskPlanRunning(false); }
+  };
+
+  const startSelectedTaskPlan = async () => {
+    if (!selectedSavedTaskPlan() || taskPlanBusy() || taskPlanRunning()) return;
+    setTaskPlanBusy(true);
+    setTaskPlanRunning(true);
+    setError("");
+    try {
+      const result = await operator.startTaskPlan({ id: selectedSavedTaskPlan() }, { signal: ctx.signal });
+      setPreparedTaskPlan(result);
+      setOutput("Task execution finished. Review the saved step results and generated files before importing them into a game editor.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not execute the selected task plan.");
+    } finally {
+      setTaskPlanBusy(false);
+      await refreshTaskPlanRunning();
+      await refreshSavedTaskPlans();
+      await refreshActionHistory();
+    }
+  };
+
+  const cancelSelectedTaskPlan = async () => {
+    try {
+      const cancelled = await operator.cancelTaskPlan({ signal: ctx.signal });
+      setOutput(cancelled ? "Cancellation requested. The current managed operation is being stopped." : "No active task was running.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not cancel the active task.");
+    } finally {
+      await refreshTaskPlanRunning();
+    }
+  };
+
+  const createBlenderAssetTask = async () => {
+    if (!workspace()) { setError("Choose a workspace before creating a Blender task."); return; }
+    if (!blenderAssetReviewed()) { setError("Review the asset specification and confirm before creating an executable task."); return; }
+    setBlenderAssetBusy(true);
+    setError("");
+    setBlenderAssetMessage("");
+    try {
+      const request = JSON.parse(blenderAssetJson()) as { name: string; kind: string; target: string; specPath: string; outputDirectory: string };
+      const serialized = await operator.prepareBlenderAssetTask({ ...request, reviewed: true }, { signal: ctx.signal });
+      setPreparedTaskPlan(serialized);
+      const parsed = JSON.parse(serialized) as { plan: { id: string } };
+      await refreshSavedTaskPlans();
+      setSelectedSavedTaskPlan(parsed.plan.id);
+      setBlenderAssetMessage("Executable Blender task saved. Start it when ready; the Operator will request task approval and then show the exact Blender command for separate native approval.");
+      await refreshActionHistory();
+    } catch (cause) {
+      setBlenderAssetMessage(cause instanceof Error ? cause.message : "Could not create the Blender task.");
+    } finally {
+      setBlenderAssetBusy(false);
+      setBlenderAssetReviewed(false);
+    }
+  };
+
   const removeSavedTaskPlan = async () => {
     if (!selectedSavedTaskPlan()) return;
     setBusy(true); setError("");
@@ -864,13 +925,15 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
               <For each={savedTaskPlans()}>{(entry) => <option value={entry.id}>{entry.goal} · {entry.completedSteps}/{entry.stepCount} · {entry.status}</option>}</For>
             </select>
             <Button variant="neutral" busy={busy()} onClick={() => void loadSavedTaskPlan()}>Load plan</Button>
+            <Button variant="neutral" busy={taskPlanBusy()} disabled={taskPlanBusy() || taskPlanRunning() || !selectedSavedTaskPlan()} onClick={() => void startSelectedTaskPlan()}>Start task</Button>
+            <Button variant="ghost" busy={taskPlanBusy()} disabled={!taskPlanRunning()} onClick={() => void cancelSelectedTaskPlan()}>Cancel running task</Button>
             <Button variant="ghost" busy={busy()} onClick={() => void removeSavedTaskPlan()}>Delete plan</Button>
           </div>
         </Show>
-        <p class="wicked-operator-note">Saved plans are still loaded for review only. The main-process task provider now routes execution through the existing workspace-bound file and command handlers with native approvals; Start and Cancel controls remain hidden until broader lifecycle and Windows recovery tests are complete.</p>
+        <p class="wicked-operator-note">{taskPlanRunning() ? "A task is running. Cancel stops further steps and requests cancellation of the active managed command." : "Tasks run sequentially. Each Blender task requires a fresh task approval and a separate native approval for the exact Blender command."}</p>
       </div>
       
-        <p class="wicked-operator-note">Templates are stored locally under the OpenCode configuration directory. They exclude prior workspace paths, results, and approvals. Preparing a plan only creates a pending review document; execution is not wired to this library.</p>
+        <p class="wicked-operator-note">Templates are stored locally under the OpenCode configuration directory and exclude prior workspace paths, results, and approvals. Blender tasks are created from a reviewed workspace spec; starting them never skips the Operator approval prompts.</p>
       </div>
       <div class="wicked-operator-llama">
         <div class="wicked-operator-llama-heading">
@@ -937,7 +1000,9 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
           <div><strong>AI Blender game-asset generator</strong><p>Prepare a Blender job for props, fictional weapon props, chains, clothing, foliage, vehicles, accessories, and map grayboxes. It creates a preview render, first-pass UVs, a geometry report, and best-effort FBX/GLB exports. The AI can create the JSON spec in your workspace, then prepare this Blender command for approval.</p></div>
           <Button variant="neutral" busy={blenderAssetBusy()} disabled={blenderAssetBusy()} onClick={() => void planBlenderGameAsset()}>Prepare Blender job</Button>
         </div>
-        <label><span>Asset job JSON (workspace-relative paths)</span><textarea rows={5} value={blenderAssetJson()} onInput={(event) => setBlenderAssetJson(event.currentTarget.value)} disabled={blenderAssetBusy()} /></label>
+        <label><span>Asset job JSON (workspace-relative paths)</span><textarea rows={5} value={blenderAssetJson()} onInput={(event) => { setBlenderAssetJson(event.currentTarget.value); setBlenderAssetReviewed(false); }} disabled={blenderAssetBusy()} /></label>
+        <label class="wicked-operator-note"><input type="checkbox" checked={blenderAssetReviewed()} onChange={(event) => setBlenderAssetReviewed(event.currentTarget.checked)} disabled={blenderAssetBusy()} /> I reviewed the existing asset JSON spec and its workspace-relative paths.</label>
+        <Button variant="neutral" busy={blenderAssetBusy()} disabled={blenderAssetBusy() || !workspace() || !blenderAssetReviewed()} onClick={() => void createBlenderAssetTask()}>Create executable Blender task</Button>
         <Show when={blenderAssetMessage()}><p class="wicked-operator-note">{blenderAssetMessage()}</p></Show>
         <Show when={blenderAssetPlan()}>{(plan) => <>
           <p class="wicked-operator-note">{plan().summary}</p>
