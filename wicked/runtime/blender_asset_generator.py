@@ -512,7 +512,7 @@ def apply_pbr_material_spec(spec, spec_directory, objects):
         else:
             if not isinstance(requested_objects, list) or not requested_objects or len(requested_objects) > 256:
                 raise ValueError("objectNames must be a non-empty array of eligible mesh names.")
-            if any(not isinstance(value, str) or not value.strip() or len(value) > 128 or re.search(r"[\\/\\x00]", value) for value in requested_objects):
+            if any(not isinstance(value, str) or not value.strip() or len(value) > 128 or re.search(r"[\\/\x00]", value) for value in requested_objects):
                 raise ValueError("objectNames entries must be safe non-empty mesh names no longer than 128 characters.")
             if len(set(requested_objects)) != len(requested_objects):
                 raise ValueError("objectNames cannot contain duplicates.")
@@ -526,7 +526,7 @@ def apply_pbr_material_spec(spec, spec_directory, objects):
                 raise ValueError("A mesh cannot be assigned to multiple PBR material requests: " + sorted(overlap)[0][:128])
             assigned_names.update(requested_objects)
         name = item.get("name")
-        if not isinstance(name, str) or not name.strip() or len(name) > 80 or re.search(r"[\\/\\x00]", name):
+        if not isinstance(name, str) or not name.strip() or len(name) > 80 or re.search(r"[\\/\x00]", name):
             raise ValueError("PBR material names must be 1–80 safe characters.")
         maps = item.get("textures", {})
         if not isinstance(maps, dict) or not maps or len(maps) > len(allowed_maps):
