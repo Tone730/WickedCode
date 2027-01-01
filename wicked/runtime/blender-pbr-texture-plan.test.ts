@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { resolve } from "node:path";
-import { createBlenderPbrMaterialPlan } from "./blender-pbr-texture-plan";
+import { createBlenderPbrGeneratorMaterialSpec, createBlenderPbrMaterialPlan } from "./blender-pbr-texture-plan";
 
 const root = process.platform === "win32" ? "C:/workspace" : "/workspace";
 
@@ -67,5 +67,32 @@ describe("Blender PBR texture handoff planner", () => {
     expect(() => createBlenderPbrMaterialPlan({ ...base, baseColor: [1, 0, 0] as never }, root)).toThrow("Base color");
     expect(() => createBlenderPbrMaterialPlan({ ...base, name: "../escape" }, root)).toThrow("path separators");
     expect(() => createBlenderPbrMaterialPlan({ ...base, target: "source" as never }, root)).toThrow("Unsupported game target");
+  });
+});
+
+describe("Blender PBR generator spec serialization", () => {
+  test("converts workspace texture paths to spec-relative generator inputs", () => {
+    const plan = createBlenderPbrMaterialPlan({
+      name: "steel", target: "fivem", textureDirectory: "assets/textures",
+      outputDirectory: "exports", textures: {
+        baseColor: "assets/textures/albedo.png",
+        normal: "assets/textures/normal.png",
+      }, metallic: 0.7, roughness: 0.4,
+    }, root);
+    const spec = createBlenderPbrGeneratorMaterialSpec(plan, resolve(root, "assets"));
+    expect(spec).toEqual({
+      name: "steel",
+      textures: { baseColor: "textures/albedo.png", normal: "textures/normal.png" },
+      scalars: { baseColor: [0.8, 0.8, 0.8, 1], metallic: 0.7, roughness: 0.4 },
+    });
+  });
+
+  test("rejects texture paths outside the Blender asset spec directory", () => {
+    const plan = createBlenderPbrMaterialPlan({
+      name: "steel", target: "generic", textureDirectory: "assets/textures",
+      outputDirectory: "exports", textures: { baseColor: "assets/textures/albedo.png" },
+    }, root);
+    expect(() => createBlenderPbrGeneratorMaterialSpec(plan, resolve(root, "other"))).toThrow("inside the asset spec directory");
+    expect(() => createBlenderPbrGeneratorMaterialSpec(plan, "relative/path")).toThrow("absolute path");
   });
 });
