@@ -674,7 +674,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
       const request = JSON.parse(blenderAssetJson()) as {
         name: string; kind: "weapon-prop" | "prop" | "map-blockout" | "chain" | "clothing" | "foliage" | "vehicle-part" | "accessory";
         target: "roblox" | "fivem" | "rust" | "unity" | "unreal" | "generic"; specPath: string; outputDirectory: string;
-        segments?: number; linkRadius?: number; linkThickness?: number; spacing?: number; gridWidth?: number; gridDepth?: number; torsoWidth?: number; torsoDepth?: number; torsoHeight?: number; sleeveLength?: number; sleeveDepth?: number; accessoryType?: "bag" | "backpack" | "mask" | "shoe" | "cap"; accessoryWidth?: number; accessoryHeight?: number; accessoryDepth?: number;
+        segments?: number; linkRadius?: number; linkThickness?: number; spacing?: number; gridWidth?: number; gridDepth?: number; torsoWidth?: number; torsoDepth?: number; torsoHeight?: number; sleeveLength?: number; sleeveDepth?: number; clothingStyle?: "shirt" | "hoodie" | "jacket" | "vest"; accessoryType?: "bag" | "backpack" | "mask" | "shoe" | "cap"; accessoryWidth?: number; accessoryHeight?: number; accessoryDepth?: number;
       };
       if (!request.name?.trim() || !request.specPath?.trim() || !request.outputDirectory?.trim()) {
         throw new Error("Asset name, specPath, and outputDirectory are required.");
@@ -699,6 +699,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
           const value = request[key];
           if (value !== undefined) spec[key] = value;
         }
+        if (request.clothingStyle !== undefined) spec.clothingStyle = request.clothingStyle;
       }
       if (request.kind === "accessory") {
         for (const key of ["accessoryType", "accessoryWidth", "accessoryHeight", "accessoryDepth"] as const) {
