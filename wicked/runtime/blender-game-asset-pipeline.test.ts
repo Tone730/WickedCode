@@ -50,6 +50,20 @@ describe("Blender game asset job planner", () => {
     }
   });
 
+  test("validates configurable vehicle blockout dimensions", () => {
+    const plan = createBlenderGameAssetJobPlan({
+      name: "vehicle", kind: "vehicle-part", target: "fivem", specPath: "vehicle.json", outputDirectory: "out",
+      vehicleLength: 4.2, vehicleWidth: 1.9, vehicleHeight: 1.4, wheelRadius: 0.42,
+    }, root, script);
+    expect(plan.status).toBe("ready-for-approval");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "vehicle", kind: "vehicle-part", target: "fivem", specPath: "vehicle.json", outputDirectory: "out", vehicleLength: 8.1,
+    }, root, script)).toThrow("Vehicle length");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "vehicle", kind: "vehicle-part", target: "fivem", specPath: "vehicle.json", outputDirectory: "out", wheelRadius: Number.NaN,
+    }, root, script)).toThrow("Wheel radius");
+  });
+
   test("validates configurable chain dimensions", () => {
     const plan = createBlenderGameAssetJobPlan({
       name: "chain", kind: "chain", target: "fivem",
