@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -173,6 +173,8 @@ def build_environment(spec, mats):
         raise ValueError("Warehouse dispatch requires both building and roads features.")
     if "warehouse-inventory" in selected and ("building" not in selected or "roads" not in selected):
         raise ValueError("Warehouse inventory requires both building and roads features.")
+    if "warehouse-cold-storage" in selected and ("building" not in selected or "roads" not in selected):
+        raise ValueError("Warehouse cold storage requires both building and roads features.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -816,6 +818,51 @@ def build_environment(spec, mats):
             add_cube("Picking cart handle upright", (cart_x + handle_x, cart_y + 0.38, 1.72), (0.055, 0.055, 0.62), inv_steel, 0.012)
         add_cube("Picking cart push handle", (cart_x, cart_y + 0.38, 2.02), (1.05, 0.055, 0.055), inv_steel, 0.012)
         add_cube("Warehouse inventory aisle safety marker", (0, inv_y - 2.7, 0.045), (7.2, 0.08, 0.04), inv_orange, 0.005)
+    if "warehouse-cold-storage" in selected:
+        # Insulated cold-room blockout with serviceable panels and separate refrigeration equipment.
+        cold_panel = material("Cold room insulated panel", (0.72, 0.82, 0.86), metallic=0.18, roughness=0.48)
+        cold_trim = material("Cold room panel trim", (0.18, 0.24, 0.28), metallic=0.78, roughness=0.38)
+        cold_door = material("Cold room sliding door", (0.58, 0.68, 0.72), metallic=0.42, roughness=0.42)
+        cold_blue = material("Cold room refrigeration blue", (0.025, 0.28, 0.52), metallic=0.28, roughness=0.45)
+        cold_curtain = material("Cold room PVC strip curtain", (0.28, 0.62, 0.78), roughness=0.3)
+        cold_green = material("Cold room status indicator", (0.035, 0.52, 0.18), roughness=0.4)
+        cold_yellow = material("Cold room safety marking", (0.96, 0.62, 0.035), roughness=0.55)
+        cold_x, cold_y = 0.0, min(depth * spacing * 0.22, 5.0)
+        # Compact insulated room shell; front wall is split around the sliding door opening.
+        add_cube("Cold room insulated rear wall", (cold_x, cold_y + 2.0, 1.8), (5.8, 0.18, 3.6), cold_panel, 0.025)
+        for side_x in (-2.8, 2.8):
+            add_cube("Cold room insulated side wall", (side_x, cold_y, 1.8), (0.18, 4.0, 3.6), cold_panel, 0.025)
+        add_cube("Cold room insulated roof panel", (cold_x, cold_y, 3.62), (5.8, 4.0, 0.18), cold_panel, 0.025)
+        add_cube("Cold room left front wall", (-2.05, cold_y - 2.0, 1.8), (1.5, 0.18, 3.6), cold_panel, 0.025)
+        add_cube("Cold room right front wall", (2.05, cold_y - 2.0, 1.8), (1.5, 0.18, 3.6), cold_panel, 0.025)
+        add_cube("Cold room door header", (0, cold_y - 2.0, 3.25), (2.6, 0.18, 0.7), cold_panel, 0.025)
+        # Sliding insulated door panel, guide rail, rollers and handle.
+        add_cube("Cold room sliding insulated door", (1.05, cold_y - 2.12, 1.55), (1.75, 0.09, 2.7), cold_door, 0.035)
+        add_cube("Cold room sliding door guide rail", (0, cold_y - 2.18, 2.98), (3.2, 0.1, 0.09), cold_trim, 0.012)
+        for roller_x in (-0.62, 0.62):
+            add_cylinder("Cold room sliding door roller", (1.05 + roller_x, cold_y - 2.18, 3.0), 0.08, 0.1, cold_trim, (math.pi / 2, 0, 0))
+        add_cube("Cold room door pull handle", (1.72, cold_y - 2.2, 1.55), (0.07, 0.06, 0.52), cold_trim, 0.018)
+        # Flexible PVC strip curtain at the pedestrian/stock opening.
+        for strip in range(8):
+            strip_x = -0.82 + strip * 0.235
+            add_cube("Cold room PVC strip curtain", (strip_x, cold_y - 2.06, 1.75), (0.19, 0.025, 2.45), cold_curtain, 0.006)
+        # External condenser/compressor cabinet, fan grille and pipework.
+        condenser_x, condenser_y = 3.65, cold_y + 0.65
+        add_cube("Cold room condenser cabinet", (condenser_x, condenser_y, 1.35), (1.1, 0.8, 1.65), cold_trim, 0.045)
+        add_cube("Cold room condenser front grille", (condenser_x, condenser_y - 0.42, 1.38), (0.82, 0.035, 1.15), cold_blue, 0.012)
+        for fan_z in (1.05, 1.7):
+            add_cylinder("Cold room condenser fan hub", (condenser_x, condenser_y - 0.47, fan_z), 0.12, 0.06, cold_door, (math.pi / 2, 0, 0))
+            for blade in range(4):
+                angle = blade * math.pi / 2
+                fan_blade = add_cube("Cold room condenser fan blade", (condenser_x + math.cos(angle) * 0.22, condenser_y - 0.48, fan_z + math.sin(angle) * 0.22), (0.3, 0.035, 0.055), cold_door, 0.008)
+                fan_blade.rotation_euler[1] = -angle
+        add_cube("Cold room refrigerant pipe riser", (3.15, cold_y + 0.25, 2.55), (0.08, 0.08, 2.3), cold_blue, 0.012)
+        add_cube("Cold room temperature controller housing", (-2.35, cold_y - 1.72, 1.7), (0.38, 0.12, 0.48), cold_trim, 0.025)
+        add_cube("Cold room temperature controller display", (-2.35, cold_y - 1.79, 1.76), (0.24, 0.025, 0.13), cold_green, 0.008)
+        add_cube("Cold room threshold safety strip", (0, cold_y - 2.35, 0.06), (2.7, 0.45, 0.08), cold_yellow, 0.008)
+        # Panel seams make the insulated modular construction legible in a blockout.
+        for panel_x in (-1.8, -0.6, 0.6, 1.8):
+            add_cube("Cold room rear panel seam", (panel_x, cold_y + 1.89, 1.8), (0.025, 0.025, 3.35), cold_trim, 0.004)
     if "warehouse-parcel-sorter" in selected:
         # Static parcel sortation line: scan tunnel, powered belt blockout, diverter and destination chutes.
         sorter_steel = material("Parcel sorter structural steel", (0.16, 0.2, 0.23), metallic=0.8, roughness=0.4)
