@@ -70,7 +70,7 @@ describe("ComfyUI PBR workspace import", () => {
     await symlink(outside, join(root, "escape"), "dir");
     await expect(importComfyUiPbrImageToWorkspace(api, asset, "baseColor", root, "escape/textures", true)).rejects.toThrow(/symlinks/);
     expect(api.calls).toBe(0);
-    await expect(readdir(outside)).rejects.toThrow();
+    expect(await readdir(outside)).toEqual([]);
   });
 
   test("rejects non-output and non-image assets", async () => {
