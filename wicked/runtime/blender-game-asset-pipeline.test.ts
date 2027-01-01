@@ -375,4 +375,18 @@ describe("Blender game asset job planner", () => {
       mapFeatures: ["warehouse-safety"],
     }, root, script)).toThrow("Warehouse safety equipment requires both building and roads features.");
   });
+  test("requires building and roads for warehouse trailer staging", () => {
+    const plan = createBlenderGameAssetJobPlan({
+      name: "warehouse-trailer-staging", kind: "map-blockout", target: "fivem",
+      specPath: "warehouse.json", outputDirectory: "out",
+      mapFeatures: ["building", "roads", "warehouse-trailer-staging"],
+    }, root, script);
+    expect(plan.status).toBe("ready-for-approval");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "warehouse-trailer-staging", kind: "map-blockout", target: "fivem",
+      specPath: "warehouse.json", outputDirectory: "out",
+      mapFeatures: ["warehouse-trailer-staging"],
+    }, root, script)).toThrow("Warehouse trailer staging requires both building and roads features.");
+  });
+
 });
