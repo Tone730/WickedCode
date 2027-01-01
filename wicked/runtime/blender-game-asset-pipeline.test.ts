@@ -201,6 +201,20 @@ describe("Blender game asset job planner", () => {
     }, root, script)).toThrow("cannot contain path separators");
   });
 
+  test("requires perimeter fencing for security booths", () => {
+    const plan = createBlenderGameAssetJobPlan({
+      name: "guard-shack", kind: "map-blockout", target: "fivem",
+      specPath: "maps/yard.json", outputDirectory: "exports/yard",
+      mapFeatures: ["perimeter", "perimeter-fencing", "security-booths"],
+    }, root, script);
+    expect(plan.status).toBe("ready-for-approval");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "guard-shack", kind: "map-blockout", target: "fivem",
+      specPath: "maps/yard.json", outputDirectory: "exports/yard",
+      mapFeatures: ["security-booths"],
+    }, root, script)).toThrow("Security booths require the perimeter-fencing feature.");
+  });
+
   test("rejects relative generator paths and unknown targets", () => {
     expect(() => createBlenderGameAssetJobPlan({
       name: "prop", kind: "prop", target: "roblox",

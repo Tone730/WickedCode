@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -141,6 +141,8 @@ def build_environment(spec, mats):
         raise ValueError("Loading docks require the building feature.")
     if "access-gates" in selected and "perimeter-fencing" not in selected:
         raise ValueError("Access gates require the perimeter-fencing feature.")
+    if "security-booths" in selected and "perimeter-fencing" not in selected:
+        raise ValueError("Security booths require the perimeter-fencing feature.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -397,6 +399,38 @@ def build_environment(spec, mats):
             for hinge_z in (0.45, 1.75):
                 add_cylinder("Access gate hinge barrel", (side * (opening_width / 2 + 0.015), opening_y - 0.19, hinge_z), 0.055, 0.22, gate_dark, (math.pi / 2, 0, 0))
         add_cube("Access gate center latch", (0, opening_y - 0.2, 1.15), (0.12, 0.12, 0.28), gate_dark, 0.015)
+    if "security-booths" in selected:
+        # Compact guard shack beside the front access gate; glass, door and fittings remain separate meshes.
+        booth_wall = material("Security booth painted wall", (0.22, 0.27, 0.3), metallic=0.18, roughness=0.72)
+        booth_trim = material("Security booth dark trim", (0.07, 0.09, 0.11), metallic=0.55, roughness=0.42)
+        booth_glass = material("Security booth blue tinted glass", (0.12, 0.34, 0.43), metallic=0.18, roughness=0.18)
+        booth_floor = material("Security booth concrete pad", (0.42, 0.44, 0.45), roughness=0.84)
+        booth_width = 2.8
+        booth_depth = 2.4
+        booth_x = width * spacing * 0.46 + 1.72
+        booth_y = -depth * spacing * 0.46 - 1.55
+        booth_front = booth_y - booth_depth / 2
+        add_cube("Security booth concrete pad", (booth_x, booth_y, 0.12), (booth_width + 0.35, booth_depth + 0.35, 0.24), booth_floor, 0.035)
+        add_cube("Security booth rear wall", (booth_x, booth_y + booth_depth / 2 - 0.08, 1.35), (booth_width, 0.16, 2.5), booth_wall, 0.025)
+        add_cube("Security booth left wall", (booth_x - booth_width / 2 + 0.08, booth_y, 1.35), (0.16, booth_depth, 2.5), booth_wall, 0.025)
+        # Front glazing is split into a low sill, header and two separate panes.
+        add_cube("Security booth front sill", (booth_x, booth_front, 0.78), (booth_width, 0.16, 0.22), booth_trim, 0.015)
+        add_cube("Security booth front header", (booth_x, booth_front, 2.35), (booth_width, 0.16, 0.3), booth_trim, 0.015)
+        for side in (-1, 1):
+            add_cube("Security booth front window", (booth_x + side * 0.68, booth_front - 0.015, 1.57), (1.22, 0.055, 1.32), booth_glass, 0.012)
+            add_cube("Security booth window mullion", (booth_x + side * 0.68, booth_front - 0.055, 1.57), (0.045, 0.035, 1.32), booth_trim, 0.006)
+        # Right-side wall leaves a clear doorway and has a separate door leaf.
+        add_cube("Security booth right wall rear", (booth_x + booth_width / 2 - 0.08, booth_y + 0.58, 1.35), (0.16, 1.22, 2.5), booth_wall, 0.02)
+        add_cube("Security booth right wall front", (booth_x + booth_width / 2 - 0.08, booth_y - 1.02, 1.35), (0.16, 0.36, 2.5), booth_wall, 0.02)
+        add_cube("Security booth door", (booth_x + booth_width / 2 - 0.08, booth_y - 0.28, 1.18), (0.075, 0.92, 2.12), booth_trim, 0.018)
+        add_cube("Security booth door window", (booth_x + booth_width / 2 - 0.035, booth_y - 0.28, 1.55), (0.035, 0.48, 0.58), booth_glass, 0.008)
+        add_cube("Security booth roof slab", (booth_x, booth_y, 2.72), (booth_width + 0.28, booth_depth + 0.28, 0.22), booth_trim, 0.035)
+        add_cube("Security booth interior counter", (booth_x - 0.18, booth_y - 0.62, 1.05), (1.55, 0.42, 0.12), booth_floor, 0.018)
+        add_cube("Security booth counter support", (booth_x - 0.18, booth_y - 0.62, 0.82), (1.42, 0.3, 0.38), booth_wall, 0.018)
+        for bollard in range(3):
+            bx = booth_x - 0.6 + bollard * 0.6
+            add_cylinder("Security booth protective bollard", (bx, booth_front - 0.58, 0.48), 0.075, 0.9, booth_trim)
+            add_cylinder("Security booth bollard reflective band", (bx, booth_front - 0.58, 0.72), 0.079, 0.12, accent)
     if "loading-docks" in selected:
         # Building-attached loading bay blockouts; each dock component is editable.
         dock_concrete = material("Loading dock concrete", (0.38, 0.4, 0.42), roughness=0.82)
