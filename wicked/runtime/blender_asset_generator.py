@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -211,6 +211,8 @@ def build_environment(spec, mats):
         raise ValueError("Vehicle service garage requires both roads and building features.")
     if "vehicle-dealership-showroom" in selected and ("roads" not in selected or "building" not in selected):
         raise ValueError("Vehicle dealership showroom requires both roads and building features.")
+    if "roadside-fuel-station" in selected and ("roads" not in selected or "building" not in selected):
+        raise ValueError("Roadside fuel station requires both roads and building features.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -1537,6 +1539,50 @@ def build_environment(spec, mats):
         add_cube("Staff break room plant pot", (staff_x + 3.4, staff_y - 3.0, 0.28), (0.42, 0.42, 0.55), staff_table, 0.025)
         for leaf_i in range(5):
             add_cylinder("Staff break room plant leaf", (staff_x + 3.4 + (leaf_i - 2) * 0.08, staff_y - 3.0, 0.72 + (leaf_i % 2) * 0.08), 0.055, 0.55, staff_green)
+    if "roadside-fuel-station" in selected:
+        # Static editable roadside service station; no fuel storage, dispensing, or vehicle interaction is simulated.
+        fuel_concrete = material("Fuel station concrete", (0.34, 0.36, 0.36), roughness=0.9)
+        fuel_canopy = material("Fuel station canopy", (0.78, 0.79, 0.76), metallic=0.12, roughness=0.42)
+        fuel_red = material("Fuel station red accent", (0.68, 0.035, 0.025), metallic=0.08, roughness=0.48)
+        fuel_white = material("Fuel pump enamel", (0.88, 0.89, 0.86), metallic=0.16, roughness=0.36)
+        fuel_black = material("Fuel station dark trim", (0.045, 0.055, 0.06), metallic=0.34, roughness=0.42)
+        fuel_glass = material("Convenience store glass", (0.10, 0.25, 0.31), metallic=0.05, roughness=0.2)
+        fuel_metal = material("Fuel station steel", (0.42, 0.46, 0.48), metallic=0.82, roughness=0.3)
+        fx, fy = 0.0, depth * spacing / 2 + 13.0
+        add_cube("Fuel station forecourt", (fx, fy, 0.08), (19.0, 16.0, 0.16), fuel_concrete)
+        # Convenience store with fixed glass frontage and flat roof.
+        add_cube("Fuel station convenience store floor", (fx + 5.2, fy + 5.0, 0.2), (8.4, 6.8, 0.4), fuel_concrete)
+        add_cube("Fuel station convenience store rear wall", (fx + 5.2, fy + 8.25, 1.9), (8.4, 0.22, 3.4), fuel_white)
+        add_cube("Fuel station convenience store left wall", (fx + 1.1, fy + 5.0, 1.9), (0.22, 6.5, 3.4), fuel_white)
+        add_cube("Fuel station convenience store right wall", (fx + 9.3, fy + 5.0, 1.9), (0.22, 6.5, 3.4), fuel_white)
+        add_cube("Fuel station convenience store roof", (fx + 5.2, fy + 5.0, 3.65), (8.6, 7.0, 0.24), fuel_red)
+        for window_i in range(3):
+            wx = fx + 2.5 + window_i * 2.65
+            add_cube("Fuel station storefront window", (wx, fy + 1.72, 1.95), (2.35, 0.06, 2.65), fuel_glass, 0.01)
+            add_cube("Fuel station storefront mullion", (wx + 1.2, fy + 1.68, 1.95), (0.07, 0.1, 2.7), fuel_metal)
+        add_cube("Fuel station shop entrance", (fx + 5.2, fy + 1.66, 1.55), (0.95, 0.07, 2.55), fuel_black)
+        add_cube("Fuel station shop sign", (fx + 5.2, fy + 8.4, 3.05), (4.6, 0.12, 0.55), fuel_red)
+        # Broad canopy and four static pump islands.
+        add_cube("Fuel station canopy roof", (fx - 3.1, fy - 1.5, 5.1), (11.8, 10.0, 0.42), fuel_red, 0.06)
+        add_cube("Fuel station canopy underside", (fx - 3.1, fy - 1.5, 4.86), (11.5, 9.7, 0.12), fuel_canopy)
+        for post_x in (-8.2, 2.0):
+            for post_y in (-5.4, 2.4):
+                add_cube("Fuel station canopy support", (fx + post_x, fy + post_y, 2.55), (0.24, 0.24, 4.7), fuel_metal, 0.025)
+        for pump_i in range(4):
+            px = fx - 7.0 + (pump_i % 2) * 4.0
+            py = fy - 4.1 + (pump_i // 2) * 5.2
+            add_cube("Fuel station pump island", (px, py, 0.25), (2.2, 1.45, 0.34), fuel_concrete, 0.06)
+            add_cube("Fuel dispenser pedestal", (px, py, 1.05), (0.9, 0.72, 1.35), fuel_white, 0.08)
+            add_cube("Fuel dispenser display", (px, py - 0.38, 1.38), (0.58, 0.035, 0.34), fuel_glass, 0.015)
+            add_cube("Fuel dispenser red band", (px, py, 1.72), (0.94, 0.74, 0.12), fuel_red, 0.025)
+            add_cube("Fuel dispenser hose", (px + 0.55, py - 0.08, 1.12), (0.08, 0.58, 0.08), fuel_black, 0.025)
+            add_cube("Fuel dispenser nozzle", (px + 0.58, py - 0.35, 0.88), (0.12, 0.2, 0.3), fuel_metal, 0.025)
+        # Air and water service pedestal plus a freestanding price pylon.
+        add_cube("Fuel station air water pedestal", (fx + 7.0, fy - 3.2, 0.95), (1.1, 0.9, 1.6), fuel_white, 0.06)
+        add_cube("Fuel station air hose", (fx + 7.6, fy - 3.3, 1.1), (0.08, 0.72, 0.08), fuel_black, 0.025)
+        add_cube("Fuel station price sign post", (fx - 9.0, fy + 5.5, 3.0), (0.22, 0.22, 5.8), fuel_metal)
+        add_cube("Fuel station price sign panel", (fx - 9.0, fy + 5.5, 5.3), (2.2, 0.32, 1.7), fuel_red, 0.04)
+        add_cube("Fuel station parking curb", (fx + 5.2, fy - 0.4, 0.18), (8.2, 0.18, 0.3), fuel_metal)
     if "vehicle-dealership-showroom" in selected:
         # Static editable dealership showroom; display vehicles and customer systems are not simulated.
         show_floor = material("Dealership polished showroom floor", (0.48, 0.51, 0.52), metallic=0.18, roughness=0.28)
