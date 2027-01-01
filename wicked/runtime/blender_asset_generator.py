@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -205,6 +205,8 @@ def build_environment(spec, mats):
         raise ValueError("Urban street market requires both roads and sidewalks features.")
     if "rural-farmstead" in selected and ("roads" not in selected or "terrain" not in selected):
         raise ValueError("Rural farmstead requires both roads and terrain features.")
+    if "urban-construction-site" in selected and ("roads" not in selected or "terrain" not in selected):
+        raise ValueError("Urban construction site requires both roads and terrain features.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -1531,6 +1533,65 @@ def build_environment(spec, mats):
         add_cube("Staff break room plant pot", (staff_x + 3.4, staff_y - 3.0, 0.28), (0.42, 0.42, 0.55), staff_table, 0.025)
         for leaf_i in range(5):
             add_cylinder("Staff break room plant leaf", (staff_x + 3.4 + (leaf_i - 2) * 0.08, staff_y - 3.0, 0.72 + (leaf_i % 2) * 0.08), 0.055, 0.55, staff_green)
+    if "urban-construction-site" in selected:
+        # Static editable construction-site dressing; no powered machinery or active work simulation.
+        site_orange = material("Construction site safety orange", (0.92, 0.24, 0.025), roughness=0.72)
+        site_yellow = material("Construction site safety yellow", (0.92, 0.66, 0.045), roughness=0.72)
+        site_steel = material("Construction site steel", (0.24, 0.29, 0.32), metallic=0.78, roughness=0.4)
+        site_concrete = material("Construction site concrete", (0.48, 0.49, 0.46), roughness=0.9)
+        site_wood = material("Construction site timber", (0.36, 0.2, 0.09), roughness=0.86)
+        site_blue = material("Construction site office blue", (0.08, 0.22, 0.38), metallic=0.12, roughness=0.62)
+        sx, sy = 0.0, -min(depth * spacing * 0.18, 6.0)
+        # Modular temporary perimeter fencing and concrete traffic barriers.
+        for fence_i in range(11):
+            x = sx - 7.5 + fence_i * 1.5
+            add_cube("Construction site fence upright", (x, sy - 5.2, 1.15), (0.075, 0.075, 2.3), site_steel, 0.01)
+            if fence_i < 10:
+                add_cube("Construction site mesh fence panel", (x + 0.75, sy - 5.2, 1.12), (1.42, 0.045, 2.05), site_yellow, 0.008)
+                add_cube("Construction site fence top rail", (x + 0.75, sy - 5.2, 2.28), (1.5, 0.09, 0.09), site_steel, 0.01)
+        for barrier_i in range(5):
+            bx = sx - 5.0 + barrier_i * 2.5
+            add_cube("Construction site concrete barrier", (bx, sy - 7.0, 0.55), (2.2, 0.65, 1.1), site_concrete, 0.04)
+            add_cube("Construction site barrier reflective stripe", (bx, sy - 7.34, 0.62), (1.5, 0.035, 0.16), site_orange, 0.008)
+        # Temporary site office container with windows, door and roof HVAC prop.
+        add_cube("Construction site portable office", (sx - 5.0, sy + 3.2, 1.45), (5.4, 2.8, 2.9), site_blue)
+        add_cube("Construction site office door", (sx - 6.0, sy + 1.76, 1.15), (0.9, 0.08, 2.2), site_steel)
+        for window_i in range(2):
+            add_cube("Construction site office window", (sx - 4.3 + window_i * 2.0, sy + 1.75, 1.95), (1.1, 0.07, 0.72), site_yellow, 0.01)
+        add_cube("Construction site office roof unit", (sx - 5.0, sy + 3.2, 3.05), (1.0, 0.8, 0.35), site_steel)
+        # Two-bay scaffold frame with platforms and cross braces represented as bars.
+        for bay_i in range(3):
+            x = sx + 1.0 + bay_i * 1.8
+            for z in (0.15, 2.0, 3.8):
+                add_cube("Construction site scaffold ledger", (x, sy + 2.4, z), (0.09, 3.0, 0.09), site_orange, 0.008)
+            for y in (sy + 1.0, sy + 3.8):
+                add_cube("Construction site scaffold standard", (x, y, 1.95), (0.09, 0.09, 3.9), site_steel, 0.008)
+        add_cube("Construction site scaffold platform", (sx + 2.8, sy + 2.4, 2.05), (3.6, 2.7, 0.12), site_wood)
+        # Rebar bundles, timber stacks, cement bags and material pallets.
+        for stack_i in range(4):
+            px = sx - 1.5 + stack_i * 1.15
+            add_cube("Construction site material pallet", (px, sy - 1.0, 0.22), (1.0, 1.0, 0.3), site_wood)
+            for layer_i in range(3):
+                add_cube("Construction site cement bag", (px, sy - 1.0, 0.48 + layer_i * 0.22), (0.82, 0.72, 0.18), site_concrete, 0.025)
+        for bar_i in range(6):
+            add_cylinder("Construction site rebar bundle", (sx + 4.2, sy - 1.5 + bar_i * 0.12, 0.72), 0.045, 3.8, site_steel, (0, math.pi / 2, 0))
+        for timber_i in range(4):
+            add_cube("Construction site lumber stack", (sx + 5.2, sy + 1.0, 0.35 + timber_i * 0.22), (2.8, 0.72, 0.16), site_wood)
+        # Static cement mixer silhouette, skip bin and portable sanitation unit.
+        add_cube("Construction site mixer frame", (sx + 6.0, sy - 3.6, 0.65), (2.1, 1.3, 0.22), site_steel)
+        add_cylinder("Construction site mixer drum", (sx + 6.0, sy - 3.6, 1.35), 0.72, 1.55, site_orange, (math.pi / 2, 0, 0))
+        add_cube("Construction site mixer support", (sx + 6.0, sy - 3.6, 0.95), (0.22, 0.22, 1.0), site_steel)
+        add_cube("Construction site skip bin", (sx + 8.2, sy + 2.0, 0.95), (2.6, 1.6, 1.9), site_steel)
+        add_cube("Construction site skip opening", (sx + 8.2, sy + 2.0, 1.94), (2.45, 1.48, 0.08), site_concrete)
+        add_cube("Construction site portable toilet", (sx - 8.0, sy + 2.6, 1.15), (1.25, 1.35, 2.3), site_blue)
+        add_cube("Construction site toilet door", (sx - 8.0, sy + 1.9, 1.1), (0.72, 0.07, 1.95), site_steel)
+        # Cones and a freestanding hazard sign.
+        for cone_i in range(7):
+            cx = sx - 6.0 + cone_i * 2.0
+            add_cube("Construction site traffic cone base", (cx, sy - 8.0, 0.08), (0.42, 0.42, 0.12), site_steel)
+            add_cylinder("Construction site traffic cone", (cx, sy - 8.0, 0.38), 0.16, 0.58, site_orange)
+        add_cube("Construction site hazard sign", (sx + 9.5, sy - 4.0, 1.8), (1.25, 0.08, 1.0), site_yellow)
+        add_cube("Construction site hazard sign post", (sx + 9.5, sy - 4.0, 0.9), (0.08, 0.08, 1.8), site_steel)
     if "rural-farmstead" in selected:
         # Static editable rural props; no farming simulation or vehicle controls.
         farm_wood = material("Farmstead weathered timber", (0.29, 0.16, 0.075), roughness=0.88)
