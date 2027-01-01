@@ -186,9 +186,15 @@ def build_custom_components(components, mats):
         if isinstance(material_index, bool) or not isinstance(material_index, int) or material_index < 0 or material_index >= len(mats):
             raise ValueError("Component material index must be 0, 1, or 2.")
         mat = mats[material_index]
+        smooth = component.get("smooth", kind in {"cylinder", "sphere", "capsule", "icosphere", "cone", "torus"})
+        if not isinstance(smooth, bool):
+            raise ValueError("Component smooth must be true or false.")
         if kind == "cube":
             scale = _vector3(component.get("scale", [1, 1, 1]), "component scale", 0.01, 100.0)
-            obj = add_cube(name, location, scale, mat, min(0.04, min(scale) * 0.08))
+            bevel = component.get("bevel", min(0.04, min(scale) * 0.08))
+            if isinstance(bevel, bool) or not isinstance(bevel, (int, float)) or not math.isfinite(bevel) or bevel < 0 or bevel > min(scale) * 0.5:
+                raise ValueError("Cube bevel must be non-negative and no greater than half its smallest dimension.")
+            obj = add_cube(name, location, scale, mat, float(bevel))
         elif kind == "cylinder":
             radius = component.get("radius", 0.5)
             depth = component.get("depth", 1.0)
@@ -250,6 +256,9 @@ def build_custom_components(components, mats):
             obj.data.materials.append(mat)
         obj.name = name
         obj.rotation_euler = rotation
+        if obj.type == "MESH":
+            for polygon in obj.data.polygons:
+                polygon.use_smooth = smooth
 
 
 def setup_preview():
