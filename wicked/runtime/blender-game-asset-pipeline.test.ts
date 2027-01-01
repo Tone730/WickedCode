@@ -201,6 +201,20 @@ describe("Blender game asset job planner", () => {
     }, root, script)).toThrow("cannot contain path separators");
   });
 
+  test("requires security booths and perimeter fencing for checkpoint cameras", () => {
+    const plan = createBlenderGameAssetJobPlan({
+      name: "checkpoint-surveillance", kind: "map-blockout", target: "fivem",
+      specPath: "maps/checkpoint.json", outputDirectory: "exports/checkpoint",
+      mapFeatures: ["perimeter", "perimeter-fencing", "security-booths", "checkpoint-cameras"],
+    }, root, script);
+    expect(plan.status).toBe("ready-for-approval");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "checkpoint-surveillance", kind: "map-blockout", target: "fivem",
+      specPath: "maps/checkpoint.json", outputDirectory: "exports/checkpoint",
+      mapFeatures: ["checkpoint-cameras"],
+    }, root, script)).toThrow("Checkpoint cameras require security-booths and perimeter-fencing features.");
+  });
+
   test("requires access gates and security booths for checkpoint barriers", () => {
     const plan = createBlenderGameAssetJobPlan({
       name: "vehicle-checkpoint", kind: "map-blockout", target: "fivem",

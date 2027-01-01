@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-cameras"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -145,6 +145,8 @@ def build_environment(spec, mats):
         raise ValueError("Security booths require the perimeter-fencing feature.")
     if "checkpoint-barriers" in selected and ("access-gates" not in selected or "security-booths" not in selected):
         raise ValueError("Checkpoint barriers require access-gates and security-booths features.")
+    if "checkpoint-cameras" in selected and ("security-booths" not in selected or "perimeter-fencing" not in selected):
+        raise ValueError("Checkpoint cameras require security-booths and perimeter-fencing features.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -401,6 +403,21 @@ def build_environment(spec, mats):
             for hinge_z in (0.45, 1.75):
                 add_cylinder("Access gate hinge barrel", (side * (opening_width / 2 + 0.015), opening_y - 0.19, hinge_z), 0.055, 0.22, gate_dark, (math.pi / 2, 0, 0))
         add_cube("Access gate center latch", (0, opening_y - 0.2, 1.15), (0.12, 0.12, 0.28), gate_dark, 0.015)
+    if "checkpoint-cameras" in selected:
+        # Four CCTV pole assemblies around the checkpoint; camera heads and brackets are independent meshes.
+        camera_pole = material("Checkpoint camera galvanized pole", (0.26, 0.3, 0.32), metallic=0.72, roughness=0.38)
+        camera_housing = material("Checkpoint camera housing", (0.08, 0.11, 0.13), metallic=0.48, roughness=0.34)
+        camera_lens = material("Checkpoint camera lens", (0.035, 0.16, 0.22), metallic=0.3, roughness=0.16)
+        camera_base = material("Checkpoint camera concrete footing", (0.42, 0.44, 0.45), roughness=0.84)
+        camera_positions = [(-width * spacing * 0.46 - 0.7, -depth * spacing * 0.42), (width * spacing * 0.46 + 0.7, -depth * spacing * 0.42), (-width * spacing * 0.46 - 0.7, depth * spacing * 0.42), (width * spacing * 0.46 + 0.7, depth * spacing * 0.42)]
+        for index, (camera_x, camera_y) in enumerate(camera_positions):
+            add_cube("Checkpoint CCTV concrete footing", (camera_x, camera_y, 0.12), (0.48, 0.48, 0.24), camera_base, 0.035)
+            add_cylinder("Checkpoint CCTV pole", (camera_x, camera_y, 2.35), 0.065, 4.4, camera_pole)
+            add_cube("Checkpoint CCTV mounting bracket", (camera_x, camera_y - 0.22, 4.35), (0.52, 0.075, 0.075), camera_pole, 0.018)
+            add_cube("Checkpoint CCTV camera housing", (camera_x, camera_y - 0.47, 4.3), (0.42, 0.32, 0.24), camera_housing, 0.045)
+            add_cylinder("Checkpoint CCTV lens", (camera_x, camera_y - 0.645, 4.3), 0.075, 0.045, camera_lens, (math.pi / 2, 0, 0))
+            add_cube("Checkpoint CCTV weather shield", (camera_x, camera_y - 0.46, 4.47), (0.5, 0.36, 0.055), camera_pole, 0.015)
+            add_cube("Checkpoint CCTV cable junction", (camera_x, camera_y + 0.08, 2.2), (0.18, 0.14, 0.24), camera_housing, 0.02)
     if "checkpoint-barriers" in selected:
         # Two independent vehicle-control arms span the access lane; geometry is editable and non-animated.
         barrier_paint = material("Checkpoint barrier arm white", (0.88, 0.9, 0.86), roughness=0.48)
