@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -175,6 +175,8 @@ def build_environment(spec, mats):
         raise ValueError("Warehouse inventory requires both building and roads features.")
     if "warehouse-cold-storage" in selected and ("building" not in selected or "roads" not in selected):
         raise ValueError("Warehouse cold storage requires both building and roads features.")
+    if "warehouse-maintenance" in selected and ("building" not in selected or "roads" not in selected):
+        raise ValueError("Warehouse maintenance requires both building and roads features.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -863,6 +865,53 @@ def build_environment(spec, mats):
         # Panel seams make the insulated modular construction legible in a blockout.
         for panel_x in (-1.8, -0.6, 0.6, 1.8):
             add_cube("Cold room rear panel seam", (panel_x, cold_y + 1.89, 1.8), (0.025, 0.025, 3.35), cold_trim, 0.004)
+    if "warehouse-maintenance" in selected:
+        # Static editable maintenance bay for servicing warehouse handling equipment.
+        shop_steel = material("Maintenance workshop steel", (0.16, 0.2, 0.23), metallic=0.82, roughness=0.38)
+        shop_bench = material("Maintenance workbench top", (0.28, 0.19, 0.11), metallic=0.12, roughness=0.62)
+        shop_red = material("Maintenance tool cabinet red", (0.62, 0.055, 0.035), metallic=0.38, roughness=0.42)
+        shop_yellow = material("Maintenance safety yellow", (0.96, 0.58, 0.025), metallic=0.18, roughness=0.5)
+        shop_tools = material("Maintenance hand tools", (0.58, 0.63, 0.66), metallic=0.86, roughness=0.28)
+        shop_board = material("Maintenance pegboard", (0.12, 0.15, 0.17), metallic=0.32, roughness=0.62)
+        shop_x, shop_y = -min(width * spacing * 0.2, 4.5), 0.0
+        # Heavy workbench, lower shelf and four legs.
+        add_cube("Maintenance workbench top", (shop_x, shop_y, 1.02), (3.4, 0.95, 0.16), shop_bench, 0.035)
+        for leg_x in (-1.5, 1.5):
+            for leg_y in (-0.36, 0.36):
+                add_cube("Maintenance workbench leg", (shop_x + leg_x, shop_y + leg_y, 0.5), (0.1, 0.1, 1.0), shop_steel, 0.015)
+        add_cube("Maintenance workbench lower shelf", (shop_x, shop_y, 0.28), (3.0, 0.72, 0.08), shop_steel, 0.015)
+        # Rear tool board and individually modeled hanging hand tools.
+        add_cube("Maintenance tool pegboard", (shop_x, shop_y + 0.56, 2.05), (3.1, 0.08, 1.65), shop_board, 0.025)
+        for tool_i in range(7):
+            tool_x = shop_x - 1.25 + tool_i * 0.41
+            add_cube("Maintenance hanging hand tool handle", (tool_x, shop_y + 0.49, 1.92), (0.07, 0.055, 0.52), shop_yellow if tool_i % 2 else shop_steel, 0.012)
+            add_cube("Maintenance hanging hand tool head", (tool_x, shop_y + 0.47, 2.2), (0.24, 0.07, 0.08), shop_tools, 0.012)
+        # Bench vise at one end and a compact task light.
+        add_cube("Maintenance bench vise base", (shop_x - 1.25, shop_y - 0.12, 1.15), (0.34, 0.3, 0.12), shop_steel, 0.018)
+        add_cube("Maintenance bench vise jaws", (shop_x - 1.25, shop_y - 0.12, 1.28), (0.32, 0.1, 0.16), shop_tools, 0.012)
+        add_cube("Maintenance task light post", (shop_x + 1.25, shop_y + 0.3, 1.55), (0.06, 0.06, 0.85), shop_steel, 0.012)
+        add_cube("Maintenance task light shade", (shop_x + 1.25, shop_y + 0.12, 1.98), (0.38, 0.3, 0.12), shop_yellow, 0.02)
+        # Lockable tool chest with drawers and pull handles.
+        chest_x, chest_y = shop_x + 2.7, shop_y - 0.1
+        add_cube("Maintenance rolling tool chest body", (chest_x, chest_y, 0.72), (1.05, 0.72, 1.25), shop_red, 0.035)
+        for drawer_i in range(4):
+            drawer_z = 0.3 + drawer_i * 0.25
+            add_cube("Maintenance tool chest drawer front", (chest_x, chest_y - 0.38, drawer_z), (0.88, 0.035, 0.19), shop_steel, 0.012)
+            add_cube("Maintenance tool chest drawer handle", (chest_x, chest_y - 0.42, drawer_z), (0.28, 0.045, 0.035), shop_tools, 0.008)
+        for wheel_x in (-0.38, 0.38):
+            for wheel_y in (-0.25, 0.25):
+                add_cylinder("Maintenance tool chest caster", (chest_x + wheel_x, chest_y + wheel_y, 0.12), 0.09, 0.07, shop_steel, (math.pi / 2, 0, 0))
+        # Service trolley, spare parts bins and a marked equipment service pad.
+        trolley_x, trolley_y = shop_x - 2.9, shop_y - 0.2
+        add_cube("Maintenance service trolley lower tray", (trolley_x, trolley_y, 0.38), (0.95, 0.62, 0.09), shop_steel, 0.02)
+        add_cube("Maintenance service trolley upper tray", (trolley_x, trolley_y, 0.98), (0.95, 0.62, 0.09), shop_steel, 0.02)
+        for handle_x in (-0.42, 0.42):
+            add_cube("Maintenance service trolley handle post", (trolley_x + handle_x, trolley_y + 0.25, 1.12), (0.06, 0.06, 0.42), shop_steel, 0.012)
+        for bin_i in range(3):
+            add_cube("Maintenance spare parts bin", (trolley_x - 0.28 + bin_i * 0.28, trolley_y - 0.08, 1.18), (0.23, 0.38, 0.28), shop_yellow if bin_i == 0 else shop_board, 0.018)
+        for pad_x in (shop_x - 2.2, shop_x + 2.2):
+            add_cube("Maintenance service bay floor stripe", (pad_x, shop_y - 1.3, 0.045), (0.09, 3.0, 0.045), shop_yellow, 0.005)
+        add_cube("Maintenance service bay floor boundary", (shop_x, shop_y - 2.8, 0.045), (4.5, 0.09, 0.045), shop_yellow, 0.005)
     if "warehouse-parcel-sorter" in selected:
         # Static parcel sortation line: scan tunnel, powered belt blockout, diverter and destination chutes.
         sorter_steel = material("Parcel sorter structural steel", (0.16, 0.2, 0.23), metallic=0.8, roughness=0.4)
