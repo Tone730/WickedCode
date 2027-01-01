@@ -403,4 +403,18 @@ describe("Blender game asset job planner", () => {
     }, root, script)).toThrow("Warehouse parcel sorter requires both building and roads features.");
   });
 
+  test("requires building and roads for warehouse dispatch", () => {
+    const plan = createBlenderGameAssetJobPlan({
+      name: "warehouse-dispatch", kind: "map-blockout", target: "fivem",
+      specPath: "warehouse.json", outputDirectory: "out",
+      mapFeatures: ["building", "roads", "warehouse-dispatch"],
+    }, root, script);
+    expect(plan.status).toBe("ready-for-approval");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "warehouse-dispatch", kind: "map-blockout", target: "fivem",
+      specPath: "warehouse.json", outputDirectory: "out",
+      mapFeatures: ["warehouse-dispatch"],
+    }, root, script)).toThrow("Warehouse dispatch requires both building and roads features.");
+  });
+
 });
