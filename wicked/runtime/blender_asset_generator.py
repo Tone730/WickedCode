@@ -180,9 +180,39 @@ def build_vehicle_part(spec, mats):
 
 def build_accessory(spec, mats):
     base, accent, dark = mats
-    add_cube("Accessory body blockout", (0, 0, 0.8), (0.65, 0.3, 0.85), base, 0.12)
-    add_cube("Accessory front detail", (0, -0.17, 0.82), (0.42, 0.035, 0.42), accent, 0.04)
-    add_cube("Accessory strap placeholder", (0, 0.18, 0.9), (0.8, 0.08, 0.12), dark, 0.03)
+    accessory_type = spec.get("accessoryType", "bag")
+    if accessory_type not in {"bag", "backpack", "mask", "shoe", "cap"}:
+        raise ValueError("accessoryType must be bag, backpack, mask, shoe, or cap.")
+    width = _bounded_dimension(spec, "accessoryWidth", 0.65, 0.1, 2.5)
+    height = _bounded_dimension(spec, "accessoryHeight", 0.85, 0.1, 2.5)
+    depth = _bounded_dimension(spec, "accessoryDepth", 0.3, 0.1, 2.5)
+    if accessory_type in {"bag", "backpack"}:
+        add_cube("Accessory main body", (0, 0, 0.8), (width, depth, height), base, min(0.12, depth * 0.25))
+        add_cube("Accessory front pocket", (0, -depth / 2 - 0.025, 0.8), (width * 0.62, 0.05, height * 0.34), accent, 0.035)
+        add_cube("Accessory top flap", (0, -depth / 2 - 0.045, 0.8 + height * 0.28), (width * 0.72, 0.045, height * 0.18), dark, 0.025)
+        if accessory_type == "backpack":
+            for side in (-1, 1):
+                add_cube("Backpack shoulder strap", (side * width * 0.38, depth * 0.56, 0.92), (width * 0.16, 0.09, height * 0.9), dark, 0.035)
+    elif accessory_type == "mask":
+        add_cube("Mask shell blockout", (0, 0, 1.0), (width, 0.22, height * 0.62), base, 0.09)
+        add_cube("Mask front panel", (0, -0.125, 1.0), (width * 0.66, 0.035, height * 0.3), accent, 0.025)
+        for side in (-1, 1):
+            add_cube("Mask side strap", (side * width * 0.62, 0.04, 1.0), (width * 0.22, 0.07, 0.09), dark, 0.025)
+    elif accessory_type == "shoe":
+        add_cube("Shoe upper blockout", (0, 0, 0.62), (width, depth, height * 0.58), base, 0.1)
+        add_cube("Shoe sole", (0, -0.015, 0.8 - height * 0.34), (width * 1.04, depth * 1.04, 0.1), dark, 0.025)
+        add_cube("Shoe toe panel", (0, -depth * 0.36, 0.65), (width * 0.72, depth * 0.24, height * 0.2), accent, 0.035)
+    else:
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=12, radius=1, location=(0, 0, 1.0))
+        crown = bpy.context.object
+        crown.name = "Cap crown blockout"
+        crown.scale = (width * 0.52, depth * 0.52, height * 0.42)
+        bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+        crown.data.materials.append(base)
+        for polygon in crown.data.polygons:
+            polygon.use_smooth = True
+        add_cube("Cap brim", (0, -depth * 0.42, 0.83), (width * 0.9, depth * 0.48, 0.08), dark, 0.035)
+        add_cube("Cap front patch", (0, -depth * 0.53, 1.0), (width * 0.3, 0.025, height * 0.16), accent, 0.02)
 
 
 def _vector3(value, label, minimum=-100.0, maximum=100.0):
