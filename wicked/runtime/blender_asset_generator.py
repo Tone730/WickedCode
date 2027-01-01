@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -215,6 +215,8 @@ def build_environment(spec, mats):
         raise ValueError("Roadside fuel station requires both roads and building features.")
     if "urban-car-wash" in selected and ("roads" not in selected or "building" not in selected):
         raise ValueError("Urban car wash requires both roads and building features.")
+    if "roadside-motel" in selected and ("roads" not in selected or "building" not in selected):
+        raise ValueError("Roadside motel requires both roads and building features.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -1541,6 +1543,58 @@ def build_environment(spec, mats):
         add_cube("Staff break room plant pot", (staff_x + 3.4, staff_y - 3.0, 0.28), (0.42, 0.42, 0.55), staff_table, 0.025)
         for leaf_i in range(5):
             add_cylinder("Staff break room plant leaf", (staff_x + 3.4 + (leaf_i - 2) * 0.08, staff_y - 3.0, 0.72 + (leaf_i % 2) * 0.08), 0.055, 0.55, staff_green)
+    if "roadside-motel" in selected:
+        # Static editable roadside motel blockout; no guest, booking, or room-interaction systems.
+        motel_wall = material("Motel exterior stucco", (0.72, 0.68, 0.58), roughness=0.82)
+        motel_trim = material("Motel dark trim", (0.075, 0.09, 0.11), metallic=0.22, roughness=0.48)
+        motel_roof = material("Motel roof", (0.19, 0.22, 0.24), metallic=0.12, roughness=0.68)
+        motel_red = material("Motel sign red", (0.72, 0.045, 0.035), metallic=0.08, roughness=0.4)
+        motel_glass = material("Motel window glass", (0.10, 0.24, 0.31), metallic=0.04, roughness=0.2)
+        motel_concrete = material("Motel parking concrete", (0.37, 0.39, 0.39), roughness=0.92)
+        motel_metal = material("Motel railing metal", (0.42, 0.46, 0.48), metallic=0.78, roughness=0.32)
+        motel_green = material("Motel landscaping", (0.12, 0.29, 0.12), roughness=0.95)
+        mx, my = width * spacing / 2 + 12.0, 0.0
+        add_cube("Roadside motel parking lot", (mx, my - 7.0, 0.08), (24.0, 16.0, 0.16), motel_concrete, 0.035)
+        # Two-storey motor lodge with repeated room bays and exterior balcony access.
+        add_cube("Motel ground floor slab", (mx, my + 1.5, 0.18), (20.0, 7.2, 0.36), motel_concrete)
+        add_cube("Motel rear wall", (mx, my + 5.0, 3.4), (20.0, 0.24, 6.4), motel_wall)
+        add_cube("Motel left end wall", (mx - 10.0, my + 1.5, 3.4), (0.24, 7.0, 6.4), motel_wall)
+        add_cube("Motel right end wall", (mx + 10.0, my + 1.5, 3.4), (0.24, 7.0, 6.4), motel_wall)
+        add_cube("Motel roof slab", (mx, my + 1.5, 6.7), (20.5, 7.5, 0.32), motel_roof, 0.04)
+        add_cube("Motel upper floor fascia", (mx, my - 1.95, 3.55), (20.0, 0.18, 0.24), motel_red)
+        # Eight room fronts, with door and window geometry on each floor.
+        for floor_i in range(2):
+            z = 1.75 + floor_i * 3.15
+            for room_i in range(8):
+                rx = mx - 8.75 + room_i * 2.5
+                add_cube("Motel room entrance door", (rx - 0.48, my - 2.12, z), (0.82, 0.12, 2.25), motel_trim, 0.025)
+                add_cube("Motel room window", (rx + 0.48, my - 2.13, z + 0.1), (0.78, 0.08, 1.25), motel_glass, 0.015)
+                add_cube("Motel room number plaque", (rx - 0.48, my - 2.22, z + 1.2), (0.34, 0.035, 0.16), motel_red, 0.01)
+        # Continuous upper walkway and guard rails, plus access stairs at both ends.
+        add_cube("Motel upper balcony", (mx, my - 2.65, 3.35), (20.0, 1.45, 0.18), motel_concrete, 0.025)
+        add_cube("Motel balcony front rail", (mx, my - 3.32, 3.9), (20.0, 0.08, 1.05), motel_metal, 0.025)
+        for stair_x in (mx - 9.2, mx + 9.2):
+            add_cube("Motel exterior stair stringer", (stair_x, my - 1.0, 1.8), (0.18, 3.8, 3.5), motel_metal)
+            for step_i in range(9):
+                add_cube("Motel exterior stair tread", (stair_x, my - 2.55 + step_i * 0.36, 0.35 + step_i * 0.34), (1.05, 0.42, 0.12), motel_concrete, 0.015)
+        # Reception office and recognizable roadside pylon sign.
+        add_cube("Motel reception office", (mx - 7.2, my + 8.0, 1.65), (5.2, 3.8, 3.1), motel_wall, 0.035)
+        add_cube("Motel reception office window", (mx - 7.2, my + 6.05, 1.95), (2.5, 0.08, 1.25), motel_glass, 0.015)
+        add_cube("Motel reception entrance", (mx - 5.4, my + 6.0, 1.15), (0.82, 0.1, 2.2), motel_trim, 0.02)
+        add_cube("Motel sign pylon", (mx + 12.8, my - 5.0, 3.1), (0.28, 0.28, 6.0), motel_metal)
+        add_cube("Motel roadside sign panel", (mx + 12.8, my - 5.0, 5.0), (3.2, 0.42, 1.8), motel_red, 0.05)
+        # Parking bays, bollards, vending and service props.
+        for bay_i in range(8):
+            bx = mx - 8.75 + bay_i * 2.5
+            add_cube("Motel parking bay line", (bx, my - 7.0, 0.17), (0.055, 5.8, 0.025), motel_wall)
+            add_cube("Motel parking wheel stop", (bx, my - 4.2, 0.22), (1.7, 0.18, 0.18), motel_metal, 0.02)
+        add_cube("Motel vending machine", (mx + 7.0, my - 2.0, 1.15), (0.82, 0.65, 2.0), motel_trim, 0.04)
+        add_cube("Motel ice machine", (mx + 8.2, my - 2.0, 0.85), (0.85, 0.7, 1.45), motel_wall, 0.035)
+        add_cube("Motel dumpster", (mx + 11.5, my + 7.0, 0.8), (2.0, 1.3, 1.5), motel_trim, 0.05)
+        for planter_x in (mx - 8.0, mx, mx + 8.0):
+            add_cube("Motel landscape planter", (planter_x, my - 0.8, 0.35), (1.8, 0.8, 0.55), motel_concrete, 0.04)
+            for shrub_i in range(3):
+                add_cylinder("Motel landscaping shrub", (planter_x + (shrub_i - 1) * 0.45, my - 0.8, 0.82), 0.34, 0.7, motel_green)
     if "urban-car-wash" in selected:
         # Static editable wash-site props only; no water simulation, moving brushes, or vehicle interaction.
         wash_floor = material("Car wash concrete", (0.34, 0.37, 0.38), roughness=0.88)
