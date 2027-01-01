@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -131,6 +131,8 @@ def build_environment(spec, mats):
         raise ValueError("Road signs require the roads feature.")
     if "road-barriers" in selected and "roads" not in selected:
         raise ValueError("Road barriers require the roads feature.")
+    if "street-furniture" in selected and "sidewalks" not in selected:
+        raise ValueError("Street furniture requires the sidewalks feature.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -264,6 +266,38 @@ def build_environment(spec, mats):
                 x = -rail_length / 2 + index * rail_length / (post_count - 1)
                 add_cube("Guardrail support post", (x, y, 0.53), (0.12, 0.16, 0.92), post_mat, 0.025)
                 add_cube("Guardrail base plate", (x, y, 0.12), (0.32, 0.28, 0.06), post_mat, 0.012)
+    if "street-furniture" in selected:
+        # Small, separately editable sidewalk props: benches, bins, hydrants and mailboxes.
+        bench_mat = material("Street furniture painted metal", (0.16, 0.2, 0.24), metallic=0.42, roughness=0.58)
+        wood_mat = material("Bench seat slats", (0.34, 0.19, 0.09), roughness=0.72)
+        bin_mat = material("Trash bin", (0.12, 0.28, 0.22), metallic=0.25, roughness=0.62)
+        hydrant_mat = material("Fire hydrant red", (0.78, 0.045, 0.025), roughness=0.48)
+        mailbox_mat = material("Mailbox blue", (0.035, 0.16, 0.48), metallic=0.28, roughness=0.5)
+        sidewalk = max(0.6, spacing * 0.22)
+        edge_x = width * spacing / 2 - sidewalk * 0.62
+        edge_y = depth * spacing / 2 - sidewalk * 0.62
+        for side_x, side_y in ((-1, -1), (-1, 1), (1, -1), (1, 1)):
+            x = side_x * edge_x
+            y = side_y * edge_y
+            # Bench: seat, backrest and two supports remain independently editable.
+            add_cube("Street bench seat", (x, y, 0.58), (1.35, 0.38, 0.10), wood_mat, 0.025)
+            add_cube("Street bench backrest", (x, y + side_y * 0.18, 0.92), (1.35, 0.08, 0.58), wood_mat, 0.025)
+            for leg_x in (-0.52, 0.52):
+                add_cube("Street bench support", (x + leg_x, y, 0.32), (0.09, 0.30, 0.52), bench_mat, 0.018)
+            # Lidded public bin.
+            bin_x = x - side_x * 0.92
+            add_cube("Public trash bin body", (bin_x, y, 0.48), (0.42, 0.38, 0.78), bin_mat, 0.055)
+            add_cube("Public trash bin lid", (bin_x, y, 0.89), (0.46, 0.42, 0.08), dark, 0.025)
+            # Compact hydrant assembly with barrel and side outlets.
+            hydrant_x = x + side_x * 0.95
+            add_cylinder("Fire hydrant barrel", (hydrant_x, y, 0.42), 0.16, 0.78, hydrant_mat)
+            add_cylinder("Fire hydrant cap", (hydrant_x, y, 0.86), 0.19, 0.12, hydrant_mat)
+            add_cylinder("Fire hydrant side outlet", (hydrant_x, y - side_y * 0.19, 0.48), 0.075, 0.28, hydrant_mat)
+            # Mailbox post and box.
+            mail_x = x - side_x * 1.55
+            add_cylinder("Mailbox support post", (mail_x, y, 0.55), 0.045, 1.1, dark)
+            add_cube("Mailbox body", (mail_x, y, 1.12), (0.52, 0.34, 0.42), mailbox_mat, 0.09)
+            add_cube("Mailbox flag", (mail_x + side_x * 0.3, y, 1.18), (0.08, 0.045, 0.32), hydrant_mat, 0.015)
     if "traffic-lights" in selected:
         # Four editable traffic-signal assemblies around the central road junction.
         signal_red = material("Traffic signal red", (0.8, 0.035, 0.025), roughness=0.38)
