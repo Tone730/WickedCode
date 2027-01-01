@@ -36,6 +36,15 @@ describe("task step operation validation", () => {
     expect(validateTaskStepOperation("command", { type: "command", executable: "bun", args: sparseArgs, purpose: "Run" }).length).toBeGreaterThan(0);
   });
 
+  test("requires reviewed Blender PBR specs and safe execution paths", () => {
+    const operation = { type: "blender-pbr", relativeSpecPath: "assets/prop.asset.json", outputDirectory: "exports", generatorScriptPath: "/app/blender_asset_generator.py", reviewed: true, approved: true };
+    expect(validateTaskStepOperation("blender-pbr", operation)).toEqual([]);
+    expect(validateTaskStepOperation("blender-pbr", { ...operation, relativeSpecPath: "../outside.json" }).length).toBeGreaterThan(0);
+    expect(validateTaskStepOperation("blender-pbr", { ...operation, generatorScriptPath: "blender_asset_generator.py" }).length).toBeGreaterThan(0);
+    expect(validateTaskStepOperation("blender-pbr", { ...operation, reviewed: false }).length).toBeGreaterThan(0);
+    expect(validateTaskStepOperation("blender-pbr", { ...operation, extra: true }).length).toBeGreaterThan(0);
+  });
+
   test("rejects kind mismatches and unknown operation fields", () => {
     expect(validateTaskStepOperation("edit", { type: "command", executable: "bun", args: [], purpose: "Run" }).length).toBeGreaterThan(0);
     expect(validateTaskStepOperation("inspect", { type: "inspect", target: "workspace", shell: "no" }).length).toBeGreaterThan(0);
