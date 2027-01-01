@@ -196,3 +196,7 @@ The bundled `blender_asset_generator.py` accepts a reviewed JSON asset spec and 
 These primitives are editable graybox building blocks, not automatic production-quality topology. Artists still need to refine silhouettes, topology, UVs, texture sets, scale, collisions, LODs, rigging, and target-specific import settings. Weapon-shaped outputs remain fictional, non-functional props. Blender execution is approval-gated through the Operator host; the generator never executes spec-supplied Python.
 
 Custom composition components also accept a boolean `smooth` option for per-part smooth shading. Curved primitives default to smooth shading; flat shapes default to flat shading. Cube components accept a bounded `bevel` width, defaulting to a small bevel based on the part dimensions. These controls are intentionally simple and bounded so an AI-generated asset spec can add readable edge treatment without embedding Blender Python.
+
+### Named Blender assemblies
+
+Each custom composition component may set an `assembly` label (1–48 characters; letters, numbers, spaces, dots, underscores, and hyphens). Parts sharing a label are organized into a dedicated Blender collection named `Wicked Assembly - <label>`, and each object receives a `wicked_assembly` custom property. Components without a label go into the `Main` assembly. This keeps a multi-part prop, wearable, vehicle blockout, or modular environment organized and independently selectable in Blender. Assembly labels are metadata and do not imply automatic rigging, joining, or game-engine prefab generation.
