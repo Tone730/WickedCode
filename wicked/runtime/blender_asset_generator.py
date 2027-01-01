@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -197,6 +197,8 @@ def build_environment(spec, mats):
         raise ValueError("Warehouse water utilities require both building and roads features.")
     if "warehouse-security-systems" in selected and ("building" not in selected or "roads" not in selected):
         raise ValueError("Warehouse security systems require both building and roads features.")
+    if "warehouse-packaging-line" in selected and ("building" not in selected or "roads" not in selected):
+        raise ValueError("Warehouse packaging line requires both building and roads features.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -1356,6 +1358,64 @@ def build_environment(spec, mats):
         # Identification placards; props are not certified safety signage.
         add_cube("Warehouse security room identification sign", (sec_x, sec_y + 1.82, 2.85), (2.8, 0.1, 0.42), sec_blue, 0.018)
         add_cube("Warehouse security room sign inset", (sec_x, sec_y + 1.76, 2.85), (2.55, 0.025, 0.22), sec_white, 0.008)
+    if "warehouse-packaging-line" in selected:
+        # Static editable packaging workcells and shipping-preparation equipment.
+        pack_blue = material("Warehouse packaging equipment blue", (0.035, 0.17, 0.36), metallic=0.48, roughness=0.43)
+        pack_dark = material("Warehouse packaging equipment dark", (0.075, 0.085, 0.095), metallic=0.62, roughness=0.4)
+        pack_steel = material("Warehouse packaging equipment steel", (0.52, 0.56, 0.59), metallic=0.78, roughness=0.34)
+        pack_card = material("Warehouse packaging kraft cardboard", (0.52, 0.34, 0.18), metallic=0.02, roughness=0.86)
+        pack_tape = material("Warehouse packaging tape", (0.78, 0.67, 0.4), metallic=0.02, roughness=0.42)
+        pack_green = material("Warehouse packaging status green", (0.04, 0.42, 0.14), metallic=0.08, roughness=0.32)
+        pack_x = -min(width * spacing * 0.18, 4.0) - 8.5
+        pack_y = min(depth * spacing * 0.18, 4.0) + 5.0
+        # Two packing workcells with table frames, worktops, and under-shelf storage.
+        for bench_i in range(2):
+            bx = pack_x + bench_i * 4.8
+            add_cube("Warehouse packaging bench worktop", (bx, pack_y, 1.02), (3.7, 1.55, 0.16), pack_steel, 0.035)
+            add_cube("Warehouse packaging bench front apron", (bx, pack_y + 0.68, 0.78), (3.45, 0.12, 0.3), pack_blue, 0.018)
+            for leg_x in (-1.55, 1.55):
+                for leg_y in (-0.58, 0.58):
+                    add_cube("Warehouse packaging bench leg", (bx + leg_x, pack_y + leg_y, 0.48), (0.12, 0.12, 0.88), pack_dark, 0.012)
+            add_cube("Warehouse packaging bench lower shelf", (bx, pack_y, 0.28), (3.25, 1.22, 0.1), pack_steel, 0.018)
+            # Flat-packed cartons and a small open carton on each worktop.
+            for carton_i in range(3):
+                cx = bx - 1.05 + carton_i * 0.78
+                add_cube("Warehouse packaging carton stack", (cx, pack_y - 0.18, 1.19), (0.62, 0.48, 0.34), pack_card, 0.018)
+            add_cube("Warehouse open carton base", (bx + 1.05, pack_y + 0.25, 1.22), (0.72, 0.58, 0.12), pack_card, 0.012)
+            for flap_i in range(4):
+                fx = bx + (0.0 if flap_i < 2 else 0.0)
+                fy = pack_y + (0.25 if flap_i % 2 == 0 else -0.04)
+                add_cube("Warehouse open carton flap", (fx, fy, 1.36), (0.72 if flap_i < 2 else 0.12, 0.12 if flap_i < 2 else 0.58, 0.035), pack_card, 0.008)
+            # Tape dispenser and desktop parcel scale.
+            add_cube("Warehouse tape dispenser base", (bx - 1.25, pack_y - 0.55, 1.18), (0.48, 0.32, 0.08), pack_dark, 0.018)
+            add_cylinder("Warehouse tape dispenser roll", (bx - 1.25, pack_y - 0.55, 1.38), 0.16, 0.12, pack_tape, (0, math.pi / 2, 0))
+            add_cube("Warehouse parcel scale platform", (bx + 1.15, pack_y - 0.5, 1.16), (0.72, 0.58, 0.1), pack_dark, 0.018)
+            add_cube("Warehouse parcel scale display", (bx + 1.15, pack_y - 0.78, 1.34), (0.38, 0.06, 0.2), pack_blue, 0.012)
+            # Compact label printer with paper feed and label roll.
+            add_cube("Warehouse shipping label printer body", (bx + 0.15, pack_y - 0.58, 1.28), (0.62, 0.42, 0.42), pack_dark, 0.025)
+            add_cube("Warehouse shipping label printer feed slot", (bx + 0.15, pack_y - 0.8, 1.22), (0.36, 0.025, 0.055), pack_steel, 0.006)
+            add_cylinder("Warehouse shipping label roll", (bx + 0.15, pack_y - 0.48, 1.54), 0.12, 0.18, pack_tape, (0, math.pi / 2, 0))
+        # Powered-looking but non-functional strapping station with guard frame and reel.
+        strap_x = pack_x + 9.5
+        add_cube("Warehouse strapping machine base", (strap_x, pack_y, 0.34), (2.25, 1.55, 0.35), pack_blue, 0.035)
+        add_cube("Warehouse strapping machine table", (strap_x, pack_y, 0.72), (2.05, 1.35, 0.12), pack_steel, 0.02)
+        for post_x in (-0.88, 0.88):
+            add_cube("Warehouse strapping machine frame upright", (strap_x + post_x, pack_y + 0.48, 1.75), (0.12, 0.12, 2.0), pack_dark, 0.018)
+        add_cube("Warehouse strapping machine frame crossbar", (strap_x, pack_y + 0.48, 2.72), (1.88, 0.12, 0.12), pack_dark, 0.018)
+        add_cylinder("Warehouse strapping machine strap reel", (strap_x + 1.18, pack_y + 0.35, 1.25), 0.32, 0.14, pack_tape, (0, math.pi / 2, 0))
+        add_cube("Warehouse strapping machine control box", (strap_x - 1.18, pack_y - 0.35, 1.12), (0.42, 0.3, 0.58), pack_blue, 0.02)
+        add_cube("Warehouse strapping machine status display", (strap_x - 1.18, pack_y - 0.52, 1.28), (0.22, 0.025, 0.12), pack_green, 0.006)
+        # Gravity roller outfeed and carton-sealing tunnel blockout.
+        out_x = strap_x + 3.3
+        add_cube("Warehouse packaging roller conveyor frame", (out_x, pack_y, 0.62), (3.6, 0.78, 0.16), pack_blue, 0.025)
+        for roller_i in range(12):
+            rx = out_x - 1.62 + roller_i * 0.295
+            add_cylinder("Warehouse packaging conveyor roller", (rx, pack_y, 0.76), 0.055, 0.7, pack_steel, (math.pi / 2, 0, 0))
+        for rail_y in (-0.43, 0.43):
+            add_cube("Warehouse packaging conveyor side rail", (out_x, pack_y + rail_y, 0.86), (3.6, 0.07, 0.22), pack_dark, 0.012)
+        add_cube("Warehouse carton sealer tunnel housing", (out_x + 2.55, pack_y, 1.25), (1.25, 1.05, 1.1), pack_blue, 0.035)
+        add_cube("Warehouse carton sealer tunnel opening", (out_x + 2.55, pack_y - 0.54, 1.2), (0.72, 0.025, 0.65), pack_dark, 0.012)
+        add_cube("Warehouse packaging station ID sign", (pack_x + 4.2, pack_y + 1.55, 2.65), (3.4, 0.1, 0.42), pack_blue, 0.018)
     if "warehouse-staff-amenities" in selected:
         # Static editable staff break-room and changing-area blockout.
         staff_wall = material("Staff amenities warm wall", (0.68, 0.64, 0.53), metallic=0.05, roughness=0.82)
