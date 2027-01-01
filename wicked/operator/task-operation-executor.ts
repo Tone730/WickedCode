@@ -1,6 +1,7 @@
 import { TaskOperationApprovalRequiredError } from "./task-errors";
 import type { TaskStep } from "./task-plan";
 import { validateTaskStepOperation } from "./task-step-operation";
+import { dispatchApprovedComfyUiPbrBlenderThroughOperatorHost } from "../runtime/comfyui-pbr-blender-dispatch";
 
 export interface TaskOperationHost {
   listWorkspaceFiles(path: string | undefined, signal?: AbortSignal): Promise<unknown>;
@@ -56,6 +57,21 @@ export function createTaskOperationExecutor(host: TaskOperationHost) {
         content: operation.content,
         expectedSha256: operation.expectedSha256,
       }, context.signal));
+    }
+    if (operation.type === "blender-pbr") {
+      const result = await dispatchApprovedComfyUiPbrBlenderThroughOperatorHost({
+        relativeSpecPath: operation.relativeSpecPath,
+        outputDirectory: operation.outputDirectory,
+        generatorScriptPath: operation.generatorScriptPath,
+        reviewed: operation.reviewed,
+        approved: operation.approved,
+      }, context.workspace, host, context.signal);
+      if (result.status === "cancelled") {
+        if (context.signal?.aborted) throw new Error("Blender task operation cancelled.");
+        throw new TaskOperationApprovalRequiredError(result.reason || "Blender execution approval is required.");
+      }
+      throwIfCancelled(context.signal);
+      return serialize({ status: result.status, outputs: result.plan.outputs, exitCode: result.process.exitCode });
     }
     if (operation.type === "command") {
       const result = await host.runCommand({
