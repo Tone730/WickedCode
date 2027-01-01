@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -139,6 +139,24 @@ def build_environment(spec, mats):
         add_cube("South sidewalk", (0, -depth * spacing / 2 + sidewalk / 2, 0.11), (width * spacing, sidewalk, 0.18), concrete, 0.02)
         add_cube("East sidewalk", (width * spacing / 2 - sidewalk / 2, 0, 0.11), (sidewalk, depth * spacing, 0.18), concrete, 0.02)
         add_cube("West sidewalk", (-width * spacing / 2 + sidewalk / 2, 0, 0.11), (sidewalk, depth * spacing, 0.18), concrete, 0.02)
+    if "road-markings" in selected:
+        # Raised, low-profile dashes remain editable meshes and avoid texture dependencies.
+        road_width = spacing * 0.42
+        dash_length = min(1.1, spacing * 0.32)
+        dash_gap = max(0.45, spacing * 0.2)
+        count_x = max(1, int((width * spacing) / (dash_length + dash_gap)))
+        count_y = max(1, int((depth * spacing) / (dash_length + dash_gap)))
+        for index in range(count_x):
+            x = -width * spacing / 2 + dash_length / 2 + index * (dash_length + dash_gap)
+            add_cube("Road center dash", (x, 0, 0.065), (dash_length, 0.055, 0.025), accent, 0.008)
+        for index in range(count_y):
+            y = -depth * spacing / 2 + dash_length / 2 + index * (dash_length + dash_gap)
+            add_cube("Cross-road center dash", (0, y, 0.07), (0.055, dash_length, 0.025), accent, 0.008)
+        # Edge lines are continuous and make road width legible in top-down previews.
+        add_cube("Road edge north", (0, road_width / 2 - 0.04, 0.065), (width * spacing, 0.035, 0.025), accent, 0.005)
+        add_cube("Road edge south", (0, -road_width / 2 + 0.04, 0.065), (width * spacing, 0.035, 0.025), accent, 0.005)
+        add_cube("Cross-road edge east", (road_width / 2 - 0.04, 0, 0.07), (0.035, depth * spacing, 0.025), accent, 0.005)
+        add_cube("Cross-road edge west", (-road_width / 2 + 0.04, 0, 0.07), (0.035, depth * spacing, 0.025), accent, 0.005)
     if "ramps" in selected:
         ramp_length = min(max(spacing * 1.5, 1.5), 5.0)
         ramp = add_cube("Access ramp blockout", (0, -depth * spacing * 0.32, 0.38), (min(spacing, 2.0), ramp_length, 0.18), accent, 0.02)
