@@ -68,3 +68,46 @@ export async function dispatchApprovedComfyUiPbrBlenderExecution(
   }
   return { status: "completed", plan, process };
 }
+
+import type { TaskOperationHost } from "../operator/task-operation-executor";
+
+/**
+ * Production bridge for the existing Operator main-process host. Its runCommand
+ * handler owns command policy, native confirmation, managed child-process
+ * lifecycle, cancellation, and output capture. The adapter never starts a child
+ * process itself and treats any approval-required/cancelled/nonzero result as
+ * a non-success.
+ */
+export async function dispatchApprovedComfyUiPbrBlenderThroughOperatorHost(
+  request: ApprovedComfyUiPbrBlenderExecutionRequest,
+  workspaceRoot: string,
+  host: Pick<TaskOperationHost, "runCommand">,
+  signal?: AbortSignal,
+): Promise<ApprovedBlenderDispatchResult> {
+  if (signal?.aborted) return { status: "cancelled", reason: "Task was cancelled before Blender preflight." };
+  const plan = await createApprovedComfyUiPbrBlenderExecutionPlan(request, workspaceRoot);
+  if (signal?.aborted) return { status: "cancelled", reason: "Task was cancelled after Blender preflight.", plan };
+
+  const result = await host.runCommand({
+    executable: plan.executable,
+    args: [...plan.args],
+    // The Operator handler resolves this against its canonical workspace root.
+    cwd: ".",
+    purpose: "Generate the visually reviewed Blender game asset and PBR materials. Expected outputs: " + plan.outputs.join(", "),
+  }, signal);
+
+  if (signal?.aborted || result.status === "cancelled") {
+    return { status: "cancelled", reason: result.reason || "Blender task was cancelled.", plan };
+  }
+  if (result.status === "approval-required") {
+    return { status: "cancelled", reason: result.reason || "Blender execution approval was declined.", plan };
+  }
+  if (result.status !== "completed" || result.exitCode !== 0) {
+    throw new Error(result.reason || "Blender did not complete successfully (exit code: " + String(result.exitCode) + ").");
+  }
+  return {
+    status: "completed",
+    plan,
+    process: { exitCode: result.exitCode ?? null, signalCode: null },
+  };
+}
