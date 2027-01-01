@@ -18,6 +18,13 @@ async function fixture() {
 afterEach(async () => {
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
 });
+async function writeRequiredOutputs(root: string) {
+  const output = join(root, "exports");
+  await mkdir(output, { recursive: true });
+  for (const suffix of [".blend", "-preview.png", "-turntable-01.png", "-turntable-02.png", "-turntable-03.png", "-turntable-04.png", "-manifest.json"]) {
+    await writeFile(join(output, "Dispatch-Prop" + suffix), "verified");
+  }
+}
 function request() {
   return {
     relativeSpecPath: "assets/prop.asset.json",
@@ -44,12 +51,23 @@ describe("approved Blender process dispatch", () => {
       },
       runProcess: async (executable, args, options) => {
         calls.push(["run", executable, args, options]);
+        await writeRequiredOutputs(root);
         return { exitCode: 0, signalCode: null };
       },
     });
     expect(result.status).toBe("completed");
     expect(calls.map((call) => (call as unknown[])[0])).toEqual(["confirm", "run"]);
     expect((calls[1] as unknown[])[3]).toMatchObject({ cwd: root, shell: false });
+  });
+
+  test("does not report success when Blender exits zero but core outputs are missing", async () => {
+    const root = await fixture();
+    await expect(dispatchApprovedComfyUiPbrBlenderExecution({
+      request: request(),
+      workspaceRoot: root,
+      confirmExecution: async () => true,
+      runProcess: async () => ({ exitCode: 0, signalCode: null }),
+    })).rejects.toThrow("required output is missing");
   });
 
   test("does not start Blender when the user declines", async () => {
@@ -109,6 +127,7 @@ describe("Blender dispatch through the existing Operator host", () => {
       {
         runCommand: async (input) => {
           command = input;
+          await writeRequiredOutputs(root);
           return { status: "completed", reason: "Blender completed", exitCode: 0, stdout: "", stderr: "" };
         },
       },
@@ -118,6 +137,15 @@ describe("Blender dispatch through the existing Operator host", () => {
     expect(command?.args).toContain("--background");
     expect(command?.cwd).toBe(".");
     expect(command?.purpose).toContain("Expected outputs:");
+  });
+
+  test("does not report host completion when core Blender outputs are missing", async () => {
+    const root = await fixture();
+    await expect(dispatchApprovedComfyUiPbrBlenderThroughOperatorHost(
+      request(),
+      root,
+      { runCommand: async () => ({ status: "completed", reason: "Blender completed", exitCode: 0 }) },
+    )).rejects.toThrow("required output is missing");
   });
 
   test("does not treat the host's declined approval as success", async () => {
