@@ -18,6 +18,23 @@ describe("resumable operator plans", () => {
     expect(validateTaskPlan(unsafe)).toContain("Command steps must pass through the operator approval policy.");
   });
 
+  test("requires approval for Blender PBR execution steps", () => {
+    const blender: TaskPlan = {
+      id: "blender-1", goal: "Generate a game prop", workspace: "/project", status: "planned",
+      steps: [{
+        id: "generate", kind: "blender-pbr", title: "Generate prop", status: "pending",
+        requiresApproval: true, dependsOn: [], operation: {
+          type: "blender-pbr", relativeSpecPath: "assets/prop.json", outputDirectory: "exports",
+          generatorScriptPath: "/app/blender_asset_generator.py", reviewed: true,
+        },
+      }],
+    };
+    expect(validateTaskPlan(blender)).toEqual([]);
+    const unsafe = structuredClone(blender);
+    unsafe.steps[0]!.requiresApproval = false;
+    expect(validateTaskPlan(unsafe)).toContain("Blender PBR steps must pass through the operator approval policy.");
+  });
+
   test("returns only steps whose dependencies have completed", () => {
     expect(nextRunnableSteps(plan).map((step) => step.id)).toEqual(["inspect"]);
     const progressed = structuredClone(plan);
