@@ -181,7 +181,7 @@ def build_vehicle_part(spec, mats):
 def build_accessory(spec, mats):
     base, accent, dark = mats
     accessory_type = spec.get("accessoryType", "bag")
-    if accessory_type not in {"bag", "backpack", "mask", "shoe", "cap"}:
+    if not isinstance(accessory_type, str) or accessory_type not in {"bag", "backpack", "mask", "shoe", "cap"}:
         raise ValueError("accessoryType must be bag, backpack, mask, shoe, or cap.")
     width = _bounded_dimension(spec, "accessoryWidth", 0.65, 0.1, 2.5)
     height = _bounded_dimension(spec, "accessoryHeight", 0.85, 0.1, 2.5)
