@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -185,6 +185,8 @@ def build_environment(spec, mats):
         raise ValueError("Warehouse access control requires both building and roads features.")
     if "warehouse-battery-charging" in selected and ("building" not in selected or "roads" not in selected):
         raise ValueError("Warehouse battery charging requires both building and roads features.")
+    if "warehouse-fire-suppression" in selected and ("building" not in selected or "roads" not in selected):
+        raise ValueError("Warehouse fire suppression requires both building and roads features.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -1010,6 +1012,52 @@ def build_environment(spec, mats):
             add_cylinder("Warehouse charging bay protective bollard", (bollard_x, charge_y - 0.55, 0.55), 0.09, 1.1, charge_yellow)
         add_cube("Warehouse charging bay aisle boundary", (charge_x, charge_y - 2.75, 0.045), (7.4, 0.08, 0.045), charge_yellow, 0.004)
         add_cube("Warehouse battery charging identification sign", (charge_x, charge_y + 2.25, 3.25), (2.8, 0.1, 0.52), charge_blue, 0.02)
+    if "warehouse-fire-suppression" in selected:
+        # Static editable fire-protection blockout; no live water, alarm or suppression simulation.
+        fire_red = material("Warehouse fire equipment red", (0.68, 0.025, 0.018), metallic=0.18, roughness=0.46)
+        fire_pipe = material("Warehouse sprinkler pipe", (0.72, 0.76, 0.78), metallic=0.78, roughness=0.32)
+        fire_white = material("Warehouse fire cabinet enamel", (0.88, 0.88, 0.84), metallic=0.12, roughness=0.42)
+        fire_glass = material("Warehouse alarm call point glass", (0.04, 0.22, 0.28), metallic=0.12, roughness=0.28)
+        fire_x, fire_y = min(width * spacing * 0.18, 4.0), -min(depth * spacing * 0.18, 4.0)
+        # Overhead sprinkler mains and branch runs with repeated sprinkler drops/heads.
+        add_cylinder("Warehouse fire sprinkler main pipe", (fire_x, fire_y, 4.6), 0.075, 12.0, fire_pipe, (0, math.pi / 2, 0))
+        for branch_i in range(4):
+            by = fire_y - 3.6 + branch_i * 2.4
+            add_cylinder("Warehouse fire sprinkler branch pipe", (fire_x, by, 4.55), 0.052, 7.2, fire_pipe, (0, math.pi / 2, 0))
+            for head_i in range(5):
+                hx = fire_x - 2.8 + head_i * 1.4
+                add_cylinder("Warehouse sprinkler drop pipe", (hx, by, 4.28), 0.025, 0.5, fire_pipe)
+                add_cylinder("Warehouse sprinkler head", (hx, by, 4.0), 0.12, 0.08, fire_red)
+                add_cube("Warehouse sprinkler deflector plate", (hx, by, 3.94), (0.24, 0.24, 0.025), fire_pipe, 0.008)
+        # Riser cabinet and valve assembly.
+        add_cube("Warehouse fire riser cabinet", (fire_x - 5.0, fire_y + 2.0, 1.35), (1.1, 0.55, 2.5), fire_red, 0.035)
+        add_cube("Warehouse fire riser cabinet label", (fire_x - 5.0, fire_y + 1.69, 1.9), (0.72, 0.025, 0.26), fire_white, 0.008)
+        add_cylinder("Warehouse sprinkler riser pipe", (fire_x - 5.0, fire_y + 1.55, 2.9), 0.09, 3.0, fire_pipe)
+        add_cylinder("Warehouse sprinkler control valve wheel", (fire_x - 5.0, fire_y + 1.35, 2.5), 0.28, 0.09, fire_red, (math.pi / 2, 0, 0))
+        # Hose reel cabinets and hose drums.
+        for reel_i in range(2):
+            rx = fire_x + 4.2
+            ry = fire_y - 2.2 + reel_i * 4.4
+            add_cube("Warehouse fire hose reel cabinet", (rx, ry, 1.25), (0.9, 0.48, 1.9), fire_red, 0.035)
+            add_cube("Warehouse fire hose reel cabinet window", (rx, ry - 0.25, 1.35), (0.62, 0.035, 0.72), fire_glass, 0.012)
+            add_cylinder("Warehouse fire hose reel drum", (rx, ry - 0.34, 1.25), 0.34, 0.12, fire_pipe, (math.pi / 2, 0, 0))
+            add_cylinder("Warehouse fire hose reel hub", (rx, ry - 0.43, 1.25), 0.09, 0.08, fire_red, (math.pi / 2, 0, 0))
+            add_cube("Warehouse fire hose reel nozzle", (rx + 0.48, ry - 0.32, 0.75), (0.18, 0.12, 0.12), fire_pipe, 0.02)
+        # Wall-mounted alarm call points and sounder/strobe housings.
+        for alarm_i in range(3):
+            ax = fire_x - 3.5 + alarm_i * 3.5
+            add_cube("Warehouse fire alarm call point", (ax, fire_y - 4.1, 1.35), (0.28, 0.16, 0.34), fire_red, 0.025)
+            add_cube("Warehouse fire alarm call point label", (ax, fire_y - 4.2, 1.55), (0.2, 0.025, 0.06), fire_white, 0.006)
+            add_cube("Warehouse fire alarm sounder strobe", (ax, fire_y - 4.05, 2.35), (0.34, 0.18, 0.22), fire_white, 0.025)
+            add_cube("Warehouse fire alarm strobe lens", (ax, fire_y - 4.16, 2.35), (0.2, 0.025, 0.1), fire_red, 0.008)
+        # Extinguisher stations and unobstructed access floor markers.
+        for station_i in range(3):
+            sx = fire_x - 4.0 + station_i * 4.0
+            add_cube("Warehouse fire extinguisher station backplate", (sx, fire_y - 4.45, 1.0), (0.55, 0.12, 1.65), fire_red, 0.025)
+            add_cylinder("Warehouse fire extinguisher cylinder", (sx, fire_y - 4.62, 0.72), 0.16, 0.72, fire_red)
+            add_cube("Warehouse fire extinguisher hose", (sx + 0.2, fire_y - 4.6, 0.95), (0.07, 0.06, 0.48), fire_pipe, 0.018)
+            add_cube("Warehouse fire equipment floor marker", (sx, fire_y - 4.0, 0.045), (1.1, 0.7, 0.045), fire_red, 0.006)
+        add_cube("Warehouse fire protection identification sign", (fire_x, fire_y + 3.2, 3.0), (2.8, 0.12, 0.58), fire_red, 0.025)
     if "warehouse-staff-amenities" in selected:
         # Static editable staff break-room and changing-area blockout.
         staff_wall = material("Staff amenities warm wall", (0.68, 0.64, 0.53), metallic=0.05, roughness=0.82)
