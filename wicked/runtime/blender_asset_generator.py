@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -143,6 +143,8 @@ def build_environment(spec, mats):
         raise ValueError("Access gates require the perimeter-fencing feature.")
     if "security-booths" in selected and "perimeter-fencing" not in selected:
         raise ValueError("Security booths require the perimeter-fencing feature.")
+    if "checkpoint-barriers" in selected and ("access-gates" not in selected or "security-booths" not in selected):
+        raise ValueError("Checkpoint barriers require access-gates and security-booths features.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -399,6 +401,29 @@ def build_environment(spec, mats):
             for hinge_z in (0.45, 1.75):
                 add_cylinder("Access gate hinge barrel", (side * (opening_width / 2 + 0.015), opening_y - 0.19, hinge_z), 0.055, 0.22, gate_dark, (math.pi / 2, 0, 0))
         add_cube("Access gate center latch", (0, opening_y - 0.2, 1.15), (0.12, 0.12, 0.28), gate_dark, 0.015)
+    if "checkpoint-barriers" in selected:
+        # Two independent vehicle-control arms span the access lane; geometry is editable and non-animated.
+        barrier_paint = material("Checkpoint barrier arm white", (0.88, 0.9, 0.86), roughness=0.48)
+        barrier_red = material("Checkpoint barrier red safety bands", (0.78, 0.035, 0.025), roughness=0.42)
+        barrier_hardware = material("Checkpoint barrier mechanism", (0.13, 0.16, 0.18), metallic=0.62, roughness=0.4)
+        signal_red = material("Checkpoint signal red", (0.8, 0.015, 0.01), roughness=0.3)
+        signal_amber = material("Checkpoint signal amber", (0.95, 0.42, 0.015), roughness=0.3)
+        lane_width = min(max(width * spacing * 0.92, 2.4), 5.0)
+        lane_y = -depth * spacing * 0.46 - 0.25
+        arm_length = lane_width * 0.52
+        for side in (-1, 1):
+            pivot_x = side * (lane_width / 2 + 0.22)
+            add_cube("Checkpoint barrier pedestal", (pivot_x, lane_y, 0.48), (0.62, 0.62, 0.96), barrier_hardware, 0.06)
+            add_cube("Checkpoint barrier motor housing", (pivot_x, lane_y - 0.34, 0.98), (0.72, 0.34, 0.42), barrier_hardware, 0.045)
+            arm_center_x = pivot_x - side * arm_length / 2
+            add_cube("Checkpoint vehicle barrier arm", (arm_center_x, lane_y - 0.48, 1.28), (arm_length, 0.095, 0.095), barrier_paint, 0.025)
+            for band in range(1, 6):
+                bx = pivot_x - side * (arm_length * band / 6)
+                add_cube("Checkpoint barrier reflective red band", (bx, lane_y - 0.535, 1.28), (0.18, 0.018, 0.102), barrier_red, 0.008)
+            add_cube("Checkpoint barrier pivot cap", (pivot_x, lane_y - 0.49, 1.28), (0.22, 0.16, 0.22), barrier_hardware, 0.025)
+            add_cube("Checkpoint barrier warning light red", (pivot_x, lane_y - 0.55, 1.58), (0.18, 0.12, 0.12), signal_red, 0.025)
+            add_cube("Checkpoint barrier warning light amber", (pivot_x, lane_y - 0.55, 1.4), (0.18, 0.12, 0.1), signal_amber, 0.02)
+            add_cube("Checkpoint barrier base anchor", (pivot_x, lane_y, 0.08), (0.82, 0.82, 0.16), concrete, 0.025)
     if "security-booths" in selected:
         # Compact guard shack beside the front access gate; glass, door and fittings remain separate meshes.
         booth_wall = material("Security booth painted wall", (0.22, 0.27, 0.3), metallic=0.18, roughness=0.72)
