@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -153,6 +153,8 @@ def build_environment(spec, mats):
         raise ValueError("Industrial containers require both building and roads features.")
     if "pallet-stacks" in selected and ("building" not in selected or "roads" not in selected):
         raise ValueError("Pallet stacks require both building and roads features.")
+    if "forklift" in selected and ("building" not in selected or "roads" not in selected):
+        raise ValueError("Forklift requires both building and roads features.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -521,6 +523,35 @@ def build_environment(spec, mats):
                     add_cube("Freight crate vertical strap", (base_x + strap_x, base_y - 0.49, z), (0.055, 0.025, 0.9), container_dark if "industrial-containers" in selected else timber, 0.008)
                 add_cube("Freight crate shipping label", (base_x, base_y - 0.505, z), (0.34, 0.025, 0.2), crate_mark, 0.01)
         add_cube("Pallet storage hardstand", (0, pallet_y, 0.045), (8.0, 2.5, 0.09), concrete, 0.035)
+    if "forklift" in selected:
+        # Static, editable forklift prop; no operational controls or moving machinery.
+        lift_yellow = material("Forklift safety yellow", (0.92, 0.52, 0.035), metallic=0.22, roughness=0.52)
+        lift_dark = material("Forklift dark chassis", (0.045, 0.055, 0.06), metallic=0.55, roughness=0.48)
+        lift_glass = material("Forklift cab glazing", (0.12, 0.22, 0.26), metallic=0.18, roughness=0.24)
+        lift_seat = material("Forklift seat", (0.12, 0.1, 0.085), roughness=0.82)
+        lift_x, lift_y = 0.0, -depth * spacing * 0.2
+        # Rear counterweight and operator compartment.
+        add_cube("Forklift lower chassis", (lift_x, lift_y, 0.62), (1.28, 2.0, 0.62), lift_yellow, 0.1)
+        add_cube("Forklift rear counterweight", (lift_x, lift_y + 0.78, 0.75), (1.35, 0.55, 0.9), lift_yellow, 0.12)
+        add_cube("Forklift operator seat", (lift_x, lift_y + 0.25, 1.18), (0.58, 0.52, 0.18), lift_seat, 0.055)
+        add_cube("Forklift steering column", (lift_x, lift_y - 0.18, 1.2), (0.07, 0.07, 0.48), lift_dark, 0.018)
+        # Overhead safety cage.
+        for side_x in (-0.53, 0.53):
+            add_cube("Forklift overhead guard upright", (lift_x + side_x, lift_y + 0.12, 1.82), (0.075, 0.075, 1.18), lift_dark, 0.018)
+        add_cube("Forklift overhead guard roof", (lift_x, lift_y + 0.12, 2.42), (1.22, 1.5, 0.09), lift_dark, 0.025)
+        add_cube("Forklift front windscreen", (lift_x, lift_y - 0.47, 1.82), (0.92, 0.035, 0.92), lift_glass, 0.012)
+        # Mast, carriage and two fixed forks.
+        for side_x in (-0.49, 0.49):
+            add_cube("Forklift mast rail", (lift_x + side_x, lift_y - 1.03, 1.52), (0.12, 0.14, 2.55), lift_dark, 0.025)
+        add_cube("Forklift mast crossbar", (lift_x, lift_y - 1.03, 2.58), (1.12, 0.16, 0.13), lift_yellow, 0.02)
+        add_cube("Forklift carriage", (lift_x, lift_y - 1.15, 0.82), (1.12, 0.18, 0.72), lift_dark, 0.025)
+        for fork_x in (-0.34, 0.34):
+            add_cube("Forklift fork tine", (lift_x + fork_x, lift_y - 1.75, 0.34), (0.13, 1.35, 0.12), lift_yellow, 0.018)
+        # Four non-functional solid wheel props.
+        for wheel_x in (-0.62, 0.62):
+            for wheel_y in (lift_y - 0.62, lift_y + 0.7):
+                add_cylinder("Forklift solid tyre", (lift_x + wheel_x, wheel_y, 0.38), 0.34, 0.2, lift_dark, (0, math.pi / 2, 0))
+        add_cube("Forklift floor shadow pad", (lift_x, lift_y, 0.045), (1.9, 3.5, 0.09), concrete, 0.035)
     if "security-booths" in selected:
         # Compact guard shack beside the front access gate; glass, door and fittings remain separate meshes.
         booth_wall = material("Security booth painted wall", (0.22, 0.27, 0.3), metallic=0.18, roughness=0.72)
