@@ -97,6 +97,13 @@ describe("ComfyUI PBR Blender asset spec writer", () => {
     }, root)).rejects.toThrow(/symlinks/);
   });
 
+  test("requires the spec to live beside its relative-path PBR textures", async () => {
+    const root = await workspace();
+    await expect(writeComfyUiPbrBlenderAssetSpec({
+      ...request(root), relativeSpecPath: "assets/weapon.asset.json",
+    }, root)).rejects.toThrow(/same directory as its referenced PBR textures/);
+  });
+
   test("requires an absolute workspace root", async () => {
     const root = await workspace();
     await expect(writeComfyUiPbrBlenderAssetSpec(request(root), "relative-root")).rejects.toThrow(/absolute path/);
