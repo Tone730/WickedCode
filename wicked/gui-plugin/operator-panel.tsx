@@ -623,9 +623,9 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     if (!id) { setSelectedPlanRunnable(false); return; }
     try {
       const raw = await operator.readTaskPlan({ id }, { signal: ctx.signal });
-      const plan = JSON.parse(raw) as { steps?: Array<{ operation?: { type?: string } }> };
+      const plan = JSON.parse(raw) as { status?: string; steps?: Array<{ operation?: { type?: string } }> };
       const supported = new Set(["inspect", "edit", "command", "blender-pbr"]);
-      setSelectedPlanRunnable(Array.isArray(plan.steps) && plan.steps.length > 0 &&
+      setSelectedPlanRunnable((plan.status === "planned" || plan.status === "paused") && Array.isArray(plan.steps) && plan.steps.length > 0 &&
         plan.steps.every((step) => Boolean(step.operation?.type && supported.has(step.operation.type))));
     } catch { setSelectedPlanRunnable(false); }
   };
