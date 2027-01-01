@@ -175,7 +175,7 @@ def build_custom_components(components, mats):
         if not isinstance(component, dict):
             raise ValueError("Each component must be a JSON object.")
         kind = component.get("type")
-        if kind not in {"cube", "cylinder", "sphere", "torus", "cone", "plane"}:
+        if kind not in {"cube", "cylinder", "sphere", "torus", "cone", "plane", "capsule", "icosphere"}:
             raise ValueError("Unsupported component primitive at index %d." % index)
         name = component.get("name", "Asset part %03d" % (index + 1))
         if not isinstance(name, str) or not name.strip() or len(name) > 80:
@@ -200,6 +200,26 @@ def build_custom_components(components, mats):
             if isinstance(radius, bool) or not isinstance(radius, (int, float)) or not math.isfinite(radius) or radius <= 0 or radius > 50:
                 raise ValueError("Sphere radius must be positive and no greater than 50.")
             bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=12, radius=float(radius), location=location)
+            obj = bpy.context.object
+            obj.data.materials.append(mat)
+        elif kind == "capsule":
+            radius = component.get("radius", 0.5)
+            scale = _vector3(component.get("scale", [1.0, 1.0, 1.8]), "capsule scale", 0.01, 100.0)
+            if isinstance(radius, bool) or not isinstance(radius, (int, float)) or not math.isfinite(radius) or radius <= 0 or radius > 25:
+                raise ValueError("Capsule radius must be positive and no greater than 25.")
+            bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=16, radius=float(radius), location=location)
+            obj = bpy.context.object
+            obj.scale = scale
+            bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+            obj.data.materials.append(mat)
+        elif kind == "icosphere":
+            radius = component.get("radius", 0.5)
+            subdivisions = component.get("subdivisions", 2)
+            if isinstance(radius, bool) or not isinstance(radius, (int, float)) or not math.isfinite(radius) or radius <= 0 or radius > 50:
+                raise ValueError("Icosphere radius must be positive and no greater than 50.")
+            if isinstance(subdivisions, bool) or not isinstance(subdivisions, int) or subdivisions < 1 or subdivisions > 4:
+                raise ValueError("Icosphere subdivisions must be an integer from 1 to 4.")
+            bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=subdivisions, radius=float(radius), location=location)
             obj = bpy.context.object
             obj.data.materials.append(mat)
         elif kind == "cone":
