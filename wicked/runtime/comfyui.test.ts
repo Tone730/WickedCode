@@ -7,7 +7,7 @@ describe("ComfyUI local connection planning", () => {
       origin: "http://127.0.0.1:8188", systemStats: "http://127.0.0.1:8188/system_stats",
       objectInfo: "http://127.0.0.1:8188/object_info", queue: "http://127.0.0.1:8188/queue",
       prompt: "http://127.0.0.1:8188/prompt", history: "http://127.0.0.1:8188/history",
-      installedCustomNodes: "http://127.0.0.1:8188/customnode/installed",
+      view: "http://127.0.0.1:8188/view", installedCustomNodes: "http://127.0.0.1:8188/customnode/installed",
     });
   });
   test("accepts loopback and rejects remote or malformed origins", () => {
@@ -24,6 +24,49 @@ describe("ComfyUI local connection planning", () => {
 });
 
 describe("ComfyUI API client", () => {
+  test("downloads a safe ComfyUI PBR output with a bounded binary response", async () => {
+    let captured: { url: string; init?: RequestInit } | undefined;
+    const bytes = new Uint8Array([137, 80, 78, 71]);
+    const client = createComfyUiClient("http://localhost:8188", {
+      fetcher: (async (input: RequestInfo | URL, init?: RequestInit) => {
+        captured = { url: String(input), init };
+        return new Response(bytes, { headers: { "content-type": "image/png", "content-length": String(bytes.length) } });
+      }) as typeof fetch,
+    });
+    const result = await client.downloadImageOutput({ filename: "roughness.png", subfolder: "Wicked/steel", type: "output" });
+    expect(result.filename).toBe("roughness.png");
+    expect(result.subfolder).toBe("Wicked/steel");
+    expect(result.contentType).toBe("image/png");
+    expect([...result.bytes]).toEqual([...bytes]);
+    expect(captured?.url).toBe("http://localhost:8188/view?filename=roughness.png&subfolder=Wicked%2Fsteel&type=output");
+    expect(captured?.init?.redirect).toBe("error");
+    expect(captured?.init?.cache).toBe("no-store");
+    expect(captured?.init?.headers).toMatchObject({ Accept: "image/*, application/octet-stream" });
+  });
+
+  test("rejects unsafe ComfyUI output references before making a request", async () => {
+    let called = false;
+    const client = createComfyUiClient(undefined, {
+      fetcher: (async () => { called = true; return new Response("x"); }) as typeof fetch,
+    });
+    await expect(client.downloadImageOutput({ filename: "../secret.png", subfolder: "", type: "output" })).rejects.toThrow(/safe output filename/);
+    await expect(client.downloadImageOutput({ filename: "ok.png", subfolder: "../outside", type: "output" })).rejects.toThrow(/safe relative output path/);
+    await expect(client.downloadImageOutput({ filename: "movie.mp4", subfolder: "", type: "output" })).rejects.toThrow(/supported PBR image/);
+    await expect(client.downloadImageOutput({ filename: "input.png", subfolder: "", type: "input" as "output" })).rejects.toThrow(/safe output filename/);
+    expect(called).toBe(false);
+  });
+
+  test("rejects non-image responses and images above the 128 MiB limit", async () => {
+    const htmlClient = createComfyUiClient(undefined, {
+      fetcher: (async () => new Response("<html/>", { headers: { "content-type": "text/html" } })) as typeof fetch,
+    });
+    await expect(htmlClient.downloadImageOutput({ filename: "base.png", subfolder: "", type: "output" })).rejects.toThrow(/not an image/);
+    const largeClient = createComfyUiClient(undefined, {
+      fetcher: (async () => new Response("x", { headers: { "content-type": "image/png", "content-length": String(129 * 1024 * 1024) } })) as typeof fetch,
+    });
+    await expect(largeClient.downloadImageOutput({ filename: "base.png", subfolder: "", type: "output" })).rejects.toThrow(/128 MiB/);
+  });
+
   test("reads metadata from fixed local endpoints", async () => {
     const calls: Array<{ url: string; init?: RequestInit }> = [];
     const client = createComfyUiClient(undefined, { fetcher: (async (input: RequestInfo | URL, init?: RequestInit) => {
