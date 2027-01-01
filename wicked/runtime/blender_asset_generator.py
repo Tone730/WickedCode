@@ -497,11 +497,36 @@ def apply_pbr_material_spec(spec, spec_directory, objects):
     report = []
     allowed_maps = {"baseColor", "normal", "roughness", "metallic", "ambientOcclusion", "height", "emissive"}
     non_color = {"normal", "roughness", "metallic", "ambientOcclusion", "height"}
+    eligible_objects = [obj for obj in objects if obj.type == "MESH" and not obj.get("wicked_collision_proxy", False) and not obj.get("wicked_lod_level")]
+    if not eligible_objects and requests:
+        raise ValueError("PBR materials require at least one eligible visual mesh.")
+    assigned_names = set()
     for item in requests:
         if not isinstance(item, dict):
             raise ValueError("Each PBR material request must be an object.")
+        requested_objects = item.get("objectNames")
+        if requested_objects is None:
+            if len(requests) != 1:
+                raise ValueError("Multiple PBR materials must specify objectNames to avoid ambiguous assignments.")
+            target_objects = eligible_objects
+        else:
+            if not isinstance(requested_objects, list) or not requested_objects or len(requested_objects) > 256:
+                raise ValueError("objectNames must be a non-empty array of eligible mesh names.")
+            if any(not isinstance(value, str) or not value.strip() or len(value) > 128 for value in requested_objects):
+                raise ValueError("objectNames entries must be non-empty mesh names no longer than 128 characters.")
+            if len(set(requested_objects)) != len(requested_objects):
+                raise ValueError("objectNames cannot contain duplicates.")
+            by_name = {obj.name: obj for obj in eligible_objects}
+            missing = [value for value in requested_objects if value not in by_name]
+            if missing:
+                raise ValueError("PBR material references an unknown or ineligible mesh: " + missing[0][:128])
+            target_objects = [by_name[value] for value in requested_objects]
+            overlap = assigned_names.intersection(requested_objects)
+            if overlap:
+                raise ValueError("A mesh cannot be assigned to multiple PBR material requests: " + sorted(overlap)[0][:128])
+            assigned_names.update(requested_objects)
         name = item.get("name")
-        if not isinstance(name, str) or not name.strip() or len(name) > 80 or re.search(r"[\\\\/\\0]", name):
+        if not isinstance(name, str) or not name.strip() or len(name) > 80 or re.search(r"[\\/\\x00]", name):
             raise ValueError("PBR material names must be 1–80 safe characters.")
         maps = item.get("textures", {})
         if not isinstance(maps, dict) or not maps or len(maps) > len(allowed_maps):
@@ -529,12 +554,17 @@ def apply_pbr_material_spec(spec, spec_directory, objects):
             raise ValueError("PBR baseColor must contain four values between 0 and 1.")
         bsdf.inputs["Base Color"].default_value = tuple(float(v) for v in base_color)
         loaded = []
+        normal_node = None
+        bump_node = None
         for map_name, relative_path in maps.items():
             if map_name not in allowed_maps:
                 raise ValueError("Unsupported PBR texture map: " + str(map_name))
             if not isinstance(relative_path, str) or not relative_path.strip() or len(relative_path) > 512:
                 raise ValueError("PBR texture paths must be non-empty relative paths.")
-            candidate = (spec_directory / relative_path).resolve(strict=True)
+            relative_texture_path = Path(relative_path)
+            if relative_texture_path.is_absolute() or "\0" in relative_path:
+                raise ValueError("PBR texture paths must be relative paths without NUL characters.")
+            candidate = (spec_directory / relative_texture_path).resolve(strict=True)
             try:
                 candidate.relative_to(spec_directory.resolve())
             except ValueError:
@@ -550,17 +580,15 @@ def apply_pbr_material_spec(spec, spec_directory, objects):
             if map_name == "baseColor":
                 links.new(texture.outputs["Color"], bsdf.inputs["Base Color"])
             elif map_name == "normal":
-                normal = nodes.new("ShaderNodeNormalMap")
-                links.new(texture.outputs["Color"], normal.inputs["Color"])
-                links.new(normal.outputs["Normal"], bsdf.inputs["Normal"])
+                normal_node = nodes.new("ShaderNodeNormalMap")
+                links.new(texture.outputs["Color"], normal_node.inputs["Color"])
             elif map_name == "roughness":
                 links.new(texture.outputs["Color"], bsdf.inputs["Roughness"])
             elif map_name == "metallic":
                 links.new(texture.outputs["Color"], bsdf.inputs["Metallic"])
             elif map_name == "height":
-                bump = nodes.new("ShaderNodeBump")
-                links.new(texture.outputs["Color"], bump.inputs["Height"])
-                links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+                bump_node = nodes.new("ShaderNodeBump")
+                links.new(texture.outputs["Color"], bump_node.inputs["Height"])
             elif map_name == "emissive":
                 emission_socket = bsdf.inputs.get("Emission Color") or bsdf.inputs.get("Emission")
                 if emission_socket:
@@ -568,12 +596,19 @@ def apply_pbr_material_spec(spec, spec_directory, objects):
             elif map_name == "ambientOcclusion":
                 loaded.append("ambientOcclusion")
             loaded.append(map_name)
-        for obj in objects:
-            if obj.type == "MESH" and not obj.get("wicked_collision_proxy", False) and not obj.get("wicked_lod_level"):
-                obj.data.materials.append(mat)
-        report.append({"name": mat.name, "mapsApplied": loaded, "assignedMeshCount": sum(
-            1 for obj in objects if obj.type == "MESH" and not obj.get("wicked_collision_proxy", False) and not obj.get("wicked_lod_level")
-        ), "status": "applied_in_blender", "warnings": (
+        if normal_node and bump_node:
+            links.new(normal_node.outputs["Normal"], bump_node.inputs["Normal"])
+            links.new(bump_node.outputs["Normal"], bsdf.inputs["Normal"])
+        elif normal_node:
+            links.new(normal_node.outputs["Normal"], bsdf.inputs["Normal"])
+        elif bump_node:
+            links.new(bump_node.outputs["Normal"], bsdf.inputs["Normal"])
+        for obj in target_objects:
+            obj.data.materials.append(mat)
+            material_index = len(obj.data.materials) - 1
+            for polygon in obj.data.polygons:
+                polygon.material_index = material_index
+        report.append({"name": mat.name, "mapsApplied": loaded, "assignedMeshCount": len(target_objects), "assignedMeshes": [obj.name for obj in target_objects], "status": "applied_in_blender", "warnings": (
             ["AO image loaded for review; automatic AO shader mixing is intentionally not applied."]
             if "ambientOcclusion" in loaded else []
         )})
