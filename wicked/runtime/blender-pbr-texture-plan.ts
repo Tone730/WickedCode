@@ -9,6 +9,8 @@ export interface BlenderPbrMaterialRequest {
   textureDirectory: string;
   outputDirectory: string;
   textures: PbrTextureInput;
+  /** Optional exact Blender mesh object names receiving this material. */
+  objectNames?: string[];
   baseColor?: [number, number, number, number];
   metallic?: number;
   roughness?: number;
@@ -19,6 +21,7 @@ export interface BlenderPbrMaterialPlan {
   approvalRequired: true;
   materialName: string;
   target: BlenderPbrMaterialRequest["target"];
+  objectNames?: string[];
   outputManifest: string;
   textureInputs: Array<{ map: PbrTextureMap; path: string; colorSpace: "sRGB" | "Non-Color" }>;
   scalarDefaults: { baseColor: [number, number, number, number]; metallic: number; roughness: number };
@@ -53,6 +56,7 @@ function unit(value: number | undefined, fallback: number, label: string): numbe
 
 export interface BlenderPbrGeneratorMaterialSpec {
   name: string;
+  objectNames?: string[];
   textures: Partial<Record<PbrTextureMap, string>>;
   scalars: { baseColor: [number, number, number, number]; metallic: number; roughness: number };
 }
@@ -85,6 +89,7 @@ export function createBlenderPbrGeneratorMaterialSpec(
   }
   return {
     name: plan.materialName,
+    ...(plan.objectNames ? { objectNames: [...plan.objectNames] } : {}),
     textures,
     scalars: {
       baseColor: [...plan.scalarDefaults.baseColor] as [number, number, number, number],
@@ -112,6 +117,11 @@ export function createBlenderPbrMaterialPlan(
   if (!input.textures || typeof input.textures !== "object" || Array.isArray(input.textures)) {
     throw new Error("Texture map assignments must be an object.");
   }
+  if (input.objectNames !== undefined && (!Array.isArray(input.objectNames) || input.objectNames.length < 1 || input.objectNames.length > 256 ||
+      input.objectNames.some((name) => typeof name !== "string" || !name.trim() || name.length > 128 || /[\\/\0]/.test(name)) ||
+      new Set(input.objectNames).size !== input.objectNames.length)) {
+    throw new Error("objectNames must contain 1–256 unique safe Blender mesh object names.");
+  }
   const textureInputs: BlenderPbrMaterialPlan["textureInputs"] = [];
   for (const [rawMap, rawPath] of Object.entries(input.textures)) {
     if (!MAPS.includes(rawMap as PbrTextureMap)) throw new Error("Unsupported PBR texture map: " + rawMap);
@@ -138,6 +148,7 @@ export function createBlenderPbrMaterialPlan(
     approvalRequired: true,
     materialName: stem,
     target: input.target,
+    ...(input.objectNames ? { objectNames: [...input.objectNames] } : {}),
     outputManifest: resolve(outputDirectory, stem + "-pbr-material.json"),
     textureInputs,
     scalarDefaults: {
