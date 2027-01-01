@@ -175,7 +175,7 @@ def build_custom_components(components, mats):
         if not isinstance(component, dict):
             raise ValueError("Each component must be a JSON object.")
         kind = component.get("type")
-        if kind not in {"cube", "cylinder", "sphere", "torus", "cone", "plane", "capsule", "icosphere"}:
+        if not isinstance(kind, str) or kind not in {"cube", "cylinder", "sphere", "torus", "cone", "plane", "capsule", "icosphere"}:
             raise ValueError("Unsupported component primitive at index %d." % index)
         name = component.get("name", "Asset part %03d" % (index + 1))
         if not isinstance(name, str) or not name.strip() or len(name) > 80:
