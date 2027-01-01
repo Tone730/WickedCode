@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -201,6 +201,8 @@ def build_environment(spec, mats):
         raise ValueError("Warehouse packaging line requires both building and roads features.")
     if "warehouse-returns-processing" in selected and ("building" not in selected or "roads" not in selected):
         raise ValueError("Warehouse returns processing requires both building and roads features.")
+    if "urban-street-market" in selected and ("roads" not in selected or "sidewalks" not in selected):
+        raise ValueError("Urban street market requires both roads and sidewalks features.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -1481,6 +1483,65 @@ def build_environment(spec, mats):
             add_cube("Warehouse returns bin lid", (bx, ret_y - 4.4, 1.42), (1.42, 1.05, 0.1), ret_steel, 0.018)
         add_cube("Warehouse returns processing station sign", (ret_x, ret_y + 2.0, 2.9), (4.2, 0.1, 0.42), ret_blue, 0.018)
     if "warehouse-staff-amenities" in selected:
+    if "urban-street-market" in selected:
+        # Static editable street-market stalls, shade canopies and vendor display props.
+        market_blue = material("Urban market canopy blue", (0.035, 0.18, 0.38), metallic=0.08, roughness=0.68)
+        market_red = material("Urban market canopy red", (0.72, 0.055, 0.035), metallic=0.05, roughness=0.72)
+        market_white = material("Urban market canvas", (0.86, 0.84, 0.76), metallic=0.02, roughness=0.86)
+        market_wood = material("Urban market timber", (0.34, 0.19, 0.09), metallic=0.02, roughness=0.84)
+        market_metal = material("Urban market frame metal", (0.24, 0.29, 0.32), metallic=0.72, roughness=0.38)
+        market_green = material("Urban market produce green", (0.12, 0.42, 0.12), metallic=0.0, roughness=0.78)
+        market_yellow = material("Urban market produce yellow", (0.88, 0.57, 0.06), metallic=0.0, roughness=0.72)
+        market_orange = material("Urban market produce orange", (0.9, 0.24, 0.025), metallic=0.0, roughness=0.72)
+        market_x, market_y = 0.0, -min(depth * spacing * 0.24, 8.0)
+        # Four modular vendor stalls with legs, counters, striped awnings and fascia.
+        for stall_i in range(4):
+            sx = market_x - 6.0 + stall_i * 4.0
+            add_cube("Urban market vendor counter", (sx, market_y, 0.92), (3.25, 1.25, 0.16), market_wood, 0.025)
+            for leg_x in (-1.48, 1.48):
+                for leg_y in (-0.5, 0.5):
+                    add_cube("Urban market counter leg", (sx + leg_x, market_y + leg_y, 0.45), (0.1, 0.1, 0.88), market_metal, 0.01)
+            for post_x in (-1.55, 1.55):
+                for post_y in (-0.52, 0.52):
+                    add_cube("Urban market canopy upright", (sx + post_x, market_y + post_y, 2.15), (0.07, 0.07, 2.5), market_metal, 0.008)
+            add_cube("Urban market canopy crossbar", (sx, market_y, 3.35), (3.25, 1.25, 0.08), market_metal, 0.012)
+            add_cube("Urban market canopy fabric", (sx, market_y, 3.42), (3.45, 1.45, 0.1), market_red if stall_i % 2 == 0 else market_blue, 0.012)
+            for stripe_i in range(7):
+                stripe_x = sx - 1.5 + stripe_i * 0.5
+                add_cube("Urban market canopy awning stripe", (stripe_x, market_y - 0.75, 3.25), (0.24, 0.12, 0.3), market_white, 0.008)
+            add_cube("Urban market stall fascia", (sx, market_y - 0.67, 2.72), (2.45, 0.08, 0.3), market_white, 0.012)
+            # Reusable display crates and stylized produce forms.
+            for crate_i in range(3):
+                cx = sx - 0.95 + crate_i * 0.95
+                add_cube("Urban market produce crate", (cx, market_y - 0.15, 1.22), (0.78, 0.62, 0.42), market_wood, 0.018)
+                for produce_i in range(3):
+                    px = cx - 0.22 + produce_i * 0.22
+                    add_cylinder("Urban market produce display", (px, market_y - 0.15, 1.48), 0.095, 0.13, (market_green, market_yellow, market_orange)[(stall_i + produce_i) % 3])
+        # Queue barriers, freestanding chalkboard menus and street-side seating.
+        for queue_i in range(5):
+            qx = -5.5 + queue_i * 2.75
+            add_cube("Urban market queue post", (qx, market_y - 2.15, 0.52), (0.12, 0.12, 1.0), market_metal, 0.012)
+            add_cube("Urban market queue belt", (qx + 1.25, market_y - 2.15, 0.78), (2.5, 0.045, 0.08), market_red, 0.008)
+        for board_i in range(2):
+            bx = -3.5 + board_i * 7.0
+            add_cube("Urban market chalkboard frame", (bx, market_y - 3.1, 1.05), (0.85, 0.12, 1.25), market_wood, 0.02)
+            add_cube("Urban market chalkboard face", (bx, market_y - 3.18, 1.08), (0.68, 0.025, 1.0), market_blue, 0.012)
+        # Fold-out seating and small cafe tables for an optional public-space scene.
+        for table_i in range(3):
+            tx = -4.0 + table_i * 4.0
+            add_cylinder("Urban market cafe table top", (tx, market_y - 5.0, 0.82), 0.62, 0.1, market_wood)
+            add_cylinder("Urban market cafe table pedestal", (tx, market_y - 5.0, 0.43), 0.07, 0.72, market_metal)
+            for seat_side in (-1, 1):
+                add_cube("Urban market cafe stool", (tx + seat_side * 0.95, market_y - 5.0, 0.48), (0.52, 0.52, 0.12), market_metal, 0.025)
+        # A wheeled vendor cart and folded market crates add variation to the street set.
+        cart_x, cart_y = 8.0, market_y - 1.0
+        add_cube("Urban market vendor cart body", (cart_x, cart_y, 0.85), (1.8, 0.95, 0.9), market_wood, 0.035)
+        add_cube("Urban market vendor cart counter", (cart_x, cart_y, 1.34), (1.95, 1.05, 0.12), market_white, 0.02)
+        for wheel_x in (-0.62, 0.62):
+            add_cylinder("Urban market vendor cart wheel", (cart_x + wheel_x, cart_y - 0.48, 0.42), 0.22, 0.12, market_metal, (math.pi / 2, 0, 0))
+        for stack_i in range(3):
+            add_cube("Urban market folded crate stack", (-9.0, market_y - 1.1 + stack_i * 0.02, 0.28 + stack_i * 0.42), (0.85, 0.68, 0.36), market_wood, 0.018)
+        add_cube("Urban market district sign", (0, market_y + 2.2, 3.0), (4.8, 0.1, 0.48), market_blue, 0.02)
         # Static editable staff break-room and changing-area blockout.
         staff_wall = material("Staff amenities warm wall", (0.68, 0.64, 0.53), metallic=0.05, roughness=0.82)
         staff_blue = material("Staff amenities locker blue", (0.055, 0.19, 0.38), metallic=0.42, roughness=0.48)
