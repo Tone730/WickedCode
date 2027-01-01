@@ -50,6 +50,50 @@ function unit(value: number | undefined, fallback: number, label: string): numbe
   return actual;
 }
 
+
+export interface BlenderPbrGeneratorMaterialSpec {
+  name: string;
+  textures: Partial<Record<PbrTextureMap, string>>;
+  scalars: { baseColor: [number, number, number, number]; metallic: number; roughness: number };
+}
+
+/**
+ * Converts an approved material plan into the relative-path JSON shape consumed
+ * by blender_asset_generator.py. Paths are relative to the asset spec directory.
+ */
+export function createBlenderPbrGeneratorMaterialSpec(
+  plan: BlenderPbrMaterialPlan,
+  specDirectory: string,
+): BlenderPbrGeneratorMaterialSpec {
+  if (!plan || plan.status !== "ready-for-approval" || plan.approvalRequired !== true) {
+    throw new Error("An approval-gated Blender PBR material plan is required.");
+  }
+  const root = resolve(specDirectory);
+  if (!isAbsolute(specDirectory) || !specDirectory.trim()) {
+    throw new Error("Blender asset spec directory must be an absolute path.");
+  }
+  const textures: Partial<Record<PbrTextureMap, string>> = {};
+  for (const input of plan.textureInputs) {
+    const rel = relative(root, resolve(input.path));
+    if (!rel || rel === "." || rel === ".." || rel.startsWith(".." + sep) || isAbsolute(rel)) {
+      throw new Error("Every PBR texture must be inside the asset spec directory before Blender generation.");
+    }
+    textures[input.map] = rel.split(sep).join("/");
+  }
+  if (!Object.keys(textures).length) {
+    throw new Error("At least one approved PBR texture is required for Blender material generation.");
+  }
+  return {
+    name: plan.materialName,
+    textures,
+    scalars: {
+      baseColor: [...plan.scalarDefaults.baseColor] as [number, number, number, number],
+      metallic: plan.scalarDefaults.metallic,
+      roughness: plan.scalarDefaults.roughness,
+    },
+  };
+}
+
 /**
  * Builds an approval-gated PBR texture handoff for Blender. It validates paths and
  * color-space intent but never runs Blender, loads images, or claims textures exist.
