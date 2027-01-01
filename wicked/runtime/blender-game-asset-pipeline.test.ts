@@ -501,4 +501,18 @@ describe("Blender game asset job planner", () => {
     }, root, script)).toThrow("Warehouse access control requires both building and roads features.");
   });
 
+  test("requires building and roads for warehouse battery charging", () => {
+    const plan = createBlenderGameAssetJobPlan({
+      name: "warehouse-battery-charging", kind: "map-blockout", target: "fivem",
+      specPath: "warehouse.json", outputDirectory: "out",
+      mapFeatures: ["building", "roads", "warehouse-battery-charging"],
+    }, root, script);
+    expect(plan.status).toBe("ready-for-approval");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "warehouse-battery-charging", kind: "map-blockout", target: "fivem",
+      specPath: "warehouse.json", outputDirectory: "out",
+      mapFeatures: ["warehouse-battery-charging"],
+    }, root, script)).toThrow("Warehouse battery charging requires both building and roads features.");
+  });
+
 });
