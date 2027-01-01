@@ -144,7 +144,7 @@ export function createBlenderGameAssetJobPlan(
     if (input.mapFeatures.includes("roadside-motel") && (!input.mapFeatures.includes("roads") || !input.mapFeatures.includes("building"))) throw new Error("Roadside motel requires both roads and building features.");
     if (input.mapFeatures.includes("urban-apartment-complex") && (!input.mapFeatures.includes("roads") || !input.mapFeatures.includes("building"))) throw new Error("Urban apartment complex requires both roads and building features.");
     if (input.mapFeatures.includes("vehicle-rental-depot") && (!input.mapFeatures.includes("roads") || !input.mapFeatures.includes("building"))) throw new Error("Vehicle rental depot requires both roads and building features.");
-    if (input.mapFeatures.includes("vehicle-impound-yard") && (!input.mapFeatures.includes("roads") || !input.mapFeatures.includes("perimeter-fencing"))) throw new Error("Vehicle impound yard requires both roads and perimeter-fencing features.");
+    if (input.mapFeatures.includes("vehicle-impound-yard") && (!input.mapFeatures.includes("roads") || !input.mapFeatures.includes("perimeter") || !input.mapFeatures.includes("perimeter-fencing"))) throw new Error("Vehicle impound yard requires roads, perimeter, and perimeter-fencing features.");
     if (input.mapFeatures.includes("multistorey-parking-garage") && (!input.mapFeatures.includes("roads") || !input.mapFeatures.includes("building"))) throw new Error("Multistorey parking garage requires both roads and building features.");
   }
   for (const [label, value] of [["Torso width", input.torsoWidth], ["Torso depth", input.torsoDepth], ["Torso height", input.torsoHeight], ["Sleeve length", input.sleeveLength], ["Sleeve depth", input.sleeveDepth]] as const) {
