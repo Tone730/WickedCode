@@ -683,4 +683,18 @@ describe("Blender game asset job planner", () => {
     }, root, script)).toThrow("Vehicle service garage requires both roads and building features.");
   });
 
+  test("requires roads and building for vehicle dealership showroom", () => {
+    const plan = createBlenderGameAssetJobPlan({
+      name: "vehicle-dealership-showroom", kind: "map-blockout", target: "fivem",
+      specPath: "showroom.json", outputDirectory: "out",
+      mapFeatures: ["roads", "building", "vehicle-dealership-showroom"],
+    }, root, script);
+    expect(plan.status).toBe("ready-for-approval");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "vehicle-dealership-showroom", kind: "map-blockout", target: "fivem",
+      specPath: "showroom.json", outputDirectory: "out",
+      mapFeatures: ["vehicle-dealership-showroom"],
+    }, root, script)).toThrow("Vehicle dealership showroom requires both roads and building features.");
+  });
+
 });
