@@ -99,3 +99,51 @@ export function createComfyUiPbrWorkflowBatchPlan(
     ],
   };
 }
+
+export interface ComfyUiPbrBatchSubmitClient {
+  submitWorkflow(options: { approved: boolean; workflow: ComfyUiWorkflow }): Promise<unknown>;
+}
+export interface ComfyUiPbrBatchSubmitResult {
+  status: "completed" | "partial" | "blocked";
+  submitted: Array<{ map: ComfyUiPbrWorkflowJobPlan["map"]; response: unknown }>;
+  failed: Array<{ map: ComfyUiPbrWorkflowJobPlan["map"]; reason: string }>;
+  approvalRequired: true;
+}
+/**
+ * Submits ready PBR jobs sequentially after explicit approval.
+ * Stops on first failure to avoid flooding a local GPU queue; already accepted jobs are reported.
+ */
+export async function submitComfyUiPbrWorkflowBatch(
+  plan: ComfyUiPbrWorkflowBatchPlan,
+  client: ComfyUiPbrBatchSubmitClient,
+  approved: boolean,
+): Promise<ComfyUiPbrBatchSubmitResult> {
+  if (!plan || plan.status !== "ready-for-review" || !Array.isArray(plan.jobs) || !plan.jobs.length) {
+    throw new Error("A valid non-empty PBR workflow batch plan is required.");
+  }
+  if (!client || typeof client.submitWorkflow !== "function") throw new Error("A ComfyUI submission client is required.");
+  if (approved !== true) throw new Error("PBR batch submission requires explicit user approval.");
+  const blocked = plan.jobs.filter((job) => job.readyToSubmit !== true || job.readiness?.readyToSubmit !== true);
+  if (blocked.length) {
+    return {
+      status: "blocked", submitted: [],
+      failed: blocked.map((job) => ({ map: job.map, reason: job.readiness?.blockers?.join(" ") || "Workflow preflight is not ready." })),
+      approvalRequired: true,
+    };
+  }
+  const submitted: ComfyUiPbrBatchSubmitResult["submitted"] = [];
+  const failed: ComfyUiPbrBatchSubmitResult["failed"] = [];
+  for (const job of plan.jobs) {
+    try {
+      const response = await client.submitWorkflow({ approved: true, workflow: job.workflow });
+      submitted.push({ map: job.map, response });
+    } catch (error) {
+      failed.push({ map: job.map, reason: error instanceof Error ? error.message.slice(0, 500) : "ComfyUI submission failed." });
+      break;
+    }
+  }
+  return {
+    status: failed.length ? submitted.length ? "partial" : "blocked" : "completed",
+    submitted, failed, approvalRequired: true,
+  };
+}
