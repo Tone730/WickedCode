@@ -104,6 +104,16 @@ describe("approved ComfyUI PBR Blender execution preflight", () => {
     await expect(createApprovedComfyUiPbrBlenderExecutionPlan(request(specPath), root)).rejects.toThrow(/regular file/);
   });
 
+  test("rejects a symlinked output directory before creating a Blender plan", async () => {
+    const root = await workspace();
+    const { specPath } = await fixture(root);
+    const outside = await workspace();
+    await symlink(outside, join(root, "exports"), "dir");
+    await expect(createApprovedComfyUiPbrBlenderExecutionPlan({
+      ...request(specPath), outputDirectory: "exports/steel",
+    }, root)).rejects.toThrow(/cannot traverse symlinks/);
+  });
+
   test("rejects an invalid spec and workspace escapes", async () => {
     const root = await workspace();
     await mkdir(join(root, "assets"), { recursive: true });
