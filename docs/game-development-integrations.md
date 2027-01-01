@@ -212,3 +212,10 @@ The spec-writer step now persists the reviewed PBR handoff as a new workspace-re
 ### Approved ComfyUI PBR-to-Blender execution preflight
 
 After a reviewed asset spec has been saved, the execution preflight can validate the JSON schema inputs, the asset kind/target, the workspace-relative spec and output paths, and every referenced PBR texture. Texture references must be relative to the spec directory, point to non-empty regular files inside the workspace, and stay within the 128 MiB per-image limit; symlinked image files and symlinked output-directory components are rejected. The preflight returns the exact Blender CLI arguments, expected output paths, and the texture files it checked. It does not spawn Blender. The desktop host must show that exact command and obtain a separate execution approval before invoking its managed process runner. Blender remains responsible for actual image decoding, image dimensions, color-space nodes, UV alignment, rendering, and export; target-editor import is still a separate manual validation step.
+
+
+### Approval-gated Blender process dispatch
+
+The runtime now includes a host-integration adapter that connects the validated ComfyUI PBR Blender execution plan to an injected desktop process runner. The adapter asks the host UI to display the exact executable, argument list, working directory, and expected outputs; it dispatches only after a second explicit approval. A declined or cancelled task never reaches the process runner. The runner contract requires argument-array execution with `shell: false`, a workspace working directory, and the task's abort signal. Non-zero Blender exits are reported as failures rather than successful asset generation.
+
+This is an integration seam, not yet a claim that the Electron desktop UI is wired to the adapter. The host must still connect its native approval UI and managed process lifecycle to these callbacks, then validate a real Blender binary and resulting .blend / interchange files in a Windows environment.
