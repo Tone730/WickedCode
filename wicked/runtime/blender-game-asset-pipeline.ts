@@ -17,6 +17,10 @@ export interface BlenderGameAssetRequest {
   torsoHeight?: number;
   sleeveLength?: number;
   sleeveDepth?: number;
+  accessoryType?: "bag" | "backpack" | "mask" | "shoe" | "cap";
+  accessoryWidth?: number;
+  accessoryHeight?: number;
+  accessoryDepth?: number;
 }
 
 export interface BlenderGameAssetJobPlan {
@@ -64,6 +68,10 @@ export function createBlenderGameAssetJobPlan(
   }
   for (const [label, value] of [["Torso width", input.torsoWidth], ["Torso depth", input.torsoDepth], ["Torso height", input.torsoHeight], ["Sleeve length", input.sleeveLength], ["Sleeve depth", input.sleeveDepth]] as const) {
     if (value !== undefined && (typeof value !== "number" || !Number.isFinite(value) || value < 0.1 || value > 3)) throw new Error(label + " must be a finite number from 0.1 to 3.");
+  }
+  if (input.accessoryType !== undefined && !["bag", "backpack", "mask", "shoe", "cap"].includes(input.accessoryType)) throw new Error("Unsupported accessory type.");
+  for (const [label, value] of [["Accessory width", input.accessoryWidth], ["Accessory height", input.accessoryHeight], ["Accessory depth", input.accessoryDepth]] as const) {
+    if (value !== undefined && (typeof value !== "number" || !Number.isFinite(value) || value < 0.1 || value > 2.5)) throw new Error(label + " must be a finite number from 0.1 to 2.5.");
   }
   if (!isAbsolute(generatorScriptPath)) throw new Error("Bundled Blender generator path must be absolute.");
   const args = [
