@@ -473,4 +473,18 @@ describe("Blender game asset job planner", () => {
     }, root, script)).toThrow("Warehouse staff amenities require both building and roads features.");
   });
 
+  test("requires building and roads for warehouse quality control", () => {
+    const plan = createBlenderGameAssetJobPlan({
+      name: "warehouse-quality-control", kind: "map-blockout", target: "fivem",
+      specPath: "warehouse.json", outputDirectory: "out",
+      mapFeatures: ["building", "roads", "warehouse-quality-control"],
+    }, root, script);
+    expect(plan.status).toBe("ready-for-approval");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "warehouse-quality-control", kind: "map-blockout", target: "fivem",
+      specPath: "warehouse.json", outputDirectory: "out",
+      mapFeatures: ["warehouse-quality-control"],
+    }, root, script)).toThrow("Warehouse quality control requires both building and roads features.");
+  });
+
 });

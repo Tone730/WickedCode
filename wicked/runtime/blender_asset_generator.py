@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -179,6 +179,8 @@ def build_environment(spec, mats):
         raise ValueError("Warehouse maintenance requires both building and roads features.")
     if "warehouse-staff-amenities" in selected and ("building" not in selected or "roads" not in selected):
         raise ValueError("Warehouse staff amenities require both building and roads features.")
+    if "warehouse-quality-control" in selected and ("building" not in selected or "roads" not in selected):
+        raise ValueError("Warehouse quality control requires both building and roads features.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -867,6 +869,52 @@ def build_environment(spec, mats):
         # Panel seams make the insulated modular construction legible in a blockout.
         for panel_x in (-1.8, -0.6, 0.6, 1.8):
             add_cube("Cold room rear panel seam", (panel_x, cold_y + 1.89, 1.8), (0.025, 0.025, 3.35), cold_trim, 0.004)
+    if "warehouse-quality-control" in selected:
+        # Static editable receiving-inspection and QA hold/release station.
+        qa_steel = material("Warehouse QA steel", (0.16, 0.2, 0.23), metallic=0.82, roughness=0.34)
+        qa_surface = material("Warehouse QA bench surface", (0.68, 0.7, 0.69), metallic=0.42, roughness=0.38)
+        qa_blue = material("Warehouse QA equipment blue", (0.035, 0.2, 0.42), metallic=0.38, roughness=0.42)
+        qa_green = material("Warehouse QA accepted green", (0.08, 0.42, 0.17), metallic=0.18, roughness=0.48)
+        qa_red = material("Warehouse QA hold red", (0.62, 0.045, 0.025), metallic=0.2, roughness=0.48)
+        qa_yellow = material("Warehouse QA caution yellow", (0.98, 0.62, 0.025), metallic=0.12, roughness=0.5)
+        qa_x, qa_y = -min(width * spacing * 0.22, 4.8), min(depth * spacing * 0.2, 4.0)
+        # Inspection bench with legs, lower shelf and raised rear lip.
+        add_cube("Warehouse QA inspection bench top", (qa_x, qa_y, 1.02), (3.8, 1.15, 0.14), qa_surface, 0.025)
+        for lx in (-1.7, 1.7):
+            for ly in (-0.45, 0.45):
+                add_cube("Warehouse QA inspection bench leg", (qa_x + lx, qa_y + ly, 0.5), (0.09, 0.09, 1.0), qa_steel, 0.012)
+        add_cube("Warehouse QA bench lower shelf", (qa_x, qa_y, 0.25), (3.4, 0.85, 0.08), qa_steel, 0.015)
+        add_cube("Warehouse QA bench rear lip", (qa_x, qa_y + 0.56, 1.2), (3.7, 0.06, 0.25), qa_steel, 0.012)
+        # Lighted inspection frame and overhead lamp.
+        for frame_x in (-1.35, 1.35):
+            add_cube("Warehouse QA inspection frame upright", (qa_x + frame_x, qa_y + 0.3, 2.0), (0.07, 0.07, 1.6), qa_steel, 0.012)
+        add_cube("Warehouse QA inspection frame crossbar", (qa_x, qa_y + 0.3, 2.78), (2.75, 0.07, 0.07), qa_steel, 0.012)
+        add_cube("Warehouse QA inspection light housing", (qa_x, qa_y + 0.24, 2.67), (1.45, 0.22, 0.1), qa_yellow, 0.02)
+        # Digital readout and sample measuring equipment.
+        add_cube("Warehouse QA digital gauge housing", (qa_x + 1.45, qa_y - 0.2, 1.45), (0.46, 0.18, 0.32), qa_blue, 0.025)
+        add_cube("Warehouse QA digital gauge display", (qa_x + 1.45, qa_y - 0.3, 1.48), (0.28, 0.025, 0.13), qa_green, 0.008)
+        add_cube("Warehouse QA caliper beam", (qa_x - 0.65, qa_y - 0.1, 1.16), (0.82, 0.045, 0.045), qa_steel, 0.008)
+        add_cube("Warehouse QA caliper fixed jaw", (qa_x - 1.02, qa_y - 0.1, 1.23), (0.05, 0.05, 0.18), qa_steel, 0.008)
+        add_cube("Warehouse QA caliper sliding jaw", (qa_x - 0.3, qa_y - 0.1, 1.23), (0.05, 0.05, 0.18), qa_steel, 0.008)
+        # Sample parcel carton on the inspection surface.
+        qa_carton = material("Warehouse QA sample carton", (0.55, 0.31, 0.12), metallic=0.0, roughness=0.9)
+        add_cube("Warehouse QA sample parcel", (qa_x, qa_y - 0.2, 1.3), (0.72, 0.58, 0.48), qa_carton, 0.025)
+        add_cube("Warehouse QA parcel tape", (qa_x, qa_y - 0.2, 1.55), (0.1, 0.59, 0.025), qa_yellow, 0.005)
+        # Two clearly differentiated quarantine and accepted pallet bays.
+        for bay_x, bay_mat, bay_name in ((qa_x - 3.2, qa_red, "HOLD"), (qa_x + 3.2, qa_green, "RELEASED")):
+            add_cube("Warehouse QA status bay floor marker " + bay_name, (bay_x, qa_y - 0.6, 0.045), (2.4, 2.5, 0.045), bay_mat, 0.008)
+            for rack_z in (0.65, 1.45):
+                add_cube("Warehouse QA status rack shelf " + bay_name, (bay_x, qa_y - 0.1, rack_z), (2.0, 0.75, 0.1), qa_steel, 0.018)
+            for rack_x in (-0.92, 0.92):
+                add_cube("Warehouse QA status rack upright " + bay_name, (bay_x + rack_x, qa_y - 0.1, 1.0), (0.08, 0.08, 1.95), qa_steel, 0.012)
+            add_cube("Warehouse QA status sign " + bay_name, (bay_x, qa_y + 0.38, 2.0), (1.7, 0.08, 0.42), bay_mat, 0.02)
+        # Inspection clipboard and label printer.
+        add_cube("Warehouse QA clipboard", (qa_x - 1.35, qa_y - 0.28, 1.18), (0.32, 0.42, 0.035), qa_yellow, 0.008)
+        add_cube("Warehouse QA label printer body", (qa_x + 2.25, qa_y - 0.12, 1.38), (0.62, 0.5, 0.42), qa_blue, 0.02)
+        add_cube("Warehouse QA label printer output slot", (qa_x + 2.25, qa_y - 0.38, 1.28), (0.38, 0.025, 0.06), qa_steel, 0.008)
+        # Safety boundary around inspection and quarantine work zone.
+        for stripe_x in (qa_x - 4.65, qa_x + 4.65):
+            add_cube("Warehouse QA floor safety stripe", (stripe_x, qa_y - 0.6, 0.04), (0.08, 3.1, 0.04), qa_yellow, 0.004)
     if "warehouse-staff-amenities" in selected:
         # Static editable staff break-room and changing-area blockout.
         staff_wall = material("Staff amenities warm wall", (0.68, 0.64, 0.53), metallic=0.05, roughness=0.82)
