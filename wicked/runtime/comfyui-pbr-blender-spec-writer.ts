@@ -44,7 +44,7 @@ export async function writeComfyUiPbrBlenderAssetSpec(
   }
   const relativePath = request.relativeSpecPath;
   if (typeof relativePath !== "string" || !relativePath.trim() || relativePath.length > 512 ||
-      isAbsolute(relativePath) || relativePath.includes("\\0")) {
+      isAbsolute(relativePath) || /^[a-zA-Z]:/.test(relativePath) || relativePath.includes("\\0")) {
     throw new Error("Blender spec destination must be a safe relative workspace path.");
   }
   const segments = relativePath.split(/[\\/]/);
