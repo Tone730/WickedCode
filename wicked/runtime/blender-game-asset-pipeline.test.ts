@@ -50,6 +50,23 @@ describe("Blender game asset job planner", () => {
     }
   });
 
+  test("validates configurable wearable dimensions", () => {
+    const plan = createBlenderGameAssetJobPlan({
+      name: "hoodie-blockout", kind: "clothing", target: "roblox",
+      specPath: "wearables/hoodie.json", outputDirectory: "exports/hoodie",
+      torsoWidth: 1.1, torsoDepth: 0.5, torsoHeight: 1.3, sleeveLength: 0.9, sleeveDepth: 0.38,
+    }, root, script);
+    expect(plan.status).toBe("ready-for-approval");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "hoodie", kind: "clothing", target: "roblox",
+      specPath: "wearable.json", outputDirectory: "out", torsoWidth: 3.1,
+    }, root, script)).toThrow("Torso width");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "hoodie", kind: "clothing", target: "roblox",
+      specPath: "wearable.json", outputDirectory: "out", sleeveDepth: Number.NaN,
+    }, root, script)).toThrow("Sleeve depth");
+  });
+
   test("rejects workspace escapes and absolute paths", () => {
     expect(() => createBlenderGameAssetJobPlan({
       name: "bad", kind: "prop", target: "roblox",
