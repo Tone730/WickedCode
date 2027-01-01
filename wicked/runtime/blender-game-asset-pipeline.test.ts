@@ -557,4 +557,18 @@ describe("Blender game asset job planner", () => {
     }, root, script)).toThrow("Warehouse fire suppression requires both building and roads features.");
   });
 
+  test("requires building and roads for warehouse HVAC", () => {
+    const plan = createBlenderGameAssetJobPlan({
+      name: "warehouse-hvac", kind: "map-blockout", target: "fivem",
+      specPath: "warehouse.json", outputDirectory: "out",
+      mapFeatures: ["building", "roads", "warehouse-hvac"],
+    }, root, script);
+    expect(plan.status).toBe("ready-for-approval");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "warehouse-hvac", kind: "map-blockout", target: "fivem",
+      specPath: "warehouse.json", outputDirectory: "out",
+      mapFeatures: ["warehouse-hvac"],
+    }, root, script)).toThrow("Warehouse HVAC requires both building and roads features.");
+  });
+
 });

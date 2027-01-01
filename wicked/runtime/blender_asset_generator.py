@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -191,6 +191,8 @@ def build_environment(spec, mats):
         raise ValueError("Warehouse electrical infrastructure requires both building and roads features.")
     if "warehouse-network" in selected and ("building" not in selected or "roads" not in selected):
         raise ValueError("Warehouse network infrastructure requires both building and roads features.")
+    if "warehouse-hvac" in selected and ("building" not in selected or "roads" not in selected):
+        raise ValueError("Warehouse HVAC requires both building and roads features.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -1171,6 +1173,64 @@ def build_environment(spec, mats):
             add_cube("Warehouse wall network outlet", (tx, net_y - 1.2, 1.1), (0.3, 0.14, 0.34), net_white, 0.02)
             add_cube("Warehouse wall network outlet port", (tx, net_y - 1.29, 1.1), (0.12, 0.025, 0.1), net_fiber, 0.006)
         add_cube("Warehouse network room identification sign", (net_x, net_y - 1.1, 3.35), (2.6, 0.12, 0.38), net_blue, 0.02)
+    if "warehouse-hvac" in selected:
+        # Static editable HVAC/environmental-control blockout; no airflow or climate simulation.
+        hvac_steel = material("Warehouse HVAC galvanized steel", (0.48, 0.53, 0.56), metallic=0.78, roughness=0.42)
+        hvac_dark = material("Warehouse HVAC dark grille", (0.09, 0.12, 0.14), metallic=0.62, roughness=0.48)
+        hvac_blue = material("Warehouse HVAC control blue", (0.035, 0.2, 0.38), metallic=0.38, roughness=0.42)
+        hvac_white = material("Warehouse HVAC enamel", (0.82, 0.84, 0.82), metallic=0.18, roughness=0.4)
+        hvac_yellow = material("Warehouse HVAC caution", (0.96, 0.62, 0.025), metallic=0.12, roughness=0.5)
+        hvac_green = material("Warehouse HVAC status", (0.04, 0.58, 0.18), metallic=0.1, roughness=0.34)
+        hvac_x, hvac_y = -min(width * spacing * 0.18, 4.0), min(depth * spacing * 0.18, 4.0)
+        # Industrial air handler with removable-looking access panels, filter bank and fan grille.
+        add_cube("Warehouse HVAC air handler base skid", (hvac_x, hvac_y, 0.22), (4.4, 1.65, 0.28), hvac_dark, 0.035)
+        add_cube("Warehouse industrial air handler cabinet", (hvac_x, hvac_y, 1.55), (4.1, 1.45, 2.45), hvac_steel, 0.06)
+        for door_i in range(3):
+            dx = hvac_x - 1.32 + door_i * 1.32
+            add_cube("Warehouse air handler access door", (dx, hvac_y - 0.75, 1.58), (1.22, 0.055, 2.12), hvac_white, 0.025)
+            add_cube("Warehouse air handler door handle", (dx + 0.43, hvac_y - 0.8, 1.58), (0.055, 0.04, 0.28), hvac_dark, 0.008)
+        for filter_i in range(5):
+            fx = hvac_x - 1.0 + filter_i * 0.5
+            add_cube("Warehouse air handler filter panel", (fx, hvac_y - 0.82, 2.32), (0.38, 0.035, 0.48), hvac_dark, 0.012)
+            for slot_i in range(3):
+                add_cube("Warehouse air handler filter grille slot", (fx, hvac_y - 0.845, 2.2 + slot_i * 0.1), (0.28, 0.018, 0.025), hvac_steel, 0.004)
+        add_cylinder("Warehouse air handler fan hub", (hvac_x + 1.45, hvac_y - 0.82, 1.65), 0.18, 0.08, hvac_dark, (math.pi / 2, 0, 0))
+        for blade_i in range(4):
+            angle = blade_i * math.pi / 2
+            add_cube("Warehouse air handler fan blade", (hvac_x + 1.45 + math.cos(angle) * 0.38, hvac_y - 0.88, 1.65 + math.sin(angle) * 0.38), (0.48, 0.045, 0.12), hvac_blue, 0.025)
+        # Main rectangular overhead supply trunk, branches, elbows and drops.
+        duct_z = 4.55
+        add_cube("Warehouse main HVAC supply duct", (hvac_x + 1.8, hvac_y + 2.8, duct_z), (11.0, 0.82, 0.62), hvac_steel, 0.035)
+        add_cube("Warehouse HVAC return duct", (hvac_x + 1.8, hvac_y + 4.15, duct_z), (11.0, 0.68, 0.52), hvac_dark, 0.03)
+        for branch_i in range(5):
+            bx = hvac_x - 3.0 + branch_i * 2.4
+            add_cube("Warehouse HVAC supply branch duct", (bx, hvac_y + 1.55, duct_z - 0.12), (0.48, 2.1, 0.42), hvac_steel, 0.025)
+            add_cube("Warehouse HVAC vertical duct drop", (bx, hvac_y + 1.55, 3.72), (0.34, 0.34, 1.35), hvac_steel, 0.02)
+            add_cube("Warehouse ceiling supply diffuser frame", (bx, hvac_y + 1.55, 3.02), (0.72, 0.72, 0.12), hvac_white, 0.018)
+            for fin_i in range(4):
+                add_cube("Warehouse ceiling diffuser louver", (bx - 0.24 + fin_i * 0.16, hvac_y + 1.55, 2.94), (0.035, 0.52, 0.035), hvac_dark, 0.006)
+            add_cube("Warehouse HVAC return air grille", (bx, hvac_y + 4.15, 4.12), (0.58, 0.58, 0.12), hvac_dark, 0.018)
+        # Roof/wall exhaust fan housings with visible, static fan blades.
+        for fan_i in range(2):
+            fx = hvac_x + 4.1 + fan_i * 2.0
+            add_cube("Warehouse industrial exhaust fan housing", (fx, hvac_y - 1.35, 3.35), (1.35, 0.42, 1.35), hvac_steel, 0.04)
+            add_cylinder("Warehouse exhaust fan central hub", (fx, hvac_y - 1.6, 3.35), 0.13, 0.08, hvac_dark, (math.pi / 2, 0, 0))
+            for blade_i in range(4):
+                angle = blade_i * math.pi / 2
+                add_cube("Warehouse exhaust fan blade", (fx + math.cos(angle) * 0.3, hvac_y - 1.66, 3.35 + math.sin(angle) * 0.3), (0.42, 0.045, 0.1), hvac_blue, 0.018)
+            add_cube("Warehouse exhaust fan protective grille", (fx, hvac_y - 1.7, 3.35), (1.05, 0.035, 1.05), hvac_dark, 0.025)
+        # Environmental controls and an industrial dehumidifier with a drain hose.
+        for control_i in range(3):
+            cx = hvac_x - 3.0 + control_i * 3.0
+            add_cube("Warehouse wall thermostat enclosure", (cx, hvac_y - 1.25, 1.75), (0.42, 0.18, 0.62), hvac_white, 0.025)
+            add_cube("Warehouse thermostat display", (cx, hvac_y - 1.36, 1.85), (0.27, 0.025, 0.18), hvac_blue, 0.008)
+            add_cube("Warehouse thermostat status indicator", (cx + 0.12, hvac_y - 1.38, 1.55), (0.045, 0.02, 0.045), hvac_green, 0.004)
+        dehum_x, dehum_y = hvac_x + 5.0, hvac_y - 3.0
+        add_cube("Warehouse industrial dehumidifier cabinet", (dehum_x, dehum_y, 1.0), (1.15, 0.82, 1.9), hvac_white, 0.04)
+        add_cube("Warehouse dehumidifier intake grille", (dehum_x, dehum_y - 0.43, 1.0), (0.78, 0.035, 1.15), hvac_dark, 0.02)
+        add_cube("Warehouse dehumidifier control panel", (dehum_x + 0.3, dehum_y - 0.46, 1.62), (0.28, 0.035, 0.22), hvac_blue, 0.008)
+        add_cylinder("Warehouse dehumidifier drain hose", (dehum_x - 0.55, dehum_y - 0.5, 0.32), 0.045, 1.1, hvac_dark, (0, math.pi / 2, 0))
+        add_cube("Warehouse HVAC caution floor marker", (hvac_x + 2.0, hvac_y - 2.5, 0.045), (2.0, 1.0, 0.045), hvac_yellow, 0.008)
     if "warehouse-staff-amenities" in selected:
         # Static editable staff break-room and changing-area blockout.
         staff_wall = material("Staff amenities warm wall", (0.68, 0.64, 0.53), metallic=0.05, roughness=0.82)
