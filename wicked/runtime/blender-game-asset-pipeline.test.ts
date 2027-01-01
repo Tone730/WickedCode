@@ -50,6 +50,12 @@ describe("Blender game asset job planner", () => {
     }
   });
 
+  test("accepts expanded modular map-building feature selections", () => {
+    const plan = createBlenderGameAssetJobPlan({ name: "interior-kit", kind: "map-blockout", target: "fivem", specPath: "interior.json", outputDirectory: "out", mapFeatures: ["ground", "building", "rooms", "stairs", "doors", "windows", "terrain"] }, root, script);
+    expect(plan.status).toBe("ready-for-approval");
+    expect(() => createBlenderGameAssetJobPlan({ name: "interior-kit", kind: "map-blockout", target: "fivem", specPath: "interior.json", outputDirectory: "out", mapFeatures: ["building", "rooms", "stairs", "doors", "windows", "terrain", "ground", "roads", "perimeter", "landmarks", "extra"] as never }, root, script)).toThrow("non-empty unique selection");
+  });
+
   test("validates map feature selections and dimensions", () => {
     const plan = createBlenderGameAssetJobPlan({ name: "map-kit", kind: "map-blockout", target: "roblox", specPath: "map.json", outputDirectory: "out", gridWidth: 12, gridDepth: 8, mapTileSize: 4, mapWallHeight: 5, mapFeatures: ["ground", "roads", "landmarks"] }, root, script);
     expect(plan.status).toBe("ready-for-approval");
