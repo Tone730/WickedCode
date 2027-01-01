@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -221,6 +221,8 @@ def build_environment(spec, mats):
         raise ValueError("Urban apartment complex requires both roads and building features.")
     if "vehicle-rental-depot" in selected and ("roads" not in selected or "building" not in selected):
         raise ValueError("Vehicle rental depot requires both roads and building features.")
+    if "vehicle-impound-yard" in selected and ("roads" not in selected or "perimeter-fencing" not in selected):
+        raise ValueError("Vehicle impound yard requires both roads and perimeter-fencing features.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -1547,6 +1549,63 @@ def build_environment(spec, mats):
         add_cube("Staff break room plant pot", (staff_x + 3.4, staff_y - 3.0, 0.28), (0.42, 0.42, 0.55), staff_table, 0.025)
         for leaf_i in range(5):
             add_cylinder("Staff break room plant leaf", (staff_x + 3.4 + (leaf_i - 2) * 0.08, staff_y - 3.0, 0.72 + (leaf_i % 2) * 0.08), 0.055, 0.55, staff_green)
+    if "vehicle-impound-yard" in selected:
+        # Static editable vehicle impound lot; no towing, evidence, police, or vehicle-release simulation.
+        yard_ground = material("Impound yard asphalt", (0.19, 0.21, 0.22), roughness=0.94)
+        yard_concrete = material("Impound yard concrete", (0.43, 0.45, 0.45), roughness=0.9)
+        yard_fence = material("Impound yard galvanized fence", (0.42, 0.48, 0.5), metallic=0.82, roughness=0.38)
+        yard_trim = material("Impound yard dark trim", (0.055, 0.07, 0.085), metallic=0.28, roughness=0.5)
+        yard_wall = material("Impound office pale block", (0.68, 0.69, 0.65), roughness=0.86)
+        yard_glass = material("Impound office blue glass", (0.07, 0.2, 0.29), metallic=0.08, roughness=0.2)
+        yard_safety = material("Impound yard safety yellow", (0.92, 0.55, 0.055), metallic=0.1, roughness=0.5)
+        yard_red = material("Impound yard warning red", (0.65, 0.055, 0.035), roughness=0.52)
+        yard_green = material("Impound yard landscaping", (0.11, 0.26, 0.12), roughness=0.95)
+        ix, iy = -width * spacing / 2 - 15.0, -depth * spacing / 2 - 6.0
+        add_cube("Vehicle impound yard asphalt lot", (ix, iy, 0.07), (32.0, 28.0, 0.14), yard_ground, 0.035)
+        # Secure perimeter with a vehicle gate opening along the road-facing edge.
+        fence_h = 2.8
+        for fx in (ix - 15.0, ix + 15.0):
+            add_cube("Vehicle impound perimeter fence side", (fx, iy, fence_h / 2), (0.12, 28.0, fence_h), yard_fence)
+        for fy in (iy + 13.0, iy - 13.0):
+            add_cube("Vehicle impound perimeter fence rear", (ix, fy, fence_h / 2), (30.0, 0.12, fence_h), yard_fence)
+        for gate_x in (ix - 3.9, ix + 3.9):
+            add_cube("Vehicle impound sliding gate leaf", (gate_x, iy - 13.0, 1.35), (7.5, 0.12, 2.7), yard_fence, 0.015)
+        for post_x in (ix - 8.0, ix + 8.0):
+            add_cube("Vehicle impound gate post", (post_x, iy - 13.0, 1.8), (0.42, 0.42, 3.6), yard_trim, 0.035)
+        # Small gatehouse with service window and a protected vehicle inspection counter.
+        add_cube("Vehicle impound gatehouse", (ix - 10.0, iy - 8.2, 1.65), (5.0, 4.0, 3.3), yard_wall, 0.04)
+        add_cube("Vehicle impound gatehouse roof", (ix - 10.0, iy - 8.2, 3.4), (5.4, 4.4, 0.25), yard_trim, 0.03)
+        add_cube("Vehicle impound gatehouse window", (ix - 10.0, iy - 6.16, 2.0), (2.4, 0.06, 0.9), yard_glass, 0.015)
+        add_cube("Vehicle impound gatehouse counter", (ix - 10.0, iy - 5.65, 1.15), (3.2, 0.65, 0.9), yard_trim, 0.025)
+        add_cube("Vehicle impound visitor intercom pedestal", (ix - 5.5, iy - 9.0, 0.9), (0.45, 0.4, 1.8), yard_safety, 0.025)
+        # Numbered storage rows with dividers and wheel stops, left open for later vehicle placement.
+        for row_i in range(3):
+            row_y = iy + 7.0 - row_i * 7.0
+            for bay_i in range(6):
+                bay_x = ix - 11.5 + bay_i * 4.6
+                add_cube("Vehicle impound bay divider", (bay_x, row_y, 0.16), (0.055, 5.7, 0.03), yard_safety)
+                add_cube("Vehicle impound wheel stop", (bay_x, row_y - 2.1, 0.23), (1.65, 0.2, 0.18), yard_concrete, 0.015)
+                add_cube("Vehicle impound bay number marker", (bay_x + 0.18, row_y + 2.5, 0.34), (0.55, 0.35, 0.08), yard_safety, 0.012)
+        # Separate inspection lane and covered photo/documentation pad.
+        add_cube("Vehicle impound inspection lane", (ix + 12.0, iy, 0.16), (5.2, 22.0, 0.18), yard_concrete, 0.025)
+        add_cube("Vehicle impound inspection canopy", (ix + 12.0, iy + 1.0, 4.4), (6.5, 8.0, 0.25), yard_trim, 0.035)
+        for px in (ix + 9.0, ix + 15.0):
+            for py in (iy - 2.5, iy + 4.5):
+                add_cube("Vehicle impound inspection canopy post", (px, py, 2.2), (0.18, 0.18, 4.4), yard_fence, 0.015)
+        add_cube("Vehicle impound inspection backdrop", (ix + 12.0, iy + 5.0, 1.8), (5.5, 0.14, 3.6), yard_wall, 0.025)
+        # Tow-truck unloading apron, barriers, lighting poles, and utility props.
+        add_cube("Vehicle impound tow unloading apron", (ix, iy - 17.0, 0.12), (18.0, 4.0, 0.22), yard_concrete, 0.025)
+        for bollard_i in range(8):
+            bx = ix - 8.0 + bollard_i * 2.3
+            add_cylinder("Vehicle impound tow apron bollard", (bx, iy - 14.5, 0.62), 0.14, 1.2, yard_safety)
+        for light_x in (ix - 14.0, ix + 14.0):
+            add_cube("Vehicle impound light pole base", (light_x, iy + 10.0, 0.35), (0.8, 0.8, 0.7), yard_concrete, 0.025)
+            add_cylinder("Vehicle impound light pole", (light_x, iy + 10.0, 5.0), 0.09, 9.0, yard_fence)
+            add_cube("Vehicle impound floodlight head", (light_x, iy + 10.0, 9.4), (1.2, 0.42, 0.3), yard_safety, 0.025)
+        add_cube("Vehicle impound warning sign panel", (ix + 15.1, iy - 8.0, 2.1), (0.14, 2.0, 1.25), yard_red, 0.02)
+        for planter_x in (ix - 14.0, ix + 14.0):
+            add_cube("Vehicle impound perimeter planter", (planter_x, iy - 3.0, 0.28), (1.5, 0.9, 0.42), yard_concrete, 0.025)
+            add_cylinder("Vehicle impound shrub", (planter_x, iy - 3.0, 0.76), 0.34, 0.65, yard_green)
     if "vehicle-rental-depot" in selected:
         # Static editable rental depot layout; no fleet, reservation, payment, or key-control simulation.
         rental_wall = material("Rental depot office warm white", (0.78, 0.77, 0.7), roughness=0.84)
