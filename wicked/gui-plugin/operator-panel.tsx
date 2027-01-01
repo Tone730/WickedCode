@@ -674,7 +674,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
       const request = JSON.parse(blenderAssetJson()) as {
         name: string; kind: "weapon-prop" | "prop" | "map-blockout" | "chain" | "clothing" | "foliage" | "vehicle-part" | "accessory";
         target: "roblox" | "fivem" | "rust" | "unity" | "unreal" | "generic"; specPath: string; outputDirectory: string;
-        segments?: number; linkRadius?: number; linkThickness?: number; spacing?: number; gridWidth?: number; gridDepth?: number;
+        segments?: number; linkRadius?: number; linkThickness?: number; spacing?: number; gridWidth?: number; gridDepth?: number; torsoWidth?: number; torsoDepth?: number; torsoHeight?: number; sleeveLength?: number; sleeveDepth?: number;
       };
       if (!request.name?.trim() || !request.specPath?.trim() || !request.outputDirectory?.trim()) {
         throw new Error("Asset name, specPath, and outputDirectory are required.");
@@ -693,6 +693,12 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
       if (request.kind === "map-blockout") {
         if (request.gridWidth !== undefined) spec.gridWidth = request.gridWidth;
         if (request.gridDepth !== undefined) spec.gridDepth = request.gridDepth;
+      }
+      if (request.kind === "clothing") {
+        for (const key of ["torsoWidth", "torsoDepth", "torsoHeight", "sleeveLength", "sleeveDepth"] as const) {
+          const value = request[key];
+          if (value !== undefined) spec[key] = value;
+        }
       }
       const result = await operator.createTextFile({
         path: request.specPath.trim(),
