@@ -50,6 +50,23 @@ describe("Blender game asset job planner", () => {
     }
   });
 
+  test("validates configurable chain dimensions", () => {
+    const plan = createBlenderGameAssetJobPlan({
+      name: "chain", kind: "chain", target: "fivem",
+      specPath: "chain.json", outputDirectory: "out",
+      segments: 16, linkRadius: 0.14, linkThickness: 0.04, spacing: 0.2,
+    }, root, script);
+    expect(plan.status).toBe("ready-for-approval");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "chain", kind: "chain", target: "fivem",
+      specPath: "chain.json", outputDirectory: "out", linkRadius: 0.1, linkThickness: 0.12,
+    }, root, script)).toThrow("smaller than its link radius");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "chain", kind: "chain", target: "fivem",
+      specPath: "chain.json", outputDirectory: "out", spacing: Number.NaN,
+    }, root, script)).toThrow("Chain spacing");
+  });
+
   test("validates configurable wearable dimensions", () => {
     const plan = createBlenderGameAssetJobPlan({
       name: "hoodie-blockout", kind: "clothing", target: "roblox",
