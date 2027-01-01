@@ -50,6 +50,15 @@ describe("ComfyUI queue and history normalization", () => {
     expect(result.jobs[0].outputs.map((asset) => asset.mediaKind)).toEqual(["video", "animated", "audio"]);
   });
 
+  test("recognizes OpenEXR outputs as PBR images", () => {
+    const result = parseComfyUiHistory({
+      job: { status: { status_str: "success" }, outputs: { node: {
+        images: [{ filename: "metallic.exr", subfolder: "textures", type: "output" }],
+      } } },
+    });
+    expect(result.jobs[0].outputs[0]).toMatchObject({ filename: "metallic.exr", mediaKind: "image", type: "output" });
+  });
+
   test("rejects unsafe paths and unsupported asset types", () => {
     const result = parseComfyUiHistory({
       job: { status: { status_str: "success" }, outputs: { a: { images: [
