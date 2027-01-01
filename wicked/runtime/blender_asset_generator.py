@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -193,6 +193,8 @@ def build_environment(spec, mats):
         raise ValueError("Warehouse network infrastructure requires both building and roads features.")
     if "warehouse-hvac" in selected and ("building" not in selected or "roads" not in selected):
         raise ValueError("Warehouse HVAC requires both building and roads features.")
+    if "warehouse-water-utilities" in selected and ("building" not in selected or "roads" not in selected):
+        raise ValueError("Warehouse water utilities require both building and roads features.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -1231,6 +1233,73 @@ def build_environment(spec, mats):
         add_cube("Warehouse dehumidifier control panel", (dehum_x + 0.3, dehum_y - 0.46, 1.62), (0.28, 0.035, 0.22), hvac_blue, 0.008)
         add_cylinder("Warehouse dehumidifier drain hose", (dehum_x - 0.55, dehum_y - 0.5, 0.32), 0.045, 1.1, hvac_dark, (0, math.pi / 2, 0))
         add_cube("Warehouse HVAC caution floor marker", (hvac_x + 2.0, hvac_y - 2.5, 0.045), (2.0, 1.0, 0.045), hvac_yellow, 0.008)
+    if "warehouse-water-utilities" in selected:
+        # Static editable utility-infrastructure props; no fluid, pressure or drainage simulation.
+        water_blue = material("Warehouse water utility blue", (0.035, 0.24, 0.58), metallic=0.52, roughness=0.38)
+        water_cyan = material("Warehouse potable water pipe", (0.08, 0.58, 0.72), metallic=0.46, roughness=0.34)
+        water_steel = material("Warehouse utility stainless steel", (0.52, 0.57, 0.6), metallic=0.82, roughness=0.3)
+        water_dark = material("Warehouse utility dark steel", (0.11, 0.14, 0.17), metallic=0.74, roughness=0.4)
+        water_green = material("Warehouse compressed air pipe", (0.12, 0.48, 0.2), metallic=0.5, roughness=0.38)
+        water_yellow = material("Warehouse drainage caution", (0.96, 0.62, 0.025), metallic=0.12, roughness=0.5)
+        util_x, util_y = min(width * spacing * 0.18, 4.0), -min(depth * spacing * 0.18, 4.0)
+        # Vertical water storage tank with access hatch, ladder and level gauge props.
+        tank_x, tank_y = util_x - 3.0, util_y + 1.8
+        add_cylinder("Warehouse water storage tank shell", (tank_x, tank_y, 2.0), 1.05, 3.7, water_steel)
+        add_cylinder("Warehouse water tank roof cap", (tank_x, tank_y, 3.92), 1.02, 0.16, water_blue)
+        add_cylinder("Warehouse water tank access hatch", (tank_x, tank_y, 4.08), 0.28, 0.12, water_dark)
+        add_cube("Warehouse water tank level gauge body", (tank_x + 1.08, tank_y - 0.3, 2.0), (0.12, 0.16, 1.45), water_dark, 0.018)
+        add_cube("Warehouse water tank level gauge window", (tank_x + 1.16, tank_y - 0.39, 2.0), (0.035, 0.045, 1.15), water_cyan, 0.008)
+        for rung_i in range(7):
+            add_cube("Warehouse water tank access ladder rung", (tank_x - 1.02, tank_y - 0.25, 0.55 + rung_i * 0.48), (0.08, 0.5, 0.07), water_dark, 0.012)
+        for rail_x in (-1.12, -0.92):
+            add_cylinder("Warehouse water tank ladder rail", (tank_x + rail_x, tank_y - 0.25, 2.15), 0.045, 3.25, water_dark)
+        # Booster pump skid with paired pump/motor assemblies, manifolds and valves.
+        pump_x, pump_y = util_x + 1.0, util_y + 1.8
+        add_cube("Warehouse water booster pump skid", (pump_x, pump_y, 0.2), (4.4, 1.6, 0.28), water_dark, 0.035)
+        for pump_i in range(2):
+            px = pump_x - 1.0 + pump_i * 2.0
+            add_cube("Warehouse water booster motor", (px, pump_y, 0.78), (0.9, 0.72, 0.75), water_blue, 0.04)
+            add_cylinder("Warehouse water pump casing", (px, pump_y - 0.55, 0.8), 0.36, 0.5, water_steel, (math.pi / 2, 0, 0))
+            add_cylinder("Warehouse water pump coupling", (px, pump_y + 0.42, 0.78), 0.12, 0.22, water_dark, (math.pi / 2, 0, 0))
+            add_cube("Warehouse water pump control box", (px, pump_y + 0.1, 1.35), (0.42, 0.32, 0.42), water_blue, 0.025)
+        # Color-coded overhead potable-water and compressed-air distribution mains.
+        pipe_z = 4.35
+        add_cylinder("Warehouse overhead potable water main", (util_x + 1.0, util_y + 3.2, pipe_z), 0.11, 11.0, water_cyan, (0, math.pi / 2, 0))
+        add_cylinder("Warehouse overhead compressed air main", (util_x + 1.0, util_y + 4.0, pipe_z), 0.09, 11.0, water_green, (0, math.pi / 2, 0))
+        for branch_i in range(5):
+            bx = util_x - 3.0 + branch_i * 2.0
+            add_cylinder("Warehouse water utility vertical pipe drop", (bx, util_y + 3.2, 2.65), 0.065, 3.4, water_cyan)
+            add_cylinder("Warehouse compressed air drop", (bx, util_y + 4.0, 2.75), 0.055, 3.2, water_green)
+            add_cube("Warehouse utility pipe wall outlet", (bx, util_y + 3.05, 1.0), (0.3, 0.18, 0.38), water_dark, 0.018)
+            add_cylinder("Warehouse compressed air quick-connect", (bx, util_y + 3.86, 1.0), 0.095, 0.14, water_green, (math.pi / 2, 0, 0))
+        # Branch isolation valves and flanged pipe joints.
+        for valve_i in range(4):
+            vx = util_x - 2.4 + valve_i * 2.25
+            add_cylinder("Warehouse water pipe isolation valve body", (vx, util_y + 3.2, pipe_z), 0.16, 0.28, water_blue, (0, math.pi / 2, 0))
+            add_cube("Warehouse water pipe valve handwheel stem", (vx, util_y + 3.2, pipe_z + 0.28), (0.07, 0.07, 0.38), water_dark, 0.008)
+            add_cylinder("Warehouse water pipe valve handwheel", (vx, util_y + 3.2, pipe_z + 0.52), 0.22, 0.055, water_blue)
+        # Compressed-air receiver vessel with end caps, gauges and safety-valve prop.
+        air_x, air_y = util_x + 5.0, util_y + 0.6
+        add_cube("Warehouse compressed air receiver support feet", (air_x, air_y, 0.22), (2.9, 1.0, 0.35), water_dark, 0.035)
+        add_cylinder("Warehouse compressed air receiver tank", (air_x, air_y, 1.12), 0.62, 2.6, water_steel, (0, math.pi / 2, 0))
+        for cap_x in (-1.32, 1.32):
+            add_cylinder("Warehouse compressed air receiver end cap", (air_x + cap_x, air_y, 1.12), 0.59, 0.12, water_blue, (0, math.pi / 2, 0))
+        add_cylinder("Warehouse compressed air receiver pressure gauge", (air_x, air_y - 0.62, 1.65), 0.17, 0.08, water_white if "water_white" in locals() else water_steel, (math.pi / 2, 0, 0))
+        add_cylinder("Warehouse compressed air receiver safety valve", (air_x + 0.45, air_y, 1.78), 0.09, 0.3, water_blue)
+        # Floor trench drain, removable grates, catch basin and downpipe.
+        drain_x, drain_y = util_x + 1.5, util_y - 2.3
+        add_cube("Warehouse floor trench drain channel", (drain_x, drain_y, 0.08), (9.0, 0.34, 0.14), water_dark, 0.018)
+        for grate_i in range(18):
+            gx = drain_x - 4.25 + grate_i * 0.5
+            add_cube("Warehouse trench drain grate bar", (gx, drain_y, 0.17), (0.055, 0.3, 0.045), water_steel, 0.006)
+        add_cube("Warehouse floor drain catch basin", (drain_x + 4.8, drain_y, 0.32), (0.85, 0.75, 0.65), water_dark, 0.025)
+        add_cylinder("Warehouse floor drain downpipe", (drain_x + 4.8, drain_y, 0.9), 0.12, 1.0, water_steel)
+        add_cube("Warehouse drainage caution floor marker", (drain_x, drain_y - 0.75, 0.045), (3.0, 0.8, 0.045), water_yellow, 0.008)
+        # Service identification panel for water and compressed-air isolation.
+        add_cube("Warehouse utility isolation panel cabinet", (util_x + 5.0, util_y - 2.1, 1.45), (1.0, 0.38, 1.35), water_blue, 0.03)
+        add_cube("Warehouse utility isolation panel face", (util_x + 5.0, util_y - 2.32, 1.48), (0.78, 0.04, 1.05), water_steel, 0.015)
+        for indicator_i in range(3):
+            add_cube("Warehouse utility isolation status indicator", (util_x + 4.72 + indicator_i * 0.25, util_y - 2.35, 1.78), (0.09, 0.025, 0.09), water_cyan if indicator_i == 0 else water_green, 0.008)
     if "warehouse-staff-amenities" in selected:
         # Static editable staff break-room and changing-area blockout.
         staff_wall = material("Staff amenities warm wall", (0.68, 0.64, 0.53), metallic=0.05, roughness=0.82)
