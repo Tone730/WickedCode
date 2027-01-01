@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -137,6 +137,8 @@ def build_environment(spec, mats):
         raise ValueError("Utility infrastructure requires the roads feature.")
     if "perimeter-fencing" in selected and "perimeter" not in selected:
         raise ValueError("Perimeter fencing requires the perimeter feature.")
+    if "loading-docks" in selected and "building" not in selected:
+        raise ValueError("Loading docks require the building feature.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -368,6 +370,29 @@ def build_environment(spec, mats):
         fence_run_x(fence_y, panel_count_x)
         fence_run_y(-fence_x, panel_count_y)
         fence_run_y(fence_x, panel_count_y)
+    if "loading-docks" in selected:
+        # Building-attached loading bay blockouts; each dock component is editable.
+        dock_concrete = material("Loading dock concrete", (0.38, 0.4, 0.42), roughness=0.82)
+        dock_metal = material("Loading dock galvanized steel", (0.42, 0.47, 0.5), metallic=0.72, roughness=0.4)
+        dock_dark = material("Loading dock rubber bumpers", (0.045, 0.05, 0.055), roughness=0.88)
+        footprint_x = min(width * spacing * 0.55, 12.0)
+        footprint_y = min(depth * spacing * 0.55, 12.0)
+        dock_width = min(2.8, max(1.8, footprint_x * 0.34))
+        dock_front_y = -footprint_y / 2 - 1.25
+        dock_z = 0.92
+        add_cube("Loading dock raised platform", (0, dock_front_y, dock_z), (dock_width + 0.8, 2.4, 1.55), dock_concrete, 0.045)
+        add_cube("Loading dock top slab", (0, dock_front_y - 0.06, 1.72), (dock_width + 1.0, 2.55, 0.16), dock_concrete, 0.025)
+        # Roll-up door and frame are separate so the opening can be resized.
+        door_y = -footprint_y / 2 - 0.13
+        add_cube("Loading bay roll-up door", (0, door_y, 2.55), (dock_width, 0.12, 2.45), dock_metal, 0.025)
+        for side in (-1, 1):
+            add_cube("Loading bay door guide rail", (side * dock_width / 2, door_y - 0.08, 2.55), (0.12, 0.16, 2.65), dock_dark, 0.018)
+            add_cube("Loading dock rubber bumper", (side * (dock_width / 2 + 0.18), dock_front_y - 1.18, 1.02), (0.18, 0.18, 0.82), dock_dark, 0.035)
+        add_cube("Loading dock leveler plate", (0, dock_front_y - 1.42, 0.98), (dock_width * 0.72, 0.92, 0.12), dock_metal, 0.02)
+        # Short access stair at one end of the raised platform.
+        stair_x = dock_width / 2 + 0.9
+        for step in range(4):
+            add_cube("Loading dock access stair", (stair_x, dock_front_y + 0.72 - step * 0.42, 0.18 + step * 0.22), (0.82, 0.46, 0.36 + step * 0.44), dock_concrete, 0.02)
     if "traffic-lights" in selected:
         # Four editable traffic-signal assemblies around the central road junction.
         signal_red = material("Traffic signal red", (0.8, 0.035, 0.025), roughness=0.38)
