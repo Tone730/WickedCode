@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -133,6 +133,16 @@ def build_environment(spec, mats):
         add_cube("Cross road blockout", (0, 0, 0.03), (road_width, depth * spacing, 0.05), dark)
     if "landmarks" in selected:
         add_cube("Landmark platform", (0, 0, 0.25), (min(width * spacing * 0.4, 4), min(depth * spacing * 0.4, 4), 0.5), accent, 0.04)
+    if "sidewalks" in selected:
+        sidewalk = max(0.6, spacing * 0.22)
+        add_cube("North sidewalk", (0, depth * spacing / 2 - sidewalk / 2, 0.11), (width * spacing, sidewalk, 0.18), concrete, 0.02)
+        add_cube("South sidewalk", (0, -depth * spacing / 2 + sidewalk / 2, 0.11), (width * spacing, sidewalk, 0.18), concrete, 0.02)
+        add_cube("East sidewalk", (width * spacing / 2 - sidewalk / 2, 0, 0.11), (sidewalk, depth * spacing, 0.18), concrete, 0.02)
+        add_cube("West sidewalk", (-width * spacing / 2 + sidewalk / 2, 0, 0.11), (sidewalk, depth * spacing, 0.18), concrete, 0.02)
+    if "ramps" in selected:
+        ramp_length = min(max(spacing * 1.5, 1.5), 5.0)
+        ramp = add_cube("Access ramp blockout", (0, -depth * spacing * 0.32, 0.38), (min(spacing, 2.0), ramp_length, 0.18), accent, 0.02)
+        ramp.rotation_euler[0] = math.radians(-8.0)
     if "terrain" in selected:
         for x in range(width):
             for y in range(depth):
@@ -144,26 +154,37 @@ def build_environment(spec, mats):
         footprint_y = min(depth * spacing * 0.55, 12.0)
         floor_z = 0.18
         building_height = min(wall_height, 5.0)
+        floors = spec.get("buildingFloors", 1)
+        if isinstance(floors, bool) or not isinstance(floors, int) or floors < 1 or floors > 5:
+            raise ValueError("buildingFloors must be an integer from 1 to 5.")
         add_cube("Building foundation", (0, 0, floor_z), (footprint_x, footprint_y, 0.3), concrete, 0.04)
-        # Four perimeter walls; front wall is split to leave an obvious doorway.
         wall = 0.18
-        add_cube("Building rear wall", (0, footprint_y / 2, floor_z + building_height / 2), (footprint_x, wall, building_height), dark)
-        for side in (-1, 1):
-            add_cube("Building side wall", (side * footprint_x / 2, 0, floor_z + building_height / 2), (wall, footprint_y, building_height), dark)
-        if "doors" in selected:
+        for level in range(floors):
+            base_z = floor_z + 0.15 + level * building_height
+            center_z = base_z + building_height / 2
+            add_cube("Floor %02d slab" % (level + 1), (0, 0, base_z), (footprint_x, footprint_y, 0.16), concrete, 0.02)
+            add_cube("Floor %02d rear wall" % (level + 1), (0, footprint_y / 2, center_z), (footprint_x, wall, building_height), dark)
             for side in (-1, 1):
-                add_cube("Front wall door jamb", (side * 0.65, -footprint_y / 2, floor_z + building_height * 0.32), (0.16, wall, building_height * 0.64), dark)
-            add_cube("Front wall lintel", (0, -footprint_y / 2, floor_z + building_height * 0.86), (1.45, wall, building_height * 0.28), dark)
-            add_cube("Door leaf blockout", (0, -footprint_y / 2 + 0.05, floor_z + building_height * 0.31), (1.05, 0.07, building_height * 0.62), accent)
-        else:
-            add_cube("Building front wall", (0, -footprint_y / 2, floor_z + building_height / 2), (footprint_x, wall, building_height), dark)
-        if "windows" in selected:
-            for side in (-1, 1):
-                for x in (-footprint_x * 0.28, footprint_x * 0.28):
-                    add_cube("Window opening marker", (x, side * (footprint_y / 2 + 0.02), floor_z + building_height * 0.62), (footprint_x * 0.16, 0.06, building_height * 0.22), accent)
-        if "rooms" in selected:
-            add_cube("Interior partition wall", (0, 0, floor_z + building_height / 2), (0.14, footprint_y * 0.7, building_height), dark)
-            add_cube("Interior cross partition", (footprint_x * 0.22, footprint_y * 0.18, floor_z + building_height / 2), (footprint_x * 0.42, 0.14, building_height), dark)
+                add_cube("Floor %02d side wall" % (level + 1), (side * footprint_x / 2, 0, center_z), (wall, footprint_y, building_height), dark)
+            if "doors" in selected and level == 0:
+                for side in (-1, 1):
+                    add_cube("Front wall door jamb", (side * 0.65, -footprint_y / 2, base_z + building_height * 0.32), (0.16, wall, building_height * 0.64), dark)
+                add_cube("Front wall lintel", (0, -footprint_y / 2, base_z + building_height * 0.86), (1.45, wall, building_height * 0.28), dark)
+                add_cube("Door leaf blockout", (0, -footprint_y / 2 + 0.05, base_z + building_height * 0.31), (1.05, 0.07, building_height * 0.62), accent)
+            else:
+                add_cube("Floor %02d front wall" % (level + 1), (0, -footprint_y / 2, center_z), (footprint_x, wall, building_height), dark)
+            if "windows" in selected:
+                for side in (-1, 1):
+                    for x in (-footprint_x * 0.28, footprint_x * 0.28):
+                        add_cube("Floor %02d window marker" % (level + 1), (x, side * (footprint_y / 2 + 0.02), base_z + building_height * 0.62), (footprint_x * 0.16, 0.06, building_height * 0.22), accent)
+            if "rooms" in selected:
+                add_cube("Floor %02d interior partition" % (level + 1), (0, 0, center_z), (0.14, footprint_y * 0.7, building_height), dark)
+                add_cube("Floor %02d cross partition" % (level + 1), (footprint_x * 0.22, footprint_y * 0.18, center_z), (footprint_x * 0.42, 0.14, building_height), dark)
+        if "roof" in selected:
+            roof_z = floor_z + 0.15 + floors * building_height
+            add_cube("Building roof slab", (0, 0, roof_z), (footprint_x + 0.35, footprint_y + 0.35, 0.24), accent, 0.04)
+            add_cube("Roof parapet front", (0, -footprint_y / 2, roof_z + 0.35), (footprint_x, 0.12, 0.45), dark)
+            add_cube("Roof parapet rear", (0, footprint_y / 2, roof_z + 0.35), (footprint_x, 0.12, 0.45), dark)
     if "stairs" in selected:
         step_count = 6
         step_width = min(width * spacing * 0.3, 3.0)
