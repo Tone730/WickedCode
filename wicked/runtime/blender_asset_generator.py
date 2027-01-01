@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -129,6 +129,8 @@ def build_environment(spec, mats):
         raise ValueError("Parking requires the roads feature.")
     if "road-signs" in selected and "roads" not in selected:
         raise ValueError("Road signs require the roads feature.")
+    if "road-barriers" in selected and "roads" not in selected:
+        raise ValueError("Road barriers require the roads feature.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -248,6 +250,20 @@ def build_environment(spec, mats):
                 board_y = y - side_y * 0.06
                 add_cube("Road sign face", (board_x, board_y, 2.35), (0.58, 0.09, 0.58), sign_colors, 0.055)
                 add_cube("Road sign rear plate", (board_x, board_y + side_y * 0.055, 2.35), (0.62, 0.045, 0.62), sign_back, 0.025)
+    if "road-barriers" in selected:
+        # Two editable guardrail runs with posts and continuous rail segments.
+        rail_mat = material("Guardrail galvanized metal", (0.48, 0.52, 0.56), metallic=0.78, roughness=0.32)
+        post_mat = material("Guardrail post metal", (0.28, 0.31, 0.34), metallic=0.72, roughness=0.4)
+        rail_length = max(4.0, min(width * spacing * 0.62, 24.0))
+        post_count = max(3, min(12, int(rail_length / 2.0) + 1))
+        for side in (-1, 1):
+            y = side * depth * spacing * 0.28
+            add_cube("Guardrail lower beam", (0, y, 0.72), (rail_length, 0.10, 0.12), rail_mat, 0.035)
+            add_cube("Guardrail upper beam", (0, y, 0.98), (rail_length, 0.10, 0.12), rail_mat, 0.035)
+            for index in range(post_count):
+                x = -rail_length / 2 + index * rail_length / (post_count - 1)
+                add_cube("Guardrail support post", (x, y, 0.53), (0.12, 0.16, 0.92), post_mat, 0.025)
+                add_cube("Guardrail base plate", (x, y, 0.12), (0.32, 0.28, 0.06), post_mat, 0.012)
     if "traffic-lights" in selected:
         # Four editable traffic-signal assemblies around the central road junction.
         signal_red = material("Traffic signal red", (0.8, 0.035, 0.025), roughness=0.38)

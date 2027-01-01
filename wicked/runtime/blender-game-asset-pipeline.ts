@@ -33,7 +33,7 @@ export interface BlenderGameAssetRequest {
   mapTileSize?: number;
   mapWallHeight?: number;
   buildingFloors?: number;
-  mapFeatures?: ("ground" | "perimeter" | "roads" | "landmarks" | "building" | "rooms" | "stairs" | "doors" | "windows" | "terrain" | "roof" | "ramps" | "sidewalks" | "road-markings" | "crosswalks" | "streetlights" | "traffic-lights" | "bus-stops" | "parking" | "road-signs")[];
+  mapFeatures?: ("ground" | "perimeter" | "roads" | "landmarks" | "building" | "rooms" | "stairs" | "doors" | "windows" | "terrain" | "roof" | "ramps" | "sidewalks" | "road-markings" | "crosswalks" | "streetlights" | "traffic-lights" | "bus-stops" | "parking" | "road-signs" | "road-barriers")[];
 }
 
 export interface BlenderGameAssetJobPlan {
@@ -88,8 +88,8 @@ export function createBlenderGameAssetJobPlan(
   }
   if (input.buildingFloors !== undefined && (!Number.isInteger(input.buildingFloors) || input.buildingFloors < 1 || input.buildingFloors > 5)) throw new Error("Building floors must be an integer from 1 to 5.");
   if (input.mapFeatures !== undefined) {
-    const allowed = new Set(["ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs"]);
-    if (!Array.isArray(input.mapFeatures) || input.mapFeatures.length === 0 || input.mapFeatures.length > 20 || input.mapFeatures.some((part) => typeof part !== "string" || !allowed.has(part)) || new Set(input.mapFeatures).size !== input.mapFeatures.length) throw new Error("Map features must be a non-empty unique selection of supported features.");
+    const allowed = new Set(["ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers"]);
+    if (!Array.isArray(input.mapFeatures) || input.mapFeatures.length === 0 || input.mapFeatures.length > 21 || input.mapFeatures.some((part) => typeof part !== "string" || !allowed.has(part)) || new Set(input.mapFeatures).size !== input.mapFeatures.length) throw new Error("Map features must be a non-empty unique selection of supported features.");
     if (input.mapFeatures.includes("road-markings") && !input.mapFeatures.includes("roads")) throw new Error("Road markings require the roads feature.");
     if (input.mapFeatures.includes("crosswalks") && !input.mapFeatures.includes("roads")) throw new Error("Crosswalks require the roads feature.");
     if (input.mapFeatures.includes("streetlights") && !input.mapFeatures.includes("sidewalks")) throw new Error("Streetlights require the sidewalks feature.");
@@ -97,6 +97,7 @@ export function createBlenderGameAssetJobPlan(
     if (input.mapFeatures.includes("bus-stops") && (!input.mapFeatures.includes("roads") || !input.mapFeatures.includes("sidewalks"))) throw new Error("Bus stops require both roads and sidewalks features.");
     if (input.mapFeatures.includes("parking") && !input.mapFeatures.includes("roads")) throw new Error("Parking requires the roads feature.");
     if (input.mapFeatures.includes("road-signs") && !input.mapFeatures.includes("roads")) throw new Error("Road signs require the roads feature.");
+    if (input.mapFeatures.includes("road-barriers") && !input.mapFeatures.includes("roads")) throw new Error("Road barriers require the roads feature.");
   }
   for (const [label, value] of [["Torso width", input.torsoWidth], ["Torso depth", input.torsoDepth], ["Torso height", input.torsoHeight], ["Sleeve length", input.sleeveLength], ["Sleeve depth", input.sleeveDepth]] as const) {
     if (value !== undefined && (typeof value !== "number" || !Number.isFinite(value) || value < 0.1 || value > 3)) throw new Error(label + " must be a finite number from 0.1 to 3.");
