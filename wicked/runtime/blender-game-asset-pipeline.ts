@@ -12,6 +12,11 @@ export interface BlenderGameAssetRequest {
   segments?: number;
   gridWidth?: number;
   gridDepth?: number;
+  torsoWidth?: number;
+  torsoDepth?: number;
+  torsoHeight?: number;
+  sleeveLength?: number;
+  sleeveDepth?: number;
 }
 
 export interface BlenderGameAssetJobPlan {
@@ -56,6 +61,9 @@ export function createBlenderGameAssetJobPlan(
   }
   for (const [label, value] of [["Grid width", input.gridWidth], ["Grid depth", input.gridDepth]] as const) {
     if (value !== undefined && (!Number.isInteger(value) || value < 2 || value > 32)) throw new Error(label + " must be an integer from 2 to 32.");
+  }
+  for (const [label, value] of [["Torso width", input.torsoWidth], ["Torso depth", input.torsoDepth], ["Torso height", input.torsoHeight], ["Sleeve length", input.sleeveLength], ["Sleeve depth", input.sleeveDepth]] as const) {
+    if (value !== undefined && (typeof value !== "number" || !Number.isFinite(value) || value < 0.1 || value > 3)) throw new Error(label + " must be a finite number from 0.1 to 3.");
   }
   if (!isAbsolute(generatorScriptPath)) throw new Error("Bundled Blender generator path must be absolute.");
   const args = [
