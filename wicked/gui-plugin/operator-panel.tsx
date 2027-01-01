@@ -45,7 +45,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const operator = ctx.main(OperatorIpc);
   const router = () => ctx.client.rpc(AgentRouterRpc) as unknown as {
     detectDeveloperTools(input: Record<string, never>): Promise<{ tools: Array<{ id: string; name: string; category: string; status: "available" | "missing" | "manual" | "detected"; detectedCommand?: string; note: string }> }>;
-    createBlenderGameAssetJobPlan(input: { name: string; kind: "weapon-prop" | "prop" | "map-blockout" | "chain" | "clothing" | "foliage" | "vehicle-part" | "accessory"; target: "roblox" | "fivem" | "rust" | "unity" | "unreal" | "generic"; specPath: string; outputDirectory: string; segments?: number; gridWidth?: number; gridDepth?: number }): Promise<{ status: "ready-for-approval"; approvalRequired: boolean; executable: string; args: string[]; summary: string; outputs: string[]; limitations: string[] }>;
+    createBlenderGameAssetJobPlan(input: { name: string; kind: "weapon-prop" | "prop" | "map-blockout" | "chain" | "clothing" | "foliage" | "vehicle-part" | "accessory"; target: "roblox" | "fivem" | "rust" | "unity" | "unreal" | "generic"; specPath: string; outputDirectory: string; segments?: number; linkRadius?: number; linkThickness?: number; spacing?: number; gridWidth?: number; gridDepth?: number }): Promise<{ status: "ready-for-approval"; approvalRequired: boolean; executable: string; args: string[]; summary: string; outputs: string[]; limitations: string[] }>;
     inspectFiveMManifest(input: { manifestPath: string }): Promise<{ filePath: string; valid: boolean; directives: string[]; diagnostics: Array<{ severity: "error" | "warning"; code: string; message: string; line?: number }> }>;
     getRobloxStudioMcp(input: Record<string, never>): Promise<{ enabled: boolean; status: "connected" | "pending" | "disabled" | "failed" | "needs_auth" | "not_configured"; title?: string; error?: string }>;
     setRobloxStudioMcp(input: { enabled: boolean }, options?: { signal?: AbortSignal }): Promise<{ enabled: boolean; message: string }>;
@@ -170,7 +170,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     setBlenderAssetMessage("");
     setBlenderAssetPlan(undefined);
     try {
-      const request = JSON.parse(blenderAssetJson()) as { name: string; kind: "weapon-prop" | "prop" | "map-blockout" | "chain" | "clothing" | "foliage" | "vehicle-part" | "accessory"; target: "roblox" | "fivem" | "rust" | "unity" | "unreal" | "generic"; specPath: string; outputDirectory: string; segments?: number; gridWidth?: number; gridDepth?: number };
+      const request = JSON.parse(blenderAssetJson()) as { name: string; kind: "weapon-prop" | "prop" | "map-blockout" | "chain" | "clothing" | "foliage" | "vehicle-part" | "accessory"; target: "roblox" | "fivem" | "rust" | "unity" | "unreal" | "generic"; specPath: string; outputDirectory: string; segments?: number; linkRadius?: number; linkThickness?: number; spacing?: number; gridWidth?: number; gridDepth?: number };
       const plan = await router().createBlenderGameAssetJobPlan(request);
       setBlenderAssetPlan(plan);
       setBlenderAssetMessage("Plan created only. Blender has not been launched and no output files have been written.");
@@ -674,7 +674,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
       const request = JSON.parse(blenderAssetJson()) as {
         name: string; kind: "weapon-prop" | "prop" | "map-blockout" | "chain" | "clothing" | "foliage" | "vehicle-part" | "accessory";
         target: "roblox" | "fivem" | "rust" | "unity" | "unreal" | "generic"; specPath: string; outputDirectory: string;
-        segments?: number; gridWidth?: number; gridDepth?: number;
+        segments?: number; linkRadius?: number; linkThickness?: number; spacing?: number; gridWidth?: number; gridDepth?: number;
       };
       if (!request.name?.trim() || !request.specPath?.trim() || !request.outputDirectory?.trim()) {
         throw new Error("Asset name, specPath, and outputDirectory are required.");
@@ -684,7 +684,12 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
         kind: request.kind,
         target: request.target,
       };
-      if (request.kind === "chain" && request.segments !== undefined) spec.segments = request.segments;
+      if (request.kind === "chain") {
+        if (request.segments !== undefined) spec.segments = request.segments;
+        if (request.linkRadius !== undefined) spec.linkRadius = request.linkRadius;
+        if (request.linkThickness !== undefined) spec.linkThickness = request.linkThickness;
+        if (request.spacing !== undefined) spec.spacing = request.spacing;
+      }
       if (request.kind === "map-blockout") {
         if (request.gridWidth !== undefined) spec.gridWidth = request.gridWidth;
         if (request.gridDepth !== undefined) spec.gridDepth = request.gridDepth;
