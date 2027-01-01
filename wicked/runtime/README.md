@@ -200,3 +200,5 @@ Custom composition components also accept a boolean `smooth` option for per-part
 ### Named Blender assemblies
 
 Each custom composition component may set an `assembly` label (1–48 characters; letters, numbers, spaces, dots, underscores, and hyphens). Parts sharing a label are organized into a dedicated Blender collection named `Wicked Assembly - <label>`, and each object receives a `wicked_assembly` custom property. Components without a label go into the `Main` assembly. This keeps a multi-part prop, wearable, vehicle blockout, or modular environment organized and independently selectable in Blender. Assembly labels are metadata and do not imply automatic rigging, joining, or game-engine prefab generation.
+
+Chain blockouts support optional `segments` (2–64), `linkRadius`, `linkThickness`, and `spacing` (each positive and at most 0.5; thickness must be smaller than radius). The Operator starter-spec flow preserves these optional chain settings. Links are smooth-shaded, alternating torus rings for a readable first-pass chain silhouette; refine link proportions, closures, UVs, and target-specific scale in Blender before shipping.
