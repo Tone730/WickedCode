@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -127,6 +127,8 @@ def build_environment(spec, mats):
         raise ValueError("Bus stops require both roads and sidewalks features.")
     if "parking" in selected and "roads" not in selected:
         raise ValueError("Parking requires the roads feature.")
+    if "road-signs" in selected and "roads" not in selected:
+        raise ValueError("Road signs require the roads feature.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -230,6 +232,22 @@ def build_environment(spec, mats):
             add_cube("Parking bay divider", (x, parking_y, 0.125), (0.045, bay_depth - 0.12, 0.025), accent, 0.004)
         for side in (-1, 1):
             add_cube("Parking lot end line", (side * bay_width * 1.5, parking_y, 0.125), (0.045, bay_depth - 0.12, 0.025), accent, 0.004)
+    if "road-signs" in selected:
+        # Four independently editable roadside sign assemblies around the junction.
+        sign_colors = material("Road sign face", (0.82, 0.12, 0.075), roughness=0.5)
+        sign_back = material("Road sign backing", (0.18, 0.2, 0.22), metallic=0.35)
+        sidewalk = max(0.6, spacing * 0.22)
+        sign_x = width * spacing / 2 - sidewalk - 0.35
+        sign_y = depth * spacing / 2 - sidewalk - 0.35
+        for side_x in (-1, 1):
+            for side_y in (-1, 1):
+                x = side_x * sign_x
+                y = side_y * sign_y
+                add_cylinder("Road sign pole", (x, y, 1.45), 0.035, 2.8, sign_back)
+                board_x = x - side_x * 0.06
+                board_y = y - side_y * 0.06
+                add_cube("Road sign face", (board_x, board_y, 2.35), (0.58, 0.09, 0.58), sign_colors, 0.055)
+                add_cube("Road sign rear plate", (board_x, board_y + side_y * 0.055, 2.35), (0.62, 0.045, 0.62), sign_back, 0.025)
     if "traffic-lights" in selected:
         # Four editable traffic-signal assemblies around the central road junction.
         signal_red = material("Traffic signal red", (0.8, 0.035, 0.025), roughness=0.38)
