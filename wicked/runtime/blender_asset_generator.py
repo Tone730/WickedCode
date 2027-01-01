@@ -123,13 +123,32 @@ def build_environment(spec, mats):
     add_cube("Landmark platform", (0, 0, 0.25), (4, 4, 0.5), accent)
 
 
+def _bounded_dimension(spec, key, default, minimum=0.1, maximum=3.0):
+    value = spec.get(key, default)
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < minimum or value > maximum:
+        raise ValueError(key + " must be a finite number from %.2f to %.2f." % (minimum, maximum))
+    return float(value)
+
+
 def build_clothing_blockout(spec, mats):
     fabric, trim, dark = mats
-    add_cube("Wearable torso blockout", (0, 0, 1.2), (0.8, 0.42, 1.0), fabric, 0.12)
-    add_cube("Wearable front panel", (0, -0.22, 1.25), (0.42, 0.035, 0.58), trim, 0.025)
+    torso_width = _bounded_dimension(spec, "torsoWidth", 0.8)
+    torso_depth = _bounded_dimension(spec, "torsoDepth", 0.42)
+    torso_height = _bounded_dimension(spec, "torsoHeight", 1.0)
+    sleeve_length = _bounded_dimension(spec, "sleeveLength", 0.72)
+    sleeve_depth = _bounded_dimension(spec, "sleeveDepth", 0.34)
+    torso_bottom = 1.2 - torso_height / 2
+    torso_top = 1.2 + torso_height / 2
+    add_cube("Wearable torso blockout", (0, 0, 1.2), (torso_width, torso_depth, torso_height), fabric, min(0.12, min(torso_width, torso_depth, torso_height) * 0.2))
+    panel_width = torso_width * 0.52
+    panel_height = torso_height * 0.58
+    add_cube("Wearable front panel", (0, -torso_depth / 2 - 0.018, 1.2 + torso_height * 0.05), (panel_width, 0.035, panel_height), trim, 0.025)
+    sleeve_x = torso_width / 2 + sleeve_length / 2 - 0.04
+    sleeve_z = torso_top - min(0.18, torso_height * 0.18)
+    cuff_z = sleeve_z - sleeve_length * 0.46
     for side in (-1, 1):
-        add_cube("Wearable sleeve", (side * 0.55, 0, 1.32), (0.32, 0.34, 0.72), fabric, 0.1)
-        add_cube("Wearable cuff", (side * 0.55, 0, 0.98), (0.34, 0.36, 0.12), dark, 0.025)
+        add_cube("Wearable sleeve", (side * sleeve_x, 0, sleeve_z), (sleeve_length, sleeve_depth, sleeve_depth), fabric, min(0.1, sleeve_depth * 0.25))
+        add_cube("Wearable cuff", (side * (torso_width / 2 + sleeve_length - 0.04), 0, cuff_z), (0.12, sleeve_depth * 1.04, sleeve_depth * 1.04), dark, 0.025)
 
 
 def build_generic_prop(spec, mats):
