@@ -89,6 +89,25 @@ describe("typed task operation executor", () => {
     expect(command?.purpose).toContain("Expected outputs:");
   });
 
+  test("does not preflight or launch Blender before task-level approval", async () => {
+    const workspace = await blenderWorkspace();
+    let commandCalls = 0;
+    const executor = createTaskOperationExecutor(fakeHost({ runCommand: async () => {
+      commandCalls += 1;
+      return { status: "completed", reason: "ok", exitCode: 0 };
+    } }));
+    const operation = {
+      type: "blender-pbr" as const,
+      relativeSpecPath: "assets/prop.asset.json",
+      outputDirectory: "exports",
+      generatorScriptPath: process.platform === "win32" ? "C:/app/blender_asset_generator.py" : "/app/blender_asset_generator.py",
+      reviewed: true as const,
+    };
+    await expect(executor({ ...step(operation, "blender-pbr"), requiresApproval: true, approved: false }, { workspace }))
+      .rejects.toThrow("Launching Blender requires explicit user approval");
+    expect(commandCalls).toBe(0);
+  });
+
   test("pauses Blender tasks when the native host approval is declined", async () => {
     const workspace = await blenderWorkspace();
     const executor = createTaskOperationExecutor(fakeHost({ runCommand: async () => ({ status: "approval-required", reason: "Approve Blender launch" }) }));
