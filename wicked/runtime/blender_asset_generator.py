@@ -83,15 +83,25 @@ def build_weapon_prop(spec, mats):
 
 def build_chain(spec, mats):
     metal = mats[0]
-    count = max(2, min(64, int(spec.get("segments", 12))))
-    spacing = 0.22
+    count = spec.get("segments", 12)
+    major_radius = spec.get("linkRadius", 0.12)
+    minor_radius = spec.get("linkThickness", 0.035)
+    spacing = spec.get("spacing", 0.22)
+    if isinstance(count, bool) or not isinstance(count, int) or count < 2 or count > 64:
+        raise ValueError("Chain segments must be an integer from 2 to 64.")
+    if any(isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0 or value > 0.5 for value in (major_radius, minor_radius, spacing)):
+        raise ValueError("Chain link radius, thickness, and spacing must be positive and no greater than 0.5.")
+    if minor_radius >= major_radius:
+        raise ValueError("Chain link thickness must be smaller than its link radius.")
     for i in range(count):
-        x = (i - (count - 1) / 2) * spacing
-        bpy.ops.mesh.primitive_torus_add(major_radius=0.12, minor_radius=0.035, major_segments=16, minor_segments=8, location=(x, 0, 0.9))
+        x = (i - (count - 1) / 2) * float(spacing)
+        bpy.ops.mesh.primitive_torus_add(major_radius=float(major_radius), minor_radius=float(minor_radius), major_segments=20, minor_segments=10, location=(x, 0, 0.9))
         obj = bpy.context.object
         obj.name = "Chain link %02d" % (i + 1)
         obj.rotation_euler[1] = math.pi / 2 if i % 2 else 0
         obj.data.materials.append(metal)
+        for polygon in obj.data.polygons:
+            polygon.use_smooth = True
 
 
 def build_environment(spec, mats):
