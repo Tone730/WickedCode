@@ -25,6 +25,10 @@ export interface BlenderGameAssetRequest {
   accessoryWidth?: number;
   accessoryHeight?: number;
   accessoryDepth?: number;
+  vehicleLength?: number;
+  vehicleWidth?: number;
+  vehicleHeight?: number;
+  wheelRadius?: number;
 }
 
 export interface BlenderGameAssetJobPlan {
@@ -79,6 +83,9 @@ export function createBlenderGameAssetJobPlan(
   }
   if (input.clothingStyle !== undefined && !["shirt", "hoodie", "jacket", "vest"].includes(input.clothingStyle)) throw new Error("Unsupported clothing style.");
   if (input.accessoryType !== undefined && !["bag", "backpack", "mask", "shoe", "cap"].includes(input.accessoryType)) throw new Error("Unsupported accessory type.");
+  for (const [label, value] of [["Vehicle length", input.vehicleLength], ["Vehicle width", input.vehicleWidth], ["Vehicle height", input.vehicleHeight], ["Wheel radius", input.wheelRadius]] as const) {
+    if (value !== undefined && (typeof value !== "number" || !Number.isFinite(value) || value < 0.1 || value > 8)) throw new Error(label + " must be a finite number from 0.1 to 8.");
+  }
   for (const [label, value] of [["Accessory width", input.accessoryWidth], ["Accessory height", input.accessoryHeight], ["Accessory depth", input.accessoryDepth]] as const) {
     if (value !== undefined && (typeof value !== "number" || !Number.isFinite(value) || value < 0.1 || value > 2.5)) throw new Error(label + " must be a finite number from 0.1 to 2.5.");
   }
