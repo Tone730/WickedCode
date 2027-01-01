@@ -1580,7 +1580,7 @@ def build_environment(spec, mats):
                     bay_x = gx - 11.0 + bay_i * 2.45
                     add_cube("Parking garage stall divider", (bay_x, row_y, z + 0.22), (0.045, 6.0, 0.025), garage_mark)
                     add_cube("Parking garage wheel stop", (bay_x, row_y + 2.5, z + 0.34), (1.35, 0.16, 0.14), garage_dark, 0.012)
-        # Two broad ramp runs connect the decks as fixed geometry.
+        # Two broad sloped ramp runs connect the decks as fixed editable geometry.
         for level in range(levels - 1):
             ramp_z = 0.55 + level * level_height
             ramp_angle = math.atan(level_height / 17.0)
