@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { createApprovedComfyUiPbrBlenderExecutionPlan } from "../runtime/comfyui-pbr-blender-execution";
 import { createOperatorTaskRunnerHost, createWorkspaceBoundOperatorTaskRunnerHost } from "./operator-task-runner-host";
 import type { TaskPlan, TaskStep } from "./task-plan";
 
@@ -216,6 +217,13 @@ describe("Operator task runner host composition", () => {
   test("routes Blender PBR task steps through host approval and the existing process policy", async () => {
     const workspace = await blenderWorkspace();
     const caller = new AbortController();
+    const executionPlan = await createApprovedComfyUiPbrBlenderExecutionPlan({
+      relativeSpecPath: "assets/prop.asset.json",
+      outputDirectory: "exports",
+      generatorScriptPath: process.platform === "win32" ? "C:/app/blender_asset_generator.py" : "/app/blender_asset_generator.py",
+      reviewed: true,
+      approved: true,
+    }, workspace);
     let taskApprovalCalls = 0;
     let commandExecutable = "";
     const host = createOperatorTaskRunnerHost({
@@ -227,6 +235,10 @@ describe("Operator task runner host composition", () => {
         commandExecutable = input.executable;
         expect(input.cwd).toBe(".");
         expect(input.args).toContain("--background");
+        for (const output of executionPlan.outputs) {
+          await mkdir(dirname(output), { recursive: true });
+          await writeFile(output, "simulated Blender deliverable");
+        }
         return { status: "completed", reason: "Blender completed", exitCode: 0 };
       },
     }, { signal: caller.signal, workspaceRoot: workspace }, async (step) => {
