@@ -61,3 +61,45 @@ describe("ComfyUI PBR workflow batch planner", () => {
     expect(() => createComfyUiPbrWorkflowBatchPlan(brief, template, { ...mapping, widthNodeId: "1" })).toThrow(/missing its width input/);
   });
 });
+
+import { submitComfyUiPbrWorkflowBatch, type ComfyUiPbrWorkflowBatchPlan } from "./comfyui-pbr-workflow-batch";
+
+describe("approval-gated PBR batch submission", () => {
+  const readyPlan = {
+    status: "ready-for-review", approvalRequired: true, materialName: "steel", target: "fivem",
+    jobs: [
+      { map: "baseColor", workflow: { "1": { class_type: "SaveImage", inputs: {} } }, readyToSubmit: true, readiness: { readyToSubmit: true, blockers: [] } },
+      { map: "normal", workflow: { "1": { class_type: "SaveImage", inputs: {} } }, readyToSubmit: true, readiness: { readyToSubmit: true, blockers: [] } },
+    ],
+  } as unknown as ComfyUiPbrWorkflowBatchPlan;
+
+  test("requires explicit approval and submits ready jobs sequentially", async () => {
+    const calls: unknown[] = [];
+    const client = { submitWorkflow: async (args: unknown) => { calls.push(args); return { prompt_id: "p" + calls.length }; } };
+    await expect(submitComfyUiPbrWorkflowBatch(readyPlan, client, false)).rejects.toThrow(/explicit user approval/);
+    const result = await submitComfyUiPbrWorkflowBatch(readyPlan, client, true);
+    expect(result.status).toBe("completed");
+    expect(result.submitted).toHaveLength(2);
+    expect(calls).toHaveLength(2);
+  });
+
+  test("blocks the entire batch if any job failed readiness", async () => {
+    let calls = 0;
+    const client = { submitWorkflow: async () => { calls++; return {}; } };
+    const blockedPlan = { ...readyPlan, jobs: [readyPlan.jobs[0], { ...readyPlan.jobs[1], readyToSubmit: false, readiness: { readyToSubmit: false, blockers: ["catalog missing"] } }] } as ComfyUiPbrWorkflowBatchPlan;
+    const result = await submitComfyUiPbrWorkflowBatch(blockedPlan, client, true);
+    expect(result.status).toBe("blocked");
+    expect(result.failed[0].reason).toContain("catalog missing");
+    expect(calls).toBe(0);
+  });
+
+  test("stops after a submission error and reports accepted jobs", async () => {
+    let calls = 0;
+    const client = { submitWorkflow: async () => { calls++; if (calls === 2) throw new Error("GPU queue unavailable"); return { prompt_id: "first" }; } };
+    const result = await submitComfyUiPbrWorkflowBatch(readyPlan, client, true);
+    expect(result.status).toBe("partial");
+    expect(result.submitted).toHaveLength(1);
+    expect(result.failed[0].reason).toBe("GPU queue unavailable");
+    expect(calls).toBe(2);
+  });
+});
