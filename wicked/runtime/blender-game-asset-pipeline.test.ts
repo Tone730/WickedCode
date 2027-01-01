@@ -50,6 +50,14 @@ describe("Blender game asset job planner", () => {
     }
   });
 
+  test("validates map feature selections and dimensions", () => {
+    const plan = createBlenderGameAssetJobPlan({ name: "map-kit", kind: "map-blockout", target: "roblox", specPath: "map.json", outputDirectory: "out", gridWidth: 12, gridDepth: 8, mapTileSize: 4, mapWallHeight: 5, mapFeatures: ["ground", "roads", "landmarks"] }, root, script);
+    expect(plan.status).toBe("ready-for-approval");
+    expect(() => createBlenderGameAssetJobPlan({ name: "map-kit", kind: "map-blockout", target: "roblox", specPath: "map.json", outputDirectory: "out", mapTileSize: 0.1 }, root, script)).toThrow("Map tile size");
+    expect(() => createBlenderGameAssetJobPlan({ name: "map-kit", kind: "map-blockout", target: "roblox", specPath: "map.json", outputDirectory: "out", mapFeatures: [] }, root, script)).toThrow("non-empty unique selection");
+    expect(() => createBlenderGameAssetJobPlan({ name: "map-kit", kind: "map-blockout", target: "roblox", specPath: "map.json", outputDirectory: "out", mapFeatures: ["roads", "roads"] }, root, script)).toThrow("non-empty unique selection");
+  });
+
   test("validates modular vehicle component selections", () => {
     const plan = createBlenderGameAssetJobPlan({
       name: "vehicle-kit", kind: "vehicle-part", target: "fivem", specPath: "vehicle.json", outputDirectory: "out",
