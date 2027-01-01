@@ -75,6 +75,9 @@ export async function writeComfyUiPbrBlenderAssetSpec(
   }
   const destination = resolve(parent, segments[segments.length - 1]);
   if (!inside(root, destination)) throw new Error("Blender spec destination must stay inside the workspace.");
+  if (resolve(request.handoff.specDirectory) !== parent) {
+    throw new Error("Blender spec must be saved in the same directory as its referenced PBR textures.");
+  }
   const merged = mergeComfyUiPbrMaterialIntoAssetSpec(request.assetSpec, request.handoff, true);
   const serialized = JSON.stringify(merged, null, 2) + "\n";
   let handle: Awaited<ReturnType<typeof open>> | undefined;
