@@ -627,4 +627,18 @@ describe("Blender game asset job planner", () => {
     }, root, script)).toThrow("Warehouse returns processing requires both building and roads features.");
   });
 
+  test("requires roads and sidewalks for urban street market", () => {
+    const plan = createBlenderGameAssetJobPlan({
+      name: "urban-street-market", kind: "map-blockout", target: "roblox",
+      specPath: "market.json", outputDirectory: "out",
+      mapFeatures: ["roads", "sidewalks", "urban-street-market"],
+    }, root, script);
+    expect(plan.status).toBe("ready-for-approval");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "urban-street-market", kind: "map-blockout", target: "roblox",
+      specPath: "market.json", outputDirectory: "out",
+      mapFeatures: ["urban-street-market"],
+    }, root, script)).toThrow("Urban street market requires both roads and sidewalks features.");
+  });
+
 });
