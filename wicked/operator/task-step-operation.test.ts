@@ -37,7 +37,7 @@ describe("task step operation validation", () => {
   });
 
   test("requires reviewed Blender PBR specs and safe execution paths", () => {
-    const operation = { type: "blender-pbr", relativeSpecPath: "assets/prop.asset.json", outputDirectory: "exports", generatorScriptPath: "/app/blender_asset_generator.py", reviewed: true, approved: true };
+    const operation = { type: "blender-pbr", relativeSpecPath: "assets/prop.asset.json", outputDirectory: "exports", generatorScriptPath: "/app/blender_asset_generator.py", reviewed: true };
     expect(validateTaskStepOperation("blender-pbr", operation)).toEqual([]);
     expect(validateTaskStepOperation("blender-pbr", { ...operation, relativeSpecPath: "../outside.json" }).length).toBeGreaterThan(0);
     expect(validateTaskStepOperation("blender-pbr", { ...operation, generatorScriptPath: "blender_asset_generator.py" }).length).toBeGreaterThan(0);
