@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -161,6 +161,8 @@ def build_environment(spec, mats):
         raise ValueError("Warehouse mezzanine requires both building and roads features.")
     if "warehouse-handling" in selected and ("building" not in selected or "roads" not in selected):
         raise ValueError("Warehouse handling equipment requires both building and roads features.")
+    if "warehouse-conveyor" in selected and ("building" not in selected or "roads" not in selected):
+        raise ValueError("Warehouse conveyor equipment requires both building and roads features.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -680,6 +682,39 @@ def build_environment(spec, mats):
                 add_cylinder("Rolling cage cart caster wheel", (cart_x + caster_x, cart_y + caster_y, 0.12), 0.12, 0.09, handling_black, (math.pi / 2, 0, 0))
         # Small removable tote gives the cart a useful scale reference.
         add_cube("Rolling cage cart storage tote", (cart_x, cart_y + 0.05, 0.62), (0.82, 0.92, 0.52), handling_yellow, 0.025)
+    if "warehouse-conveyor" in selected:
+        conveyor_steel = material("Conveyor structural steel", (0.16, 0.2, 0.23), metallic=0.78, roughness=0.4)
+        conveyor_belt = material("Conveyor belt rubber", (0.035, 0.045, 0.05), roughness=0.9)
+        conveyor_roller = material("Conveyor galvanized rollers", (0.52, 0.57, 0.6), metallic=0.82, roughness=0.32)
+        conveyor_safety = material("Conveyor safety yellow", (0.96, 0.62, 0.035), metallic=0.2, roughness=0.5)
+        # Three modular gravity conveyor lanes with independently editable rollers and legs.
+        lane_centers = (-2.6, 0.0, 2.6)
+        for lane_index, lane_x in enumerate(lane_centers):
+            lane_y = -1.5 + lane_index * 0.1
+            lane_length = 5.2
+            lane_width = 1.05
+            add_cube("Conveyor %d belt frame" % (lane_index + 1), (lane_x, lane_y, 1.05), (lane_width, lane_length, 0.16), conveyor_steel, 0.025)
+            add_cube("Conveyor %d rubber belt surface" % (lane_index + 1), (lane_x, lane_y, 1.145), (lane_width * 0.88, lane_length * 0.92, 0.045), conveyor_belt, 0.012)
+            for roller_index in range(13):
+                roller_y = lane_y - lane_length * 0.43 + roller_index * (lane_length * 0.86 / 12)
+                add_cylinder("Conveyor %d roller %02d" % (lane_index + 1, roller_index + 1), (lane_x, roller_y, 1.18), 0.055, lane_width * 0.9, conveyor_roller, (0, math.pi / 2, 0))
+            for leg_y in (-1.9, 1.9):
+                for leg_x in (-0.38, 0.38):
+                    add_cube("Conveyor %d support leg" % (lane_index + 1), (lane_x + leg_x, lane_y + leg_y, 0.55), (0.075, 0.075, 1.0), conveyor_steel, 0.012)
+                    add_cube("Conveyor %d adjustable foot" % (lane_index + 1), (lane_x + leg_x, lane_y + leg_y, 0.08), (0.28, 0.28, 0.12), conveyor_steel, 0.018)
+            for side_x in (-0.53, 0.53):
+                add_cube("Conveyor %d side guard" % (lane_index + 1), (lane_x + side_x, lane_y, 1.3), (0.055, lane_length, 0.24), conveyor_safety, 0.012)
+            # Motor and guarded drive end remain separate for later animation/rigging.
+            motor_y = lane_y + lane_length / 2 + 0.18
+            add_cube("Conveyor %d drive motor" % (lane_index + 1), (lane_x, motor_y, 0.9), (0.42, 0.48, 0.42), conveyor_steel, 0.04)
+            add_cylinder("Conveyor %d drive coupling" % (lane_index + 1), (lane_x, motor_y - 0.25, 0.9), 0.13, 0.12, conveyor_roller, (math.pi / 2, 0, 0))
+            add_cube("Conveyor %d emergency stop pedestal" % (lane_index + 1), (lane_x + 0.72, lane_y - 1.9, 0.95), (0.18, 0.18, 0.72), conveyor_safety, 0.018)
+            add_cylinder("Conveyor %d emergency stop button" % (lane_index + 1), (lane_x + 0.72, lane_y - 1.9, 1.34), 0.085, 0.07, handling_red if "warehouse-handling" in selected else conveyor_belt)
+        # Shared cross-transfer roller table joins the conveyor lanes.
+        add_cube("Conveyor cross-transfer table frame", (0, 1.55, 1.05), (6.1, 1.1, 0.16), conveyor_steel, 0.025)
+        for roller_index in range(15):
+            roller_x = -2.8 + roller_index * 0.4
+            add_cylinder("Conveyor transfer roller %02d" % (roller_index + 1), (roller_x, 1.55, 1.17), 0.055, 0.95, conveyor_roller, (math.pi / 2, 0, 0))
     if "security-booths" in selected:
         # Compact guard shack beside the front access gate; glass, door and fittings remain separate meshes.
         booth_wall = material("Security booth painted wall", (0.22, 0.27, 0.3), metallic=0.18, roughness=0.72)
