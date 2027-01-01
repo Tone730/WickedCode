@@ -641,4 +641,18 @@ describe("Blender game asset job planner", () => {
     }, root, script)).toThrow("Urban street market requires both roads and sidewalks features.");
   });
 
+  test("requires sidewalks for urban plaza furniture", () => {
+    const plan = createBlenderGameAssetJobPlan({
+      name: "urban-plaza-furniture", kind: "map-blockout", target: "roblox",
+      specPath: "plaza.json", outputDirectory: "out",
+      mapFeatures: ["sidewalks", "urban-plaza-furniture"],
+    }, root, script);
+    expect(plan.status).toBe("ready-for-approval");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "urban-plaza-furniture", kind: "map-blockout", target: "roblox",
+      specPath: "plaza.json", outputDirectory: "out",
+      mapFeatures: ["urban-plaza-furniture"],
+    }, root, script)).toThrow("Urban plaza furniture requires the sidewalks feature.");
+  });
+
 });
