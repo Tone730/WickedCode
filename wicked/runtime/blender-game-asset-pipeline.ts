@@ -29,6 +29,7 @@ export interface BlenderGameAssetRequest {
   vehicleWidth?: number;
   vehicleHeight?: number;
   wheelRadius?: number;
+  vehicleComponents?: ("body" | "cabin" | "wheels" | "doors" | "hood" | "bumpers" | "spoiler" | "lights")[];
 }
 
 export interface BlenderGameAssetJobPlan {
@@ -85,6 +86,10 @@ export function createBlenderGameAssetJobPlan(
   if (input.accessoryType !== undefined && !["bag", "backpack", "mask", "shoe", "cap"].includes(input.accessoryType)) throw new Error("Unsupported accessory type.");
   for (const [label, value] of [["Vehicle length", input.vehicleLength], ["Vehicle width", input.vehicleWidth], ["Vehicle height", input.vehicleHeight], ["Wheel radius", input.wheelRadius]] as const) {
     if (value !== undefined && (typeof value !== "number" || !Number.isFinite(value) || value < 0.1 || value > 8)) throw new Error(label + " must be a finite number from 0.1 to 8.");
+  }
+  if (input.vehicleComponents !== undefined) {
+    const allowed = new Set(["body", "cabin", "wheels", "doors", "hood", "bumpers", "spoiler", "lights"]);
+    if (!Array.isArray(input.vehicleComponents) || input.vehicleComponents.length === 0 || input.vehicleComponents.length > 8 || new Set(input.vehicleComponents).size !== input.vehicleComponents.length || input.vehicleComponents.some((part) => !allowed.has(part))) throw new Error("Vehicle components must be a non-empty unique selection of supported parts.");
   }
   for (const [label, value] of [["Accessory width", input.accessoryWidth], ["Accessory height", input.accessoryHeight], ["Accessory depth", input.accessoryDepth]] as const) {
     if (value !== undefined && (typeof value !== "number" || !Number.isFinite(value) || value < 0.1 || value > 2.5)) throw new Error(label + " must be a finite number from 0.1 to 2.5.");
