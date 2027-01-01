@@ -180,6 +180,9 @@ def build_custom_components(components, mats):
         name = component.get("name", "Asset part %03d" % (index + 1))
         if not isinstance(name, str) or not name.strip() or len(name) > 80:
             raise ValueError("Component name must be 1–80 characters.")
+        assembly = component.get("assembly", "Main")
+        if not isinstance(assembly, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 _.-]{0,47}", assembly):
+            raise ValueError("Component assembly must be 1–48 safe characters.")
         location = _vector3(component.get("location", [0, 0, 0]), "component location")
         rotation = _vector3(component.get("rotation", [0, 0, 0]), "component rotation", -6.284, 6.284)
         material_index = component.get("material", 0)
@@ -259,6 +262,15 @@ def build_custom_components(components, mats):
         if obj.type == "MESH":
             for polygon in obj.data.polygons:
                 polygon.use_smooth = smooth
+        collection_name = "Wicked Assembly - " + assembly
+        collection = bpy.data.collections.get(collection_name)
+        if collection is None:
+            collection = bpy.data.collections.new(collection_name)
+            bpy.context.scene.collection.children.link(collection)
+        for existing_collection in list(obj.users_collection):
+            existing_collection.objects.unlink(obj)
+        collection.objects.link(obj)
+        obj["wicked_assembly"] = assembly
 
 
 def setup_preview():
