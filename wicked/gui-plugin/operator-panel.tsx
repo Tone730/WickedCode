@@ -665,6 +665,43 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     }
   };
 
+  const createBlenderAssetSpec = async () => {
+    if (!workspace()) { setError("Choose a workspace before creating a Blender asset spec."); return; }
+    setBlenderAssetBusy(true);
+    setError("");
+    setBlenderAssetMessage("");
+    try {
+      const request = JSON.parse(blenderAssetJson()) as {
+        name: string; kind: "weapon-prop" | "prop" | "map-blockout" | "chain" | "clothing" | "foliage" | "vehicle-part" | "accessory";
+        target: "roblox" | "fivem" | "rust" | "unity" | "unreal" | "generic"; specPath: string; outputDirectory: string;
+        segments?: number; gridWidth?: number; gridDepth?: number;
+      };
+      if (!request.name?.trim() || !request.specPath?.trim() || !request.outputDirectory?.trim()) {
+        throw new Error("Asset name, specPath, and outputDirectory are required.");
+      }
+      const spec: Record<string, unknown> = {
+        name: request.name.trim(),
+        kind: request.kind,
+        target: request.target,
+      };
+      if (request.kind === "chain" && request.segments !== undefined) spec.segments = request.segments;
+      if (request.kind === "map-blockout") {
+        if (request.gridWidth !== undefined) spec.gridWidth = request.gridWidth;
+        if (request.gridDepth !== undefined) spec.gridDepth = request.gridDepth;
+      }
+      const result = await operator.createTextFile({
+        path: request.specPath.trim(),
+        content: JSON.stringify(spec, null, 2) + "\\n",
+      }, { signal: ctx.signal });
+      setBlenderAssetReviewed(false);
+      setBlenderAssetMessage("Starter asset specification created at " + result.path + ". Review its JSON and paths, then check the review confirmation before creating the executable Blender task.");
+      await refreshFiles();
+      await refreshActionHistory();
+    } catch (cause) {
+      setBlenderAssetMessage(cause instanceof Error ? cause.message : "Could not create the Blender asset specification.");
+    } finally { setBlenderAssetBusy(false); }
+  };
+
   const createBlenderAssetTask = async () => {
     if (!workspace()) { setError("Choose a workspace before creating a Blender task."); return; }
     if (!blenderAssetReviewed()) { setError("Review the asset specification and confirm before creating an executable task."); return; }
@@ -1018,6 +1055,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
           <Button variant="neutral" busy={blenderAssetBusy()} disabled={blenderAssetBusy()} onClick={() => void planBlenderGameAsset()}>Prepare Blender job</Button>
         </div>
         <label><span>Asset job JSON (workspace-relative paths)</span><textarea rows={5} value={blenderAssetJson()} onInput={(event) => { setBlenderAssetJson(event.currentTarget.value); setBlenderAssetReviewed(false); }} disabled={blenderAssetBusy()} /></label>
+        <Button variant="neutral" busy={blenderAssetBusy()} disabled={blenderAssetBusy() || !workspace()} onClick={() => void createBlenderAssetSpec()}>Create starter asset spec (approval required)</Button>
         <label class="wicked-operator-note"><input type="checkbox" checked={blenderAssetReviewed()} onChange={(event) => setBlenderAssetReviewed(event.currentTarget.checked)} disabled={blenderAssetBusy()} /> I reviewed the existing asset JSON spec and its workspace-relative paths.</label>
         <Button variant="neutral" busy={blenderAssetBusy()} disabled={blenderAssetBusy() || !workspace() || !blenderAssetReviewed()} onClick={() => void createBlenderAssetTask()}>Create executable Blender task</Button>
         <Show when={blenderAssetMessage()}><p class="wicked-operator-note">{blenderAssetMessage()}</p></Show>
