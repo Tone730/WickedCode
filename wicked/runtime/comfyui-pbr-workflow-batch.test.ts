@@ -13,6 +13,7 @@ const template = {
   "4": { class_type: "KSampler", inputs: { seed: 1, steps: 20 } },
   "5": { class_type: "SaveImage", inputs: { filename_prefix: "texture" } },
 };
+const nodeInputs = (workflow: Record<string, unknown>, id: string) => (workflow[id] as { inputs: Record<string, unknown> }).inputs;
 const mapping = {
   positivePromptNodeId: "1", negativePromptNodeId: "2",
   widthNodeId: "3", heightNodeId: "3", seedNodeId: "4",
@@ -42,7 +43,7 @@ describe("ComfyUI PBR workflow batch planner", () => {
       positivePromptNodeId: "1", negativePromptNodeId: "2", widthNodeId: "3", heightNodeId: "3",
     });
     expect(plan.jobs).toHaveLength(1);
-    expect(plan.jobs[0].workflow["4"].inputs.seed).toBe(1);
+    expect(nodeInputs(plan.jobs[0].workflow, "4").seed).toBe(1);
   });
 
   test("rejects missing nodes, missing mapped inputs, and unsafe IDs", () => {
