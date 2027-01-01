@@ -2,7 +2,6 @@ import { lstat, readFile, realpath } from "node:fs/promises";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import {
   createBlenderGameAssetJobPlan,
-  type BlenderGameAssetJobPlan,
   type BlenderGameAssetRequest,
 } from "./blender-game-asset-pipeline";
 
@@ -67,7 +66,7 @@ export async function createApprovedComfyUiPbrBlenderExecutionPlan(
   }
   for (const [label, value] of [["Asset spec path", request.relativeSpecPath], ["Output directory", request.outputDirectory]] as const) {
     if (typeof value !== "string" || !value.trim() || value.length > 512 || isAbsolute(value) ||
-        /^[a-zA-Z]:/.test(value) || value.includes("\\0") ||
+        /^[a-zA-Z]:/.test(value) || value.includes("\0") ||
         value.split(/[\\/]/).some((part) => !part || part === "." || part === "..")) {
       throw new Error(label + " must be a safe relative workspace path.");
     }
@@ -97,7 +96,7 @@ export async function createApprovedComfyUiPbrBlenderExecutionPlan(
       if (!textures || typeof textures !== "object" || Array.isArray(textures)) throw new Error("Every PBR material must contain a texture map object.");
       for (const [map, value] of Object.entries(textures as Record<string, unknown>)) {
         if (!PBR_MAPS.has(map) || typeof value !== "string" || !value.trim() || isAbsolute(value) ||
-            /^[a-zA-Z]:/.test(value) || value.includes("\\0") ||
+            /^[a-zA-Z]:/.test(value) || value.includes("\0") ||
             value.split(/[\\/]/).some((part) => !part || part === "." || part === "..")) {
           throw new Error("PBR texture paths must be safe, relative paths for supported maps.");
         }
