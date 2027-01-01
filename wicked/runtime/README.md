@@ -187,3 +187,10 @@ The OpenCode server plugin now connects this ledger to the pinned tool lifecycle
 ## Remote MCP lifecycle coordinator
 
 `remote-mcp-lifecycle.ts` adds a host-injected coordinator for remote MCP registration, explicit consent, HTTPS/loopback endpoint preflight, DNS answer classification, pinned-address connector handoff, redirect-revalidation requirements, tool inventory validation, ask-by-default per-tool permissions, health checks, revocation, and audit events. Its connector interface deliberately requires the host transport to pin validated addresses and revalidate every redirect; this module does not itself implement a network transport, DNS pinning, OAuth, durable storage, or a UI. A host must wire it into the actual MCP server lifecycle and provide a vetted connector before remote connections can be enabled. Regression tests cover consent, validation-before-connect, permission decisions, health failure, and revocation.
+
+
+## Blender game-asset composition
+
+The bundled `blender_asset_generator.py` accepts a reviewed JSON asset spec and builds editable Blender blockouts from an allowlisted primitive vocabulary: `cube`, `cylinder`, `sphere`, `torus`, `cone`, `plane`, `capsule`, and `icosphere`. Components can set bounded names, positions, rotations, material indices, and primitive-specific dimensions. Capsules are useful for stylized limbs, soft props, and wearable forms; low-subdivision icospheres are useful for foliage, rocks, and organic placeholder shapes. Icosphere subdivision is limited to 1–4 and component arrays are capped at 256 entries.
+
+These primitives are editable graybox building blocks, not automatic production-quality topology. Artists still need to refine silhouettes, topology, UVs, texture sets, scale, collisions, LODs, rigging, and target-specific import settings. Weapon-shaped outputs remain fictional, non-functional props. Blender execution is approval-gated through the Operator host; the generator never executes spec-supplied Python.
