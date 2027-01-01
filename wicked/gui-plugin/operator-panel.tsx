@@ -45,7 +45,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const operator = ctx.main(OperatorIpc);
   const router = () => ctx.client.rpc(AgentRouterRpc) as unknown as {
     detectDeveloperTools(input: Record<string, never>): Promise<{ tools: Array<{ id: string; name: string; category: string; status: "available" | "missing" | "manual" | "detected"; detectedCommand?: string; note: string }> }>;
-    createBlenderGameAssetJobPlan(input: { name: string; kind: "weapon-prop" | "prop" | "map-blockout" | "chain" | "clothing" | "foliage" | "vehicle-part" | "accessory"; target: "roblox" | "fivem" | "rust" | "unity" | "unreal" | "generic"; specPath: string; outputDirectory: string; segments?: number; linkRadius?: number; linkThickness?: number; spacing?: number; gridWidth?: number; gridDepth?: number; torsoWidth?: number; torsoDepth?: number; torsoHeight?: number; sleeveLength?: number; sleeveDepth?: number; clothingStyle?: "shirt" | "hoodie" | "jacket" | "vest"; accessoryType?: "bag" | "backpack" | "mask" | "shoe" | "cap"; accessoryWidth?: number; accessoryHeight?: number; accessoryDepth?: number }): Promise<{ status: "ready-for-approval"; approvalRequired: boolean; executable: string; args: string[]; summary: string; outputs: string[]; limitations: string[] }>;
+    createBlenderGameAssetJobPlan(input: { name: string; kind: "weapon-prop" | "prop" | "map-blockout" | "chain" | "clothing" | "foliage" | "vehicle-part" | "accessory"; target: "roblox" | "fivem" | "rust" | "unity" | "unreal" | "generic"; specPath: string; outputDirectory: string; segments?: number; linkRadius?: number; linkThickness?: number; spacing?: number; gridWidth?: number; gridDepth?: number; torsoWidth?: number; torsoDepth?: number; torsoHeight?: number; sleeveLength?: number; sleeveDepth?: number; clothingStyle?: "shirt" | "hoodie" | "jacket" | "vest"; accessoryType?: "bag" | "backpack" | "mask" | "shoe" | "cap"; accessoryWidth?: number; accessoryHeight?: number; accessoryDepth?: number; vehicleLength?: number; vehicleWidth?: number; vehicleHeight?: number; wheelRadius?: number }): Promise<{ status: "ready-for-approval"; approvalRequired: boolean; executable: string; args: string[]; summary: string; outputs: string[]; limitations: string[] }>;
     inspectFiveMManifest(input: { manifestPath: string }): Promise<{ filePath: string; valid: boolean; directives: string[]; diagnostics: Array<{ severity: "error" | "warning"; code: string; message: string; line?: number }> }>;
     getRobloxStudioMcp(input: Record<string, never>): Promise<{ enabled: boolean; status: "connected" | "pending" | "disabled" | "failed" | "needs_auth" | "not_configured"; title?: string; error?: string }>;
     setRobloxStudioMcp(input: { enabled: boolean }, options?: { signal?: AbortSignal }): Promise<{ enabled: boolean; message: string }>;
@@ -170,7 +170,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     setBlenderAssetMessage("");
     setBlenderAssetPlan(undefined);
     try {
-      const request = JSON.parse(blenderAssetJson()) as { name: string; kind: "weapon-prop" | "prop" | "map-blockout" | "chain" | "clothing" | "foliage" | "vehicle-part" | "accessory"; target: "roblox" | "fivem" | "rust" | "unity" | "unreal" | "generic"; specPath: string; outputDirectory: string; segments?: number; linkRadius?: number; linkThickness?: number; spacing?: number; gridWidth?: number; gridDepth?: number; torsoWidth?: number; torsoDepth?: number; torsoHeight?: number; sleeveLength?: number; sleeveDepth?: number; clothingStyle?: "shirt" | "hoodie" | "jacket" | "vest"; accessoryType?: "bag" | "backpack" | "mask" | "shoe" | "cap"; accessoryWidth?: number; accessoryHeight?: number; accessoryDepth?: number };
+      const request = JSON.parse(blenderAssetJson()) as { name: string; kind: "weapon-prop" | "prop" | "map-blockout" | "chain" | "clothing" | "foliage" | "vehicle-part" | "accessory"; target: "roblox" | "fivem" | "rust" | "unity" | "unreal" | "generic"; specPath: string; outputDirectory: string; segments?: number; linkRadius?: number; linkThickness?: number; spacing?: number; gridWidth?: number; gridDepth?: number; torsoWidth?: number; torsoDepth?: number; torsoHeight?: number; sleeveLength?: number; sleeveDepth?: number; clothingStyle?: "shirt" | "hoodie" | "jacket" | "vest"; accessoryType?: "bag" | "backpack" | "mask" | "shoe" | "cap"; accessoryWidth?: number; accessoryHeight?: number; accessoryDepth?: number; vehicleLength?: number; vehicleWidth?: number; vehicleHeight?: number; wheelRadius?: number };
       const plan = await router().createBlenderGameAssetJobPlan(request);
       setBlenderAssetPlan(plan);
       setBlenderAssetMessage("Plan created only. Blender has not been launched and no output files have been written.");
@@ -674,7 +674,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
       const request = JSON.parse(blenderAssetJson()) as {
         name: string; kind: "weapon-prop" | "prop" | "map-blockout" | "chain" | "clothing" | "foliage" | "vehicle-part" | "accessory";
         target: "roblox" | "fivem" | "rust" | "unity" | "unreal" | "generic"; specPath: string; outputDirectory: string;
-        segments?: number; linkRadius?: number; linkThickness?: number; spacing?: number; gridWidth?: number; gridDepth?: number; torsoWidth?: number; torsoDepth?: number; torsoHeight?: number; sleeveLength?: number; sleeveDepth?: number; clothingStyle?: "shirt" | "hoodie" | "jacket" | "vest"; accessoryType?: "bag" | "backpack" | "mask" | "shoe" | "cap"; accessoryWidth?: number; accessoryHeight?: number; accessoryDepth?: number;
+        segments?: number; linkRadius?: number; linkThickness?: number; spacing?: number; gridWidth?: number; gridDepth?: number; torsoWidth?: number; torsoDepth?: number; torsoHeight?: number; sleeveLength?: number; sleeveDepth?: number; clothingStyle?: "shirt" | "hoodie" | "jacket" | "vest"; accessoryType?: "bag" | "backpack" | "mask" | "shoe" | "cap"; accessoryWidth?: number; accessoryHeight?: number; accessoryDepth?: number; vehicleLength?: number; vehicleWidth?: number; vehicleHeight?: number; wheelRadius?: number;
       };
       if (!request.name?.trim() || !request.specPath?.trim() || !request.outputDirectory?.trim()) {
         throw new Error("Asset name, specPath, and outputDirectory are required.");
@@ -703,6 +703,12 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
       }
       if (request.kind === "accessory") {
         for (const key of ["accessoryType", "accessoryWidth", "accessoryHeight", "accessoryDepth"] as const) {
+          const value = request[key];
+          if (value !== undefined) spec[key] = value;
+        }
+      }
+      if (request.kind === "vehicle-part") {
+        for (const key of ["vehicleLength", "vehicleWidth", "vehicleHeight", "wheelRadius"] as const) {
           const value = request[key];
           if (value !== undefined) spec[key] = value;
         }
