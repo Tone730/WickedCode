@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -159,6 +159,8 @@ def build_environment(spec, mats):
         raise ValueError("Dock equipment requires loading-docks features.")
     if "warehouse-mezzanine" in selected and ("building" not in selected or "roads" not in selected):
         raise ValueError("Warehouse mezzanine requires both building and roads features.")
+    if "warehouse-handling" in selected and ("building" not in selected or "roads" not in selected):
+        raise ValueError("Warehouse handling equipment requires both building and roads features.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -640,6 +642,44 @@ def build_environment(spec, mats):
             add_cube("Mezzanine stair handrail post", (rail_x, stair_start_y + stair_count * stair_run - 0.15, deck_z + 0.38), (0.07, 0.07, 0.85), mezz_rail, 0.012)
             handrail = add_cube("Mezzanine stair handrail", (rail_x, stair_start_y + (stair_count * stair_run) / 2, deck_z / 2 + 0.48), (0.07, stair_length, 0.07), mezz_rail, 0.012)
             handrail.rotation_euler[0] = -stair_angle
+    if "warehouse-handling" in selected:
+        handling_steel = material("Warehouse handling equipment steel", (0.16, 0.2, 0.23), metallic=0.78, roughness=0.4)
+        handling_red = material("Pallet jack safety red", (0.78, 0.055, 0.025), metallic=0.22, roughness=0.48)
+        handling_black = material("Warehouse cart rubber", (0.035, 0.04, 0.045), roughness=0.9)
+        handling_mesh = material("Wire cage cart mesh", (0.38, 0.43, 0.46), metallic=0.7, roughness=0.5)
+        handling_yellow = material("Warehouse cart safety yellow", (0.95, 0.62, 0.035), metallic=0.2, roughness=0.5)
+        base_x = -width * spacing * 0.28
+        base_y = depth * spacing * 0.2
+        # Manual pallet jack: chassis, twin forks, steering handle and individual load/steer wheels.
+        jack_x, jack_y = base_x - 1.8, base_y - 1.2
+        add_cube("Pallet jack central chassis", (jack_x, jack_y, 0.34), (0.52, 0.72, 0.18), handling_red, 0.035)
+        for fork_x in (-0.34, 0.34):
+            add_cube("Pallet jack fork", (jack_x + fork_x, jack_y - 0.92, 0.22), (0.18, 1.9, 0.12), handling_steel, 0.025)
+            add_cube("Pallet jack fork roller housing", (jack_x + fork_x, jack_y - 1.82, 0.16), (0.2, 0.2, 0.18), handling_red, 0.018)
+            add_cylinder("Pallet jack fork load roller", (jack_x + fork_x, jack_y - 1.85, 0.12), 0.09, 0.14, handling_black, (0, math.pi / 2, 0))
+        for wheel_x in (-0.26, 0.26):
+            add_cylinder("Pallet jack steering wheel", (jack_x + wheel_x, jack_y + 0.35, 0.18), 0.16, 0.14, handling_black, (0, math.pi / 2, 0))
+        add_cube("Pallet jack pump housing", (jack_x, jack_y + 0.48, 0.48), (0.32, 0.28, 0.3), handling_red, 0.035)
+        add_cube("Pallet jack tiller stem", (jack_x, jack_y + 0.72, 0.92), (0.09, 0.1, 0.9), handling_steel, 0.025)
+        add_cube("Pallet jack tiller grip", (jack_x, jack_y + 0.72, 1.38), (0.58, 0.13, 0.12), handling_black, 0.035)
+        add_cube("Pallet jack hydraulic lever", (jack_x + 0.2, jack_y + 0.65, 1.32), (0.08, 0.06, 0.2), handling_red, 0.015)
+        # Rolling wire-cage picking cart with four casters, lower tray and mesh side panels.
+        cart_x, cart_y = base_x + 2.1, base_y - 0.5
+        add_cube("Rolling cage cart lower platform", (cart_x, cart_y, 0.28), (1.35, 1.75, 0.14), handling_steel, 0.025)
+        for side_x in (-0.62, 0.62):
+            for side_y in (-0.82, 0.82):
+                add_cube("Rolling cage cart corner post", (cart_x + side_x, cart_y + side_y, 1.05), (0.07, 0.07, 1.55), handling_steel, 0.015)
+            add_cube("Rolling cage cart side mesh panel", (cart_x + side_x, cart_y, 1.05), (0.035, 1.62, 1.42), handling_mesh, 0.008)
+        for side_y in (-0.82, 0.82):
+            add_cube("Rolling cage cart end mesh panel", (cart_x, cart_y + side_y, 1.05), (1.2, 0.035, 1.42), handling_mesh, 0.008)
+            add_cube("Rolling cage cart upper rail", (cart_x, cart_y + side_y, 1.84), (1.32, 0.07, 0.07), handling_steel, 0.012)
+        add_cube("Rolling cage cart handle", (cart_x, cart_y - 0.98, 1.28), (1.0, 0.08, 0.08), handling_yellow, 0.018)
+        for caster_x in (-0.52, 0.52):
+            for caster_y in (-0.7, 0.7):
+                add_cube("Rolling cage cart caster fork", (cart_x + caster_x, cart_y + caster_y, 0.18), (0.1, 0.12, 0.18), handling_steel, 0.012)
+                add_cylinder("Rolling cage cart caster wheel", (cart_x + caster_x, cart_y + caster_y, 0.12), 0.12, 0.09, handling_black, (math.pi / 2, 0, 0))
+        # Small removable tote gives the cart a useful scale reference.
+        add_cube("Rolling cage cart storage tote", (cart_x, cart_y + 0.05, 0.62), (0.82, 0.92, 0.52), handling_yellow, 0.025)
     if "security-booths" in selected:
         # Compact guard shack beside the front access gate; glass, door and fittings remain separate meshes.
         booth_wall = material("Security booth painted wall", (0.22, 0.27, 0.3), metallic=0.18, roughness=0.72)
