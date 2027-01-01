@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "public-transit-terminal"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -221,6 +221,8 @@ def build_environment(spec, mats):
         raise ValueError("Urban apartment complex requires both roads and building features.")
     if "vehicle-rental-depot" in selected and ("roads" not in selected or "building" not in selected):
         raise ValueError("Vehicle rental depot requires both roads and building features.")
+    if "public-transit-terminal" in selected and ("roads" not in selected or "building" not in selected):
+        raise ValueError("Public transit terminal requires both roads and building features.")
     if "multistorey-parking-garage" in selected and ("roads" not in selected or "building" not in selected):
         raise ValueError("Multistorey parking garage requires both roads and building features.")
     if "vehicle-impound-yard" in selected and ("roads" not in selected or "perimeter" not in selected or "perimeter-fencing" not in selected):
@@ -1551,6 +1553,64 @@ def build_environment(spec, mats):
         add_cube("Staff break room plant pot", (staff_x + 3.4, staff_y - 3.0, 0.28), (0.42, 0.42, 0.55), staff_table, 0.025)
         for leaf_i in range(5):
             add_cylinder("Staff break room plant leaf", (staff_x + 3.4 + (leaf_i - 2) * 0.08, staff_y - 3.0, 0.72 + (leaf_i % 2) * 0.08), 0.055, 0.55, staff_green)
+    if "public-transit-terminal" in selected:
+        # Static editable transit interchange blockout; no live routes, vehicles, ticketing, or passenger simulation.
+        transit_concrete = material("Transit terminal concrete", (0.48, 0.5, 0.51), roughness=0.88)
+        transit_roof = material("Transit terminal canopy roof", (0.12, 0.16, 0.2), metallic=0.22, roughness=0.54)
+        transit_steel = material("Transit terminal structural steel", (0.22, 0.27, 0.3), metallic=0.78, roughness=0.34)
+        transit_glass = material("Transit terminal glass", (0.08, 0.23, 0.31), metallic=0.08, roughness=0.2)
+        transit_wall = material("Transit terminal warm wall", (0.77, 0.76, 0.69), roughness=0.86)
+        transit_blue = material("Transit terminal wayfinding blue", (0.025, 0.19, 0.38), metallic=0.12, roughness=0.48)
+        transit_yellow = material("Transit terminal safety yellow", (0.94, 0.64, 0.08), roughness=0.58)
+        transit_green = material("Transit terminal planting", (0.12, 0.3, 0.14), roughness=0.94)
+        tx, ty = -width * spacing / 2 - 14.0, -depth * spacing / 2 - 6.0
+        # Passenger concourse and glazed frontage.
+        add_cube("Transit terminal forecourt slab", (tx, ty, 0.08), (32.0, 25.0, 0.16), transit_concrete, 0.04)
+        add_cube("Transit terminal concourse building", (tx - 8.0, ty + 5.0, 2.25), (13.0, 8.0, 4.5), transit_wall, 0.045)
+        add_cube("Transit terminal concourse roof", (tx - 8.0, ty + 5.0, 4.62), (13.6, 8.6, 0.28), transit_roof, 0.04)
+        add_cube("Transit terminal glazed entrance", (tx - 8.0, ty + 0.94, 2.3), (9.5, 0.08, 2.75), transit_glass, 0.018)
+        add_cube("Transit terminal ticket counter", (tx - 8.0, ty + 2.3, 1.15), (5.0, 0.85, 1.05), transit_steel, 0.035)
+        add_cube("Transit terminal waiting room bench", (tx - 8.0, ty + 7.0, 0.72), (4.0, 0.62, 0.18), transit_steel, 0.025)
+        # Long platform canopy with repeated supports and illuminated fascia.
+        add_cube("Transit terminal platform canopy", (tx + 7.0, ty + 5.0, 5.0), (18.0, 18.0, 0.28), transit_roof, 0.04)
+        for px in (tx - 1.5, tx + 7.0, tx + 15.5):
+            for py in (ty - 3.0, ty + 13.0):
+                add_cube("Transit terminal canopy column", (px, py, 2.5), (0.24, 0.24, 5.0), transit_steel, 0.02)
+        add_cube("Transit terminal canopy fascia", (tx + 7.0, ty - 4.0, 4.65), (18.0, 0.18, 0.7), transit_blue, 0.025)
+        # Three marked bus bays, islands, wheel stops, and fixed boarding shelters.
+        for bay_i in range(3):
+            by = ty - 1.0 + bay_i * 5.6
+            add_cube("Transit terminal bus bay pavement", (tx + 7.0, by, 0.17), (18.0, 4.8, 0.18), transit_concrete, 0.025)
+            add_cube("Transit terminal bus bay edge line", (tx + 7.0, by - 2.2, 0.28), (18.0, 0.08, 0.035), transit_yellow)
+            add_cube("Transit terminal bay number sign", (tx - 1.3, by, 3.2), (0.12, 1.1, 0.8), transit_blue, 0.018)
+            add_cube("Transit terminal boarding island", (tx + 17.0, by, 0.26), (1.3, 4.3, 0.42), transit_concrete, 0.035)
+            add_cube("Transit terminal tactile platform strip", (tx + 16.25, by, 0.49), (0.16, 4.0, 0.035), transit_yellow, 0.01)
+            add_cube("Transit terminal shelter roof", (tx + 4.0, by, 3.0), (5.5, 2.6, 0.16), transit_roof, 0.025)
+            for sx in (tx + 1.4, tx + 6.6):
+                add_cube("Transit terminal shelter support", (sx, by, 1.5), (0.12, 0.12, 3.0), transit_steel, 0.012)
+            add_cube("Transit terminal shelter glass panel", (tx + 4.0, by + 1.2, 1.55), (4.8, 0.06, 2.2), transit_glass, 0.015)
+            add_cube("Transit terminal platform bench", (tx + 4.0, by - 0.7, 0.72), (3.3, 0.55, 0.16), transit_steel, 0.02)
+        # Passenger information, ticket vending, map display, and pedestrian amenities.
+        add_cube("Transit terminal information kiosk", (tx - 1.0, ty + 1.0, 1.55), (1.1, 0.75, 3.1), transit_blue, 0.03)
+        add_cube("Transit terminal route information screen", (tx - 1.0, ty + 0.59, 2.0), (0.72, 0.05, 0.82), transit_glass, 0.012)
+        for machine_x in (tx - 4.0, tx - 2.3):
+            add_cube("Transit terminal ticket vending machine", (machine_x, ty + 0.3, 1.25), (0.72, 0.62, 2.5), transit_steel, 0.025)
+            add_cube("Transit terminal vending display", (machine_x, ty - 0.03, 1.7), (0.46, 0.035, 0.62), transit_glass, 0.01)
+        for sign_x in (tx + 0.0, tx + 7.0, tx + 14.0):
+            add_cube("Transit terminal overhead wayfinding sign", (sign_x, ty + 11.0, 4.0), (2.8, 0.16, 0.9), transit_blue, 0.025)
+        # Taxi / rideshare pull-in, bicycle racks, lighting, and planted edges.
+        add_cube("Transit terminal taxi pickup curb", (tx - 8.0, ty - 10.0, 0.18), (13.0, 3.0, 0.22), transit_concrete, 0.025)
+        add_cube("Transit terminal taxi zone marking", (tx - 8.0, ty - 11.45, 0.31), (12.0, 0.08, 0.035), transit_yellow)
+        for rack_i in range(5):
+            rack_x = tx - 13.0 + rack_i * 1.1
+            add_cylinder("Transit terminal bicycle rack post", (rack_x, ty + 12.8, 0.72), 0.045, 1.1, transit_steel)
+        for light_x in (tx - 14.0, tx + 15.0):
+            add_cube("Transit terminal light base", (light_x, ty - 4.0, 0.28), (0.65, 0.65, 0.56), transit_concrete, 0.02)
+            add_cylinder("Transit terminal light pole", (light_x, ty - 4.0, 4.0), 0.075, 7.4, transit_steel)
+            add_cube("Transit terminal light head", (light_x, ty - 4.0, 7.85), (0.9, 0.35, 0.2), transit_yellow, 0.02)
+        for planter_x in (tx - 14.0, tx - 1.0, tx + 15.0):
+            add_cube("Transit terminal planter", (planter_x, ty + 11.0, 0.3), (2.0, 1.0, 0.5), transit_concrete, 0.025)
+            add_cylinder("Transit terminal shrub", (planter_x, ty + 11.0, 0.78), 0.32, 0.72, transit_green)
     if "multistorey-parking-garage" in selected:
         # Static editable multi-level parking structure; no vehicle routing, ticketing, or lift simulation.
         garage_concrete = material("Parking garage reinforced concrete", (0.48, 0.5, 0.5), roughness=0.88)
