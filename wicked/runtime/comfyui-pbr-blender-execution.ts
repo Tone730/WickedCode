@@ -1,4 +1,4 @@
-import { lstat, realpath } from "node:fs/promises";
+import { lstat, readFile, realpath } from "node:fs/promises";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import {
   createBlenderGameAssetJobPlan,
@@ -76,7 +76,7 @@ export async function createApprovedComfyUiPbrBlenderExecutionPlan(
   const requestedSpec = resolve(root, request.relativeSpecPath);
   if (!isInside(root, requestedSpec)) throw new Error("Asset spec must stay inside the approved workspace.");
   const specPath = await regularFileInside(root, requestedSpec, "Asset spec");
-  const raw = await (await import("node:fs/promises")).readFile(specPath, "utf8");
+  const raw = await readFile(specPath, "utf8");
   let spec: unknown;
   try { spec = JSON.parse(raw); } catch { throw new Error("Asset spec is not valid JSON."); }
   if (!spec || typeof spec !== "object" || Array.isArray(spec)) throw new Error("Asset spec must be a JSON object.");
