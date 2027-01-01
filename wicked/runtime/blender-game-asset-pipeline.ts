@@ -90,6 +90,7 @@ export function createBlenderGameAssetJobPlan(
   if (input.mapFeatures !== undefined) {
     const allowed = new Set(["ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings"]);
     if (!Array.isArray(input.mapFeatures) || input.mapFeatures.length === 0 || input.mapFeatures.length > 14 || input.mapFeatures.some((part) => typeof part !== "string" || !allowed.has(part)) || new Set(input.mapFeatures).size !== input.mapFeatures.length) throw new Error("Map features must be a non-empty unique selection of supported features.");
+    if (input.mapFeatures.includes("road-markings") && !input.mapFeatures.includes("roads")) throw new Error("Road markings require the roads feature.");
   }
   for (const [label, value] of [["Torso width", input.torsoWidth], ["Torso depth", input.torsoDepth], ["Torso height", input.torsoHeight], ["Sleeve length", input.sleeveLength], ["Sleeve depth", input.sleeveDepth]] as const) {
     if (value !== undefined && (typeof value !== "number" || !Number.isFinite(value) || value < 0.1 || value > 3)) throw new Error(label + " must be a finite number from 0.1 to 3.");
