@@ -38,8 +38,8 @@ function request(root: string) {
 describe("ComfyUI PBR to Blender handoff", () => {
   test("requires explicit approval and visual review", async () => {
     const root = await workspace();
-    await expect(createComfyUiPbrBlenderHandoff({ ...request(root), approved: false }, root)).toThrow(/explicit approval/);
-    await expect(createComfyUiPbrBlenderHandoff({ ...request(root), reviewed: false }, root)).toThrow(/visually reviewed/);
+    expect(() => createComfyUiPbrBlenderHandoff({ ...request(root), approved: false }, root)).toThrow(/explicit approval/);
+    expect(() => createComfyUiPbrBlenderHandoff({ ...request(root), reviewed: false }, root)).toThrow(/Review every imported PBR map/);
   });
 
   test("builds a Blender material plan and relative generator spec from imported maps", async () => {
