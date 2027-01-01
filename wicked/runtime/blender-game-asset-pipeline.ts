@@ -10,6 +10,9 @@ export interface BlenderGameAssetRequest {
   specPath: string;
   outputDirectory: string;
   segments?: number;
+  linkRadius?: number;
+  linkThickness?: number;
+  spacing?: number;
   gridWidth?: number;
   gridDepth?: number;
   torsoWidth?: number;
@@ -64,6 +67,10 @@ export function createBlenderGameAssetJobPlan(
   if (input.segments !== undefined && (!Number.isInteger(input.segments) || input.segments < 2 || input.segments > 64)) {
     throw new Error("Chain segments must be an integer from 2 to 64.");
   }
+  for (const [label, value] of [["Chain link radius", input.linkRadius], ["Chain link thickness", input.linkThickness], ["Chain spacing", input.spacing]] as const) {
+    if (value !== undefined && (typeof value !== "number" || !Number.isFinite(value) || value <= 0 || value > 0.5)) throw new Error(label + " must be a finite number greater than 0 and no greater than 0.5.");
+  }
+  if (input.linkRadius !== undefined && input.linkThickness !== undefined && input.linkThickness >= input.linkRadius) throw new Error("Chain link thickness must be smaller than its link radius.");
   for (const [label, value] of [["Grid width", input.gridWidth], ["Grid depth", input.gridDepth]] as const) {
     if (value !== undefined && (!Number.isInteger(value) || value < 2 || value > 32)) throw new Error(label + " must be an integer from 2 to 32.");
   }
