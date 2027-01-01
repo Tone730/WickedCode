@@ -556,6 +556,7 @@ def apply_pbr_material_spec(spec, spec_directory, objects):
         loaded = []
         normal_node = None
         bump_node = None
+        texture_dimensions = None
         for map_name, relative_path in maps.items():
             if map_name not in allowed_maps:
                 raise ValueError("Unsupported PBR texture map: " + str(map_name))
@@ -569,9 +570,18 @@ def apply_pbr_material_spec(spec, spec_directory, objects):
                 candidate.relative_to(spec_directory.resolve())
             except ValueError:
                 raise ValueError("PBR texture paths must stay inside the asset spec directory.")
+            if candidate.suffix.lower() not in {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".exr"}:
+                raise ValueError("PBR texture must use PNG, JPEG, TIFF, BMP, or EXR format.")
             if not candidate.is_file() or candidate.stat().st_size <= 0 or candidate.stat().st_size > 128 * 1024 * 1024:
                 raise ValueError("PBR texture must be a non-empty image file no larger than 128 MiB.")
             image = bpy.data.images.load(str(candidate), check_existing=True)
+            width, height = int(image.size[0]), int(image.size[1])
+            if width < 1 or height < 1 or width > 8192 or height > 8192 or width * height > 67108864:
+                raise ValueError("PBR texture dimensions must be 1–8192 per side and no more than 67,108,864 pixels.")
+            dimensions = (width, height)
+            if texture_dimensions is not None and dimensions != texture_dimensions:
+                raise ValueError("All maps assigned to one PBR material must have identical image dimensions.")
+            texture_dimensions = dimensions
             image.colorspace_settings.name = "Non-Color" if map_name in non_color else "sRGB"
             texture = nodes.new("ShaderNodeTexImage")
             texture.name = "Wicked " + map_name
@@ -593,8 +603,6 @@ def apply_pbr_material_spec(spec, spec_directory, objects):
                 emission_socket = bsdf.inputs.get("Emission Color") or bsdf.inputs.get("Emission")
                 if emission_socket:
                     links.new(texture.outputs["Color"], emission_socket)
-            elif map_name == "ambientOcclusion":
-                loaded.append("ambientOcclusion")
             loaded.append(map_name)
         if normal_node and bump_node:
             links.new(normal_node.outputs["Normal"], bump_node.inputs["Normal"])
@@ -608,7 +616,7 @@ def apply_pbr_material_spec(spec, spec_directory, objects):
             material_index = len(obj.data.materials) - 1
             for polygon in obj.data.polygons:
                 polygon.material_index = material_index
-        report.append({"name": mat.name, "mapsApplied": loaded, "assignedMeshCount": len(target_objects), "assignedMeshes": [obj.name for obj in target_objects], "status": "applied_in_blender", "warnings": (
+        report.append({"name": mat.name, "mapsApplied": loaded, "textureDimensions": list(texture_dimensions) if texture_dimensions else None, "assignedMeshCount": len(target_objects), "assignedMeshes": [obj.name for obj in target_objects], "status": "applied_in_blender", "warnings": (
             ["AO image loaded for review; automatic AO shader mixing is intentionally not applied."]
             if "ambientOcclusion" in loaded else []
         )})
