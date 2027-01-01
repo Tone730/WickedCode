@@ -71,7 +71,7 @@ export function validateTaskStepOperation(kind: TaskStepKind, value: unknown): s
     }
   } else if (kind === "blender-pbr") {
     const absoluteScript = typeof value.generatorScriptPath === "string" && value.generatorScriptPath.length <= 1_024 &&
-      /^(?:\\/|[a-zA-Z]:[\\\\/])/.test(value.generatorScriptPath) && !value.generatorScriptPath.includes("\\0");
+      /^(?:\/|[a-zA-Z]:[\\/])/.test(value.generatorScriptPath) && !value.generatorScriptPath.includes("\0");
     if (!exactKeys(value, ["type", "relativeSpecPath", "outputDirectory", "generatorScriptPath", "reviewed", "approved"]) ||
         !validPath(value.relativeSpecPath) || !validPath(value.outputDirectory) || !absoluteScript ||
         value.reviewed !== true || value.approved !== true) {
