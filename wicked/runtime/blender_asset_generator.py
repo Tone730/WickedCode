@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -213,6 +213,8 @@ def build_environment(spec, mats):
         raise ValueError("Vehicle dealership showroom requires both roads and building features.")
     if "roadside-fuel-station" in selected and ("roads" not in selected or "building" not in selected):
         raise ValueError("Roadside fuel station requires both roads and building features.")
+    if "urban-car-wash" in selected and ("roads" not in selected or "building" not in selected):
+        raise ValueError("Urban car wash requires both roads and building features.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -1539,6 +1541,52 @@ def build_environment(spec, mats):
         add_cube("Staff break room plant pot", (staff_x + 3.4, staff_y - 3.0, 0.28), (0.42, 0.42, 0.55), staff_table, 0.025)
         for leaf_i in range(5):
             add_cylinder("Staff break room plant leaf", (staff_x + 3.4 + (leaf_i - 2) * 0.08, staff_y - 3.0, 0.72 + (leaf_i % 2) * 0.08), 0.055, 0.55, staff_green)
+    if "urban-car-wash" in selected:
+        # Static editable wash-site props only; no water simulation, moving brushes, or vehicle interaction.
+        wash_floor = material("Car wash concrete", (0.34, 0.37, 0.38), roughness=0.88)
+        wash_wall = material("Car wash wall panels", (0.76, 0.79, 0.78), metallic=0.08, roughness=0.55)
+        wash_blue = material("Car wash blue equipment", (0.025, 0.19, 0.34), metallic=0.18, roughness=0.38)
+        wash_cyan = material("Car wash cyan accent", (0.03, 0.55, 0.68), metallic=0.12, roughness=0.32)
+        wash_dark = material("Car wash rubber and trim", (0.035, 0.045, 0.05), metallic=0.22, roughness=0.52)
+        wash_glass = material("Car wash glazing", (0.12, 0.29, 0.34), metallic=0.05, roughness=0.2)
+        wash_metal = material("Car wash stainless steel", (0.48, 0.53, 0.55), metallic=0.82, roughness=0.28)
+        wx, wy = 0.0, depth * spacing / 2 + 12.0
+        add_cube("Car wash forecourt slab", (wx, wy, 0.08), (24.0, 18.0, 0.16), wash_floor, 0.04)
+        # Enclosed automatic wash tunnel shell and wide vehicle portal.
+        add_cube("Car wash tunnel left wall", (wx - 4.1, wy + 3.2, 2.3), (0.24, 10.0, 4.5), wash_wall, 0.025)
+        add_cube("Car wash tunnel right wall", (wx + 4.1, wy + 3.2, 2.3), (0.24, 10.0, 4.5), wash_wall, 0.025)
+        add_cube("Car wash tunnel roof", (wx, wy + 3.2, 4.55), (8.4, 10.0, 0.28), wash_blue, 0.04)
+        add_cube("Car wash entrance header", (wx, wy - 1.65, 4.0), (8.2, 0.35, 1.0), wash_cyan, 0.035)
+        add_cube("Car wash exit header", (wx, wy + 8.05, 4.0), (8.2, 0.35, 1.0), wash_cyan, 0.035)
+        for side in (-1, 1):
+            add_cube("Car wash tunnel window", (wx + side * 4.24, wy + 3.3, 2.65), (0.06, 4.0, 1.3), wash_glass, 0.01)
+        # Fixed arch frames and brush/roller props, intentionally non-moving.
+        for arch_y in (wy + 0.1, wy + 2.8, wy + 5.5):
+            add_cube("Car wash equipment arch", (wx, arch_y, 2.55), (7.4, 0.16, 4.7), wash_metal, 0.035)
+        for brush_y in (wy + 1.5, wy + 4.2, wy + 6.4):
+            add_cylinder("Car wash vertical brush prop", (wx - 2.25, brush_y, 2.0), 0.62, 3.5, wash_blue)
+            add_cylinder("Car wash vertical brush prop", (wx + 2.25, brush_y, 2.0), 0.62, 3.5, wash_blue)
+        add_cylinder("Car wash top roller prop", (wx, wy + 3.0, 3.8), 0.48, 6.8, wash_cyan, (0, math.pi / 2, 0))
+        # Vacuum stations and hose props on the customer forecourt.
+        for vac_i in range(4):
+            vx = wx - 9.0 + (vac_i % 2) * 18.0
+            vy = wy - 5.8 + (vac_i // 2) * 3.2
+            add_cube("Car wash vacuum pedestal", (vx, vy, 0.95), (0.72, 0.62, 1.6), wash_blue, 0.06)
+            add_cube("Car wash vacuum display", (vx, vy - 0.33, 1.25), (0.4, 0.035, 0.24), wash_glass, 0.01)
+            add_cylinder("Car wash vacuum hose reel", (vx + 0.48, vy, 1.15), 0.24, 0.16, wash_dark, (0, math.pi / 2, 0))
+            add_cube("Car wash vacuum hose", (vx + 0.58, vy - 0.28, 0.68), (0.08, 0.55, 0.08), wash_dark, 0.025)
+        # Payment kiosk, queue lane, waiting room and water-reclaim equipment.
+        add_cube("Car wash payment kiosk", (wx - 6.2, wy - 1.0, 1.15), (0.9, 0.8, 2.0), wash_blue, 0.06)
+        add_cube("Car wash payment screen", (wx - 6.2, wy - 1.42, 1.48), (0.52, 0.04, 0.42), wash_glass, 0.015)
+        add_cube("Car wash queue bollard", (wx - 7.8, wy + 1.5, 0.62), (0.18, 0.18, 1.2), wash_cyan, 0.03)
+        add_cube("Car wash queue bollard", (wx - 7.8, wy + 4.5, 0.62), (0.18, 0.18, 1.2), wash_cyan, 0.03)
+        add_cube("Car wash waiting room", (wx + 8.2, wy + 4.0, 1.7), (4.2, 5.8, 3.2), wash_wall, 0.035)
+        add_cube("Car wash waiting room window", (wx + 8.2, wy + 1.05, 1.9), (3.3, 0.08, 1.6), wash_glass, 0.015)
+        add_cube("Car wash waiting room door", (wx + 8.2, wy + 1.0, 1.0), (0.9, 0.1, 2.0), wash_dark, 0.02)
+        add_cube("Car wash water reclaim tank", (wx + 8.0, wy - 4.0, 1.2), (2.4, 2.4, 2.4), wash_metal, 0.08)
+        add_cylinder("Car wash reclaim filter", (wx + 9.4, wy - 4.0, 1.0), 0.38, 1.8, wash_blue)
+        add_cube("Car wash service cabinet", (wx + 5.5, wy - 4.0, 1.0), (1.2, 0.9, 1.8), wash_blue, 0.05)
+        add_cube("Car wash entrance sign", (wx, wy - 2.0, 5.15), (4.8, 0.18, 0.65), wash_blue, 0.035)
     if "roadside-fuel-station" in selected:
         # Static editable roadside service station; no fuel storage, dispensing, or vehicle interaction is simulated.
         fuel_concrete = material("Fuel station concrete", (0.34, 0.36, 0.36), roughness=0.9)

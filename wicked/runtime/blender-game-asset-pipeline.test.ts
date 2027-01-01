@@ -697,6 +697,20 @@ describe("Blender game asset job planner", () => {
     }, root, script)).toThrow("Vehicle dealership showroom requires both roads and building features.");
   });
 
+  test("requires roads and building for urban car wash", () => {
+    const plan = createBlenderGameAssetJobPlan({
+      name: "urban-car-wash", kind: "map-blockout", target: "fivem",
+      specPath: "car-wash.json", outputDirectory: "out",
+      mapFeatures: ["roads", "building", "urban-car-wash"],
+    }, root, script);
+    expect(plan.status).toBe("ready-for-approval");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "urban-car-wash", kind: "map-blockout", target: "fivem",
+      specPath: "car-wash.json", outputDirectory: "out",
+      mapFeatures: ["urban-car-wash"],
+    }, root, script)).toThrow("Urban car wash requires both roads and building features.");
+  });
+
   test("requires roads and building for roadside fuel station", () => {
     const plan = createBlenderGameAssetJobPlan({
       name: "roadside-fuel-station", kind: "map-blockout", target: "fivem",
