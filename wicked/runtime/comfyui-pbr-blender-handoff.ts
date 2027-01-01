@@ -146,7 +146,7 @@ export function mergeComfyUiPbrMaterialIntoAssetSpec(
       throw new Error("Every material must specify objectNames when multiple PBR materials are assigned.");
     }
     if (entry.objectNames !== undefined) {
-      if (!Array.isArray(entry.objectNames) || entry.objectNames.some((value) => typeof value !== "string" || !value.trim())) {
+      if (!Array.isArray(entry.objectNames) || entry.objectNames.length < 1 || entry.objectNames.some((value) => typeof value !== "string" || !value.trim())) {
         throw new Error("PBR objectNames must be a non-empty array of mesh names.");
       }
       for (const objectName of entry.objectNames as string[]) {
