@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -147,6 +147,8 @@ def build_environment(spec, mats):
         raise ValueError("Checkpoint barriers require access-gates and security-booths features.")
     if "checkpoint-kiosk" in selected and ("access-gates" not in selected or "security-booths" not in selected):
         raise ValueError("Checkpoint kiosk requires access-gates and security-booths features.")
+    if "checkpoint-surveillance" in selected and ("perimeter-fencing" not in selected or "security-booths" not in selected):
+        raise ValueError("Checkpoint surveillance requires perimeter-fencing and security-booths features.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -450,6 +452,25 @@ def build_environment(spec, mats):
         for side in (-1, 1):
             add_cylinder("Checkpoint kiosk protective bollard", (kiosk_x + side * 0.58, kiosk_y - 0.2, 0.42), 0.075, 0.72, kiosk_trim)
             add_cylinder("Checkpoint kiosk bollard cap", (kiosk_x + side * 0.58, kiosk_y - 0.2, 0.8), 0.078, 0.08, kiosk_button)
+    if "checkpoint-surveillance" in selected:
+        # Four perimeter camera/floodlight masts; all housings, brackets and optics are editable meshes.
+        mast_metal = material("Checkpoint surveillance mast", (0.16, 0.19, 0.21), metallic=0.78, roughness=0.34)
+        camera_shell = material("Checkpoint camera housing", (0.055, 0.07, 0.08), metallic=0.58, roughness=0.3)
+        camera_lens = material("Checkpoint camera lens", (0.025, 0.18, 0.24), metallic=0.35, roughness=0.16)
+        floodlight_face = material("Checkpoint floodlight panel", (0.82, 0.86, 0.78), metallic=0.12, roughness=0.3)
+        mast_height = max(4.2, wall_height + 1.2)
+        for x_side in (-1, 1):
+            for y_side in (-1, 1):
+                mast_x = x_side * width * spacing * 0.46
+                mast_y = y_side * depth * spacing * 0.46
+                add_cylinder("Checkpoint surveillance mast pole", (mast_x, mast_y, mast_height / 2), 0.085, mast_height, mast_metal)
+                add_cube("Checkpoint surveillance mast base", (mast_x, mast_y, 0.18), (0.48, 0.48, 0.36), concrete, 0.035)
+                add_cube("Checkpoint camera support arm", (mast_x - x_side * 0.34, mast_y, mast_height - 0.55), (0.72, 0.075, 0.075), mast_metal, 0.018)
+                add_cube("Checkpoint camera housing", (mast_x - x_side * 0.68, mast_y, mast_height - 0.58), (0.34, 0.22, 0.2), camera_shell, 0.035)
+                add_cylinder("Checkpoint camera lens", (mast_x - x_side * 0.68, mast_y - 0.12, mast_height - 0.58), 0.065, 0.045, camera_lens, (math.pi / 2, 0, 0))
+                add_cube("Checkpoint floodlight bracket", (mast_x + x_side * 0.34, mast_y, mast_height - 0.28), (0.68, 0.07, 0.07), mast_metal, 0.015)
+                add_cube("Checkpoint floodlight housing", (mast_x + x_side * 0.65, mast_y - 0.02, mast_height - 0.34), (0.34, 0.24, 0.2), camera_shell, 0.025)
+                add_cube("Checkpoint floodlight lens panel", (mast_x + x_side * 0.65, mast_y - 0.15, mast_height - 0.34), (0.26, 0.025, 0.13), floodlight_face, 0.012)
     if "security-booths" in selected:
         # Compact guard shack beside the front access gate; glass, door and fittings remain separate meshes.
         booth_wall = material("Security booth painted wall", (0.22, 0.27, 0.3), metallic=0.18, roughness=0.72)
