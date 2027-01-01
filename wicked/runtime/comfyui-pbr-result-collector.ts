@@ -61,7 +61,7 @@ export function collectComfyUiPbrTextureResults(
   const failed = maps.filter((item) => item.status === "failed" || item.status === "needs-review").length;
   const waiting = maps.some((item) => item.status === "waiting");
   return {
-    status: waiting ? completed ? "partial" : "waiting" : failed ? completed ? "partial" : "failed" : "ready-for-review",
+    status: waiting ? failed || completed ? "partial" : "waiting" : failed ? completed ? "partial" : "failed" : "ready-for-review",
     maps,
     warnings: [...history.warnings, "Collected output paths are relative ComfyUI /view references; this report does not download, inspect, or import image bytes.", "Review image dimensions, map semantics, alignment, and color space before Blender assignment."],
   };
