@@ -105,6 +105,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [blenderAssetBusy, setBlenderAssetBusy] = createSignal(false);
   const [blenderAssetReviewed, setBlenderAssetReviewed] = createSignal(false);
   const [taskPlanRunning, setTaskPlanRunning] = createSignal(false);
+  const [selectedPlanRunnable, setSelectedPlanRunnable] = createSignal(false);
   const [taskPlanBusy, setTaskPlanBusy] = createSignal(false);
   const [robloxMcpEnabled, setRobloxMcpEnabled] = createSignal(false);
   const [robloxMcpStatus, setRobloxMcpStatus] = createSignal<"connected" | "pending" | "disabled" | "failed" | "needs_auth" | "not_configured">("not_configured");
@@ -600,7 +601,9 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     try {
       const entries = [...(await operator.listTaskPlans({ signal: ctx.signal }))];
       setSavedTaskPlans(entries);
-      setSelectedSavedTaskPlan((current) => entries.some((entry) => entry.id === current) ? current : entries[0]?.id ?? "");
+      const selected = entries.some((entry) => entry.id === selectedSavedTaskPlan()) ? selectedSavedTaskPlan() : entries[0]?.id ?? "";
+      setSelectedSavedTaskPlan(selected);
+      await refreshSelectedPlanRunnable(selected);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not load saved task plans."); }
   };
 
@@ -608,10 +611,23 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     if (!selectedSavedTaskPlan()) return;
     setBusy(true); setError("");
     try {
-      setPreparedTaskPlan(await operator.readTaskPlan({ id: selectedSavedTaskPlan() }, { signal: ctx.signal }));
+      const serialized = await operator.readTaskPlan({ id: selectedSavedTaskPlan() }, { signal: ctx.signal });
+      setPreparedTaskPlan(serialized);
+      await refreshSelectedPlanRunnable(selectedSavedTaskPlan());
       setOutput("Loaded saved task plan for review. Interrupted approvals were cleared; no steps were executed.");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not load the selected task plan."); }
     finally { setBusy(false); }
+  };
+
+  const refreshSelectedPlanRunnable = async (id = selectedSavedTaskPlan()) => {
+    if (!id) { setSelectedPlanRunnable(false); return; }
+    try {
+      const raw = await operator.readTaskPlan({ id }, { signal: ctx.signal });
+      const plan = JSON.parse(raw) as { steps?: Array<{ operation?: { type?: string } }> };
+      const supported = new Set(["inspect", "edit", "command", "blender-pbr"]);
+      setSelectedPlanRunnable(Array.isArray(plan.steps) && plan.steps.length > 0 &&
+        plan.steps.every((step) => Boolean(step.operation?.type && supported.has(step.operation.type))));
+    } catch { setSelectedPlanRunnable(false); }
   };
 
   const refreshTaskPlanRunning = async () => {
@@ -662,6 +678,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
       const parsed = JSON.parse(serialized) as { plan: { id: string } };
       await refreshSavedTaskPlans();
       setSelectedSavedTaskPlan(parsed.plan.id);
+      setSelectedPlanRunnable(true);
       setBlenderAssetMessage("Executable Blender task saved. Start it when ready; the Operator will request task approval and then show the exact Blender command for separate native approval.");
       await refreshActionHistory();
     } catch (cause) {
@@ -921,11 +938,11 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
         </div>
         <Show when={savedTaskPlans().length > 0} fallback={<p class="wicked-operator-note">No saved task plans yet. Preparing a template automatically saves a reviewable plan here.</p>}>
           <div class="wicked-operator-llama-actions">
-            <select value={selectedSavedTaskPlan()} onChange={(event) => setSelectedSavedTaskPlan(event.currentTarget.value)} disabled={busy()}>
+            <select value={selectedSavedTaskPlan()} onChange={(event) => { setSelectedSavedTaskPlan(event.currentTarget.value); void refreshSelectedPlanRunnable(event.currentTarget.value); }} disabled={busy()}>
               <For each={savedTaskPlans()}>{(entry) => <option value={entry.id}>{entry.goal} · {entry.completedSteps}/{entry.stepCount} · {entry.status}</option>}</For>
             </select>
             <Button variant="neutral" busy={busy()} onClick={() => void loadSavedTaskPlan()}>Load plan</Button>
-            <Button variant="neutral" busy={taskPlanBusy()} disabled={taskPlanBusy() || taskPlanRunning() || !selectedSavedTaskPlan()} onClick={() => void startSelectedTaskPlan()}>Start task</Button>
+            <Button variant="neutral" busy={taskPlanBusy()} disabled={taskPlanBusy() || taskPlanRunning() || !selectedSavedTaskPlan() || !selectedPlanRunnable()} onClick={() => void startSelectedTaskPlan()}>Start task</Button>
             <Button variant="ghost" busy={taskPlanBusy()} disabled={!taskPlanRunning()} onClick={() => void cancelSelectedTaskPlan()}>Cancel running task</Button>
             <Button variant="ghost" busy={busy()} onClick={() => void removeSavedTaskPlan()}>Delete plan</Button>
           </div>
