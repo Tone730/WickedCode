@@ -1,4 +1,7 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createTaskOperationExecutor, type TaskOperationHost } from "./task-operation-executor";
 import type { TaskStep } from "./task-plan";
 
@@ -15,6 +18,21 @@ function fakeHost(overrides: Partial<TaskOperationHost> = {}): TaskOperationHost
     ...overrides,
   };
 }
+
+const temporaryRoots: string[] = [];
+async function blenderWorkspace() {
+  const root = await mkdtemp(join(tmpdir(), "wicked-task-blender-"));
+  temporaryRoots.push(root);
+  await mkdir(join(root, "assets"), { recursive: true });
+  await writeFile(join(root, "assets", "prop.asset.json"), JSON.stringify({
+    name: "Task Prop", kind: "prop", target: "generic", components: [{ type: "cube", name: "body" }],
+  }));
+  return root;
+}
+
+afterEach(async () => {
+  await Promise.all(temporaryRoots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
+});
 
 describe("typed task operation executor", () => {
   test("routes workspace, list and text inspection to existing host methods", async () => {
@@ -47,6 +65,43 @@ describe("typed task operation executor", () => {
     expect(received).toEqual({ executable: "bun", args: ["run", "build"], cwd: ".", purpose: "Build" });
     const denied = createTaskOperationExecutor(fakeHost({ runCommand: async () => ({ status: "denied", reason: "blocked" }) }));
     await expect(denied(step({ type: "command", executable: "bun", args: [], purpose: "Build" }), { workspace: "/project" })).rejects.toThrow("blocked");
+  });
+
+  test("dispatches reviewed Blender PBR tasks through the existing host command boundary", async () => {
+    const workspace = await blenderWorkspace();
+    let command: { executable: string; args: string[]; cwd: string; purpose: string } | undefined;
+    const executor = createTaskOperationExecutor(fakeHost({ runCommand: async (input) => {
+      command = input;
+      return { status: "completed", reason: "Blender completed", exitCode: 0 };
+    } }));
+    const operation = {
+      type: "blender-pbr" as const,
+      relativeSpecPath: "assets/prop.asset.json",
+      outputDirectory: "exports",
+      generatorScriptPath: process.platform === "win32" ? "C:/app/blender_asset_generator.py" : "/app/blender_asset_generator.py",
+      reviewed: true as const,
+      approved: true as const,
+    };
+    const result = await executor(step(operation, "blender-pbr"), { workspace });
+    expect(JSON.parse(result)).toMatchObject({ status: "completed", exitCode: 0 });
+    expect(command?.executable).toBe("blender");
+    expect(command?.args).toContain("--background");
+    expect(command?.cwd).toBe(".");
+    expect(command?.purpose).toContain("Expected outputs:");
+  });
+
+  test("pauses Blender tasks when the native host approval is declined", async () => {
+    const workspace = await blenderWorkspace();
+    const executor = createTaskOperationExecutor(fakeHost({ runCommand: async () => ({ status: "approval-required", reason: "Approve Blender launch" }) }));
+    const operation = {
+      type: "blender-pbr" as const,
+      relativeSpecPath: "assets/prop.asset.json",
+      outputDirectory: "exports",
+      generatorScriptPath: process.platform === "win32" ? "C:/app/blender_asset_generator.py" : "/app/blender_asset_generator.py",
+      reviewed: true as const,
+      approved: true as const,
+    };
+    await expect(executor(step(operation, "blender-pbr"), { workspace })).rejects.toThrow("Approve Blender launch");
   });
 
   test("does not return inspection results when cancellation arrives during the host read", async () => {
