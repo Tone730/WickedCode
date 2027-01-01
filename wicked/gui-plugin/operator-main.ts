@@ -845,7 +845,6 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
         specPath: input.specPath,
         outputDirectory: input.outputDirectory,
       };
-      const job = createBlenderGameAssetJobPlan(request as Parameters<typeof createBlenderGameAssetJobPlan>[0], root, generatorPath);
       const requestedSpecPath = resolve(root, input.specPath);
       const specInfo = await lstat(requestedSpecPath);
       if (specInfo.isSymbolicLink() || !specInfo.isFile() || specInfo.size <= 0 || specInfo.size > 2 * 1024 * 1024) {
@@ -861,6 +860,24 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       if (asset.name !== input.name || asset.kind !== input.kind || (asset.target ?? "generic") !== input.target) {
         throw new Error("Blender asset job fields must match the name, kind, and target in the reviewed JSON spec.");
       }
+      Object.assign(request, {
+        segments: asset.segments,
+        linkRadius: asset.linkRadius,
+        linkThickness: asset.linkThickness,
+        spacing: asset.spacing,
+        gridWidth: asset.gridWidth,
+        gridDepth: asset.gridDepth,
+        torsoWidth: asset.torsoWidth,
+        torsoDepth: asset.torsoDepth,
+        torsoHeight: asset.torsoHeight,
+        sleeveLength: asset.sleeveLength,
+        sleeveDepth: asset.sleeveDepth,
+        accessoryType: asset.accessoryType,
+        accessoryWidth: asset.accessoryWidth,
+        accessoryHeight: asset.accessoryHeight,
+        accessoryDepth: asset.accessoryDepth,
+      });
+      const job = createBlenderGameAssetJobPlan(request as Parameters<typeof createBlenderGameAssetJobPlan>[0], root, generatorPath);
       const relativeSpecPath = relative(root, actualSpecPath).split(sep).join("/");
       const relativeOutputDirectory = relative(root, resolve(root, input.outputDirectory)).split(sep).join("/");
       const plan: TaskPlan = {
