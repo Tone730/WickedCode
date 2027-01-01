@@ -95,7 +95,7 @@ export function createComfyUiClient(address = "http://127.0.0.1:8188", options: 
       throw new Error("ComfyUI output response was not an image.");
     }
     const declaredLength = response.headers.get("content-length");
-    if (declaredLength && /^\\d+$/.test(declaredLength) && Number(declaredLength) > MAX_IMAGE_BYTES) {
+    if (declaredLength && /^\d+$/.test(declaredLength) && Number(declaredLength) > MAX_IMAGE_BYTES) {
       await response.body?.cancel();
       throw new Error("ComfyUI image exceeds the 128 MiB download limit.");
     }
