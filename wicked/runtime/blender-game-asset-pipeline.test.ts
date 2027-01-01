@@ -51,10 +51,11 @@ describe("Blender game asset job planner", () => {
   });
 
   test("accepts expanded modular map-building feature selections", () => {
-    const plan = createBlenderGameAssetJobPlan({ name: "interior-kit", kind: "map-blockout", target: "fivem", specPath: "interior.json", outputDirectory: "out", mapFeatures: ["ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks"], buildingFloors: 3 }, root, script);
+    const plan = createBlenderGameAssetJobPlan({ name: "interior-kit", kind: "map-blockout", target: "fivem", specPath: "interior.json", outputDirectory: "out", mapFeatures: ["ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights"], buildingFloors: 3 }, root, script);
     expect(plan.status).toBe("ready-for-approval");
     expect(() => createBlenderGameAssetJobPlan({ name: "road-lines-only", kind: "map-blockout", target: "fivem", specPath: "road.json", outputDirectory: "out", mapFeatures: ["road-markings"] }, root, script)).toThrow("Road markings require the roads feature.");
     expect(() => createBlenderGameAssetJobPlan({ name: "crosswalks-only", kind: "map-blockout", target: "fivem", specPath: "crosswalk.json", outputDirectory: "out", mapFeatures: ["crosswalks"] }, root, script)).toThrow("Crosswalks require the roads feature.");
+    expect(() => createBlenderGameAssetJobPlan({ name: "streetlights-only", kind: "map-blockout", target: "fivem", specPath: "lights.json", outputDirectory: "out", mapFeatures: ["streetlights"] }, root, script)).toThrow("Streetlights require the sidewalks feature.");
     expect(() => createBlenderGameAssetJobPlan({ name: "interior-kit", kind: "map-blockout", target: "fivem", specPath: "interior.json", outputDirectory: "out", mapFeatures: ["building", "rooms", "stairs", "doors", "windows", "terrain", "ground", "roads", "perimeter", "landmarks", "extra"] as never }, root, script)).toThrow("non-empty unique selection");
   });
 
