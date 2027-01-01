@@ -571,4 +571,18 @@ describe("Blender game asset job planner", () => {
     }, root, script)).toThrow("Warehouse HVAC requires both building and roads features.");
   });
 
+  test("requires building and roads for warehouse water utilities", () => {
+    const plan = createBlenderGameAssetJobPlan({
+      name: "warehouse-water-utilities", kind: "map-blockout", target: "fivem",
+      specPath: "warehouse.json", outputDirectory: "out",
+      mapFeatures: ["building", "roads", "warehouse-water-utilities"],
+    }, root, script);
+    expect(plan.status).toBe("ready-for-approval");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "warehouse-water-utilities", kind: "map-blockout", target: "fivem",
+      specPath: "warehouse.json", outputDirectory: "out",
+      mapFeatures: ["warehouse-water-utilities"],
+    }, root, script)).toThrow("Warehouse water utilities require both building and roads features.");
+  });
+
 });
