@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -219,6 +219,8 @@ def build_environment(spec, mats):
         raise ValueError("Roadside motel requires both roads and building features.")
     if "urban-apartment-complex" in selected and ("roads" not in selected or "building" not in selected):
         raise ValueError("Urban apartment complex requires both roads and building features.")
+    if "vehicle-rental-depot" in selected and ("roads" not in selected or "building" not in selected):
+        raise ValueError("Vehicle rental depot requires both roads and building features.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -1545,6 +1547,64 @@ def build_environment(spec, mats):
         add_cube("Staff break room plant pot", (staff_x + 3.4, staff_y - 3.0, 0.28), (0.42, 0.42, 0.55), staff_table, 0.025)
         for leaf_i in range(5):
             add_cylinder("Staff break room plant leaf", (staff_x + 3.4 + (leaf_i - 2) * 0.08, staff_y - 3.0, 0.72 + (leaf_i % 2) * 0.08), 0.055, 0.55, staff_green)
+    if "vehicle-rental-depot" in selected:
+        # Static editable rental depot layout; no fleet, reservation, payment, or key-control simulation.
+        rental_wall = material("Rental depot office warm white", (0.78, 0.77, 0.7), roughness=0.84)
+        rental_trim = material("Rental depot charcoal trim", (0.065, 0.08, 0.1), metallic=0.24, roughness=0.46)
+        rental_roof = material("Rental depot roof", (0.16, 0.19, 0.22), metallic=0.14, roughness=0.62)
+        rental_glass = material("Rental depot blue glass", (0.08, 0.24, 0.34), metallic=0.08, roughness=0.2)
+        rental_concrete = material("Rental depot forecourt", (0.36, 0.38, 0.39), roughness=0.93)
+        rental_yellow = material("Rental depot safety yellow", (0.9, 0.55, 0.06), metallic=0.12, roughness=0.48)
+        rental_metal = material("Rental depot brushed metal", (0.42, 0.47, 0.5), metallic=0.78, roughness=0.32)
+        rental_green = material("Rental depot landscaping", (0.12, 0.28, 0.13), roughness=0.94)
+        rx, ry = -width * spacing / 2 - 13.0, -depth * spacing / 2 - 5.0
+        add_cube("Rental depot forecourt slab", (rx, ry, 0.08), (30.0, 25.0, 0.16), rental_concrete, 0.04)
+        # Customer service office with a clear storefront and covered entrance.
+        add_cube("Rental depot customer office", (rx, ry + 6.0, 2.15), (15.0, 7.0, 4.2), rental_wall, 0.045)
+        add_cube("Rental depot office roof", (rx, ry + 6.0, 4.35), (15.6, 7.6, 0.3), rental_roof, 0.04)
+        add_cube("Rental depot storefront glazing", (rx, ry + 2.43, 2.25), (10.8, 0.08, 2.65), rental_glass, 0.018)
+        add_cube("Rental depot customer entry", (rx - 5.3, ry + 2.35, 1.45), (1.25, 0.12, 2.7), rental_trim, 0.025)
+        add_cube("Rental depot reception counter", (rx + 1.0, ry + 3.35, 1.05), (5.4, 0.9, 1.0), rental_trim, 0.035)
+        add_cube("Rental depot counter top", (rx + 1.0, ry + 3.35, 1.58), (5.6, 1.0, 0.12), rental_metal, 0.02)
+        add_cube("Rental depot entrance canopy", (rx - 5.0, ry + 1.0, 3.45), (5.4, 3.2, 0.22), rental_yellow, 0.035)
+        for post_x in (rx - 7.2, rx - 2.8):
+            add_cube("Rental depot canopy support", (post_x, ry + 1.0, 1.7), (0.16, 0.16, 3.4), rental_metal, 0.015)
+        # Covered vehicle inspection and customer handover bays.
+        add_cube("Rental depot inspection canopy roof", (rx + 10.0, ry + 4.0, 5.0), (10.5, 11.0, 0.28), rental_roof, 0.04)
+        for post_x in (rx + 5.2, rx + 14.8):
+            for post_y in (ry - 1.0, ry + 9.0):
+                add_cube("Rental depot inspection canopy column", (post_x, post_y, 2.5), (0.22, 0.22, 5.0), rental_metal, 0.02)
+        for bay_i in range(3):
+            by = ry + 0.5 + bay_i * 3.4
+            add_cube("Rental depot inspection bay divider", (rx + 10.0, by, 0.18), (8.4, 0.06, 0.035), rental_yellow)
+            add_cube("Rental depot vehicle wheel stop", (rx + 10.0, by + 1.1, 0.24), (1.7, 0.2, 0.16), rental_metal, 0.015)
+            add_cube("Rental depot bay number panel", (rx + 4.9, by, 3.2), (0.12, 0.9, 0.65), rental_yellow, 0.015)
+        # Return lane, check-in kiosk, bollards, and a dedicated key-return box.
+        add_cube("Rental depot return lane island", (rx + 3.0, ry - 5.0, 0.22), (17.0, 2.0, 0.28), rental_yellow, 0.035)
+        add_cube("Rental depot return kiosk", (rx - 2.8, ry - 5.0, 1.4), (1.8, 1.6, 2.8), rental_wall, 0.035)
+        add_cube("Rental depot return kiosk window", (rx - 2.8, ry - 4.18, 1.85), (1.0, 0.06, 0.75), rental_glass, 0.015)
+        add_cube("Rental depot key drop safe", (rx - 5.2, ry - 5.0, 1.25), (0.65, 0.5, 1.2), rental_metal, 0.025)
+        add_cube("Rental depot key return slot", (rx - 5.2, ry - 5.27, 1.62), (0.3, 0.025, 0.08), rental_trim, 0.008)
+        for bollard_i in range(6):
+            bx = rx + 5.5 + bollard_i * 1.2
+            add_cylinder("Rental depot return lane bollard", (bx, ry - 5.0, 0.62), 0.13, 1.2, rental_yellow)
+        # Fleet staging and customer pickup parking, marked as empty display bays.
+        for row_i in range(2):
+            for bay_i in range(5):
+                px = rx - 9.0 + bay_i * 3.5
+                py = ry - 9.0 - row_i * 4.6
+                add_cube("Rental depot fleet parking divider", (px, py, 0.17), (0.055, 3.8, 0.025), rental_wall)
+                add_cube("Rental depot fleet wheel stop", (px, py + 1.35, 0.22), (1.5, 0.18, 0.16), rental_metal, 0.015)
+        # Pylon identity sign, safety rails, lighting bases, and landscaping.
+        add_cube("Rental depot roadside pylon sign base", (rx + 14.0, ry - 8.0, 0.75), (2.0, 1.2, 1.5), rental_trim, 0.035)
+        add_cube("Rental depot roadside pylon sign face", (rx + 14.0, ry - 8.0, 3.2), (2.5, 0.22, 3.5), rental_yellow, 0.045)
+        add_cube("Rental depot sign inset panel", (rx + 14.0, ry - 8.14, 3.2), (2.1, 0.06, 2.5), rental_trim, 0.025)
+        for rail_i in range(4):
+            add_cube("Rental depot pedestrian safety rail", (rx + 7.0 + rail_i * 1.1, ry - 2.2, 0.72), (0.07, 0.07, 1.4), rental_metal, 0.012)
+        for planter_x in (rx - 10.0, rx, rx + 14.0):
+            add_cube("Rental depot landscape planter", (planter_x, ry + 10.5, 0.35), (2.4, 1.1, 0.55), rental_concrete, 0.035)
+            for shrub_i in range(3):
+                add_cylinder("Rental depot landscape shrub", (planter_x + (shrub_i - 1) * 0.62, ry + 10.5, 0.82), 0.32, 0.7, rental_green)
     if "urban-apartment-complex" in selected:
         # Static editable multi-unit housing blockout; no tenancy, access, or resident simulation.
         apt_wall = material("Apartment exterior warm concrete", (0.68, 0.66, 0.61), roughness=0.86)
