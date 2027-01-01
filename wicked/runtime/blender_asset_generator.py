@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -145,6 +145,8 @@ def build_environment(spec, mats):
         raise ValueError("Security booths require the perimeter-fencing feature.")
     if "checkpoint-barriers" in selected and ("access-gates" not in selected or "security-booths" not in selected):
         raise ValueError("Checkpoint barriers require access-gates and security-booths features.")
+    if "checkpoint-kiosk" in selected and ("access-gates" not in selected or "security-booths" not in selected):
+        raise ValueError("Checkpoint kiosk requires access-gates and security-booths features.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -424,6 +426,30 @@ def build_environment(spec, mats):
             add_cube("Checkpoint barrier warning light red", (pivot_x, lane_y - 0.55, 1.58), (0.18, 0.12, 0.12), signal_red, 0.025)
             add_cube("Checkpoint barrier warning light amber", (pivot_x, lane_y - 0.55, 1.4), (0.18, 0.12, 0.1), signal_amber, 0.02)
             add_cube("Checkpoint barrier base anchor", (pivot_x, lane_y, 0.08), (0.82, 0.82, 0.16), concrete, 0.025)
+    if "checkpoint-kiosk" in selected:
+        # Driver-facing entry kiosk opposite the guard booth, built from separate editable meshes.
+        kiosk_body = material("Checkpoint kiosk enclosure", (0.16, 0.2, 0.23), metallic=0.28, roughness=0.56)
+        kiosk_trim = material("Checkpoint kiosk trim", (0.045, 0.055, 0.065), metallic=0.62, roughness=0.38)
+        kiosk_screen = material("Checkpoint kiosk display", (0.025, 0.22, 0.29), metallic=0.12, roughness=0.2)
+        kiosk_button = material("Checkpoint kiosk access button", (0.06, 0.58, 0.2), metallic=0.08, roughness=0.35)
+        kiosk_x = -(width * spacing * 0.46 + 1.72)
+        kiosk_y = -depth * spacing * 0.46 - 0.25
+        add_cube("Checkpoint kiosk concrete pad", (kiosk_x, kiosk_y - 0.12, 0.08), (1.35, 1.2, 0.16), concrete, 0.035)
+        add_cube("Checkpoint driver kiosk pedestal", (kiosk_x, kiosk_y - 0.18, 0.72), (0.66, 0.58, 1.28), kiosk_body, 0.055)
+        add_cube("Checkpoint kiosk display bezel", (kiosk_x, kiosk_y - 0.49, 1.12), (0.42, 0.055, 0.28), kiosk_trim, 0.025)
+        add_cube("Checkpoint kiosk display screen", (kiosk_x, kiosk_y - 0.525, 1.13), (0.34, 0.018, 0.19), kiosk_screen, 0.012)
+        add_cube("Checkpoint kiosk keypad", (kiosk_x - 0.12, kiosk_y - 0.5, 0.78), (0.2, 0.045, 0.18), kiosk_trim, 0.012)
+        for row in range(3):
+            for col in range(3):
+                add_cube("Checkpoint kiosk keypad key", (kiosk_x - 0.18 + col * 0.06, kiosk_y - 0.53, 0.84 - row * 0.055), (0.035, 0.018, 0.028), kiosk_body, 0.004)
+        add_cube("Checkpoint kiosk card reader", (kiosk_x + 0.16, kiosk_y - 0.51, 0.78), (0.11, 0.045, 0.22), kiosk_trim, 0.012)
+        add_cube("Checkpoint kiosk intercom speaker", (kiosk_x + 0.12, kiosk_y - 0.51, 0.98), (0.09, 0.035, 0.08), kiosk_trim, 0.01)
+        add_cube("Checkpoint kiosk call button", (kiosk_x + 0.12, kiosk_y - 0.54, 0.88), (0.075, 0.035, 0.075), kiosk_button, 0.025)
+        add_cube("Checkpoint kiosk canopy", (kiosk_x, kiosk_y - 0.12, 1.52), (1.08, 0.9, 0.12), kiosk_trim, 0.045)
+        add_cube("Checkpoint kiosk canopy fascia", (kiosk_x, kiosk_y - 0.59, 1.45), (0.9, 0.045, 0.12), kiosk_body, 0.015)
+        for side in (-1, 1):
+            add_cylinder("Checkpoint kiosk protective bollard", (kiosk_x + side * 0.58, kiosk_y - 0.2, 0.42), 0.075, 0.72, kiosk_trim)
+            add_cylinder("Checkpoint kiosk bollard cap", (kiosk_x + side * 0.58, kiosk_y - 0.2, 0.8), 0.078, 0.08, kiosk_button)
     if "security-booths" in selected:
         # Compact guard shack beside the front access gate; glass, door and fittings remain separate meshes.
         booth_wall = material("Security booth painted wall", (0.22, 0.27, 0.3), metallic=0.18, roughness=0.72)
