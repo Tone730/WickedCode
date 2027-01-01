@@ -697,6 +697,20 @@ describe("Blender game asset job planner", () => {
     }, root, script)).toThrow("Vehicle dealership showroom requires both roads and building features.");
   });
 
+  test("requires roads and building for urban apartment complex", () => {
+    const plan = createBlenderGameAssetJobPlan({
+      name: "urban-apartment-complex", kind: "map-blockout", target: "fivem",
+      specPath: "apartments.json", outputDirectory: "out",
+      mapFeatures: ["roads", "building", "urban-apartment-complex"],
+    }, root, script);
+    expect(plan.status).toBe("ready-for-approval");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "urban-apartment-complex", kind: "map-blockout", target: "fivem",
+      specPath: "apartments.json", outputDirectory: "out",
+      mapFeatures: ["urban-apartment-complex"],
+    }, root, script)).toThrow("Urban apartment complex requires both roads and building features.");
+  });
+
   test("requires roads and building for roadside motel", () => {
     const plan = createBlenderGameAssetJobPlan({
       name: "roadside-motel", kind: "map-blockout", target: "fivem",
