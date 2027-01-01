@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -121,6 +121,8 @@ def build_environment(spec, mats):
         raise ValueError("Crosswalks require the roads feature.")
     if "streetlights" in selected and "sidewalks" not in selected:
         raise ValueError("Streetlights require the sidewalks feature.")
+    if "traffic-lights" in selected and "roads" not in selected:
+        raise ValueError("Traffic lights require the roads feature.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -193,6 +195,25 @@ def build_environment(spec, mats):
                 add_cylinder("Streetlight base", (x, y, 0.22), 0.13, 0.22, accent)
                 add_cube("Streetlight arm", (x - side_x * 0.18, y, 3.08), (0.42, 0.07, 0.07), dark, 0.025)
                 add_cube("Streetlight lamp housing", (x - side_x * 0.38, y, 3.02), (0.28, 0.22, 0.12), accent, 0.035)
+    if "traffic-lights" in selected:
+        # Four editable traffic-signal assemblies around the central road junction.
+        signal_red = material("Traffic signal red", (0.8, 0.035, 0.025), roughness=0.38)
+        signal_amber = material("Traffic signal amber", (1.0, 0.48, 0.025), roughness=0.38)
+        signal_green = material("Traffic signal green", (0.035, 0.62, 0.12), roughness=0.38)
+        sidewalk = max(0.6, spacing * 0.22)
+        signal_x = width * spacing / 2 - sidewalk / 2
+        signal_y = depth * spacing / 2 - sidewalk / 2
+        for side_x in (-1, 1):
+            for side_y in (-1, 1):
+                x = side_x * signal_x
+                y = side_y * signal_y
+                add_cylinder("Traffic signal pole", (x, y, 1.35), 0.055, 2.45, dark)
+                head_x = x - side_x * 0.18
+                head_y = y - side_y * 0.18
+                add_cube("Traffic signal housing", (head_x, head_y, 2.65), (0.34, 0.24, 0.78), dark, 0.045)
+                lens_y = head_y - side_y * 0.135
+                for z, label, lens_mat in ((2.9, "Red", signal_red), (2.65, "Amber", signal_amber), (2.4, "Green", signal_green)):
+                    add_cube("Traffic signal %s lens" % label, (head_x, lens_y, z), (0.16, 0.035, 0.16), lens_mat, 0.025)
     if "ramps" in selected:
         ramp_length = min(max(spacing * 1.5, 1.5), 5.0)
         ramp = add_cube("Access ramp blockout", (0, -depth * spacing * 0.32, 0.38), (min(spacing, 2.0), ramp_length, 0.18), accent, 0.02)
