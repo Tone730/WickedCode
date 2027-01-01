@@ -187,11 +187,16 @@ def build_foliage(spec, mats):
 
 def build_vehicle_part(spec, mats):
     body, trim, rubber = mats
-    add_cube("Vehicle body blockout", (0, 0, 0.8), (2.2, 1.1, 0.55), body, 0.12)
-    add_cube("Vehicle upper panel", (0, 0, 1.18), (1.1, 0.95, 0.35), trim, 0.12)
-    for x in (-0.72, 0.72):
-        for y in (-0.62, 0.62):
-            bpy.ops.mesh.primitive_torus_add(major_radius=0.24, minor_radius=0.11, major_segments=20, minor_segments=10, location=(x, y, 0.42), rotation=(math.pi / 2, 0, 0))
+    length = _bounded_dimension(spec, "vehicleLength", 2.2, 0.5, 8.0)
+    width = _bounded_dimension(spec, "vehicleWidth", 1.1, 0.5, 8.0)
+    height = _bounded_dimension(spec, "vehicleHeight", 0.55, 0.2, 4.0)
+    wheel_radius = _bounded_dimension(spec, "wheelRadius", 0.24, 0.1, 1.5)
+    wheel_z = max(wheel_radius + 0.08, height * 0.42)
+    add_cube("Vehicle body blockout", (0, 0, wheel_z + height * 0.45), (length, width, height), body, min(0.12, height * 0.2))
+    add_cube("Vehicle upper panel", (0, 0, wheel_z + height * 1.05), (length * 0.5, width * 0.86, height * 0.64), trim, min(0.12, height * 0.18))
+    for x in (-length * 0.32, length * 0.32):
+        for y in (-width * 0.5, width * 0.5):
+            bpy.ops.mesh.primitive_torus_add(major_radius=wheel_radius, minor_radius=wheel_radius * 0.38, major_segments=20, minor_segments=10, location=(x, y, wheel_z), rotation=(math.pi / 2, 0, 0))
             bpy.context.object.name = "Vehicle wheel placeholder"
             bpy.context.object.data.materials.append(rubber)
 
