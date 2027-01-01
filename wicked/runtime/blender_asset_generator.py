@@ -139,16 +139,34 @@ def build_clothing_blockout(spec, mats):
     sleeve_depth = _bounded_dimension(spec, "sleeveDepth", 0.34)
     torso_bottom = 1.2 - torso_height / 2
     torso_top = 1.2 + torso_height / 2
+    clothing_style = spec.get("clothingStyle", "shirt")
+    if not isinstance(clothing_style, str) or clothing_style not in {"shirt", "hoodie", "jacket", "vest"}:
+        raise ValueError("clothingStyle must be shirt, hoodie, jacket, or vest.")
+    open_front = clothing_style == "jacket"
     add_cube("Wearable torso blockout", (0, 0, 1.2), (torso_width, torso_depth, torso_height), fabric, min(0.12, min(torso_width, torso_depth, torso_height) * 0.2))
-    panel_width = torso_width * 0.52
+    panel_width = torso_width * (0.24 if open_front else 0.52)
     panel_height = torso_height * 0.58
-    add_cube("Wearable front panel", (0, -torso_depth / 2 - 0.018, 1.2 + torso_height * 0.05), (panel_width, 0.035, panel_height), trim, 0.025)
+    panel_y = -torso_depth / 2 - 0.025
+    if open_front:
+        for side in (-1, 1):
+            add_cube("Jacket front panel", (side * torso_width * 0.25, panel_y, 1.2 + torso_height * 0.05), (panel_width, 0.045, panel_height), trim, 0.025)
+        add_cube("Jacket zipper strip", (0, panel_y - 0.025, 1.2), (0.035, 0.025, torso_height * 0.62), dark, 0.008)
+    else:
+        add_cube("Wearable front panel", (0, panel_y, 1.2 + torso_height * 0.05), (panel_width, 0.045, panel_height), trim, 0.025)
     sleeve_x = torso_width / 2 + sleeve_length / 2 - 0.04
     sleeve_z = torso_top - min(0.18, torso_height * 0.18)
     cuff_z = sleeve_z - sleeve_length * 0.46
-    for side in (-1, 1):
-        add_cube("Wearable sleeve", (side * sleeve_x, 0, sleeve_z), (sleeve_length, sleeve_depth, sleeve_depth), fabric, min(0.1, sleeve_depth * 0.25))
-        add_cube("Wearable cuff", (side * (torso_width / 2 + sleeve_length - 0.04), 0, cuff_z), (0.12, sleeve_depth * 1.04, sleeve_depth * 1.04), dark, 0.025)
+    if clothing_style != "vest":
+        for side in (-1, 1):
+            add_cube("Wearable sleeve", (side * sleeve_x, 0, sleeve_z), (sleeve_length, sleeve_depth, sleeve_depth), fabric, min(0.1, sleeve_depth * 0.25))
+            add_cube("Wearable cuff", (side * (torso_width / 2 + sleeve_length - 0.04), 0, cuff_z), (0.12, sleeve_depth * 1.04, sleeve_depth * 1.04), dark, 0.025)
+    if clothing_style == "hoodie":
+        add_cube("Hood blockout", (0, torso_depth * 0.38, torso_top + torso_height * 0.12), (torso_width * 0.52, torso_depth * 0.72, torso_height * 0.34), fabric, 0.12)
+        for side in (-1, 1):
+            add_cube("Hood drawstring", (side * torso_width * 0.12, panel_y - 0.035, torso_top - torso_height * 0.18), (0.018, 0.018, torso_height * 0.24), dark, 0.008)
+    if clothing_style in {"hoodie", "jacket", "vest"}:
+        for side in (-1, 1):
+            add_cube("Lower front pocket", (side * torso_width * 0.27, panel_y - 0.025, 1.2 - torso_height * 0.22), (torso_width * 0.28, 0.035, torso_height * 0.16), trim, 0.025)
 
 
 def build_generic_prop(spec, mats):
