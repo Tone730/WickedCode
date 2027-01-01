@@ -67,6 +67,25 @@ describe("Blender game asset job planner", () => {
     }, root, script)).toThrow("Sleeve depth");
   });
 
+  test("validates accessory blockout types and dimensions", () => {
+    for (const accessoryType of ["bag", "backpack", "mask", "shoe", "cap"] as const) {
+      const plan = createBlenderGameAssetJobPlan({
+        name: accessoryType, kind: "accessory", target: "fivem",
+        specPath: "accessory.json", outputDirectory: "out",
+        accessoryType, accessoryWidth: 0.8, accessoryHeight: 0.9, accessoryDepth: 0.4,
+      }, root, script);
+      expect(plan.status).toBe("ready-for-approval");
+    }
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "bad", kind: "accessory", target: "roblox",
+      specPath: "spec.json", outputDirectory: "out", accessoryType: "helmet" as never,
+    }, root, script)).toThrow("Unsupported accessory type");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "bad", kind: "accessory", target: "roblox",
+      specPath: "spec.json", outputDirectory: "out", accessoryWidth: 2.6,
+    }, root, script)).toThrow("Accessory width");
+  });
+
   test("rejects workspace escapes and absolute paths", () => {
     expect(() => createBlenderGameAssetJobPlan({
       name: "bad", kind: "prop", target: "roblox",
