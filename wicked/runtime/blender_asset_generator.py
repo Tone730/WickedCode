@@ -155,7 +155,7 @@ def build_environment(spec, mats):
         raise ValueError("Pallet stacks require both building and roads features.")
     if "forklift" in selected and ("building" not in selected or "roads" not in selected):
         raise ValueError("Forklift requires both building and roads features.")
-    if "dock-equipment", "warehouse-racking" in selected and "loading-docks" not in selected:
+    if "dock-equipment" in selected and "loading-docks" not in selected:
         raise ValueError("Dock equipment requires loading-docks features.")
     if "ground" in selected:
         for x in range(width):
@@ -554,7 +554,7 @@ def build_environment(spec, mats):
             for wheel_y in (lift_y - 0.62, lift_y + 0.7):
                 add_cylinder("Forklift solid tyre", (lift_x + wheel_x, wheel_y, 0.38), 0.34, 0.2, lift_dark, (0, math.pi / 2, 0))
         add_cube("Forklift floor shadow pad", (lift_x, lift_y, 0.045), (1.9, 3.5, 0.09), concrete, 0.035)
-    if "dock-equipment", "warehouse-racking" in selected:
+    if "dock-equipment" in selected:
         dock_yellow = material("Dock safety yellow", (0.94, 0.58, 0.035), metallic=0.18, roughness=0.58)
         dock_rubber = material("Dock rubber", (0.035, 0.045, 0.05), roughness=0.92)
         dock_metal = material("Dock equipment steel", (0.19, 0.22, 0.24), metallic=0.72, roughness=0.38)
