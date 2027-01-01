@@ -1,0 +1,104 @@
+import { isAbsolute, relative, resolve, sep } from "node:path";
+import type { ComfyUiPbrWorkspaceImportResult } from "./comfyui-pbr-workspace-import";
+import {
+  createBlenderPbrGeneratorMaterialSpec,
+  createBlenderPbrMaterialPlan,
+  type BlenderPbrMaterialPlan,
+  type BlenderPbrGeneratorMaterialSpec,
+  type BlenderPbrMaterialRequest,
+  type PbrTextureMap,
+} from "./blender-pbr-texture-plan";
+
+export interface ComfyUiPbrBlenderHandoffRequest {
+  name: string;
+  target: BlenderPbrMaterialRequest["target"];
+  textureDirectory: string;
+  outputDirectory: string;
+  importedTextures: readonly ComfyUiPbrWorkspaceImportResult[];
+  /** Confirms the user visually reviewed every supplied map for content and suitability. */
+  reviewed: boolean;
+  /** Confirms the user wants a Blender material handoff prepared. */
+  approved: boolean;
+  objectNames?: string[];
+  baseColor?: [number, number, number, number];
+  metallic?: number;
+  roughness?: number;
+}
+export interface ComfyUiPbrBlenderHandoff {
+  status: "ready-for-review";
+  approvalRequired: true;
+  plan: BlenderPbrMaterialPlan;
+  generatorSpec: BlenderPbrGeneratorMaterialSpec;
+  specDirectory: string;
+  checks: string[];
+}
+const MAPS = new Set<PbrTextureMap>([
+  "baseColor", "normal", "roughness", "metallic", "ambientOcclusion", "height", "emissive",
+]);
+function isInside(root: string, candidate: string): boolean {
+  const rel = relative(root, candidate);
+  return !!rel && rel !== "." && rel !== ".." && !rel.startsWith(".." + sep) && !isAbsolute(rel);
+}
+
+/**
+ * Joins reviewed ComfyUI workspace imports to the Blender PBR planner and generator
+ * spec. It prepares a handoff only; a separate approval is still required to run Blender.
+ */
+export function createComfyUiPbrBlenderHandoff(
+  request: ComfyUiPbrBlenderHandoffRequest,
+  workspaceRoot: string,
+): ComfyUiPbrBlenderHandoff {
+  if (!request || typeof request !== "object") throw new Error("A ComfyUI-to-Blender PBR handoff request is required.");
+  if (request.approved !== true) throw new Error("Preparing the Blender PBR handoff requires explicit approval.");
+  if (request.reviewed !== true) throw new Error("Review every imported PBR map before preparing the Blender handoff.");
+  if (typeof workspaceRoot !== "string" || !workspaceRoot.trim() || !isAbsolute(workspaceRoot)) {
+    throw new Error("Workspace root must be an absolute path.");
+  }
+  if (!Array.isArray(request.importedTextures) || request.importedTextures.length < 1 || request.importedTextures.length > 7) {
+    throw new Error("One to seven imported PBR textures are required.");
+  }
+  const root = resolve(workspaceRoot);
+  const textureDirectory = resolve(root, request.textureDirectory);
+  if (!isInside(root, textureDirectory)) throw new Error("Texture directory must stay inside the selected workspace.");
+  const textures: Partial<Record<PbrTextureMap, string>> = {};
+  const seen = new Set<PbrTextureMap>();
+  for (const item of request.importedTextures) {
+    if (!item || item.status !== "saved-for-review" || !MAPS.has(item.map)) {
+      throw new Error("Every PBR input must be a successfully saved ComfyUI output awaiting review.");
+    }
+    if (seen.has(item.map)) throw new Error("Each PBR map may be assigned only once.");
+    seen.add(item.map);
+    if (typeof item.path !== "string" || !isAbsolute(item.path)) throw new Error("Imported PBR texture paths must be absolute workspace paths.");
+    const absolutePath = resolve(item.path);
+    if (!isInside(textureDirectory, absolutePath)) throw new Error("Every imported texture must be inside the selected texture directory.");
+    const relativePath = relative(root, absolutePath);
+    if (!isInside(root, absolutePath)) throw new Error("Imported PBR texture must remain inside the selected workspace.");
+    textures[item.map] = relativePath.split(sep).join("/");
+  }
+  const plan = createBlenderPbrMaterialPlan({
+    name: request.name,
+    target: request.target,
+    textureDirectory: request.textureDirectory,
+    outputDirectory: request.outputDirectory,
+    textures,
+    ...(request.objectNames ? { objectNames: request.objectNames } : {}),
+    ...(request.baseColor ? { baseColor: request.baseColor } : {}),
+    ...(request.metallic !== undefined ? { metallic: request.metallic } : {}),
+    ...(request.roughness !== undefined ? { roughness: request.roughness } : {}),
+  }, root);
+  const generatorSpec = createBlenderPbrGeneratorMaterialSpec(plan, textureDirectory);
+  return {
+    status: "ready-for-review",
+    approvalRequired: true,
+    plan,
+    generatorSpec,
+    specDirectory: textureDirectory,
+    checks: [
+      "The user confirmed that every imported map was visually reviewed; verify map semantics and UV alignment again on the target mesh.",
+      "The generator spec targets only the explicitly named Blender mesh objects when objectNames are supplied.",
+      "Review color-space assignments and scalar defaults before running Blender.",
+      "A separate explicit approval is still required before executing the Blender generator.",
+      "The handoff does not prove the files decode correctly; Blender performs actual image loading and dimension checks.",
+    ],
+  };
+}
