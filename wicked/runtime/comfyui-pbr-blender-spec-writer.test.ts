@@ -54,7 +54,7 @@ describe("ComfyUI PBR Blender asset spec writer", () => {
   test("requires explicit approval and visual review before writing", async () => {
     const root = await workspace();
     await expect(writeComfyUiPbrBlenderAssetSpec({ ...request(root), approved: false }, root)).rejects.toThrow(/explicit user approval/);
-    await expect(writeComfyUiPbrBlenderAssetSpec({ ...request(root), reviewed: false }, root)).rejects.toThrow(/visually reviewed/);
+    await expect(writeComfyUiPbrBlenderAssetSpec({ ...request(root), reviewed: false }, root)).rejects.toThrow(/Visually review/);
     await expect(readFile(join(root, "assets", "steel", "weapon.asset.json"))).rejects.toThrow();
   });
 
