@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -199,6 +199,8 @@ def build_environment(spec, mats):
         raise ValueError("Warehouse security systems require both building and roads features.")
     if "warehouse-packaging-line" in selected and ("building" not in selected or "roads" not in selected):
         raise ValueError("Warehouse packaging line requires both building and roads features.")
+    if "warehouse-returns-processing" in selected and ("building" not in selected or "roads" not in selected):
+        raise ValueError("Warehouse returns processing requires both building and roads features.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -1416,6 +1418,68 @@ def build_environment(spec, mats):
         add_cube("Warehouse carton sealer tunnel housing", (out_x + 2.55, pack_y, 1.25), (1.25, 1.05, 1.1), pack_blue, 0.035)
         add_cube("Warehouse carton sealer tunnel opening", (out_x + 2.55, pack_y - 0.54, 1.2), (0.72, 0.025, 0.65), pack_dark, 0.012)
         add_cube("Warehouse packaging station ID sign", (pack_x + 4.2, pack_y + 1.55, 2.65), (3.4, 0.1, 0.42), pack_blue, 0.018)
+    if "warehouse-returns-processing" in selected:
+        # Static editable returns intake, triage, quarantine and disposition props.
+        ret_blue = material("Warehouse returns equipment blue", (0.035, 0.16, 0.34), metallic=0.48, roughness=0.43)
+        ret_dark = material("Warehouse returns equipment dark", (0.07, 0.085, 0.1), metallic=0.62, roughness=0.4)
+        ret_steel = material("Warehouse returns equipment steel", (0.52, 0.56, 0.59), metallic=0.76, roughness=0.36)
+        ret_card = material("Warehouse returns cardboard", (0.5, 0.32, 0.17), metallic=0.02, roughness=0.88)
+        ret_orange = material("Warehouse returns quarantine orange", (0.9, 0.24, 0.025), metallic=0.12, roughness=0.42)
+        ret_green = material("Warehouse returns restock green", (0.035, 0.38, 0.12), metallic=0.08, roughness=0.34)
+        ret_red = material("Warehouse returns reject red", (0.58, 0.035, 0.025), metallic=0.08, roughness=0.4)
+        ret_x, ret_y = min(width * spacing * 0.18, 4.0) + 8.5, min(depth * spacing * 0.18, 4.0) + 5.0
+        # Intake counter and clearly separated triage lanes.
+        add_cube("Warehouse returns intake counter base", (ret_x, ret_y, 0.72), (4.2, 1.0, 1.35), ret_blue, 0.035)
+        add_cube("Warehouse returns intake counter worktop", (ret_x, ret_y - 0.08, 1.42), (4.35, 1.12, 0.12), ret_steel, 0.025)
+        add_cube("Warehouse returns intake counter front panel", (ret_x, ret_y + 0.53, 0.78), (3.9, 0.06, 0.92), ret_dark, 0.018)
+        for lane_i, lane_mat in enumerate((ret_green, ret_orange, ret_red)):
+            lx = ret_x - 2.7 + lane_i * 2.7
+            add_cube("Warehouse returns disposition lane platform", (lx, ret_y - 2.0, 0.22), (2.35, 2.4, 0.12), ret_steel, 0.018)
+            add_cube("Warehouse returns disposition lane rear marker", (lx, ret_y - 0.82, 0.42), (2.3, 0.08, 0.35), lane_mat, 0.012)
+            for tote_i in range(2):
+                add_cube("Warehouse returns disposition tote", (lx - 0.48 + tote_i * 0.96, ret_y - 2.0, 0.62), (0.82, 0.72, 0.68), lane_mat, 0.025)
+        # Inspection/photo table, overhead light frame and static camera prop.
+        inspect_x, inspect_y = ret_x + 5.0, ret_y - 1.5
+        add_cube("Warehouse returns inspection table top", (inspect_x, inspect_y, 0.98), (2.8, 1.7, 0.14), ret_steel, 0.025)
+        for ix in (-1.2, 1.2):
+            for iy in (-0.65, 0.65):
+                add_cube("Warehouse returns inspection table leg", (inspect_x + ix, inspect_y + iy, 0.48), (0.1, 0.1, 0.9), ret_dark, 0.012)
+        for ix in (-1.0, 1.0):
+            add_cube("Warehouse returns photo booth upright", (inspect_x + ix, inspect_y + 0.42, 2.0), (0.08, 0.08, 2.1), ret_blue, 0.012)
+        add_cube("Warehouse returns photo booth crossbar", (inspect_x, inspect_y + 0.42, 3.02), (2.1, 0.08, 0.08), ret_blue, 0.012)
+        add_cube("Warehouse returns photo light panel", (inspect_x, inspect_y + 0.34, 2.85), (1.3, 0.06, 0.18), ret_steel, 0.012)
+        add_cube("Warehouse returns photo camera body", (inspect_x, inspect_y + 0.05, 2.35), (0.3, 0.24, 0.22), ret_dark, 0.018)
+        add_cylinder("Warehouse returns photo camera lens", (inspect_x, inspect_y - 0.09, 2.35), 0.075, 0.08, ret_steel, (math.pi / 2, 0, 0))
+        # Caged quarantine holding area with mesh-like bars and a lockable-looking gate.
+        cage_x, cage_y = ret_x + 9.0, ret_y + 1.2
+        add_cube("Warehouse returns quarantine cage floor", (cage_x, cage_y, 0.12), (3.8, 3.2, 0.12), ret_dark, 0.015)
+        for cx in (-1.85, 1.85):
+            for cy in (-1.55, 1.55):
+                add_cube("Warehouse returns quarantine cage post", (cage_x + cx, cage_y + cy, 1.35), (0.09, 0.09, 2.5), ret_blue, 0.012)
+        for bar_i in range(14):
+            bx = cage_x - 1.78 + bar_i * 0.274
+            add_cube("Warehouse returns quarantine cage grille", (bx, cage_y - 1.55, 1.35), (0.035, 0.035, 2.35), ret_steel, 0.004)
+            add_cube("Warehouse returns quarantine rear grille", (bx, cage_y + 1.55, 1.35), (0.035, 0.035, 2.35), ret_steel, 0.004)
+        add_cube("Warehouse returns quarantine identification sign", (cage_x, cage_y - 1.62, 2.72), (2.4, 0.08, 0.32), ret_orange, 0.012)
+        # Refurbishment workbench with parts bins and a small packing area.
+        refurb_x, refurb_y = inspect_x, ret_y - 5.2
+        add_cube("Warehouse returns refurbishment bench", (refurb_x, refurb_y, 0.96), (3.2, 1.3, 0.14), ret_card, 0.025)
+        for rx in (-1.35, 1.35):
+            for ry in (-0.5, 0.5):
+                add_cube("Warehouse returns refurbishment bench leg", (refurb_x + rx, refurb_y + ry, 0.48), (0.1, 0.1, 0.9), ret_dark, 0.012)
+        for bin_i in range(4):
+            add_cube("Warehouse returns refurbishment parts bin", (refurb_x - 1.05 + bin_i * 0.7, refurb_y - 0.28, 1.2), (0.58, 0.48, 0.32), ret_blue, 0.018)
+        add_cube("Warehouse returns restock shelving frame", (ret_x + 5.0, ret_y - 8.2, 1.45), (3.8, 0.16, 2.8), ret_blue, 0.018)
+        for shelf_i in range(3):
+            add_cube("Warehouse returns restock shelf", (ret_x + 5.0, ret_y - 8.05, 0.55 + shelf_i * 0.82), (3.7, 0.62, 0.08), ret_steel, 0.012)
+            for carton_i in range(4):
+                add_cube("Warehouse returns restock carton", (ret_x + 3.65 + carton_i * 0.88, ret_y - 8.05, 0.82 + shelf_i * 0.82), (0.68, 0.48, 0.42), ret_card, 0.012)
+        # Separate reject/recycle containers and workflow sign.
+        for bin_i, bin_mat in enumerate((ret_red, ret_dark)):
+            bx = ret_x - 5.0 + bin_i * 1.65
+            add_cube("Warehouse returns reject and recycle bin", (bx, ret_y - 4.4, 0.72), (1.35, 1.0, 1.35), bin_mat, 0.035)
+            add_cube("Warehouse returns bin lid", (bx, ret_y - 4.4, 1.42), (1.42, 1.05, 0.1), ret_steel, 0.018)
+        add_cube("Warehouse returns processing station sign", (ret_x, ret_y + 2.0, 2.9), (4.2, 0.1, 0.42), ret_blue, 0.018)
     if "warehouse-staff-amenities" in selected:
         # Static editable staff break-room and changing-area blockout.
         staff_wall = material("Staff amenities warm wall", (0.68, 0.64, 0.53), metallic=0.05, roughness=0.82)
