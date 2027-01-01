@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { dispatchApprovedComfyUiPbrBlenderExecution } from "./comfyui-pbr-blender-dispatch";
+import { dispatchApprovedComfyUiPbrBlenderExecution, dispatchApprovedComfyUiPbrBlenderThroughOperatorHost } from "./comfyui-pbr-blender-dispatch";
 
 const roots: string[] = [];
 async function fixture() {
@@ -95,5 +95,76 @@ describe("approved Blender process dispatch", () => {
       confirmExecution: async () => true,
       runProcess: async () => ({ exitCode: 2, signalCode: null }),
     })).rejects.toThrow(/did not complete successfully/);
+  });
+});
+
+
+describe("Blender dispatch through the existing Operator host", () => {
+  test("routes the exact plan through the host command approval boundary", async () => {
+    const root = await fixture();
+    let command: { executable: string; args: string[]; cwd: string; purpose: string } | undefined;
+    const result = await dispatchApprovedComfyUiPbrBlenderThroughOperatorHost(
+      request(),
+      root,
+      {
+        runCommand: async (input) => {
+          command = input;
+          return { status: "completed", reason: "Blender completed", exitCode: 0, stdout: "", stderr: "" };
+        },
+      },
+    );
+    expect(result.status).toBe("completed");
+    expect(command?.executable).toBe("blender");
+    expect(command?.args).toContain("--background");
+    expect(command?.cwd).toBe(".");
+    expect(command?.purpose).toContain("Expected outputs:");
+  });
+
+  test("does not treat the host's declined approval as success", async () => {
+    const root = await fixture();
+    let invoked = false;
+    const result = await dispatchApprovedComfyUiPbrBlenderThroughOperatorHost(
+      request(),
+      root,
+      {
+        runCommand: async () => {
+          invoked = true;
+          return { status: "approval-required", reason: "User declined Blender execution" };
+        },
+      },
+    );
+    expect(invoked).toBe(true);
+    expect(result.status).toBe("cancelled");
+    if (result.status === "cancelled") expect(result.reason).toContain("declined");
+  });
+
+  test("propagates cancellation to the existing Operator host", async () => {
+    const root = await fixture();
+    const controller = new AbortController();
+    let receivedSignal: AbortSignal | undefined;
+    const result = await dispatchApprovedComfyUiPbrBlenderThroughOperatorHost(
+      request(),
+      root,
+      {
+        runCommand: async (_input, signal) => {
+          receivedSignal = signal;
+          return { status: "cancelled", reason: "Task cancelled", exitCode: -1 };
+        },
+      },
+      controller.signal,
+    );
+    expect(result.status).toBe("cancelled");
+    expect(receivedSignal).toBe(controller.signal);
+  });
+
+  test("rejects nonzero host process results", async () => {
+    const root = await fixture();
+    await expect(dispatchApprovedComfyUiPbrBlenderThroughOperatorHost(
+      request(),
+      root,
+      {
+        runCommand: async () => ({ status: "failed", reason: "Blender exited with code 3", exitCode: 3 }),
+      },
+    )).rejects.toThrow("Blender exited with code 3");
   });
 });
