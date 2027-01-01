@@ -641,4 +641,18 @@ describe("Blender game asset job planner", () => {
     }, root, script)).toThrow("Urban street market requires both roads and sidewalks features.");
   });
 
+  test("requires roads and terrain for rural farmstead", () => {
+    const plan = createBlenderGameAssetJobPlan({
+      name: "rural-farmstead", kind: "map-blockout", target: "rust",
+      specPath: "farm.json", outputDirectory: "out",
+      mapFeatures: ["roads", "terrain", "rural-farmstead"],
+    }, root, script);
+    expect(plan.status).toBe("ready-for-approval");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "rural-farmstead", kind: "map-blockout", target: "rust",
+      specPath: "farm.json", outputDirectory: "out",
+      mapFeatures: ["rural-farmstead"],
+    }, root, script)).toThrow("Rural farmstead requires both roads and terrain features.");
+  });
+
 });

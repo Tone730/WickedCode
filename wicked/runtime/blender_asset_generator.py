@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -203,6 +203,8 @@ def build_environment(spec, mats):
         raise ValueError("Warehouse returns processing requires both building and roads features.")
     if "urban-street-market" in selected and ("roads" not in selected or "sidewalks" not in selected):
         raise ValueError("Urban street market requires both roads and sidewalks features.")
+    if "rural-farmstead" in selected and ("roads" not in selected or "terrain" not in selected):
+        raise ValueError("Rural farmstead requires both roads and terrain features.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -1529,6 +1531,53 @@ def build_environment(spec, mats):
         add_cube("Staff break room plant pot", (staff_x + 3.4, staff_y - 3.0, 0.28), (0.42, 0.42, 0.55), staff_table, 0.025)
         for leaf_i in range(5):
             add_cylinder("Staff break room plant leaf", (staff_x + 3.4 + (leaf_i - 2) * 0.08, staff_y - 3.0, 0.72 + (leaf_i % 2) * 0.08), 0.055, 0.55, staff_green)
+    if "rural-farmstead" in selected:
+        # Static editable rural props; no farming simulation or vehicle controls.
+        farm_wood = material("Farmstead weathered timber", (0.29, 0.16, 0.075), roughness=0.88)
+        farm_red = material("Farmstead barn red", (0.48, 0.055, 0.035), roughness=0.82)
+        farm_roof = material("Farmstead roof metal", (0.12, 0.16, 0.19), metallic=0.62, roughness=0.46)
+        farm_green = material("Farmstead field green", (0.12, 0.31, 0.11), roughness=0.9)
+        farm_stone = material("Farmstead silo concrete", (0.58, 0.59, 0.54), roughness=0.82)
+        farm_glass = material("Farmstead greenhouse glass", (0.19, 0.38, 0.39), metallic=0.12, roughness=0.28)
+        farm_metal = material("Farmstead utility metal", (0.22, 0.25, 0.24), metallic=0.72, roughness=0.42)
+        farm_hay = material("Farmstead hay", (0.72, 0.52, 0.19), roughness=0.95)
+        fx, fy = 0.0, min(depth * spacing * 0.2, 7.0)
+        add_cube("Farmstead barn foundation", (fx, fy, 0.22), (8.2, 5.4, 0.42), farm_stone)
+        add_cube("Farmstead barn wall", (fx, fy, 2.05), (8.0, 5.2, 3.35), farm_red)
+        add_cube("Farmstead barn front door left", (fx - 1.0, fy - 2.66, 1.45), (1.85, 0.12, 2.45), farm_wood)
+        add_cube("Farmstead barn front door right", (fx + 1.0, fy - 2.66, 1.45), (1.85, 0.12, 2.45), farm_wood)
+        add_cube("Farmstead barn roof left slope", (fx - 2.0, fy, 3.95), (4.55, 5.65, 0.18), farm_roof)
+        add_cube("Farmstead barn roof right slope", (fx + 2.0, fy, 3.95), (4.55, 5.65, 0.18), farm_roof)
+        add_cube("Farmstead barn roof ridge", (fx, fy, 4.12), (0.3, 5.7, 0.22), farm_roof)
+        for silo_i in range(2):
+            sx = fx + 6.2 + silo_i * 2.8
+            add_cylinder("Farmstead grain silo", (sx, fy + 0.1, 2.25), 1.05, 4.5, farm_stone)
+            add_cylinder("Farmstead silo roof cap", (sx, fy + 0.1, 4.62), 1.12, 0.32, farm_roof)
+            for rung_i in range(8):
+                add_cube("Farmstead silo ladder rung", (sx - 1.08, fy - 0.92, 0.7 + rung_i * 0.48), (0.08, 0.08, 0.055), farm_metal, 0.008)
+        for fence_i in range(13):
+            px = fx - 9.0 + fence_i * 1.5
+            add_cube("Farmstead fence post", (px, fy - 6.0, 0.72), (0.16, 0.16, 1.45), farm_wood)
+            if fence_i < 12:
+                add_cube("Farmstead fence upper rail", (px + 0.75, fy - 6.0, 1.05), (1.5, 0.1, 0.12), farm_wood, 0.015)
+                add_cube("Farmstead fence lower rail", (px + 0.75, fy - 6.0, 0.52), (1.5, 0.1, 0.12), farm_wood, 0.015)
+        add_cube("Farmstead livestock trough", (fx - 5.5, fy - 1.2, 0.52), (2.6, 0.72, 0.62), farm_metal)
+        for bin_i in range(3):
+            bx = fx - 6.0 + bin_i * 1.25
+            add_cylinder("Farmstead feed bin", (bx, fy + 4.2, 1.25), 0.48, 2.5, farm_metal)
+        for bale_i in range(5):
+            add_cube("Farmstead hay bale", (fx - 4.0 + (bale_i % 3), fy + 3.0 + (bale_i // 3) * 0.85, 0.52), (0.88, 0.72, 0.95), farm_hay, 0.035)
+        for gx in (-1.8, 1.8):
+            for gy in (-1.8, 1.8):
+                add_cube("Farmstead greenhouse upright", (fx + gx, fy + 7.4 + gy, 1.45), (0.09, 0.09, 2.8), farm_metal, 0.01)
+        for gy in (-1.8, 1.8):
+            add_cube("Farmstead greenhouse side panel", (fx, fy + 7.4 + gy, 1.45), (3.65, 0.045, 2.65), farm_glass, 0.005)
+        add_cube("Farmstead greenhouse roof panel", (fx, fy + 7.4, 2.86), (3.8, 3.8, 0.08), farm_glass, 0.005)
+        add_cube("Farmstead tractor chassis", (fx + 5.0, fy - 4.0, 0.95), (3.4, 1.45, 0.62), farm_green)
+        add_cube("Farmstead tractor hood", (fx + 6.0, fy - 4.0, 1.48), (1.65, 1.35, 0.55), farm_green)
+        add_cube("Farmstead tractor cab", (fx + 4.0, fy - 4.0, 1.9), (1.15, 1.2, 1.5), farm_glass)
+        for wheel_x, wheel_y, wheel_r in ((3.7, -4.8, 0.68), (3.7, -3.2, 0.68), (6.2, -4.8, 0.42), (6.2, -3.2, 0.42)):
+            add_cylinder("Farmstead tractor wheel", (fx + wheel_x, fy + wheel_y, wheel_r), wheel_r, 0.28, farm_metal, (math.pi / 2, 0, 0))
     if "urban-street-market" in selected:
         # Static editable street-market stalls, shade canopies and vendor display props.
         market_blue = material("Urban market canopy blue", (0.035, 0.18, 0.38), metallic=0.08, roughness=0.68)
