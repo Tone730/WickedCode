@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -169,6 +169,8 @@ def build_environment(spec, mats):
         raise ValueError("Warehouse trailer staging requires both building and roads features.")
     if "warehouse-parcel-sorter" in selected and ("building" not in selected or "roads" not in selected):
         raise ValueError("Warehouse parcel sorter requires both building and roads features.")
+    if "warehouse-dispatch" in selected and ("building" not in selected or "roads" not in selected):
+        raise ValueError("Warehouse dispatch requires both building and roads features.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -721,6 +723,56 @@ def build_environment(spec, mats):
         for roller_index in range(15):
             roller_x = -2.8 + roller_index * 0.4
             add_cylinder("Conveyor transfer roller %02d" % (roller_index + 1), (roller_x, 1.55, 1.17), 0.055, 0.95, conveyor_roller, (math.pi / 2, 0, 0))
+    if "warehouse-dispatch" in selected:
+        # Static shipping/dispatch workstation with parcel scale and roll-cage staging.
+        dispatch_frame = material("Dispatch workstation frame", (0.14, 0.17, 0.2), metallic=0.72, roughness=0.42)
+        dispatch_top = material("Dispatch worktop", (0.28, 0.32, 0.35), metallic=0.28, roughness=0.48)
+        dispatch_screen = material("Dispatch monitor screen", (0.015, 0.055, 0.075), metallic=0.22, roughness=0.28)
+        dispatch_blue = material("Dispatch equipment blue", (0.035, 0.22, 0.48), metallic=0.18, roughness=0.55)
+        dispatch_green = material("Dispatch status green", (0.035, 0.48, 0.16), metallic=0.12, roughness=0.5)
+        dispatch_yellow = material("Dispatch safety yellow", (0.96, 0.62, 0.035), metallic=0.12, roughness=0.5)
+        dispatch_y = min(depth * spacing * 0.22, 5.0)
+        # Workstation desk, pedestal legs and storage drawers.
+        add_cube("Warehouse dispatch desk top", (0, dispatch_y, 1.12), (3.0, 1.05, 0.14), dispatch_top, 0.045)
+        for desk_x in (-1.28, 1.28):
+            add_cube("Warehouse dispatch desk leg", (desk_x, dispatch_y, 0.58), (0.12, 0.88, 1.0), dispatch_frame, 0.025)
+        add_cube("Warehouse dispatch drawer pedestal", (-0.92, dispatch_y - 0.22, 0.68), (0.58, 0.7, 0.82), dispatch_frame, 0.035)
+        for drawer_z in (0.48, 0.72, 0.96):
+            add_cube("Warehouse dispatch drawer front", (-0.92, dispatch_y - 0.59, drawer_z), (0.5, 0.035, 0.18), dispatch_top, 0.012)
+            add_cube("Warehouse dispatch drawer pull", (-0.92, dispatch_y - 0.62, drawer_z), (0.18, 0.035, 0.035), dispatch_yellow, 0.008)
+        # Monitor, stand, keyboard and handheld barcode scanner.
+        add_cube("Warehouse dispatch monitor stand", (0.15, dispatch_y + 0.12, 1.27), (0.12, 0.12, 0.24), dispatch_frame, 0.02)
+        add_cube("Warehouse dispatch monitor housing", (0.15, dispatch_y + 0.12, 1.72), (1.05, 0.12, 0.72), dispatch_frame, 0.035)
+        add_cube("Warehouse dispatch monitor screen", (0.15, dispatch_y + 0.045, 1.72), (0.91, 0.025, 0.57), dispatch_screen, 0.012)
+        add_cube("Warehouse dispatch keyboard", (0.15, dispatch_y - 0.3, 1.22), (0.72, 0.28, 0.045), dispatch_frame, 0.015)
+        add_cube("Warehouse dispatch barcode scanner base", (1.02, dispatch_y - 0.28, 1.2), (0.24, 0.2, 0.08), dispatch_frame, 0.018)
+        add_cube("Warehouse dispatch barcode scanner", (1.02, dispatch_y - 0.25, 1.34), (0.1, 0.12, 0.28), dispatch_blue, 0.025)
+        add_cube("Warehouse dispatch status indicator", (0.15, dispatch_y + 0.12, 2.12), (0.2, 0.035, 0.055), dispatch_green, 0.01)
+        # Shipping label printer with output tray and a visible label blockout.
+        add_cube("Warehouse shipping label printer body", (-1.65, dispatch_y - 0.18, 1.42), (0.68, 0.58, 0.48), dispatch_blue, 0.04)
+        add_cube("Warehouse shipping label printer output slot", (-1.65, dispatch_y - 0.49, 1.42), (0.42, 0.035, 0.09), dispatch_screen, 0.01)
+        add_cube("Warehouse shipping label printer label", (-1.65, dispatch_y - 0.54, 1.33), (0.3, 0.02, 0.16), dispatch_yellow, 0.006)
+        # Floor parcel scale with platform, indicator post and display.
+        scale_x = 2.55
+        add_cube("Warehouse parcel scale platform", (scale_x, dispatch_y - 0.15, 0.18), (1.15, 1.05, 0.18), dispatch_frame, 0.035)
+        add_cube("Warehouse parcel scale weighing deck", (scale_x, dispatch_y - 0.15, 0.29), (1.02, 0.92, 0.055), dispatch_top, 0.018)
+        add_cube("Warehouse parcel scale indicator post", (scale_x, dispatch_y + 0.48, 0.75), (0.07, 0.07, 0.9), dispatch_frame, 0.012)
+        add_cube("Warehouse parcel scale display housing", (scale_x, dispatch_y + 0.43, 1.18), (0.52, 0.16, 0.28), dispatch_frame, 0.02)
+        add_cube("Warehouse parcel scale display", (scale_x, dispatch_y + 0.335, 1.18), (0.38, 0.025, 0.14), dispatch_screen, 0.008)
+        # Roll-cage cart for outgoing consignments, with mesh-like side rails.
+        cage_x, cage_y = -3.0, dispatch_y + 1.9
+        add_cube("Dispatch roll cage cart base", (cage_x, cage_y, 0.22), (1.0, 1.25, 0.14), dispatch_frame, 0.025)
+        for cage_x_side in (-0.46, 0.46):
+            add_cube("Dispatch roll cage vertical post", (cage_x + cage_x_side, cage_y, 0.95), (0.055, 0.055, 1.45), dispatch_frame, 0.012)
+            for rail_z in (0.48, 0.82, 1.16, 1.5):
+                add_cube("Dispatch roll cage side rail", (cage_x + cage_x_side, cage_y, rail_z), (0.055, 1.2, 0.045), dispatch_frame, 0.008)
+        for rail_y in (-0.58, 0.58):
+            add_cube("Dispatch roll cage end rail", (cage_x, cage_y + rail_y, 0.95), (0.92, 0.055, 1.4), dispatch_frame, 0.012)
+        add_cube("Dispatch roll cage parcel carton", (cage_x, cage_y, 0.72), (0.65, 0.72, 0.62), dispatch_yellow, 0.025)
+        # Small outgoing parcel stack and floor safety outline.
+        for stack_index in range(3):
+            add_cube("Dispatch outgoing parcel", (3.65, dispatch_y + 1.1, 0.42 + stack_index * 0.42), (0.72, 0.72, 0.38), dispatch_yellow, 0.025)
+        add_cube("Dispatch workstation safety mat", (0, dispatch_y, 0.07), (4.1, 2.5, 0.08), dispatch_blue, 0.025)
     if "warehouse-parcel-sorter" in selected:
         # Static parcel sortation line: scan tunnel, powered belt blockout, diverter and destination chutes.
         sorter_steel = material("Parcel sorter structural steel", (0.16, 0.2, 0.23), metallic=0.8, roughness=0.4)
