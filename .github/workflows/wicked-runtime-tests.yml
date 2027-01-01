@@ -258,6 +258,9 @@ jobs:
           cp ../../wicked/runtime/comfyui-portability.ts packages/gui-plugins/src/runtime/comfyui-portability.ts
           cp ../../wicked/runtime/comfyui-workflow-package.ts packages/gui-plugins/src/runtime/comfyui-workflow-package.ts
           cp ../../wicked/runtime/comfyui-model-resources.ts packages/gui-plugins/src/runtime/comfyui-model-resources.ts
+          cp ../../wicked/runtime/blender-game-asset-pipeline.ts packages/gui-plugins/src/runtime/blender-game-asset-pipeline.ts
+          cp ../../wicked/runtime/comfyui-pbr-blender-execution.ts packages/gui-plugins/src/runtime/comfyui-pbr-blender-execution.ts
+          cp ../../wicked/runtime/comfyui-pbr-blender-dispatch.ts packages/gui-plugins/src/runtime/comfyui-pbr-blender-dispatch.ts
           test -s packages/gui-plugins/src/runtime/comfyui-model-resources.ts
           cp ../../wicked/runtime/comfyui-workflow-library.ts packages/gui-plugins/src/runtime/comfyui-workflow-library.ts
           cp ../../wicked/runtime/binary-audit.ts packages/gui-plugins/src/runtime/binary-audit.ts
