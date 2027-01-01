@@ -107,3 +107,55 @@ export function createComfyUiPbrBlenderHandoff(
     ],
   };
 }
+
+/**
+ * Adds one reviewed PBR generator entry to an existing Blender asset JSON object.
+ * Existing spec fields are preserved; ambiguous or overlapping multi-material assignments are rejected.
+ */
+export function mergeComfyUiPbrMaterialIntoAssetSpec(
+  assetSpec: Record<string, unknown>,
+  handoff: ComfyUiPbrBlenderHandoff,
+  approved: boolean,
+): Record<string, unknown> {
+  if (approved !== true) throw new Error("Adding PBR materials to the Blender asset spec requires explicit approval.");
+  if (!assetSpec || typeof assetSpec !== "object" || Array.isArray(assetSpec)) {
+    throw new Error("An existing Blender asset spec object is required.");
+  }
+  if (!handoff || handoff.status !== "ready-for-review" || handoff.approvalRequired !== true) {
+    throw new Error("A valid reviewed ComfyUI PBR Blender handoff is required.");
+  }
+  const existing = assetSpec.pbrMaterials;
+  if (existing !== undefined && (!Array.isArray(existing) || existing.length > 63)) {
+    throw new Error("Existing pbrMaterials must be an array with room for another material.");
+  }
+  const materials = (existing ?? []) as unknown[];
+  const next = handoff.generatorSpec;
+  const all = [...materials, next];
+  const names = new Set<string>();
+  const assigned = new Set<string>();
+  for (const material of all) {
+    if (!material || typeof material !== "object" || Array.isArray(material)) {
+      throw new Error("Every existing PBR material entry must be an object.");
+    }
+    const entry = material as { name?: unknown; objectNames?: unknown };
+    if (typeof entry.name !== "string" || !entry.name.trim()) throw new Error("Every PBR material entry must have a name.");
+    const normalizedName = entry.name.trim().toLocaleLowerCase("en-US");
+    if (names.has(normalizedName)) throw new Error("PBR material names must be unique.");
+    names.add(normalizedName);
+    if (all.length > 1 && (!Array.isArray(entry.objectNames) || entry.objectNames.length < 1)) {
+      throw new Error("Every material must specify objectNames when multiple PBR materials are assigned.");
+    }
+    if (entry.objectNames !== undefined) {
+      if (!Array.isArray(entry.objectNames) || entry.objectNames.some((value) => typeof value !== "string" || !value.trim())) {
+        throw new Error("PBR objectNames must be a non-empty array of mesh names.");
+      }
+      for (const objectName of entry.objectNames as string[]) {
+        if (assigned.has(objectName)) throw new Error("A Blender mesh cannot receive more than one PBR material in this asset spec.");
+        assigned.add(objectName);
+      }
+    }
+  }
+  const merged = JSON.parse(JSON.stringify(assetSpec)) as Record<string, unknown>;
+  merged.pbrMaterials = all;
+  return merged;
+}
