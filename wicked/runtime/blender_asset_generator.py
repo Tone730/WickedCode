@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -163,6 +163,8 @@ def build_environment(spec, mats):
         raise ValueError("Warehouse handling equipment requires both building and roads features.")
     if "warehouse-conveyor" in selected and ("building" not in selected or "roads" not in selected):
         raise ValueError("Warehouse conveyor equipment requires both building and roads features.")
+    if "warehouse-safety" in selected and ("building" not in selected or "roads" not in selected):
+        raise ValueError("Warehouse safety equipment requires both building and roads features.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -715,6 +717,46 @@ def build_environment(spec, mats):
         for roller_index in range(15):
             roller_x = -2.8 + roller_index * 0.4
             add_cylinder("Conveyor transfer roller %02d" % (roller_index + 1), (roller_x, 1.55, 1.17), 0.055, 0.95, conveyor_roller, (math.pi / 2, 0, 0))
+    if "warehouse-safety" in selected:
+        safety_red = material("Emergency equipment red", (0.78, 0.035, 0.025), metallic=0.18, roughness=0.55)
+        safety_green = material("Emergency exit green", (0.035, 0.42, 0.16), metallic=0.12, roughness=0.6)
+        safety_white = material("Emergency station white", (0.82, 0.85, 0.84), metallic=0.08, roughness=0.62)
+        safety_yellow = material("Spill response yellow", (0.96, 0.62, 0.025), metallic=0.12, roughness=0.58)
+        safety_steel = material("Safety station brackets", (0.18, 0.22, 0.25), metallic=0.72, roughness=0.42)
+        station_x = -min(width * spacing * 0.4, 9.0)
+        station_y = min(depth * spacing * 0.38, 8.0)
+        # Wall-mounted fire point: cabinet, inspection window, extinguisher and hose.
+        add_cube("Fire safety station wall backplate", (station_x, station_y, 1.55), (1.25, 0.16, 1.9), safety_steel, 0.025)
+        add_cube("Fire extinguisher cabinet", (station_x, station_y - 0.12, 1.48), (0.82, 0.22, 1.35), safety_red, 0.025)
+        add_cube("Fire cabinet inspection window", (station_x, station_y - 0.245, 1.65), (0.46, 0.025, 0.42), safety_white, 0.01)
+        add_cylinder("Wall fire extinguisher cylinder", (station_x, station_y - 0.31, 1.0), 0.16, 0.72, safety_red)
+        add_cylinder("Fire extinguisher neck", (station_x, station_y - 0.31, 1.4), 0.075, 0.12, safety_steel)
+        add_cube("Fire extinguisher hose", (station_x + 0.22, station_y - 0.32, 1.2), (0.055, 0.055, 0.42), safety_steel, 0.012)
+        add_cube("Fire point identification sign", (station_x, station_y - 0.23, 2.65), (0.9, 0.045, 0.34), safety_red, 0.012)
+        # Eyewash bowl, twin spray heads and safety-green support frame.
+        wash_x, wash_y = station_x + 3.0, station_y
+        add_cube("Emergency eyewash station base", (wash_x, wash_y, 0.12), (1.0, 0.9, 0.18), safety_steel, 0.025)
+        add_cube("Eyewash station upright", (wash_x, wash_y, 1.0), (0.09, 0.09, 1.65), safety_green, 0.015)
+        add_cube("Eyewash crossbar", (wash_x, wash_y - 0.12, 1.75), (0.85, 0.1, 0.09), safety_green, 0.015)
+        add_cylinder("Eyewash spray head left", (wash_x - 0.28, wash_y - 0.15, 1.66), 0.11, 0.07, safety_white, (0, math.pi / 2, 0))
+        add_cylinder("Eyewash spray head right", (wash_x + 0.28, wash_y - 0.15, 1.66), 0.11, 0.07, safety_white, (0, math.pi / 2, 0))
+        add_cube("Eyewash catch basin", (wash_x, wash_y - 0.2, 1.28), (0.95, 0.62, 0.12), safety_white, 0.025)
+        add_cube("Emergency eyewash identification sign", (wash_x, wash_y - 0.2, 2.2), (0.95, 0.045, 0.36), safety_green, 0.012)
+        # Spill response kit with removable-looking lid and absorbent packs.
+        spill_x, spill_y = station_x + 5.5, station_y
+        add_cube("Spill response kit base", (spill_x, spill_y, 0.42), (1.15, 0.85, 0.78), safety_yellow, 0.035)
+        add_cube("Spill kit lid", (spill_x, spill_y, 0.84), (1.2, 0.9, 0.12), safety_yellow, 0.025)
+        add_cube("Spill kit front label", (spill_x, spill_y - 0.44, 0.52), (0.7, 0.035, 0.28), safety_white, 0.012)
+        for pack_index in range(3):
+            add_cube("Spill absorbent pack %d" % (pack_index + 1), (spill_x - 0.32 + pack_index * 0.32, spill_y - 0.03, 1.02), (0.25, 0.3, 0.22), safety_white, 0.018)
+        # First-aid cabinet and green cross sign.
+        aid_x, aid_y = spill_x + 2.8, spill_y
+        add_cube("First aid wall cabinet", (aid_x, aid_y, 1.45), (0.9, 0.2, 1.1), safety_white, 0.025)
+        add_cube("First aid cabinet green cross vertical", (aid_x, aid_y - 0.12, 1.48), (0.16, 0.035, 0.58), safety_green, 0.008)
+        add_cube("First aid cabinet green cross horizontal", (aid_x, aid_y - 0.125, 1.48), (0.52, 0.035, 0.16), safety_green, 0.008)
+        add_cube("First aid identification sign", (aid_x, aid_y - 0.12, 2.12), (0.95, 0.045, 0.3), safety_green, 0.012)
+        for stripe_index in range(5):
+            add_cube("Emergency station floor marking %d" % (stripe_index + 1), (station_x + 0.5 + stripe_index * 0.32, station_y - 1.0, 0.025), (0.16, 0.65, 0.025), safety_yellow, 0.004)
     if "security-booths" in selected:
         # Compact guard shack beside the front access gate; glass, door and fittings remain separate meshes.
         booth_wall = material("Security booth painted wall", (0.22, 0.27, 0.3), metallic=0.18, roughness=0.72)
