@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -189,6 +189,8 @@ def build_environment(spec, mats):
         raise ValueError("Warehouse fire suppression requires both building and roads features.")
     if "warehouse-electrical" in selected and ("building" not in selected or "roads" not in selected):
         raise ValueError("Warehouse electrical infrastructure requires both building and roads features.")
+    if "warehouse-network" in selected and ("building" not in selected or "roads" not in selected):
+        raise ValueError("Warehouse network infrastructure requires both building and roads features.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -1115,6 +1117,60 @@ def build_environment(spec, mats):
         add_cube("Warehouse standby generator service panel", (gen_x, gen_y - 0.7, 1.3), (1.1, 0.05, 0.9), elec_steel, 0.018)
         add_cylinder("Warehouse standby generator exhaust", (gen_x + 1.15, gen_y, 2.25), 0.09, 0.65, elec_cable)
         add_cube("Warehouse standby generator fuel tank", (gen_x - 2.0, gen_y, 0.72), (1.0, 0.8, 0.9), elec_steel, 0.04)
+    if "warehouse-network" in selected:
+        # Static editable IT/communications blockout; no live networking or signal simulation.
+        net_dark = material("Warehouse network cabinet dark steel", (0.075, 0.09, 0.12), metallic=0.78, roughness=0.38)
+        net_blue = material("Warehouse network equipment blue", (0.035, 0.19, 0.38), metallic=0.48, roughness=0.4)
+        net_fiber = material("Warehouse fiber optic accent", (0.12, 0.62, 0.72), metallic=0.32, roughness=0.34)
+        net_green = material("Warehouse network status green", (0.04, 0.58, 0.18), metallic=0.12, roughness=0.3)
+        net_white = material("Warehouse network label white", (0.82, 0.84, 0.82), metallic=0.18, roughness=0.42)
+        net_x, net_y = min(width * spacing * 0.18, 4.0), min(depth * spacing * 0.18, 4.0)
+        # Server/network rack bank with vented doors and individual rack equipment.
+        for rack_i in range(3):
+            rx = net_x - 2.2 + rack_i * 2.0
+            add_cube("Warehouse network server rack frame", (rx, net_y, 1.35), (1.25, 0.9, 2.7), net_dark, 0.035)
+            add_cube("Warehouse server rack front door", (rx, net_y - 0.47, 1.38), (1.12, 0.055, 2.48), net_blue, 0.025)
+            for unit_i in range(6):
+                uz = 0.38 + unit_i * 0.34
+                add_cube("Warehouse server rack equipment unit", (rx, net_y - 0.515, uz), (0.94, 0.035, 0.24), net_dark, 0.008)
+                for led_i in range(3):
+                    add_cube("Warehouse server rack status LED", (rx - 0.34 + led_i * 0.12, net_y - 0.54, uz), (0.035, 0.018, 0.035), net_green if led_i == 0 else net_fiber, 0.004)
+            add_cube("Warehouse network rack identification label", (rx, net_y - 0.54, 2.55), (0.58, 0.025, 0.12), net_white, 0.006)
+        # Wall-mounted patch panels, switches and fiber distribution enclosure.
+        for panel_i in range(2):
+            px = net_x - 2.0 + panel_i * 3.8
+            add_cube("Warehouse wall network patch panel", (px, net_y - 1.0, 2.5), (2.0, 0.22, 0.48), net_dark, 0.025)
+            for port_i in range(12):
+                port_x = px - 0.82 + port_i * 0.15
+                add_cube("Warehouse patch panel network port", (port_x, net_y - 1.13, 2.52), (0.075, 0.035, 0.12), net_fiber, 0.006)
+            add_cube("Warehouse network switch chassis", (px, net_y - 1.0, 1.95), (1.85, 0.22, 0.32), net_blue, 0.02)
+            for port_i in range(10):
+                add_cube("Warehouse network switch port", (px - 0.72 + port_i * 0.16, net_y - 1.13, 1.95), (0.09, 0.035, 0.09), net_dark, 0.004)
+        add_cube("Warehouse fiber distribution enclosure", (net_x + 4.8, net_y - 0.9, 2.1), (0.85, 0.42, 1.55), net_white, 0.035)
+        add_cube("Warehouse fiber distribution enclosure window", (net_x + 4.8, net_y - 1.13, 2.15), (0.56, 0.035, 0.82), net_blue, 0.012)
+        # Overhead cable ladder routes with separate data/fiber bundles and drops.
+        tray_z = 4.25
+        add_cube("Warehouse data cable tray side rail", (net_x, net_y + 2.1, tray_z), (12.0, 0.08, 0.16), net_dark, 0.012)
+        add_cube("Warehouse data cable tray opposite rail", (net_x, net_y + 2.7, tray_z), (12.0, 0.08, 0.16), net_dark, 0.012)
+        for rung_i in range(17):
+            tx = net_x - 5.7 + rung_i * 0.71
+            add_cube("Warehouse data cable ladder rung", (tx, net_y + 2.4, tray_z), (0.07, 0.58, 0.07), net_fiber, 0.008)
+        for cable_i in range(4):
+            add_cylinder("Warehouse overhead data cable bundle", (net_x, net_y + 2.2 + cable_i * 0.13, tray_z + 0.11), 0.035, 11.6, net_blue if cable_i < 2 else net_fiber, (0, math.pi / 2, 0))
+        for drop_i in range(4):
+            dx = net_x - 4.5 + drop_i * 3.0
+            add_cylinder("Warehouse network conduit drop", (dx, net_y + 2.0, 2.55), 0.04, 3.25, net_dark)
+            add_cube("Warehouse network junction enclosure", (dx, net_y + 1.86, 1.0), (0.32, 0.2, 0.32), net_blue, 0.02)
+        # Ceiling wireless access points and wall-mounted CCTV/network termination props.
+        for ap_i in range(4):
+            ax = net_x - 4.5 + ap_i * 3.0
+            add_cylinder("Warehouse ceiling Wi-Fi access point", (ax, net_y + 5.0, 4.55), 0.24, 0.12, net_white)
+            add_cube("Warehouse Wi-Fi access point status light", (ax, net_y + 5.0, 4.48), (0.06, 0.06, 0.025), net_green, 0.006)
+        for term_i in range(3):
+            tx = net_x - 3.0 + term_i * 3.0
+            add_cube("Warehouse wall network outlet", (tx, net_y - 1.2, 1.1), (0.3, 0.14, 0.34), net_white, 0.02)
+            add_cube("Warehouse wall network outlet port", (tx, net_y - 1.29, 1.1), (0.12, 0.025, 0.1), net_fiber, 0.006)
+        add_cube("Warehouse network room identification sign", (net_x, net_y - 1.1, 3.35), (2.6, 0.12, 0.38), net_blue, 0.02)
     if "warehouse-staff-amenities" in selected:
         # Static editable staff break-room and changing-area blockout.
         staff_wall = material("Staff amenities warm wall", (0.68, 0.64, 0.53), metallic=0.05, roughness=0.82)
