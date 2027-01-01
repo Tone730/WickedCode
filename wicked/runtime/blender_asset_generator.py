@@ -221,8 +221,8 @@ def build_environment(spec, mats):
         raise ValueError("Urban apartment complex requires both roads and building features.")
     if "vehicle-rental-depot" in selected and ("roads" not in selected or "building" not in selected):
         raise ValueError("Vehicle rental depot requires both roads and building features.")
-    if "vehicle-impound-yard" in selected and ("roads" not in selected or "perimeter-fencing" not in selected):
-        raise ValueError("Vehicle impound yard requires both roads and perimeter-fencing features.")
+    if "vehicle-impound-yard" in selected and ("roads" not in selected or "perimeter" not in selected or "perimeter-fencing" not in selected):
+        raise ValueError("Vehicle impound yard requires roads, perimeter, and perimeter-fencing features.")
     if "multistorey-parking-garage" in selected and ("roads" not in selected or "building" not in selected):
         raise ValueError("Multistorey parking garage requires both roads and building features.")
     if "ground" in selected:
