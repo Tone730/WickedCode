@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -139,6 +139,8 @@ def build_environment(spec, mats):
         raise ValueError("Perimeter fencing requires the perimeter feature.")
     if "loading-docks" in selected and "building" not in selected:
         raise ValueError("Loading docks require the building feature.")
+    if "access-gates" in selected and "perimeter-fencing" not in selected:
+        raise ValueError("Access gates require the perimeter-fencing feature.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -340,11 +342,15 @@ def build_environment(spec, mats):
             span = fence_w * 0.92
             for i in range(count + 1):
                 x = -span / 2 + i * span / count
+                if "access-gates" in selected and y < 0 and abs(x) < span / count * 0.55:
+                    continue
                 add_cube("Fence vertical post", (x, y, 1.05), (0.12, 0.12, 2.1), post_mat, 0.025)
                 add_cube("Fence post cap", (x, y, 2.14), (0.16, 0.16, 0.08), fence_mat, 0.018)
             for i in range(count):
                 x = -span / 2 + (i + 0.5) * span / count
                 panel = span / count
+                if "access-gates" in selected and y < 0 and abs(x) < panel * 0.55:
+                    continue
                 add_cube("Fence upper rail", (x, y, 1.98), (panel, 0.075, 0.075), fence_mat, 0.012)
                 add_cube("Fence lower rail", (x, y, 0.18), (panel, 0.075, 0.075), fence_mat, 0.012)
                 for j in range(1, 7):
@@ -370,6 +376,27 @@ def build_environment(spec, mats):
         fence_run_x(fence_y, panel_count_x)
         fence_run_y(-fence_x, panel_count_y)
         fence_run_y(fence_x, panel_count_y)
+    if "access-gates" in selected:
+        # Double-leaf swing gate fitted into the front perimeter opening.
+        gate_mat = material("Access gate galvanized steel", (0.28, 0.33, 0.36), metallic=0.78, roughness=0.38)
+        gate_dark = material("Access gate hardware", (0.12, 0.15, 0.17), metallic=0.68, roughness=0.42)
+        gate_span = width * spacing * 0.92
+        opening_y = -depth * spacing * 0.46
+        opening_width = min(max(gate_span / max(2, width), 2.4), 5.0)
+        post_x = opening_width / 2 + 0.12
+        for side in (-1, 1):
+            add_cube("Access gate reinforced hinge post", (side * post_x, opening_y, 1.35), (0.2, 0.2, 2.7), gate_dark, 0.025)
+            add_cube("Access gate post footing", (side * post_x, opening_y, 0.16), (0.48, 0.48, 0.32), concrete, 0.035)
+            leaf_x = side * opening_width / 4
+            add_cube("Access gate swing leaf frame", (leaf_x, opening_y - 0.08, 1.15), (opening_width / 2 - 0.12, 0.12, 1.9), gate_mat, 0.025)
+            for rail_z in (0.32, 1.95):
+                add_cube("Access gate horizontal rail", (leaf_x, opening_y - 0.16, rail_z), (opening_width / 2 - 0.12, 0.06, 0.08), gate_dark, 0.01)
+            for slat in range(1, 7):
+                sx = leaf_x - (opening_width / 4 - 0.12) + slat * ((opening_width / 2 - 0.24) / 7)
+                add_cube("Access gate vertical infill", (sx, opening_y - 0.16, 1.15), (0.045, 0.055, 1.45), gate_dark, 0.008)
+            for hinge_z in (0.45, 1.75):
+                add_cylinder("Access gate hinge barrel", (side * (opening_width / 2 + 0.015), opening_y - 0.19, hinge_z), 0.055, 0.22, gate_dark, (math.pi / 2, 0, 0))
+        add_cube("Access gate center latch", (0, opening_y - 0.2, 1.15), (0.12, 0.12, 0.28), gate_dark, 0.015)
     if "loading-docks" in selected:
         # Building-attached loading bay blockouts; each dock component is editable.
         dock_concrete = material("Loading dock concrete", (0.38, 0.4, 0.42), roughness=0.82)
