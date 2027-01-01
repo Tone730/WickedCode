@@ -490,7 +490,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
         "Workspace: " + taskPlan.workspace,
         "Step: " + step.title,
         "Type: " + step.kind,
-        "This approval allows this step only. File edits and commands require their own native confirmations.",
+        "This approval allows this step only. File edits, commands, and Blender launches require their own native confirmations.",
       ].join("\n");
       const parent = ctx.windows.focused();
       const options = {
