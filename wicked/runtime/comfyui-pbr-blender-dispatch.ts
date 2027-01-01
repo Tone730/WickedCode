@@ -1,3 +1,4 @@
+import { lstat } from "node:fs/promises";
 import { requestTaskStepApproval } from "../operator/task-step-approval";
 import {
   createApprovedComfyUiPbrBlenderExecutionPlan,
@@ -29,6 +30,34 @@ export interface ApprovedBlenderDispatchOptions {
     shell: false;
   }) => Promise<BlenderProcessResult>;
 }
+const REQUIRED_BLENDER_OUTPUT_SUFFIXES = [
+  ".blend",
+  "-preview.png",
+  "-turntable-01.png",
+  "-turntable-02.png",
+  "-turntable-03.png",
+  "-turntable-04.png",
+  "-manifest.json",
+] as const;
+
+/** Do not mark a zero-exit Blender process complete unless its core deliverables exist. */
+export async function verifyBlenderGameAssetOutputs(plan: ApprovedComfyUiPbrBlenderExecutionPlan): Promise<void> {
+  const required = REQUIRED_BLENDER_OUTPUT_SUFFIXES.map((suffix) =>
+    plan.outputs.find((output) => output.endsWith(suffix)),
+  );
+  if (required.some((output) => !output)) {
+    throw new Error("Blender output plan is missing one or more required deliverables.");
+  }
+  for (const output of required as string[]) {
+    let info;
+    try { info = await lstat(output); }
+    catch { throw new Error("Blender exited successfully but a required output is missing: " + output); }
+    if (!info.isFile() || info.isSymbolicLink() || info.size <= 0) {
+      throw new Error("Blender output is not a non-empty regular file: " + output);
+    }
+  }
+}
+
 export type ApprovedBlenderDispatchResult =
   | { status: "cancelled"; reason: string; plan?: ApprovedComfyUiPbrBlenderExecutionPlan }
   | { status: "completed"; plan: ApprovedComfyUiPbrBlenderExecutionPlan; process: BlenderProcessResult };
@@ -66,6 +95,7 @@ export async function dispatchApprovedComfyUiPbrBlenderExecution(
       String(process.exitCode) + ", signal: " + String(process.signalCode) + ").",
     );
   }
+  await verifyBlenderGameAssetOutputs(plan);
   return { status: "completed", plan, process };
 }
 
@@ -105,6 +135,7 @@ export async function dispatchApprovedComfyUiPbrBlenderThroughOperatorHost(
   if (result.status !== "completed" || result.exitCode !== 0) {
     throw new Error(result.reason || "Blender did not complete successfully (exit code: " + String(result.exitCode) + ").");
   }
+  await verifyBlenderGameAssetOutputs(plan);
   return {
     status: "completed",
     plan,
