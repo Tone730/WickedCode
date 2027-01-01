@@ -10,8 +10,30 @@ export interface BlenderGameAssetRequest {
   specPath: string;
   outputDirectory: string;
   segments?: number;
+  linkRadius?: number;
+  linkThickness?: number;
+  spacing?: number;
   gridWidth?: number;
   gridDepth?: number;
+  torsoWidth?: number;
+  torsoDepth?: number;
+  torsoHeight?: number;
+  sleeveLength?: number;
+  sleeveDepth?: number;
+  clothingStyle?: "shirt" | "hoodie" | "jacket" | "vest";
+  accessoryType?: "bag" | "backpack" | "mask" | "shoe" | "cap";
+  accessoryWidth?: number;
+  accessoryHeight?: number;
+  accessoryDepth?: number;
+  vehicleLength?: number;
+  vehicleWidth?: number;
+  vehicleHeight?: number;
+  wheelRadius?: number;
+  vehicleComponents?: ("body" | "cabin" | "wheels" | "doors" | "hood" | "bumpers" | "spoiler" | "lights")[];
+  mapTileSize?: number;
+  mapWallHeight?: number;
+  buildingFloors?: number;
+  mapFeatures?: ("ground" | "perimeter" | "roads" | "landmarks" | "building" | "rooms" | "stairs" | "doors" | "windows" | "terrain" | "roof" | "ramps" | "sidewalks" | "road-markings")[];
 }
 
 export interface BlenderGameAssetJobPlan {
@@ -54,8 +76,36 @@ export function createBlenderGameAssetJobPlan(
   if (input.segments !== undefined && (!Number.isInteger(input.segments) || input.segments < 2 || input.segments > 64)) {
     throw new Error("Chain segments must be an integer from 2 to 64.");
   }
+  for (const [label, value] of [["Chain link radius", input.linkRadius], ["Chain link thickness", input.linkThickness], ["Chain spacing", input.spacing]] as const) {
+    if (value !== undefined && (typeof value !== "number" || !Number.isFinite(value) || value <= 0 || value > 0.5)) throw new Error(label + " must be a finite number greater than 0 and no greater than 0.5.");
+  }
+  if (input.linkRadius !== undefined && input.linkThickness !== undefined && input.linkThickness >= input.linkRadius) throw new Error("Chain link thickness must be smaller than its link radius.");
   for (const [label, value] of [["Grid width", input.gridWidth], ["Grid depth", input.gridDepth]] as const) {
     if (value !== undefined && (!Number.isInteger(value) || value < 2 || value > 32)) throw new Error(label + " must be an integer from 2 to 32.");
+  }
+  for (const [label, value] of [["Map tile size", input.mapTileSize], ["Map wall height", input.mapWallHeight]] as const) {
+    if (value !== undefined && (typeof value !== "number" || !Number.isFinite(value) || value < 0.5 || value > 10)) throw new Error(label + " must be a finite number from 0.5 to 10.");
+  }
+  if (input.buildingFloors !== undefined && (!Number.isInteger(input.buildingFloors) || input.buildingFloors < 1 || input.buildingFloors > 5)) throw new Error("Building floors must be an integer from 1 to 5.");
+  if (input.mapFeatures !== undefined) {
+    const allowed = new Set(["ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings"]);
+    if (!Array.isArray(input.mapFeatures) || input.mapFeatures.length === 0 || input.mapFeatures.length > 14 || input.mapFeatures.some((part) => typeof part !== "string" || !allowed.has(part)) || new Set(input.mapFeatures).size !== input.mapFeatures.length) throw new Error("Map features must be a non-empty unique selection of supported features.");
+    if (input.mapFeatures.includes("road-markings") && !input.mapFeatures.includes("roads")) throw new Error("Road markings require the roads feature.");
+  }
+  for (const [label, value] of [["Torso width", input.torsoWidth], ["Torso depth", input.torsoDepth], ["Torso height", input.torsoHeight], ["Sleeve length", input.sleeveLength], ["Sleeve depth", input.sleeveDepth]] as const) {
+    if (value !== undefined && (typeof value !== "number" || !Number.isFinite(value) || value < 0.1 || value > 3)) throw new Error(label + " must be a finite number from 0.1 to 3.");
+  }
+  if (input.clothingStyle !== undefined && !["shirt", "hoodie", "jacket", "vest"].includes(input.clothingStyle)) throw new Error("Unsupported clothing style.");
+  if (input.accessoryType !== undefined && !["bag", "backpack", "mask", "shoe", "cap"].includes(input.accessoryType)) throw new Error("Unsupported accessory type.");
+  for (const [label, value] of [["Vehicle length", input.vehicleLength], ["Vehicle width", input.vehicleWidth], ["Vehicle height", input.vehicleHeight], ["Wheel radius", input.wheelRadius]] as const) {
+    if (value !== undefined && (typeof value !== "number" || !Number.isFinite(value) || value < 0.1 || value > 8)) throw new Error(label + " must be a finite number from 0.1 to 8.");
+  }
+  if (input.vehicleComponents !== undefined) {
+    const allowed = new Set(["body", "cabin", "wheels", "doors", "hood", "bumpers", "spoiler", "lights"]);
+    if (!Array.isArray(input.vehicleComponents) || input.vehicleComponents.length === 0 || input.vehicleComponents.length > 8 || new Set(input.vehicleComponents).size !== input.vehicleComponents.length || input.vehicleComponents.some((part) => !allowed.has(part))) throw new Error("Vehicle components must be a non-empty unique selection of supported parts.");
+  }
+  for (const [label, value] of [["Accessory width", input.accessoryWidth], ["Accessory height", input.accessoryHeight], ["Accessory depth", input.accessoryDepth]] as const) {
+    if (value !== undefined && (typeof value !== "number" || !Number.isFinite(value) || value < 0.1 || value > 2.5)) throw new Error(label + " must be a finite number from 0.1 to 2.5.");
   }
   if (!isAbsolute(generatorScriptPath)) throw new Error("Bundled Blender generator path must be absolute.");
   const args = [

@@ -27,6 +27,8 @@ import { deleteTaskTemplate, listTaskTemplates, readTaskTemplate, saveTaskTempla
 import { importTaskTemplate } from "../operator/task-template";
 import { deleteTaskPlan, listTaskPlans, readTaskPlan, saveTaskPlan } from "../operator/task-plan-store";
 import { TaskOperationApprovalRequiredError } from "../operator/task-errors";
+import type { TaskPlan } from "../operator/task-plan";
+import { createBlenderGameAssetJobPlan } from "../runtime/blender-game-asset-pipeline";
 import { assertTaskWorkspace, getTaskWorkspaceRoot } from "../operator/task-workspace-binding";
 import { createOperatorTaskProvider } from "../operator/operator-task-provider";
 import type { OperatorTaskIpcHandlers, OperatorTaskCaller } from "../operator/operator-task-host";
@@ -488,7 +490,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
         "Workspace: " + taskPlan.workspace,
         "Step: " + step.title,
         "Type: " + step.kind,
-        "This approval allows this step only. File edits and commands require their own native confirmations.",
+        "This approval allows this step only. File edits, commands, and Blender launches require their own native confirmations.",
       ].join("\n");
       const parent = ctx.windows.focused();
       const options = {
@@ -826,6 +828,84 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
       const deleted = await deleteTaskPlan(configuredTaskPlanDirectory(), input.id);
       if (deleted) recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "workflow", status: "completed", title: "Deleted saved task plan", summary: "Plan " + input.id, risk: "destructive", approval: "approved" });
       return deleted;
+    },
+    prepareBlenderAssetTask: async (input) => {
+      if (!workspace.value) throw new Error("Choose a workspace before preparing a Blender task.");
+      if (input.reviewed !== true) throw new Error("Review the asset specification before preparing an executable Blender task.");
+      const root = await realpath(workspace.value);
+      const generatorPath = join(configuredOpenCodeConfigDirectory(), "plugins", "wicked-code", "dist", "blender_asset_generator.py");
+      const generatorInfo = await lstat(generatorPath).catch(() => undefined);
+      if (!generatorInfo?.isFile() || generatorInfo.isSymbolicLink()) {
+        throw new Error("The bundled Blender generator is missing or is not a regular file. Repair the Wicked Code plugin installation before creating this task.");
+      }
+      const request = {
+        name: input.name,
+        kind: input.kind,
+        target: input.target,
+        specPath: input.specPath,
+        outputDirectory: input.outputDirectory,
+      };
+      const requestedSpecPath = resolve(root, input.specPath);
+      const specInfo = await lstat(requestedSpecPath);
+      if (specInfo.isSymbolicLink() || !specInfo.isFile() || specInfo.size <= 0 || specInfo.size > 2 * 1024 * 1024) {
+        throw new Error("Reviewed Blender asset spec must be a non-empty regular file no larger than 2 MiB; symlinks are not allowed.");
+      }
+      const actualSpecPath = await realpath(requestedSpecPath);
+      if (!within(root, actualSpecPath)) throw new Error("Blender asset spec resolves outside the selected workspace.");
+      let assetSpec: unknown;
+      try { assetSpec = JSON.parse(await readFile(actualSpecPath, "utf8")); }
+      catch { throw new Error("Reviewed Blender asset spec must contain valid JSON."); }
+      if (!assetSpec || typeof assetSpec !== "object" || Array.isArray(assetSpec)) throw new Error("Reviewed Blender asset spec must be a JSON object.");
+      const asset = assetSpec as Record<string, unknown>;
+      if (asset.name !== input.name || asset.kind !== input.kind || (asset.target ?? "generic") !== input.target) {
+        throw new Error("Blender asset job fields must match the name, kind, and target in the reviewed JSON spec.");
+      }
+      Object.assign(request, {
+        segments: asset.segments,
+        linkRadius: asset.linkRadius,
+        linkThickness: asset.linkThickness,
+        spacing: asset.spacing,
+        gridWidth: asset.gridWidth,
+        gridDepth: asset.gridDepth,
+        torsoWidth: asset.torsoWidth,
+        torsoDepth: asset.torsoDepth,
+        torsoHeight: asset.torsoHeight,
+        sleeveLength: asset.sleeveLength,
+        sleeveDepth: asset.sleeveDepth,
+        clothingStyle: asset.clothingStyle,
+        accessoryType: asset.accessoryType,
+        accessoryWidth: asset.accessoryWidth,
+        accessoryHeight: asset.accessoryHeight,
+        accessoryDepth: asset.accessoryDepth,
+      });
+      const job = createBlenderGameAssetJobPlan(request as Parameters<typeof createBlenderGameAssetJobPlan>[0], root, generatorPath);
+      const relativeSpecPath = relative(root, actualSpecPath).split(sep).join("/");
+      const relativeOutputDirectory = relative(root, resolve(root, input.outputDirectory)).split(sep).join("/");
+      const plan: TaskPlan = {
+        id: randomUUID(),
+        goal: "Generate " + input.name.trim() + " in Blender for " + input.target,
+        workspace: root,
+        status: "planned",
+        steps: [{
+          id: "generate-blender-asset",
+          kind: "blender-pbr",
+          title: "Generate and export " + input.name.trim(),
+          status: "pending",
+          requiresApproval: true,
+          dependsOn: [],
+          approved: false,
+          operation: {
+            type: "blender-pbr",
+            relativeSpecPath,
+            outputDirectory: relativeOutputDirectory,
+            generatorScriptPath: generatorPath,
+            reviewed: true,
+          },
+        }],
+      };
+      await saveTaskPlan(configuredTaskPlanDirectory(), plan);
+      recordAction({ id: randomUUID(), timestamp: new Date().toISOString(), kind: "workflow", status: "completed", title: "Prepared executable Blender asset task", summary: plan.goal + " · review and native execution approval still required", workspace: root, risk: "write" });
+      return JSON.stringify({ plan, job }, null, 2);
     },
     prepareTaskTemplate: async (input) => {
       if (!workspace.value) throw new Error("Choose a workspace before preparing a task plan.");

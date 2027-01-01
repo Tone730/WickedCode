@@ -1,6 +1,24 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { createApprovedComfyUiPbrBlenderExecutionPlan } from "../runtime/comfyui-pbr-blender-execution";
 import { createOperatorTaskRunnerHost, createWorkspaceBoundOperatorTaskRunnerHost } from "./operator-task-runner-host";
 import type { TaskPlan, TaskStep } from "./task-plan";
+
+const temporaryRoots: string[] = [];
+async function blenderWorkspace() {
+  const root = await mkdtemp(join(tmpdir(), "wicked-operator-blender-"));
+  temporaryRoots.push(root);
+  await mkdir(join(root, "assets"), { recursive: true });
+  await writeFile(join(root, "assets", "prop.asset.json"), JSON.stringify({
+    name: "Operator Prop", kind: "prop", target: "generic", components: [{ type: "cube", name: "body" }],
+  }));
+  return root;
+}
+afterEach(async () => {
+  await Promise.all(temporaryRoots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
+});
 
 const plan: TaskPlan = {
   id: "host-composition",
@@ -194,6 +212,54 @@ describe("Operator task runner host composition", () => {
     await expect(host.executeStep(edit, { workspace: "/workspace", planId: taskPlan.id }))
       .rejects.toThrow("selected workspace changed");
     expect(dispatched).toHaveLength(2);
+  });
+
+  test("routes Blender PBR task steps through host approval and the existing process policy", async () => {
+    const workspace = await blenderWorkspace();
+    const caller = new AbortController();
+    const executionPlan = await createApprovedComfyUiPbrBlenderExecutionPlan({
+      relativeSpecPath: "assets/prop.asset.json",
+      outputDirectory: "exports",
+      generatorScriptPath: process.platform === "win32" ? "C:/app/blender_asset_generator.py" : "/app/blender_asset_generator.py",
+      reviewed: true,
+      approved: true,
+    }, workspace);
+    let taskApprovalCalls = 0;
+    let commandExecutable = "";
+    const host = createOperatorTaskRunnerHost({
+      listWorkspaceFiles: async () => [],
+      readTextFile: async () => ({}),
+      writeTextFile: async () => ({}),
+      runCommand: async (input, context) => {
+        expect(context.workspaceRoot).toBe(workspace);
+        commandExecutable = input.executable;
+        expect(input.cwd).toBe(".");
+        expect(input.args).toContain("--background");
+        for (const output of executionPlan.outputs) {
+          await mkdir(dirname(output), { recursive: true });
+          await writeFile(output, "simulated Blender deliverable");
+        }
+        return { status: "completed", reason: "Blender completed", exitCode: 0 };
+      },
+    }, { signal: caller.signal, workspaceRoot: workspace }, async (step) => {
+      taskApprovalCalls += 1;
+      expect(step.kind).toBe("blender-pbr");
+      return true;
+    });
+    const blenderStep: TaskStep = {
+      id: "blender-pbr", kind: "blender-pbr", title: "Generate reviewed Blender asset", status: "pending",
+      requiresApproval: true, dependsOn: [], operation: {
+        type: "blender-pbr", relativeSpecPath: "assets/prop.asset.json", outputDirectory: "exports",
+        generatorScriptPath: process.platform === "win32" ? "C:/app/blender_asset_generator.py" : "/app/blender_asset_generator.py",
+        reviewed: true,
+      },
+    };
+    expect(await host.requestApproval(blenderStep, { ...plan, workspace }, {})).toBe(true);
+    blenderStep.approved = true;
+    const result = await host.executeStep(blenderStep, { workspace, planId: "operator-blender" });
+    expect(JSON.parse(result)).toMatchObject({ status: "completed", exitCode: 0 });
+    expect(taskApprovalCalls).toBe(1);
+    expect(commandExecutable).toBe("blender");
   });
 
   test("rejects a mismatched provider caller workspace before constructing the host", () => {

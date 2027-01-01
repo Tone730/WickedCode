@@ -1,4 +1,4 @@
-export type TaskStepKind = "inspect" | "edit" | "command" | "review" | "report";
+export type TaskStepKind = "inspect" | "edit" | "command" | "review" | "report" | "blender-pbr";
 export type TaskStepStatus = "pending" | "running" | "waiting-approval" | "completed" | "failed" | "cancelled";
 
 import { validateTaskStepOperation, type TaskStepOperation } from "./task-step-operation";
@@ -32,6 +32,7 @@ export function validateTaskPlan(plan: TaskPlan): string[] {
     ids.add(step.id);
     if (!step.title.trim()) errors.push("Every task step needs a title.");
     if (step.kind === "command" && !step.requiresApproval) errors.push("Command steps must pass through the operator approval policy.");
+    if (step.kind === "blender-pbr" && !step.requiresApproval) errors.push("Blender PBR steps must pass through the operator approval policy.");
     if (step.operation !== undefined) errors.push(...validateTaskStepOperation(step.kind, step.operation));
   }
   for (const step of plan.steps) {

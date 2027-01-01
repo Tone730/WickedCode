@@ -4,7 +4,8 @@ export type TaskStepOperation =
   | { type: "inspect"; target: "workspace" | "file-list" | "text-file"; path?: string }
   | { type: "review" | "report"; prompt: string; inputStepIds: string[] }
   | { type: "edit"; path: string; content: string; expectedSha256: string }
-  | { type: "command"; executable: string; args: string[]; purpose: string };
+  | { type: "command"; executable: string; args: string[]; purpose: string }
+  | { type: "blender-pbr"; relativeSpecPath: string; outputDirectory: string; generatorScriptPath: string; reviewed: true };
 
 const MAX_TEXT = 64 * 1024;
 const MAX_ARGS = 64;
@@ -67,6 +68,14 @@ export function validateTaskStepOperation(kind: TaskStepKind, value: unknown): s
         typeof value.content !== "string" || value.content.length > MAX_TEXT || value.content.includes("\0") ||
         typeof value.expectedSha256 !== "string" || !/^[a-f0-9]{64}$/.test(value.expectedSha256)) {
       errors.push("Edit operation requires a safe relative path, bounded text content, and expected SHA-256.");
+    }
+  } else if (kind === "blender-pbr") {
+    const absoluteScript = typeof value.generatorScriptPath === "string" && value.generatorScriptPath.length <= 1_024 &&
+      /^(?:\/|[a-zA-Z]:[\\/])/.test(value.generatorScriptPath) && !value.generatorScriptPath.includes("\0");
+    if (!exactKeys(value, ["type", "relativeSpecPath", "outputDirectory", "generatorScriptPath", "reviewed"]) ||
+        !validPath(value.relativeSpecPath) || !validPath(value.outputDirectory) || !absoluteScript ||
+        value.reviewed !== true) {
+      errors.push("Blender PBR execution requires safe workspace-relative spec/output paths, an absolute bundled generator path, and explicit review confirmation.");
     }
   } else if (kind === "command") {
     if (!exactKeys(value, ["type", "executable", "args", "purpose"]) ||

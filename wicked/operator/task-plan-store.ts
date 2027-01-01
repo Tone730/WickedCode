@@ -37,7 +37,7 @@ function parseStoredTaskPlan(value: unknown): TaskPlan {
       !Array.isArray(raw.steps) || raw.steps.length < 1 || raw.steps.length > 100) {
     throw new Error("Stored task plan metadata or step count is invalid.");
   }
-  const validKinds = new Set(["inspect", "edit", "command", "review", "report"]);
+  const validKinds = new Set(["inspect", "edit", "command", "review", "report", "blender-pbr"]);
   const validStatuses = new Set(["pending", "running", "waiting-approval", "completed", "failed", "cancelled"]);
   for (const entry of raw.steps) {
     if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new Error("Stored task plan contains an invalid step.");

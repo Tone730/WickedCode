@@ -83,43 +83,180 @@ def build_weapon_prop(spec, mats):
 
 def build_chain(spec, mats):
     metal = mats[0]
-    count = max(2, min(64, int(spec.get("segments", 12))))
-    spacing = 0.22
+    count = spec.get("segments", 12)
+    major_radius = spec.get("linkRadius", 0.12)
+    minor_radius = spec.get("linkThickness", 0.035)
+    spacing = spec.get("spacing", 0.22)
+    if isinstance(count, bool) or not isinstance(count, int) or count < 2 or count > 64:
+        raise ValueError("Chain segments must be an integer from 2 to 64.")
+    if any(isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0 or value > 0.5 for value in (major_radius, minor_radius, spacing)):
+        raise ValueError("Chain link radius, thickness, and spacing must be positive and no greater than 0.5.")
+    if minor_radius >= major_radius:
+        raise ValueError("Chain link thickness must be smaller than its link radius.")
     for i in range(count):
-        x = (i - (count - 1) / 2) * spacing
-        bpy.ops.mesh.primitive_torus_add(major_radius=0.12, minor_radius=0.035, major_segments=16, minor_segments=8, location=(x, 0, 0.9))
+        x = (i - (count - 1) / 2) * float(spacing)
+        bpy.ops.mesh.primitive_torus_add(major_radius=float(major_radius), minor_radius=float(minor_radius), major_segments=20, minor_segments=10, location=(x, 0, 0.9))
         obj = bpy.context.object
         obj.name = "Chain link %02d" % (i + 1)
         obj.rotation_euler[1] = math.pi / 2 if i % 2 else 0
         obj.data.materials.append(metal)
+        for polygon in obj.data.polygons:
+            polygon.use_smooth = True
 
 
 def build_environment(spec, mats):
     concrete, accent, dark = mats
     width = max(2, min(32, int(spec.get("gridWidth", 6))))
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
-    spacing = 3.0
-    for x in range(width):
+    spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
+    wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings"}
+    features = spec.get("mapFeatures", sorted(allowed))
+    if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
+        raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
+    selected = set(features)
+    if "road-markings" in selected and "roads" not in selected:
+        raise ValueError("Road markings require the roads feature.")
+    if "ground" in selected:
+        for x in range(width):
+            for y in range(depth):
+                tile_height = 0.15
+                add_cube("Blockout floor %02d_%02d" % (x, y), ((x - width / 2) * spacing, (y - depth / 2) * spacing, -tile_height / 2), (spacing - 0.06, spacing - 0.06, tile_height), concrete, 0.015)
+    if "perimeter" in selected:
+        for x in range(width):
+            for y in (-1, 1):
+                add_cube("Perimeter wall", ((x - width / 2) * spacing, y * depth * spacing / 2, wall_height / 2), (spacing, 0.25, wall_height), dark)
         for y in range(depth):
-            height = 0.15
-            add_cube("Blockout floor %02d_%02d" % (x, y), ((x - width / 2) * spacing, (y - depth / 2) * spacing, -height / 2), (spacing - 0.06, spacing - 0.06, height), concrete, 0.015)
-    # Simple perimeter walls and landmarks make a navigable graybox.
-    for x in range(width):
-        add_cube("Perimeter wall", ((x - width / 2) * spacing, -depth * spacing / 2, 1.5), (spacing, 0.25, 3), dark)
-        add_cube("Perimeter wall", ((x - width / 2) * spacing, depth * spacing / 2, 1.5), (spacing, 0.25, 3), dark)
-    for y in range(depth):
-        add_cube("Perimeter wall", (-width * spacing / 2, (y - depth / 2) * spacing, 1.5), (0.25, spacing, 3), dark)
-        add_cube("Perimeter wall", (width * spacing / 2, (y - depth / 2) * spacing, 1.5), (0.25, spacing, 3), dark)
-    add_cube("Landmark platform", (0, 0, 0.25), (4, 4, 0.5), accent)
+            for x in (-1, 1):
+                add_cube("Perimeter wall", (x * width * spacing / 2, (y - depth / 2) * spacing, wall_height / 2), (0.25, spacing, wall_height), dark)
+    if "roads" in selected:
+        road_width = spacing * 0.42
+        add_cube("Main road blockout", (0, 0, 0.025), (width * spacing, road_width, 0.05), dark)
+        add_cube("Cross road blockout", (0, 0, 0.03), (road_width, depth * spacing, 0.05), dark)
+    if "landmarks" in selected:
+        add_cube("Landmark platform", (0, 0, 0.25), (min(width * spacing * 0.4, 4), min(depth * spacing * 0.4, 4), 0.5), accent, 0.04)
+    if "sidewalks" in selected:
+        sidewalk = max(0.6, spacing * 0.22)
+        add_cube("North sidewalk", (0, depth * spacing / 2 - sidewalk / 2, 0.11), (width * spacing, sidewalk, 0.18), concrete, 0.02)
+        add_cube("South sidewalk", (0, -depth * spacing / 2 + sidewalk / 2, 0.11), (width * spacing, sidewalk, 0.18), concrete, 0.02)
+        add_cube("East sidewalk", (width * spacing / 2 - sidewalk / 2, 0, 0.11), (sidewalk, depth * spacing, 0.18), concrete, 0.02)
+        add_cube("West sidewalk", (-width * spacing / 2 + sidewalk / 2, 0, 0.11), (sidewalk, depth * spacing, 0.18), concrete, 0.02)
+    if "road-markings" in selected:
+        # Raised, low-profile dashes remain editable meshes and avoid texture dependencies.
+        road_width = spacing * 0.42
+        dash_length = min(1.1, spacing * 0.32)
+        dash_gap = max(0.45, spacing * 0.2)
+        count_x = max(1, int((width * spacing) / (dash_length + dash_gap)))
+        count_y = max(1, int((depth * spacing) / (dash_length + dash_gap)))
+        for index in range(count_x):
+            x = -width * spacing / 2 + dash_length / 2 + index * (dash_length + dash_gap)
+            add_cube("Road center dash", (x, 0, 0.065), (dash_length, 0.055, 0.025), accent, 0.008)
+        for index in range(count_y):
+            y = -depth * spacing / 2 + dash_length / 2 + index * (dash_length + dash_gap)
+            add_cube("Cross-road center dash", (0, y, 0.07), (0.055, dash_length, 0.025), accent, 0.008)
+        # Edge lines are continuous and make road width legible in top-down previews.
+        add_cube("Road edge north", (0, road_width / 2 - 0.04, 0.065), (width * spacing, 0.035, 0.025), accent, 0.005)
+        add_cube("Road edge south", (0, -road_width / 2 + 0.04, 0.065), (width * spacing, 0.035, 0.025), accent, 0.005)
+        add_cube("Cross-road edge east", (road_width / 2 - 0.04, 0, 0.07), (0.035, depth * spacing, 0.025), accent, 0.005)
+        add_cube("Cross-road edge west", (-road_width / 2 + 0.04, 0, 0.07), (0.035, depth * spacing, 0.025), accent, 0.005)
+    if "ramps" in selected:
+        ramp_length = min(max(spacing * 1.5, 1.5), 5.0)
+        ramp = add_cube("Access ramp blockout", (0, -depth * spacing * 0.32, 0.38), (min(spacing, 2.0), ramp_length, 0.18), accent, 0.02)
+        ramp.rotation_euler[0] = math.radians(-8.0)
+    if "terrain" in selected:
+        for x in range(width):
+            for y in range(depth):
+                # Deterministic low-poly elevation variation; keep the walkable grid bounded.
+                elevation = 0.18 + 0.22 * (1 + math.sin(x * 0.7) * math.cos(y * 0.55))
+                add_cube("Terrain tile %02d_%02d" % (x, y), ((x - width / 2) * spacing, (y - depth / 2) * spacing, -0.08 + elevation / 2), (spacing - 0.08, spacing - 0.08, elevation), concrete, 0.025)
+    if "building" in selected or "rooms" in selected:
+        footprint_x = min(width * spacing * 0.55, 12.0)
+        footprint_y = min(depth * spacing * 0.55, 12.0)
+        floor_z = 0.18
+        building_height = min(wall_height, 5.0)
+        floors = spec.get("buildingFloors", 1)
+        if isinstance(floors, bool) or not isinstance(floors, int) or floors < 1 or floors > 5:
+            raise ValueError("buildingFloors must be an integer from 1 to 5.")
+        add_cube("Building foundation", (0, 0, floor_z), (footprint_x, footprint_y, 0.3), concrete, 0.04)
+        wall = 0.18
+        for level in range(floors):
+            base_z = floor_z + 0.15 + level * building_height
+            center_z = base_z + building_height / 2
+            add_cube("Floor %02d slab" % (level + 1), (0, 0, base_z), (footprint_x, footprint_y, 0.16), concrete, 0.02)
+            add_cube("Floor %02d rear wall" % (level + 1), (0, footprint_y / 2, center_z), (footprint_x, wall, building_height), dark)
+            for side in (-1, 1):
+                add_cube("Floor %02d side wall" % (level + 1), (side * footprint_x / 2, 0, center_z), (wall, footprint_y, building_height), dark)
+            if "doors" in selected and level == 0:
+                for side in (-1, 1):
+                    add_cube("Front wall door jamb", (side * 0.65, -footprint_y / 2, base_z + building_height * 0.32), (0.16, wall, building_height * 0.64), dark)
+                add_cube("Front wall lintel", (0, -footprint_y / 2, base_z + building_height * 0.86), (1.45, wall, building_height * 0.28), dark)
+                add_cube("Door leaf blockout", (0, -footprint_y / 2 + 0.05, base_z + building_height * 0.31), (1.05, 0.07, building_height * 0.62), accent)
+            else:
+                add_cube("Floor %02d front wall" % (level + 1), (0, -footprint_y / 2, center_z), (footprint_x, wall, building_height), dark)
+            if "windows" in selected:
+                for side in (-1, 1):
+                    for x in (-footprint_x * 0.28, footprint_x * 0.28):
+                        add_cube("Floor %02d window marker" % (level + 1), (x, side * (footprint_y / 2 + 0.02), base_z + building_height * 0.62), (footprint_x * 0.16, 0.06, building_height * 0.22), accent)
+            if "rooms" in selected:
+                add_cube("Floor %02d interior partition" % (level + 1), (0, 0, center_z), (0.14, footprint_y * 0.7, building_height), dark)
+                add_cube("Floor %02d cross partition" % (level + 1), (footprint_x * 0.22, footprint_y * 0.18, center_z), (footprint_x * 0.42, 0.14, building_height), dark)
+        if "roof" in selected:
+            roof_z = floor_z + 0.15 + floors * building_height
+            add_cube("Building roof slab", (0, 0, roof_z), (footprint_x + 0.35, footprint_y + 0.35, 0.24), accent, 0.04)
+            add_cube("Roof parapet front", (0, -footprint_y / 2, roof_z + 0.35), (footprint_x, 0.12, 0.45), dark)
+            add_cube("Roof parapet rear", (0, footprint_y / 2, roof_z + 0.35), (footprint_x, 0.12, 0.45), dark)
+    if "stairs" in selected:
+        step_count = 6
+        step_width = min(width * spacing * 0.3, 3.0)
+        step_depth = 0.32
+        for step in range(step_count):
+            add_cube("Building stair step %02d" % (step + 1), (0, -depth * spacing * 0.28 + step * step_depth, 0.12 + (step + 1) * 0.18 / 2), (step_width, step_depth, (step + 1) * 0.18), accent, 0.015)
+
+
+def _bounded_dimension(spec, key, default, minimum=0.1, maximum=3.0):
+    value = spec.get(key, default)
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < minimum or value > maximum:
+        raise ValueError(key + " must be a finite number from %.2f to %.2f." % (minimum, maximum))
+    return float(value)
 
 
 def build_clothing_blockout(spec, mats):
     fabric, trim, dark = mats
-    add_cube("Wearable torso blockout", (0, 0, 1.2), (0.8, 0.42, 1.0), fabric, 0.12)
-    add_cube("Wearable front panel", (0, -0.22, 1.25), (0.42, 0.035, 0.58), trim, 0.025)
-    for side in (-1, 1):
-        add_cube("Wearable sleeve", (side * 0.55, 0, 1.32), (0.32, 0.34, 0.72), fabric, 0.1)
-        add_cube("Wearable cuff", (side * 0.55, 0, 0.98), (0.34, 0.36, 0.12), dark, 0.025)
+    torso_width = _bounded_dimension(spec, "torsoWidth", 0.8)
+    torso_depth = _bounded_dimension(spec, "torsoDepth", 0.42)
+    torso_height = _bounded_dimension(spec, "torsoHeight", 1.0)
+    sleeve_length = _bounded_dimension(spec, "sleeveLength", 0.72)
+    sleeve_depth = _bounded_dimension(spec, "sleeveDepth", 0.34)
+    torso_bottom = 1.2 - torso_height / 2
+    torso_top = 1.2 + torso_height / 2
+    clothing_style = spec.get("clothingStyle", "shirt")
+    if not isinstance(clothing_style, str) or clothing_style not in {"shirt", "hoodie", "jacket", "vest"}:
+        raise ValueError("clothingStyle must be shirt, hoodie, jacket, or vest.")
+    open_front = clothing_style == "jacket"
+    add_cube("Wearable torso blockout", (0, 0, 1.2), (torso_width, torso_depth, torso_height), fabric, min(0.12, min(torso_width, torso_depth, torso_height) * 0.2))
+    panel_width = torso_width * (0.24 if open_front else 0.52)
+    panel_height = torso_height * 0.58
+    panel_y = -torso_depth / 2 - 0.025
+    if open_front:
+        for side in (-1, 1):
+            add_cube("Jacket front panel", (side * torso_width * 0.25, panel_y, 1.2 + torso_height * 0.05), (panel_width, 0.045, panel_height), trim, 0.025)
+        add_cube("Jacket zipper strip", (0, panel_y - 0.025, 1.2), (0.035, 0.025, torso_height * 0.62), dark, 0.008)
+    else:
+        add_cube("Wearable front panel", (0, panel_y, 1.2 + torso_height * 0.05), (panel_width, 0.045, panel_height), trim, 0.025)
+    sleeve_x = torso_width / 2 + sleeve_length / 2 - 0.04
+    sleeve_z = torso_top - min(0.18, torso_height * 0.18)
+    cuff_z = sleeve_z - sleeve_length * 0.46
+    if clothing_style != "vest":
+        for side in (-1, 1):
+            add_cube("Wearable sleeve", (side * sleeve_x, 0, sleeve_z), (sleeve_length, sleeve_depth, sleeve_depth), fabric, min(0.1, sleeve_depth * 0.25))
+            add_cube("Wearable cuff", (side * (torso_width / 2 + sleeve_length - 0.04), 0, cuff_z), (0.12, sleeve_depth * 1.04, sleeve_depth * 1.04), dark, 0.025)
+    if clothing_style == "hoodie":
+        add_cube("Hood blockout", (0, torso_depth * 0.38, torso_top + torso_height * 0.12), (torso_width * 0.52, torso_depth * 0.72, torso_height * 0.34), fabric, 0.12)
+        for side in (-1, 1):
+            add_cube("Hood drawstring", (side * torso_width * 0.12, panel_y - 0.035, torso_top - torso_height * 0.18), (0.018, 0.018, torso_height * 0.24), dark, 0.008)
+    if clothing_style in {"hoodie", "jacket", "vest"}:
+        for side in (-1, 1):
+            add_cube("Lower front pocket", (side * torso_width * 0.27, panel_y - 0.025, 1.2 - torso_height * 0.22), (torso_width * 0.28, 0.035, torso_height * 0.16), trim, 0.025)
 
 
 def build_generic_prop(spec, mats):
@@ -140,20 +277,79 @@ def build_foliage(spec, mats):
 
 def build_vehicle_part(spec, mats):
     body, trim, rubber = mats
-    add_cube("Vehicle body blockout", (0, 0, 0.8), (2.2, 1.1, 0.55), body, 0.12)
-    add_cube("Vehicle upper panel", (0, 0, 1.18), (1.1, 0.95, 0.35), trim, 0.12)
-    for x in (-0.72, 0.72):
-        for y in (-0.62, 0.62):
-            bpy.ops.mesh.primitive_torus_add(major_radius=0.24, minor_radius=0.11, major_segments=20, minor_segments=10, location=(x, y, 0.42), rotation=(math.pi / 2, 0, 0))
-            bpy.context.object.name = "Vehicle wheel placeholder"
-            bpy.context.object.data.materials.append(rubber)
+    length = _bounded_dimension(spec, "vehicleLength", 2.2, 0.5, 8.0)
+    width = _bounded_dimension(spec, "vehicleWidth", 1.1, 0.5, 8.0)
+    height = _bounded_dimension(spec, "vehicleHeight", 0.55, 0.2, 4.0)
+    wheel_radius = _bounded_dimension(spec, "wheelRadius", 0.24, 0.1, 1.5)
+    allowed = {"body", "cabin", "wheels", "doors", "hood", "bumpers", "spoiler", "lights"}
+    components = spec.get("vehicleComponents", sorted(allowed))
+    if not isinstance(components, list) or not components or len(components) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in components) or len(set(components)) != len(components):
+        raise ValueError("vehicleComponents must be a non-empty unique list of supported vehicle parts.")
+    selected = set(components)
+    wheel_z = max(wheel_radius + 0.08, height * 0.42)
+    body_z = wheel_z + height * 0.45
+    if "body" in selected:
+        add_cube("Vehicle chassis body blockout", (0, 0, body_z), (length, width, height), body, min(0.12, height * 0.2))
+    if "cabin" in selected:
+        add_cube("Vehicle cabin blockout", (length * 0.04, 0, wheel_z + height * 1.05), (length * 0.5, width * 0.86, height * 0.64), trim, min(0.12, height * 0.18))
+    if "wheels" in selected:
+        for x in (-length * 0.32, length * 0.32):
+            for y in (-width * 0.5, width * 0.5):
+                bpy.ops.mesh.primitive_torus_add(major_radius=wheel_radius, minor_radius=wheel_radius * 0.38, major_segments=20, minor_segments=10, location=(x, y, wheel_z), rotation=(math.pi / 2, 0, 0))
+                bpy.context.object.name = "Vehicle wheel placeholder"
+                bpy.context.object.data.materials.append(rubber)
+    if "doors" in selected:
+        for side in (-1, 1):
+            add_cube("Vehicle side door blockout", (0, side * (width * 0.5 + 0.025), body_z + height * 0.12), (length * 0.34, 0.045, height * 0.62), trim, 0.025)
+    if "hood" in selected:
+        add_cube("Vehicle hood blockout", (-length * 0.36, 0, body_z + height * 0.58), (length * 0.25, width * 0.88, height * 0.16), trim, 0.04)
+    if "bumpers" in selected:
+        for x in (-length * 0.51, length * 0.51):
+            add_cube("Vehicle bumper blockout", (x, 0, body_z - height * 0.2), (length * 0.07, width * 1.04, height * 0.22), rubber, 0.035)
+    if "spoiler" in selected:
+        add_cube("Vehicle spoiler wing", (length * 0.43, 0, wheel_z + height * 1.2), (length * 0.16, width * 0.9, 0.07), trim, 0.025)
+        for side in (-1, 1):
+            add_cube("Vehicle spoiler support", (length * 0.43, side * width * 0.28, wheel_z + height * 1.08), (0.06, 0.06, height * 0.25), rubber, 0.015)
+    if "lights" in selected:
+        for side in (-1, 1):
+            add_cube("Vehicle headlight blockout", (-length * 0.505, side * width * 0.32, body_z + height * 0.22), (0.035, width * 0.18, height * 0.16), trim, 0.015)
 
 
 def build_accessory(spec, mats):
     base, accent, dark = mats
-    add_cube("Accessory body blockout", (0, 0, 0.8), (0.65, 0.3, 0.85), base, 0.12)
-    add_cube("Accessory front detail", (0, -0.17, 0.82), (0.42, 0.035, 0.42), accent, 0.04)
-    add_cube("Accessory strap placeholder", (0, 0.18, 0.9), (0.8, 0.08, 0.12), dark, 0.03)
+    accessory_type = spec.get("accessoryType", "bag")
+    if not isinstance(accessory_type, str) or accessory_type not in {"bag", "backpack", "mask", "shoe", "cap"}:
+        raise ValueError("accessoryType must be bag, backpack, mask, shoe, or cap.")
+    width = _bounded_dimension(spec, "accessoryWidth", 0.65, 0.1, 2.5)
+    height = _bounded_dimension(spec, "accessoryHeight", 0.85, 0.1, 2.5)
+    depth = _bounded_dimension(spec, "accessoryDepth", 0.3, 0.1, 2.5)
+    if accessory_type in {"bag", "backpack"}:
+        add_cube("Accessory main body", (0, 0, 0.8), (width, depth, height), base, min(0.12, depth * 0.25))
+        add_cube("Accessory front pocket", (0, -depth / 2 - 0.025, 0.8), (width * 0.62, 0.05, height * 0.34), accent, 0.035)
+        add_cube("Accessory top flap", (0, -depth / 2 - 0.045, 0.8 + height * 0.28), (width * 0.72, 0.045, height * 0.18), dark, 0.025)
+        if accessory_type == "backpack":
+            for side in (-1, 1):
+                add_cube("Backpack shoulder strap", (side * width * 0.38, depth * 0.56, 0.92), (width * 0.16, 0.09, height * 0.9), dark, 0.035)
+    elif accessory_type == "mask":
+        add_cube("Mask shell blockout", (0, 0, 1.0), (width, 0.22, height * 0.62), base, 0.09)
+        add_cube("Mask front panel", (0, -0.125, 1.0), (width * 0.66, 0.035, height * 0.3), accent, 0.025)
+        for side in (-1, 1):
+            add_cube("Mask side strap", (side * width * 0.62, 0.04, 1.0), (width * 0.22, 0.07, 0.09), dark, 0.025)
+    elif accessory_type == "shoe":
+        add_cube("Shoe upper blockout", (0, 0, 0.62), (width, depth, height * 0.58), base, 0.1)
+        add_cube("Shoe sole", (0, -0.015, 0.8 - height * 0.34), (width * 1.04, depth * 1.04, 0.1), dark, 0.025)
+        add_cube("Shoe toe panel", (0, -depth * 0.36, 0.65), (width * 0.72, depth * 0.24, height * 0.2), accent, 0.035)
+    else:
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=12, radius=1, location=(0, 0, 1.0))
+        crown = bpy.context.object
+        crown.name = "Cap crown blockout"
+        crown.scale = (width * 0.52, depth * 0.52, height * 0.42)
+        bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+        crown.data.materials.append(base)
+        for polygon in crown.data.polygons:
+            polygon.use_smooth = True
+        add_cube("Cap brim", (0, -depth * 0.42, 0.83), (width * 0.9, depth * 0.48, 0.08), dark, 0.035)
+        add_cube("Cap front patch", (0, -depth * 0.53, 1.0), (width * 0.3, 0.025, height * 0.16), accent, 0.02)
 
 
 def _vector3(value, label, minimum=-100.0, maximum=100.0):
@@ -175,20 +371,29 @@ def build_custom_components(components, mats):
         if not isinstance(component, dict):
             raise ValueError("Each component must be a JSON object.")
         kind = component.get("type")
-        if kind not in {"cube", "cylinder", "sphere", "torus"}:
+        if not isinstance(kind, str) or kind not in {"cube", "cylinder", "sphere", "torus", "cone", "plane", "capsule", "icosphere"}:
             raise ValueError("Unsupported component primitive at index %d." % index)
         name = component.get("name", "Asset part %03d" % (index + 1))
         if not isinstance(name, str) or not name.strip() or len(name) > 80:
             raise ValueError("Component name must be 1–80 characters.")
+        assembly = component.get("assembly", "Main")
+        if not isinstance(assembly, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 _.-]{0,47}", assembly):
+            raise ValueError("Component assembly must be 1–48 safe characters.")
         location = _vector3(component.get("location", [0, 0, 0]), "component location")
         rotation = _vector3(component.get("rotation", [0, 0, 0]), "component rotation", -6.284, 6.284)
         material_index = component.get("material", 0)
         if isinstance(material_index, bool) or not isinstance(material_index, int) or material_index < 0 or material_index >= len(mats):
             raise ValueError("Component material index must be 0, 1, or 2.")
         mat = mats[material_index]
+        smooth = component.get("smooth", kind in {"cylinder", "sphere", "capsule", "icosphere", "cone", "torus"})
+        if not isinstance(smooth, bool):
+            raise ValueError("Component smooth must be true or false.")
         if kind == "cube":
             scale = _vector3(component.get("scale", [1, 1, 1]), "component scale", 0.01, 100.0)
-            obj = add_cube(name, location, scale, mat, min(0.04, min(scale) * 0.08))
+            bevel = component.get("bevel", min(0.04, min(scale) * 0.08))
+            if isinstance(bevel, bool) or not isinstance(bevel, (int, float)) or not math.isfinite(bevel) or bevel < 0 or bevel > min(scale) * 0.5:
+                raise ValueError("Cube bevel must be non-negative and no greater than half its smallest dimension.")
+            obj = add_cube(name, location, scale, mat, float(bevel))
         elif kind == "cylinder":
             radius = component.get("radius", 0.5)
             depth = component.get("depth", 1.0)
@@ -202,6 +407,44 @@ def build_custom_components(components, mats):
             bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=12, radius=float(radius), location=location)
             obj = bpy.context.object
             obj.data.materials.append(mat)
+        elif kind == "capsule":
+            radius = component.get("radius", 0.5)
+            scale = _vector3(component.get("scale", [1.0, 1.0, 1.8]), "capsule scale", 0.01, 100.0)
+            if isinstance(radius, bool) or not isinstance(radius, (int, float)) or not math.isfinite(radius) or radius <= 0 or radius > 25:
+                raise ValueError("Capsule radius must be positive and no greater than 25.")
+            bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=16, radius=float(radius), location=location)
+            obj = bpy.context.object
+            obj.scale = scale
+            bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+            obj.data.materials.append(mat)
+        elif kind == "icosphere":
+            radius = component.get("radius", 0.5)
+            subdivisions = component.get("subdivisions", 2)
+            if isinstance(radius, bool) or not isinstance(radius, (int, float)) or not math.isfinite(radius) or radius <= 0 or radius > 50:
+                raise ValueError("Icosphere radius must be positive and no greater than 50.")
+            if isinstance(subdivisions, bool) or not isinstance(subdivisions, int) or subdivisions < 1 or subdivisions > 4:
+                raise ValueError("Icosphere subdivisions must be an integer from 1 to 4.")
+            bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=subdivisions, radius=float(radius), location=location)
+            obj = bpy.context.object
+            obj.data.materials.append(mat)
+        elif kind == "cone":
+            radius = component.get("radius", 0.5)
+            depth = component.get("depth", 1.0)
+            vertices = component.get("vertices", 24)
+            if any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v <= 0 or v > 50 for v in (radius, depth)):
+                raise ValueError("Cone radius and depth must be positive and no greater than 50.")
+            if isinstance(vertices, bool) or not isinstance(vertices, int) or vertices < 3 or vertices > 128:
+                raise ValueError("Cone vertices must be an integer from 3 to 128.")
+            bpy.ops.mesh.primitive_cone_add(vertices=vertices, radius1=float(radius), radius2=0.0, depth=float(depth), location=location)
+            obj = bpy.context.object
+            obj.data.materials.append(mat)
+        elif kind == "plane":
+            size = component.get("size", 1.0)
+            if isinstance(size, bool) or not isinstance(size, (int, float)) or not math.isfinite(size) or size <= 0 or size > 100:
+                raise ValueError("Plane size must be positive and no greater than 100.")
+            bpy.ops.mesh.primitive_plane_add(size=float(size), location=location)
+            obj = bpy.context.object
+            obj.data.materials.append(mat)
         else:
             major_radius = component.get("majorRadius", 0.5)
             minor_radius = component.get("minorRadius", 0.08)
@@ -212,6 +455,18 @@ def build_custom_components(components, mats):
             obj.data.materials.append(mat)
         obj.name = name
         obj.rotation_euler = rotation
+        if obj.type == "MESH":
+            for polygon in obj.data.polygons:
+                polygon.use_smooth = smooth
+        collection_name = "Wicked Assembly - " + assembly
+        collection = bpy.data.collections.get(collection_name)
+        if collection is None:
+            collection = bpy.data.collections.new(collection_name)
+            bpy.context.scene.collection.children.link(collection)
+        for existing_collection in list(obj.users_collection):
+            existing_collection.objects.unlink(obj)
+        collection.objects.link(obj)
+        obj["wicked_assembly"] = assembly
 
 
 def setup_preview():

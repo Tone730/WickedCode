@@ -50,6 +50,123 @@ describe("Blender game asset job planner", () => {
     }
   });
 
+  test("accepts expanded modular map-building feature selections", () => {
+    const plan = createBlenderGameAssetJobPlan({ name: "interior-kit", kind: "map-blockout", target: "fivem", specPath: "interior.json", outputDirectory: "out", mapFeatures: ["ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings"], buildingFloors: 3 }, root, script);
+    expect(plan.status).toBe("ready-for-approval");
+    expect(() => createBlenderGameAssetJobPlan({ name: "road-lines-only", kind: "map-blockout", target: "fivem", specPath: "road.json", outputDirectory: "out", mapFeatures: ["road-markings"] }, root, script)).toThrow("Road markings require the roads feature.");
+    expect(() => createBlenderGameAssetJobPlan({ name: "interior-kit", kind: "map-blockout", target: "fivem", specPath: "interior.json", outputDirectory: "out", mapFeatures: ["building", "rooms", "stairs", "doors", "windows", "terrain", "ground", "roads", "perimeter", "landmarks", "extra"] as never }, root, script)).toThrow("non-empty unique selection");
+  });
+
+  test("rejects invalid building floor counts", () => {
+    expect(() => createBlenderGameAssetJobPlan({ name: "map-kit", kind: "map-blockout", target: "roblox", specPath: "map.json", outputDirectory: "out", buildingFloors: 6 }, root, script)).toThrow("Building floors must be an integer from 1 to 5.");
+  });
+
+  test("validates map feature selections and dimensions", () => {
+    const plan = createBlenderGameAssetJobPlan({ name: "map-kit", kind: "map-blockout", target: "roblox", specPath: "map.json", outputDirectory: "out", gridWidth: 12, gridDepth: 8, mapTileSize: 4, mapWallHeight: 5, mapFeatures: ["ground", "roads", "landmarks"] }, root, script);
+    expect(plan.status).toBe("ready-for-approval");
+    expect(() => createBlenderGameAssetJobPlan({ name: "map-kit", kind: "map-blockout", target: "roblox", specPath: "map.json", outputDirectory: "out", mapTileSize: 0.1 }, root, script)).toThrow("Map tile size");
+    expect(() => createBlenderGameAssetJobPlan({ name: "map-kit", kind: "map-blockout", target: "roblox", specPath: "map.json", outputDirectory: "out", mapFeatures: [] }, root, script)).toThrow("non-empty unique selection");
+    expect(() => createBlenderGameAssetJobPlan({ name: "map-kit", kind: "map-blockout", target: "roblox", specPath: "map.json", outputDirectory: "out", mapFeatures: ["roads", "roads"] }, root, script)).toThrow("non-empty unique selection");
+  });
+
+  test("validates modular vehicle component selections", () => {
+    const plan = createBlenderGameAssetJobPlan({
+      name: "vehicle-kit", kind: "vehicle-part", target: "fivem", specPath: "vehicle.json", outputDirectory: "out",
+      vehicleComponents: ["body", "wheels", "hood", "spoiler"],
+    }, root, script);
+    expect(plan.status).toBe("ready-for-approval");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "vehicle-kit", kind: "vehicle-part", target: "fivem", specPath: "vehicle.json", outputDirectory: "out", vehicleComponents: [],
+    }, root, script)).toThrow("non-empty unique selection");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "vehicle-kit", kind: "vehicle-part", target: "fivem", specPath: "vehicle.json", outputDirectory: "out", vehicleComponents: ["wheels", "wheels"],
+    }, root, script)).toThrow("non-empty unique selection");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "vehicle-kit", kind: "vehicle-part", target: "fivem", specPath: "vehicle.json", outputDirectory: "out", vehicleComponents: ["engine"] as never,
+    }, root, script)).toThrow("non-empty unique selection");
+  });
+
+  test("validates configurable vehicle blockout dimensions", () => {
+    const plan = createBlenderGameAssetJobPlan({
+      name: "vehicle", kind: "vehicle-part", target: "fivem", specPath: "vehicle.json", outputDirectory: "out",
+      vehicleLength: 4.2, vehicleWidth: 1.9, vehicleHeight: 1.4, wheelRadius: 0.42,
+    }, root, script);
+    expect(plan.status).toBe("ready-for-approval");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "vehicle", kind: "vehicle-part", target: "fivem", specPath: "vehicle.json", outputDirectory: "out", vehicleLength: 8.1,
+    }, root, script)).toThrow("Vehicle length");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "vehicle", kind: "vehicle-part", target: "fivem", specPath: "vehicle.json", outputDirectory: "out", wheelRadius: Number.NaN,
+    }, root, script)).toThrow("Wheel radius");
+  });
+
+  test("validates configurable chain dimensions", () => {
+    const plan = createBlenderGameAssetJobPlan({
+      name: "chain", kind: "chain", target: "fivem",
+      specPath: "chain.json", outputDirectory: "out",
+      segments: 16, linkRadius: 0.14, linkThickness: 0.04, spacing: 0.2,
+    }, root, script);
+    expect(plan.status).toBe("ready-for-approval");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "chain", kind: "chain", target: "fivem",
+      specPath: "chain.json", outputDirectory: "out", linkRadius: 0.1, linkThickness: 0.12,
+    }, root, script)).toThrow("smaller than its link radius");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "chain", kind: "chain", target: "fivem",
+      specPath: "chain.json", outputDirectory: "out", spacing: Number.NaN,
+    }, root, script)).toThrow("Chain spacing");
+  });
+
+  test("validates configurable wearable dimensions", () => {
+    const plan = createBlenderGameAssetJobPlan({
+      name: "hoodie-blockout", kind: "clothing", target: "roblox",
+      specPath: "wearables/hoodie.json", outputDirectory: "exports/hoodie",
+      torsoWidth: 1.1, torsoDepth: 0.5, torsoHeight: 1.3, sleeveLength: 0.9, sleeveDepth: 0.38,
+    }, root, script);
+    expect(plan.status).toBe("ready-for-approval");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "hoodie", kind: "clothing", target: "roblox",
+      specPath: "wearable.json", outputDirectory: "out", torsoWidth: 3.1,
+    }, root, script)).toThrow("Torso width");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "hoodie", kind: "clothing", target: "roblox",
+      specPath: "wearable.json", outputDirectory: "out", sleeveDepth: Number.NaN,
+    }, root, script)).toThrow("Sleeve depth");
+  });
+
+  test("validates clothing silhouette styles", () => {
+    for (const clothingStyle of ["shirt", "hoodie", "jacket", "vest"] as const) {
+      const plan = createBlenderGameAssetJobPlan({
+        name: clothingStyle, kind: "clothing", target: "roblox",
+        specPath: "clothing.json", outputDirectory: "out", clothingStyle,
+      }, root, script);
+      expect(plan.status).toBe("ready-for-approval");
+    }
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "bad", kind: "clothing", target: "fivem",
+      specPath: "clothing.json", outputDirectory: "out", clothingStyle: "armor" as never,
+    }, root, script)).toThrow("Unsupported clothing style");
+  });
+
+  test("validates accessory blockout types and dimensions", () => {
+    for (const accessoryType of ["bag", "backpack", "mask", "shoe", "cap"] as const) {
+      const plan = createBlenderGameAssetJobPlan({
+        name: accessoryType, kind: "accessory", target: "fivem",
+        specPath: "accessory.json", outputDirectory: "out",
+        accessoryType, accessoryWidth: 0.8, accessoryHeight: 0.9, accessoryDepth: 0.4,
+      }, root, script);
+      expect(plan.status).toBe("ready-for-approval");
+    }
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "bad", kind: "accessory", target: "roblox",
+      specPath: "spec.json", outputDirectory: "out", accessoryType: "helmet" as never,
+    }, root, script)).toThrow("Unsupported accessory type");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "bad", kind: "accessory", target: "roblox",
+      specPath: "spec.json", outputDirectory: "out", accessoryWidth: 2.6,
+    }, root, script)).toThrow("Accessory width");
+  });
+
   test("rejects workspace escapes and absolute paths", () => {
     expect(() => createBlenderGameAssetJobPlan({
       name: "bad", kind: "prop", target: "roblox",

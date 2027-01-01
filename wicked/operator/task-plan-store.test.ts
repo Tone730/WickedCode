@@ -30,6 +30,25 @@ describe("persistent task plan store", () => {
     expect(plan.steps[1]?.approved).toBe(false);
     expect(plan.steps[2]?.approved).toBe(false);
   });
+  test("persists Blender task operations and clears their approvals after restart", async () => {
+    const dir = await setup();
+    const plan: TaskPlan = {
+      id: "blender-plan", goal: "Generate a game prop", workspace: "/workspace", status: "planned",
+      steps: [{
+        id: "generate", kind: "blender-pbr", title: "Generate Blender asset", status: "pending",
+        requiresApproval: true, dependsOn: [], approved: true,
+        operation: {
+          type: "blender-pbr", relativeSpecPath: "assets/prop.json", outputDirectory: "exports",
+          generatorScriptPath: "/app/blender_asset_generator.py", reviewed: true,
+        },
+      }],
+    };
+    await saveTaskPlan(dir, plan);
+    const recovered = await readTaskPlan(dir, "blender-plan");
+    expect(recovered.steps[0]?.kind).toBe("blender-pbr");
+    expect(recovered.steps[0]?.operation?.type).toBe("blender-pbr");
+    expect(recovered.steps[0]?.approved).toBe(false);
+  });
   test("rejects traversal IDs and invalid plans", async () => {
     const dir = await setup();
     await expect(readTaskPlan(dir, "../escape")).rejects.toThrow("ID is invalid");

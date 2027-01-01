@@ -45,7 +45,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const operator = ctx.main(OperatorIpc);
   const router = () => ctx.client.rpc(AgentRouterRpc) as unknown as {
     detectDeveloperTools(input: Record<string, never>): Promise<{ tools: Array<{ id: string; name: string; category: string; status: "available" | "missing" | "manual" | "detected"; detectedCommand?: string; note: string }> }>;
-    createBlenderGameAssetJobPlan(input: { name: string; kind: "weapon-prop" | "prop" | "map-blockout" | "chain" | "clothing" | "foliage" | "vehicle-part" | "accessory"; target: "roblox" | "fivem" | "rust" | "unity" | "unreal" | "generic"; specPath: string; outputDirectory: string; segments?: number; gridWidth?: number; gridDepth?: number }): Promise<{ status: "ready-for-approval"; approvalRequired: boolean; executable: string; args: string[]; summary: string; outputs: string[]; limitations: string[] }>;
+    createBlenderGameAssetJobPlan(input: { name: string; kind: "weapon-prop" | "prop" | "map-blockout" | "chain" | "clothing" | "foliage" | "vehicle-part" | "accessory"; target: "roblox" | "fivem" | "rust" | "unity" | "unreal" | "generic"; specPath: string; outputDirectory: string; segments?: number; linkRadius?: number; linkThickness?: number; spacing?: number; gridWidth?: number; gridDepth?: number; torsoWidth?: number; torsoDepth?: number; torsoHeight?: number; sleeveLength?: number; sleeveDepth?: number; clothingStyle?: "shirt" | "hoodie" | "jacket" | "vest"; accessoryType?: "bag" | "backpack" | "mask" | "shoe" | "cap"; accessoryWidth?: number; accessoryHeight?: number; accessoryDepth?: number; vehicleLength?: number; vehicleWidth?: number; vehicleHeight?: number; wheelRadius?: number; vehicleComponents?: ("body" | "cabin" | "wheels" | "doors" | "hood" | "bumpers" | "spoiler" | "lights")[]; mapTileSize?: number; mapWallHeight?: number; buildingFloors?: number; mapFeatures?: ("ground" | "perimeter" | "roads" | "landmarks" | "building" | "rooms" | "stairs" | "doors" | "windows" | "terrain" | "roof" | "ramps" | "sidewalks" | "road-markings")[] }): Promise<{ status: "ready-for-approval"; approvalRequired: boolean; executable: string; args: string[]; summary: string; outputs: string[]; limitations: string[] }>;
     inspectFiveMManifest(input: { manifestPath: string }): Promise<{ filePath: string; valid: boolean; directives: string[]; diagnostics: Array<{ severity: "error" | "warning"; code: string; message: string; line?: number }> }>;
     getRobloxStudioMcp(input: Record<string, never>): Promise<{ enabled: boolean; status: "connected" | "pending" | "disabled" | "failed" | "needs_auth" | "not_configured"; title?: string; error?: string }>;
     setRobloxStudioMcp(input: { enabled: boolean }, options?: { signal?: AbortSignal }): Promise<{ enabled: boolean; message: string }>;
@@ -103,6 +103,10 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [blenderAssetPlan, setBlenderAssetPlan] = createSignal<{ status: string; approvalRequired: boolean; executable: string; args: string[]; summary: string; outputs: string[]; limitations: string[] }>();
   const [blenderAssetMessage, setBlenderAssetMessage] = createSignal("");
   const [blenderAssetBusy, setBlenderAssetBusy] = createSignal(false);
+  const [blenderAssetReviewed, setBlenderAssetReviewed] = createSignal(false);
+  const [taskPlanRunning, setTaskPlanRunning] = createSignal(false);
+  const [selectedPlanRunnable, setSelectedPlanRunnable] = createSignal(false);
+  const [taskPlanBusy, setTaskPlanBusy] = createSignal(false);
   const [robloxMcpEnabled, setRobloxMcpEnabled] = createSignal(false);
   const [robloxMcpStatus, setRobloxMcpStatus] = createSignal<"connected" | "pending" | "disabled" | "failed" | "needs_auth" | "not_configured">("not_configured");
   const [robloxMcpMessage, setRobloxMcpMessage] = createSignal("");
@@ -134,7 +138,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
   const [teacherMessage, setTeacherMessage] = createSignal("");
 
 
-  onMount(() => { void refreshDeveloperTools(); void refreshRobloxMcp(); void refreshUnrealMcp(); void refreshLlamaRuntime().then(() => refreshBackgroundTeachers()); void refreshActionHistory(); void refreshScreenDisplays(); void refreshVisionSessions(); void refreshUiaControlState(); void refreshTaskTemplates(); void refreshSavedTaskPlans(); });
+  onMount(() => { void refreshDeveloperTools(); void refreshRobloxMcp(); void refreshUnrealMcp(); void refreshLlamaRuntime().then(() => refreshBackgroundTeachers()); void refreshActionHistory(); void refreshScreenDisplays(); void refreshVisionSessions(); void refreshUiaControlState(); void refreshTaskTemplates(); void refreshSavedTaskPlans(); void refreshTaskPlanRunning(); });
 
   const refreshDeveloperTools = async () => {
     setDeveloperToolsBusy(true);
@@ -166,7 +170,7 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     setBlenderAssetMessage("");
     setBlenderAssetPlan(undefined);
     try {
-      const request = JSON.parse(blenderAssetJson()) as { name: string; kind: "weapon-prop" | "prop" | "map-blockout" | "chain" | "clothing" | "foliage" | "vehicle-part" | "accessory"; target: "roblox" | "fivem" | "rust" | "unity" | "unreal" | "generic"; specPath: string; outputDirectory: string; segments?: number; gridWidth?: number; gridDepth?: number };
+      const request = JSON.parse(blenderAssetJson()) as { name: string; kind: "weapon-prop" | "prop" | "map-blockout" | "chain" | "clothing" | "foliage" | "vehicle-part" | "accessory"; target: "roblox" | "fivem" | "rust" | "unity" | "unreal" | "generic"; specPath: string; outputDirectory: string; segments?: number; linkRadius?: number; linkThickness?: number; spacing?: number; gridWidth?: number; gridDepth?: number; torsoWidth?: number; torsoDepth?: number; torsoHeight?: number; sleeveLength?: number; sleeveDepth?: number; clothingStyle?: "shirt" | "hoodie" | "jacket" | "vest"; accessoryType?: "bag" | "backpack" | "mask" | "shoe" | "cap"; accessoryWidth?: number; accessoryHeight?: number; accessoryDepth?: number; vehicleLength?: number; vehicleWidth?: number; vehicleHeight?: number; wheelRadius?: number; vehicleComponents?: ("body" | "cabin" | "wheels" | "doors" | "hood" | "bumpers" | "spoiler" | "lights")[]; mapTileSize?: number; mapWallHeight?: number; buildingFloors?: number; mapFeatures?: ("ground" | "perimeter" | "roads" | "landmarks" | "building" | "rooms" | "stairs" | "doors" | "windows" | "terrain" | "roof" | "ramps" | "sidewalks" | "road-markings")[] };
       const plan = await router().createBlenderGameAssetJobPlan(request);
       setBlenderAssetPlan(plan);
       setBlenderAssetMessage("Plan created only. Blender has not been launched and no output files have been written.");
@@ -597,7 +601,9 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     try {
       const entries = [...(await operator.listTaskPlans({ signal: ctx.signal }))];
       setSavedTaskPlans(entries);
-      setSelectedSavedTaskPlan((current) => entries.some((entry) => entry.id === current) ? current : entries[0]?.id ?? "");
+      const selected = entries.some((entry) => entry.id === selectedSavedTaskPlan()) ? selectedSavedTaskPlan() : entries[0]?.id ?? "";
+      setSelectedSavedTaskPlan(selected);
+      await refreshSelectedPlanRunnable(selected);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not load saved task plans."); }
   };
 
@@ -605,10 +611,150 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
     if (!selectedSavedTaskPlan()) return;
     setBusy(true); setError("");
     try {
-      setPreparedTaskPlan(await operator.readTaskPlan({ id: selectedSavedTaskPlan() }, { signal: ctx.signal }));
+      const serialized = await operator.readTaskPlan({ id: selectedSavedTaskPlan() }, { signal: ctx.signal });
+      setPreparedTaskPlan(serialized);
+      await refreshSelectedPlanRunnable(selectedSavedTaskPlan());
       setOutput("Loaded saved task plan for review. Interrupted approvals were cleared; no steps were executed.");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not load the selected task plan."); }
     finally { setBusy(false); }
+  };
+
+  const refreshSelectedPlanRunnable = async (id = selectedSavedTaskPlan()) => {
+    if (!id) { setSelectedPlanRunnable(false); return; }
+    try {
+      const raw = await operator.readTaskPlan({ id }, { signal: ctx.signal });
+      const plan = JSON.parse(raw) as { status?: string; steps?: Array<{ operation?: { type?: string } }> };
+      const supported = new Set(["inspect", "edit", "command", "blender-pbr"]);
+      setSelectedPlanRunnable((plan.status === "planned" || plan.status === "paused") && Array.isArray(plan.steps) && plan.steps.length > 0 &&
+        plan.steps.every((step) => Boolean(step.operation?.type && supported.has(step.operation.type))));
+    } catch { setSelectedPlanRunnable(false); }
+  };
+
+  const refreshTaskPlanRunning = async () => {
+    try { setTaskPlanRunning(await operator.isTaskPlanRunning({ signal: ctx.signal })); }
+    catch { setTaskPlanRunning(false); }
+  };
+
+  const startSelectedTaskPlan = async () => {
+    if (!selectedSavedTaskPlan() || taskPlanBusy() || taskPlanRunning()) return;
+    setTaskPlanBusy(true);
+    setTaskPlanRunning(true);
+    setError("");
+    try {
+      const result = await operator.startTaskPlan({ id: selectedSavedTaskPlan() }, { signal: ctx.signal });
+      setPreparedTaskPlan(result);
+      setOutput("Task execution finished. Review the saved step results and generated files before importing them into a game editor.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not execute the selected task plan.");
+    } finally {
+      setTaskPlanBusy(false);
+      await refreshTaskPlanRunning();
+      await refreshSavedTaskPlans();
+      await refreshActionHistory();
+    }
+  };
+
+  const cancelSelectedTaskPlan = async () => {
+    try {
+      const cancelled = await operator.cancelTaskPlan({ signal: ctx.signal });
+      setOutput(cancelled ? "Cancellation requested. The current managed operation is being stopped." : "No active task was running.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not cancel the active task.");
+    } finally {
+      await refreshTaskPlanRunning();
+    }
+  };
+
+  const createBlenderAssetSpec = async () => {
+    if (!workspace()) { setError("Choose a workspace before creating a Blender asset spec."); return; }
+    setBlenderAssetBusy(true);
+    setError("");
+    setBlenderAssetMessage("");
+    try {
+      const request = JSON.parse(blenderAssetJson()) as {
+        name: string; kind: "weapon-prop" | "prop" | "map-blockout" | "chain" | "clothing" | "foliage" | "vehicle-part" | "accessory";
+        target: "roblox" | "fivem" | "rust" | "unity" | "unreal" | "generic"; specPath: string; outputDirectory: string;
+        segments?: number; linkRadius?: number; linkThickness?: number; spacing?: number; gridWidth?: number; gridDepth?: number; torsoWidth?: number; torsoDepth?: number; torsoHeight?: number; sleeveLength?: number; sleeveDepth?: number; clothingStyle?: "shirt" | "hoodie" | "jacket" | "vest"; accessoryType?: "bag" | "backpack" | "mask" | "shoe" | "cap"; accessoryWidth?: number; accessoryHeight?: number; accessoryDepth?: number; vehicleLength?: number; vehicleWidth?: number; vehicleHeight?: number; wheelRadius?: number; vehicleComponents?: ("body" | "cabin" | "wheels" | "doors" | "hood" | "bumpers" | "spoiler" | "lights")[]; mapTileSize?: number; mapWallHeight?: number; buildingFloors?: number; mapFeatures?: ("ground" | "perimeter" | "roads" | "landmarks" | "building" | "rooms" | "stairs" | "doors" | "windows" | "terrain" | "roof" | "ramps" | "sidewalks" | "road-markings")[];
+      };
+      if (!request.name?.trim() || !request.specPath?.trim() || !request.outputDirectory?.trim()) {
+        throw new Error("Asset name, specPath, and outputDirectory are required.");
+      }
+      const spec: Record<string, unknown> = {
+        name: request.name.trim(),
+        kind: request.kind,
+        target: request.target,
+      };
+      if (request.kind === "chain") {
+        if (request.segments !== undefined) spec.segments = request.segments;
+        if (request.linkRadius !== undefined) spec.linkRadius = request.linkRadius;
+        if (request.linkThickness !== undefined) spec.linkThickness = request.linkThickness;
+        if (request.spacing !== undefined) spec.spacing = request.spacing;
+      }
+      if (request.kind === "map-blockout") {
+        if (request.gridWidth !== undefined) spec.gridWidth = request.gridWidth;
+        if (request.gridDepth !== undefined) spec.gridDepth = request.gridDepth;
+      }
+      if (request.kind === "map-blockout") {
+        if (request.mapTileSize !== undefined) spec.mapTileSize = request.mapTileSize;
+        if (request.mapWallHeight !== undefined) spec.mapWallHeight = request.mapWallHeight;
+        if (request.buildingFloors !== undefined) spec.buildingFloors = request.buildingFloors;
+        if (request.mapFeatures !== undefined) spec.mapFeatures = request.mapFeatures;
+      }
+      if (request.kind === "clothing") {
+        for (const key of ["torsoWidth", "torsoDepth", "torsoHeight", "sleeveLength", "sleeveDepth"] as const) {
+          const value = request[key];
+          if (value !== undefined) spec[key] = value;
+        }
+        if (request.clothingStyle !== undefined) spec.clothingStyle = request.clothingStyle;
+      }
+      if (request.kind === "accessory") {
+        for (const key of ["accessoryType", "accessoryWidth", "accessoryHeight", "accessoryDepth"] as const) {
+          const value = request[key];
+          if (value !== undefined) spec[key] = value;
+        }
+      }
+      if (request.kind === "vehicle-part") {
+        for (const key of ["vehicleLength", "vehicleWidth", "vehicleHeight", "wheelRadius"] as const) {
+          const value = request[key];
+          if (value !== undefined) spec[key] = value;
+        }
+      }
+      if (request.kind === "vehicle-part" && request.vehicleComponents !== undefined) spec.vehicleComponents = request.vehicleComponents;
+      const result = await operator.createTextFile({
+        path: request.specPath.trim(),
+        content: JSON.stringify(spec, null, 2) + "\n",
+      }, { signal: ctx.signal });
+      setBlenderAssetReviewed(false);
+      setBlenderAssetMessage("Starter asset specification created at " + result.path + ". Review its JSON and paths, then check the review confirmation before creating the executable Blender task.");
+      await refreshFiles();
+      await refreshActionHistory();
+    } catch (cause) {
+      setBlenderAssetMessage(cause instanceof Error ? cause.message : "Could not create the Blender asset specification.");
+    } finally { setBlenderAssetBusy(false); }
+  };
+
+  const createBlenderAssetTask = async () => {
+    if (!workspace()) { setError("Choose a workspace before creating a Blender task."); return; }
+    if (!blenderAssetReviewed()) { setError("Review the asset specification and confirm before creating an executable task."); return; }
+    setBlenderAssetBusy(true);
+    setError("");
+    setBlenderAssetMessage("");
+    try {
+      const request = JSON.parse(blenderAssetJson()) as { name: string; kind: string; target: string; specPath: string; outputDirectory: string };
+      const serialized = await operator.prepareBlenderAssetTask({ ...request, reviewed: true }, { signal: ctx.signal });
+      setPreparedTaskPlan(serialized);
+      const parsed = JSON.parse(serialized) as { plan: { id: string } };
+      await refreshSavedTaskPlans();
+      setSelectedSavedTaskPlan(parsed.plan.id);
+      setSelectedPlanRunnable(true);
+      setBlenderAssetMessage("Executable Blender task saved. Start it when ready; the Operator will request task approval and then show the exact Blender command for separate native approval.");
+      await refreshActionHistory();
+    } catch (cause) {
+      setBlenderAssetMessage(cause instanceof Error ? cause.message : "Could not create the Blender task.");
+    } finally {
+      setBlenderAssetBusy(false);
+      setBlenderAssetReviewed(false);
+    }
   };
 
   const removeSavedTaskPlan = async () => {
@@ -860,17 +1006,19 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
         </div>
         <Show when={savedTaskPlans().length > 0} fallback={<p class="wicked-operator-note">No saved task plans yet. Preparing a template automatically saves a reviewable plan here.</p>}>
           <div class="wicked-operator-llama-actions">
-            <select value={selectedSavedTaskPlan()} onChange={(event) => setSelectedSavedTaskPlan(event.currentTarget.value)} disabled={busy()}>
+            <select value={selectedSavedTaskPlan()} onChange={(event) => { setSelectedSavedTaskPlan(event.currentTarget.value); void refreshSelectedPlanRunnable(event.currentTarget.value); }} disabled={busy()}>
               <For each={savedTaskPlans()}>{(entry) => <option value={entry.id}>{entry.goal} · {entry.completedSteps}/{entry.stepCount} · {entry.status}</option>}</For>
             </select>
             <Button variant="neutral" busy={busy()} onClick={() => void loadSavedTaskPlan()}>Load plan</Button>
+            <Button variant="neutral" busy={taskPlanBusy()} disabled={taskPlanBusy() || taskPlanRunning() || !selectedSavedTaskPlan() || !selectedPlanRunnable()} onClick={() => void startSelectedTaskPlan()}>Start task</Button>
+            <Button variant="ghost" busy={taskPlanBusy()} disabled={!taskPlanRunning()} onClick={() => void cancelSelectedTaskPlan()}>Cancel running task</Button>
             <Button variant="ghost" busy={busy()} onClick={() => void removeSavedTaskPlan()}>Delete plan</Button>
           </div>
         </Show>
-        <p class="wicked-operator-note">Saved plans are still loaded for review only. The main-process task provider now routes execution through the existing workspace-bound file and command handlers with native approvals; Start and Cancel controls remain hidden until broader lifecycle and Windows recovery tests are complete.</p>
+        <p class="wicked-operator-note">{taskPlanRunning() ? "A task is running. Cancel stops further steps and requests cancellation of the active managed command." : "Tasks run sequentially. Each Blender task requires a fresh task approval and a separate native approval for the exact Blender command."}</p>
       </div>
       
-        <p class="wicked-operator-note">Templates are stored locally under the OpenCode configuration directory. They exclude prior workspace paths, results, and approvals. Preparing a plan only creates a pending review document; execution is not wired to this library.</p>
+        <p class="wicked-operator-note">Templates are stored locally under the OpenCode configuration directory and exclude prior workspace paths, results, and approvals. Blender tasks are created from a reviewed workspace spec; starting them never skips the Operator approval prompts.</p>
       </div>
       <div class="wicked-operator-llama">
         <div class="wicked-operator-llama-heading">
@@ -937,7 +1085,10 @@ export const OperatorPanel: Component<{ ctx: Context }> = (props) => {
           <div><strong>AI Blender game-asset generator</strong><p>Prepare a Blender job for props, fictional weapon props, chains, clothing, foliage, vehicles, accessories, and map grayboxes. It creates a preview render, first-pass UVs, a geometry report, and best-effort FBX/GLB exports. The AI can create the JSON spec in your workspace, then prepare this Blender command for approval.</p></div>
           <Button variant="neutral" busy={blenderAssetBusy()} disabled={blenderAssetBusy()} onClick={() => void planBlenderGameAsset()}>Prepare Blender job</Button>
         </div>
-        <label><span>Asset job JSON (workspace-relative paths)</span><textarea rows={5} value={blenderAssetJson()} onInput={(event) => setBlenderAssetJson(event.currentTarget.value)} disabled={blenderAssetBusy()} /></label>
+        <label><span>Asset job JSON (workspace-relative paths)</span><textarea rows={5} value={blenderAssetJson()} onInput={(event) => { setBlenderAssetJson(event.currentTarget.value); setBlenderAssetReviewed(false); }} disabled={blenderAssetBusy()} /></label>
+        <Button variant="neutral" busy={blenderAssetBusy()} disabled={blenderAssetBusy() || !workspace()} onClick={() => void createBlenderAssetSpec()}>Create starter asset spec (approval required)</Button>
+        <label class="wicked-operator-note"><input type="checkbox" checked={blenderAssetReviewed()} onChange={(event) => setBlenderAssetReviewed(event.currentTarget.checked)} disabled={blenderAssetBusy()} /> I reviewed the existing asset JSON spec and its workspace-relative paths.</label>
+        <Button variant="neutral" busy={blenderAssetBusy()} disabled={blenderAssetBusy() || !workspace() || !blenderAssetReviewed()} onClick={() => void createBlenderAssetTask()}>Create executable Blender task</Button>
         <Show when={blenderAssetMessage()}><p class="wicked-operator-note">{blenderAssetMessage()}</p></Show>
         <Show when={blenderAssetPlan()}>{(plan) => <>
           <p class="wicked-operator-note">{plan().summary}</p>

@@ -81,7 +81,7 @@ export async function runTaskPlan(
       await checkpoint();
       return { plan, outcome: "failed", message: "Task step has no typed operation payload: " + step.title };
     }
-    const approvalRequired = step.requiresApproval || step.kind === "edit" || step.kind === "command";
+    const approvalRequired = step.requiresApproval || step.kind === "edit" || step.kind === "command" || step.kind === "blender-pbr";
     if (approvalRequired && step.approved !== true) {
       step.status = "waiting-approval";
       await checkpoint();
