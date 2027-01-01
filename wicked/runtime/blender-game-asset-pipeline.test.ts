@@ -216,6 +216,20 @@ describe("Blender game asset job planner", () => {
     }, root, script)).toThrow("Checkpoint barriers require access-gates and security-booths features.");
   });
 
+  test("requires perimeter fencing and security booths for checkpoint surveillance", () => {
+    const plan = createBlenderGameAssetJobPlan({
+      name: "checkpoint-surveillance", kind: "map-blockout", target: "fivem",
+      specPath: "maps/checkpoint.json", outputDirectory: "exports/checkpoint",
+      mapFeatures: ["perimeter", "perimeter-fencing", "security-booths", "checkpoint-surveillance"],
+    }, root, script);
+    expect(plan.status).toBe("ready-for-approval");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "checkpoint-surveillance", kind: "map-blockout", target: "fivem",
+      specPath: "maps/checkpoint.json", outputDirectory: "exports/checkpoint",
+      mapFeatures: ["checkpoint-surveillance"],
+    }, root, script)).toThrow("Checkpoint surveillance requires perimeter-fencing and security-booths features.");
+  });
+
   test("requires perimeter fencing for security booths", () => {
     const plan = createBlenderGameAssetJobPlan({
       name: "guard-shack", kind: "map-blockout", target: "fivem",
