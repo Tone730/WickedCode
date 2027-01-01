@@ -76,7 +76,7 @@ export async function writeComfyUiPbrBlenderAssetSpec(
   const destination = resolve(parent, segments[segments.length - 1]);
   if (!inside(root, destination)) throw new Error("Blender spec destination must stay inside the workspace.");
   const merged = mergeComfyUiPbrMaterialIntoAssetSpec(request.assetSpec, request.handoff, true);
-  const serialized = JSON.stringify(merged, null, 2) + "\\n";
+  const serialized = JSON.stringify(merged, null, 2) + "\n";
   let handle: Awaited<ReturnType<typeof open>> | undefined;
   let created = false;
   try {
