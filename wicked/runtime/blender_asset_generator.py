@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "public-transit-terminal"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "public-transit-terminal", "fire-rescue-station"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -221,6 +221,8 @@ def build_environment(spec, mats):
         raise ValueError("Urban apartment complex requires both roads and building features.")
     if "vehicle-rental-depot" in selected and ("roads" not in selected or "building" not in selected):
         raise ValueError("Vehicle rental depot requires both roads and building features.")
+    if "fire-rescue-station" in selected and ("roads" not in selected or "building" not in selected):
+        raise ValueError("Fire-rescue station requires both roads and building features.")
     if "public-transit-terminal" in selected and ("roads" not in selected or "building" not in selected):
         raise ValueError("Public transit terminal requires both roads and building features.")
     if "multistorey-parking-garage" in selected and ("roads" not in selected or "building" not in selected):
@@ -1553,6 +1555,66 @@ def build_environment(spec, mats):
         add_cube("Staff break room plant pot", (staff_x + 3.4, staff_y - 3.0, 0.28), (0.42, 0.42, 0.55), staff_table, 0.025)
         for leaf_i in range(5):
             add_cylinder("Staff break room plant leaf", (staff_x + 3.4 + (leaf_i - 2) * 0.08, staff_y - 3.0, 0.72 + (leaf_i % 2) * 0.08), 0.055, 0.55, staff_green)
+    if "fire-rescue-station" in selected:
+        # Static editable fire/rescue station; no dispatch, emergency response, or vehicle systems.
+        fire_wall = material("Fire station warm masonry", (0.68, 0.65, 0.57), roughness=0.88)
+        fire_trim = material("Fire station charcoal trim", (0.055, 0.07, 0.085), metallic=0.28, roughness=0.48)
+        fire_red = material("Fire station rescue red", (0.62, 0.035, 0.025), metallic=0.08, roughness=0.46)
+        fire_glass = material("Fire station blue glass", (0.07, 0.2, 0.29), metallic=0.08, roughness=0.2)
+        fire_concrete = material("Fire station apron concrete", (0.43, 0.45, 0.45), roughness=0.92)
+        fire_metal = material("Fire station galvanized metal", (0.48, 0.53, 0.56), metallic=0.78, roughness=0.34)
+        fire_yellow = material("Fire station safety yellow", (0.94, 0.62, 0.06), roughness=0.52)
+        fire_green = material("Fire station landscaping", (0.12, 0.29, 0.14), roughness=0.95)
+        fx, fy = -width * spacing / 2 - 14.0, -depth * spacing / 2 - 6.0
+        # Main apparatus hall and three tall overhead bay doors.
+        add_cube("Fire rescue station apparatus hall", (fx, fy + 4.0, 3.1), (19.0, 12.0, 6.2), fire_wall, 0.05)
+        add_cube("Fire rescue station apparatus hall roof", (fx, fy + 4.0, 6.35), (19.6, 12.6, 0.3), fire_trim, 0.04)
+        for bay_i in range(3):
+            bx = fx - 6.0 + bay_i * 6.0
+            add_cube("Fire rescue station apparatus bay door", (bx, fy - 2.08, 2.5), (4.8, 0.12, 4.7), fire_red, 0.025)
+            add_cube("Fire rescue station bay door window band", (bx, fy - 2.16, 3.65), (3.9, 0.045, 0.5), fire_glass, 0.012)
+            add_cube("Fire rescue station bay number plaque", (bx, fy - 2.2, 5.25), (1.0, 0.08, 0.42), fire_yellow, 0.012)
+        # Attached admin / dispatch wing with public entrance and glazed office.
+        add_cube("Fire rescue station admin wing", (fx + 12.5, fy + 4.0, 2.2), (7.0, 12.0, 4.4), fire_wall, 0.04)
+        add_cube("Fire rescue station admin roof", (fx + 12.5, fy + 4.0, 4.55), (7.5, 12.5, 0.25), fire_trim, 0.035)
+        add_cube("Fire rescue station public entrance", (fx + 12.5, fy - 2.08, 1.45), (1.4, 0.1, 2.8), fire_glass, 0.02)
+        add_cube("Fire rescue station dispatch window", (fx + 12.5, fy - 2.16, 3.15), (3.6, 0.06, 0.8), fire_glass, 0.015)
+        add_cube("Fire rescue station dispatch desk", (fx + 12.5, fy + 0.0, 1.05), (4.2, 0.9, 1.0), fire_trim, 0.03)
+        add_cube("Fire rescue station crew table", (fx + 12.5, fy + 6.0, 0.95), (4.2, 2.0, 0.12), fire_metal, 0.025)
+        # Hose-drying tower and adjacent training tower with ladder / window props.
+        add_cube("Fire rescue station hose tower", (fx - 11.5, fy + 7.0, 7.0), (4.0, 4.0, 14.0), fire_red, 0.035)
+        for level in range(5):
+            add_cube("Fire rescue station hose tower vent", (fx - 11.5, fy + 5.0, 2.0 + level * 2.4), (1.5, 0.08, 0.55), fire_metal, 0.012)
+        add_cube("Fire rescue station training tower", (fx + 12.5, fy + 13.0, 5.0), (5.5, 4.5, 10.0), fire_wall, 0.035)
+        for level in range(4):
+            add_cube("Fire rescue station training tower window", (fx + 12.5, fy + 10.7, 1.7 + level * 2.25), (1.2, 0.08, 0.75), fire_glass, 0.012)
+        for rung in range(12):
+            add_cube("Fire rescue station training ladder rung", (fx + 15.45, fy + 12.0, 0.55 + rung * 0.72), (0.12, 1.0, 0.08), fire_metal, 0.008)
+        for rail_x in (fx + 15.35, fx + 15.75):
+            add_cube("Fire rescue station training ladder rail", (rail_x, fy + 12.0, 4.5), (0.08, 0.08, 8.6), fire_metal, 0.01)
+        # Broad response apron, parking stalls, hose rack, and service props.
+        add_cube("Fire rescue station response apron", (fx, fy - 8.0, 0.12), (30.0, 8.0, 0.22), fire_concrete, 0.03)
+        for stall_i in range(5):
+            sx = fx - 12.0 + stall_i * 6.0
+            add_cube("Fire rescue station staff parking divider", (sx, fy - 13.0, 0.24), (0.06, 5.0, 0.035), fire_yellow)
+            add_cube("Fire rescue station parking wheel stop", (sx, fy - 11.0, 0.28), (1.5, 0.18, 0.16), fire_metal, 0.012)
+        add_cube("Fire rescue station hose rack frame", (fx - 12.0, fy + 0.5, 1.5), (2.4, 0.22, 3.0), fire_metal, 0.02)
+        for hose_i in range(4):
+            add_cylinder("Fire rescue station coiled hose prop", (fx - 12.0, fy + 0.3, 0.75 + hose_i * 0.48), 0.38, 0.12, fire_red)
+        add_cube("Fire rescue station hydrant base", (fx + 16.0, fy - 7.0, 0.32), (0.8, 0.8, 0.64), fire_concrete, 0.025)
+        add_cylinder("Fire rescue station hydrant body", (fx + 16.0, fy - 7.0, 1.05), 0.22, 1.1, fire_red)
+        add_cylinder("Fire rescue station hydrant cap", (fx + 16.0, fy - 7.0, 1.65), 0.28, 0.18, fire_yellow)
+        # Entrance sign, flagpole, exterior lighting, and planted perimeter.
+        add_cube("Fire rescue station roadside sign", (fx + 16.0, fy - 12.0, 2.2), (3.0, 0.2, 2.2), fire_red, 0.03)
+        add_cylinder("Fire rescue station flagpole", (fx - 16.0, fy - 7.0, 4.0), 0.07, 8.0, fire_metal)
+        add_cube("Fire rescue station flag", (fx - 14.8, fy - 7.0, 6.6), (2.4, 0.08, 1.2), fire_red, 0.015)
+        for light_x in (fx - 15.0, fx + 15.0):
+            add_cube("Fire rescue station light base", (light_x, fy - 5.0, 0.3), (0.6, 0.6, 0.6), fire_concrete, 0.02)
+            add_cylinder("Fire rescue station light pole", (light_x, fy - 5.0, 4.2), 0.07, 7.8, fire_metal)
+            add_cube("Fire rescue station light head", (light_x, fy - 5.0, 8.2), (0.85, 0.35, 0.22), fire_yellow, 0.02)
+        for planter_x in (fx - 16.0, fx + 17.0):
+            add_cube("Fire rescue station landscape planter", (planter_x, fy + 13.0, 0.3), (2.2, 1.0, 0.55), fire_concrete, 0.025)
+            add_cylinder("Fire rescue station shrub", (planter_x, fy + 13.0, 0.82), 0.32, 0.72, fire_green)
     if "public-transit-terminal" in selected:
         # Static editable transit interchange blockout; no live routes, vehicles, ticketing, or passenger simulation.
         transit_concrete = material("Transit terminal concrete", (0.48, 0.5, 0.51), roughness=0.88)
