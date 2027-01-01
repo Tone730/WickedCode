@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -135,6 +135,8 @@ def build_environment(spec, mats):
         raise ValueError("Street furniture requires the sidewalks feature.")
     if "utility-infrastructure" in selected and "roads" not in selected:
         raise ValueError("Utility infrastructure requires the roads feature.")
+    if "perimeter-fencing" in selected and "perimeter" not in selected:
+        raise ValueError("Perimeter fencing requires the perimeter feature.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -324,6 +326,48 @@ def build_environment(spec, mats):
             cabinet_y = y - side * 0.75
             add_cube("Utility service cabinet", (cabinet_x, cabinet_y, 0.72), (0.9, 0.65, 1.35), cabinet_mat, 0.06)
             add_cube("Utility cabinet access door", (cabinet_x, cabinet_y - side * 0.335, 0.72), (0.72, 0.035, 1.12), hardware_mat, 0.025)
+    if "perimeter-fencing" in selected:
+        # Modular fence panels with separate posts, rails and mesh-look slats.
+        fence_mat = material("Perimeter fence galvanized steel", (0.34, 0.39, 0.42), metallic=0.78, roughness=0.38)
+        post_mat = material("Perimeter fence posts", (0.22, 0.26, 0.29), metallic=0.72, roughness=0.42)
+        fence_w = width * spacing
+        fence_d = depth * spacing
+        panel_count_x = max(2, min(16, width))
+        panel_count_y = max(2, min(16, depth))
+        def fence_run_x(y, count):
+            span = fence_w * 0.92
+            for i in range(count + 1):
+                x = -span / 2 + i * span / count
+                add_cube("Fence vertical post", (x, y, 1.05), (0.12, 0.12, 2.1), post_mat, 0.025)
+                add_cube("Fence post cap", (x, y, 2.14), (0.16, 0.16, 0.08), fence_mat, 0.018)
+            for i in range(count):
+                x = -span / 2 + (i + 0.5) * span / count
+                panel = span / count
+                add_cube("Fence upper rail", (x, y, 1.98), (panel, 0.075, 0.075), fence_mat, 0.012)
+                add_cube("Fence lower rail", (x, y, 0.18), (panel, 0.075, 0.075), fence_mat, 0.012)
+                for j in range(1, 7):
+                    z = 0.25 + j * 0.245
+                    add_cube("Chain link mesh vertical wire", (x, y, z), (panel * 0.94, 0.025, 0.025), fence_mat, 0.004)
+        def fence_run_y(x, count):
+            span = fence_d * 0.92
+            for i in range(count + 1):
+                y = -span / 2 + i * span / count
+                add_cube("Fence vertical post", (x, y, 1.05), (0.12, 0.12, 2.1), post_mat, 0.025)
+                add_cube("Fence post cap", (x, y, 2.14), (0.16, 0.16, 0.08), fence_mat, 0.018)
+            for i in range(count):
+                y = -span / 2 + (i + 0.5) * span / count
+                panel = span / count
+                add_cube("Fence upper rail", (x, y, 1.98), (0.075, panel, 0.075), fence_mat, 0.012)
+                add_cube("Fence lower rail", (x, y, 0.18), (0.075, panel, 0.075), fence_mat, 0.012)
+                for j in range(1, 7):
+                    z = 0.25 + j * 0.245
+                    add_cube("Chain link mesh vertical wire", (x, y, z), (0.025, panel * 0.94, 0.025), fence_mat, 0.004)
+        fence_x = fence_w * 0.46
+        fence_y = fence_d * 0.46
+        fence_run_x(-fence_y, panel_count_x)
+        fence_run_x(fence_y, panel_count_x)
+        fence_run_y(-fence_x, panel_count_y)
+        fence_run_y(fence_x, panel_count_y)
     if "traffic-lights" in selected:
         # Four editable traffic-signal assemblies around the central road junction.
         signal_red = material("Traffic signal red", (0.8, 0.035, 0.025), roughness=0.38)
