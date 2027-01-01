@@ -239,10 +239,11 @@ describe("Operator task runner host composition", () => {
       requiresApproval: true, dependsOn: [], operation: {
         type: "blender-pbr", relativeSpecPath: "assets/prop.asset.json", outputDirectory: "exports",
         generatorScriptPath: process.platform === "win32" ? "C:/app/blender_asset_generator.py" : "/app/blender_asset_generator.py",
-        reviewed: true, approved: true,
+        reviewed: true,
       },
     };
     expect(await host.requestApproval(blenderStep, { ...plan, workspace }, {})).toBe(true);
+    blenderStep.approved = true;
     const result = await host.executeStep(blenderStep, { workspace, planId: "operator-blender" });
     expect(JSON.parse(result)).toMatchObject({ status: "completed", exitCode: 0 });
     expect(taskApprovalCalls).toBe(1);
