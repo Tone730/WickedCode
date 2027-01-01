@@ -35,7 +35,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function mediaKind(filename: string): ComfyUiMediaKind {
   const extension = filename.toLowerCase().split(".").pop() ?? "";
-  if (["png", "jpg", "jpeg", "bmp", "tif", "tiff"].includes(extension)) return "image";
+  if (["png", "jpg", "jpeg", "bmp", "tif", "tiff", "exr"].includes(extension)) return "image";
   if (["mp4", "mov", "mkv", "avi", "webm", "m4v"].includes(extension)) return "video";
   if (["gif", "webp"].includes(extension)) return "animated";
   if (["wav", "mp3", "flac", "ogg", "m4a", "aac"].includes(extension)) return "audio";
