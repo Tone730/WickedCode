@@ -846,7 +846,22 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
         outputDirectory: input.outputDirectory,
       };
       const job = createBlenderGameAssetJobPlan(request as Parameters<typeof createBlenderGameAssetJobPlan>[0], root, generatorPath);
-      const relativeSpecPath = relative(root, resolve(root, input.specPath)).split(sep).join("/");
+      const requestedSpecPath = resolve(root, input.specPath);
+      const specInfo = await lstat(requestedSpecPath);
+      if (specInfo.isSymbolicLink() || !specInfo.isFile() || specInfo.size <= 0 || specInfo.size > 2 * 1024 * 1024) {
+        throw new Error("Reviewed Blender asset spec must be a non-empty regular file no larger than 2 MiB; symlinks are not allowed.");
+      }
+      const actualSpecPath = await realpath(requestedSpecPath);
+      if (!within(root, actualSpecPath)) throw new Error("Blender asset spec resolves outside the selected workspace.");
+      let assetSpec: unknown;
+      try { assetSpec = JSON.parse(await readFile(actualSpecPath, "utf8")); }
+      catch { throw new Error("Reviewed Blender asset spec must contain valid JSON."); }
+      if (!assetSpec || typeof assetSpec !== "object" || Array.isArray(assetSpec)) throw new Error("Reviewed Blender asset spec must be a JSON object.");
+      const asset = assetSpec as Record<string, unknown>;
+      if (asset.name !== input.name || asset.kind !== input.kind || (asset.target ?? "generic") !== input.target) {
+        throw new Error("Blender asset job fields must match the name, kind, and target in the reviewed JSON spec.");
+      }
+      const relativeSpecPath = relative(root, actualSpecPath).split(sep).join("/");
       const relativeOutputDirectory = relative(root, resolve(root, input.outputDirectory)).split(sep).join("/");
       const plan: TaskPlan = {
         id: randomUUID(),
