@@ -38,7 +38,7 @@ export async function writeComfyUiPbrBlenderAssetSpec(
 ): Promise<ComfyUiPbrBlenderSpecWriteResult> {
   if (!request || typeof request !== "object") throw new Error("A Blender asset spec write request is required.");
   if (request.approved !== true) throw new Error("Writing the Blender asset spec requires explicit user approval.");
-  if (request.reviewed !== true) throw new Error("Review the imported PBR maps and mesh assignments before writing the Blender spec.");
+  if (request.reviewed !== true) throw new Error("Visually review the imported PBR maps and mesh assignments before writing the Blender spec.");
   if (typeof workspaceRoot !== "string" || !workspaceRoot.trim() || !isAbsolute(workspaceRoot)) {
     throw new Error("Workspace root must be an absolute path.");
   }
