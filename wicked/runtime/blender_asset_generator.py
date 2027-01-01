@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -157,6 +157,8 @@ def build_environment(spec, mats):
         raise ValueError("Forklift requires both building and roads features.")
     if "dock-equipment" in selected and "loading-docks" not in selected:
         raise ValueError("Dock equipment requires loading-docks features.")
+    if "warehouse-mezzanine" in selected and ("building" not in selected or "roads" not in selected):
+        raise ValueError("Warehouse mezzanine requires both building and roads features.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -590,6 +592,54 @@ def build_environment(spec, mats):
                     add_cube("Stored freight carton", (rack_x + carton_x, rack_y, level_z + 0.38), (0.72, 0.88, 0.62), rack_box, 0.025)
             for guard_x in (-1.45, 1.45):
                 add_cube("Rack upright impact guard", (rack_x + guard_x, rack_y - 0.25, 0.42), (0.34, 0.48, 0.72), rack_guard, 0.035)
+    if "warehouse-mezzanine" in selected:
+        mezz_steel = material("Warehouse mezzanine structural steel", (0.16, 0.2, 0.24), metallic=0.82, roughness=0.34)
+        mezz_deck = material("Warehouse mezzanine floor decking", (0.42, 0.46, 0.48), metallic=0.5, roughness=0.62)
+        mezz_rail = material("Warehouse mezzanine safety yellow", (0.96, 0.62, 0.035), metallic=0.22, roughness=0.48)
+        mezz_stair = material("Warehouse mezzanine stair treads", (0.27, 0.31, 0.34), metallic=0.68, roughness=0.5)
+        mezz_y = -depth * spacing * 0.12
+        deck_z = 3.35
+        # Elevated deck, perimeter girders and four independent support columns.
+        add_cube("Mezzanine elevated deck", (0, mezz_y, deck_z), (7.8, 3.9, 0.18), mezz_deck, 0.025)
+        for x in (-3.65, 3.65):
+            for y in (mezz_y - 1.72, mezz_y + 1.72):
+                add_cube("Mezzanine support column", (x, y, deck_z / 2), (0.22, 0.22, deck_z), mezz_steel, 0.025)
+            add_cube("Mezzanine side girder", (x, mezz_y, deck_z - 0.18), (0.2, 3.65, 0.24), mezz_steel, 0.025)
+        for y in (mezz_y - 1.82, mezz_y + 1.82):
+            add_cube("Mezzanine end girder", (0, y, deck_z - 0.18), (7.5, 0.2, 0.24), mezz_steel, 0.025)
+        for x in (-2.5, -1.25, 0, 1.25, 2.5):
+            add_cube("Mezzanine floor joist", (x, mezz_y, deck_z - 0.3), (0.1, 3.45, 0.18), mezz_steel, 0.012)
+        # Guardrails on exposed long edges; stair opening is kept clear at the front-left corner.
+        for x in (-3.45, -2.25, -1.05, 0.15, 1.35, 2.55, 3.45):
+            for side_y in (mezz_y - 1.82, mezz_y + 1.82):
+                if side_y < mezz_y and x < -2.0:
+                    continue
+                add_cube("Mezzanine guardrail upright", (x, side_y, deck_z + 0.48), (0.08, 0.08, 0.96), mezz_rail, 0.012)
+        for side_y in (mezz_y - 1.82, mezz_y + 1.82):
+            add_cube("Mezzanine top safety rail", (0, side_y, deck_z + 0.92), (7.5, 0.08, 0.08), mezz_rail, 0.012)
+            add_cube("Mezzanine mid safety rail", (0, side_y, deck_z + 0.48), (7.5, 0.06, 0.06), mezz_rail, 0.01)
+        for x in (-3.45, 3.45):
+            add_cube("Mezzanine end top rail", (x, mezz_y, deck_z + 0.92), (0.08, 3.55, 0.08), mezz_rail, 0.012)
+            add_cube("Mezzanine end mid rail", (x, mezz_y, deck_z + 0.48), (0.06, 3.55, 0.06), mezz_rail, 0.01)
+        # Static access stair with separate treads and two sloped stringers.
+        stair_x = -2.75
+        stair_start_y = mezz_y - 4.0
+        stair_count = 10
+        stair_rise = (deck_z - 0.28) / stair_count
+        stair_run = 0.34
+        for step in range(stair_count):
+            step_y = stair_start_y + step * stair_run
+            step_z = 0.18 + (step + 0.5) * stair_rise
+            add_cube("Mezzanine access stair tread %02d" % (step + 1), (stair_x, step_y, step_z), (1.05, 0.34, 0.09), mezz_stair, 0.018)
+        stair_length = math.sqrt((stair_count * stair_run) ** 2 + (deck_z - 0.28) ** 2)
+        stair_angle = math.atan2(deck_z - 0.28, stair_count * stair_run)
+        for rail_x in (stair_x - 0.58, stair_x + 0.58):
+            stringer = add_cube("Mezzanine stair stringer", (rail_x, stair_start_y + (stair_count * stair_run) / 2, deck_z / 2), (0.12, stair_length, 0.16), mezz_steel, 0.015)
+            stringer.rotation_euler[0] = -stair_angle
+            add_cube("Mezzanine stair handrail post", (rail_x, stair_start_y + 0.2, 0.72), (0.07, 0.07, 1.05), mezz_rail, 0.012)
+            add_cube("Mezzanine stair handrail post", (rail_x, stair_start_y + stair_count * stair_run - 0.15, deck_z + 0.38), (0.07, 0.07, 0.85), mezz_rail, 0.012)
+            handrail = add_cube("Mezzanine stair handrail", (rail_x, stair_start_y + (stair_count * stair_run) / 2, deck_z / 2 + 0.48), (0.07, stair_length, 0.07), mezz_rail, 0.012)
+            handrail.rotation_euler[0] = -stair_angle
     if "security-booths" in selected:
         # Compact guard shack beside the front access gate; glass, door and fittings remain separate meshes.
         booth_wall = material("Security booth painted wall", (0.22, 0.27, 0.3), metallic=0.18, roughness=0.72)

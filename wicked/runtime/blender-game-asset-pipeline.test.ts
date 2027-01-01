@@ -310,6 +310,19 @@ describe("Blender game asset job planner", () => {
       specPath: "spec.json", outputDirectory: "out",
     }, root, script)).toThrow("Unsupported game target");
   });
+  test("requires building and roads for warehouse mezzanine", () => {
+    const plan = createBlenderGameAssetJobPlan({
+      name: "warehouse-mezzanine", kind: "map-blockout", target: "fivem",
+      specPath: "warehouse.json", outputDirectory: "out",
+      mapFeatures: ["building", "roads", "warehouse-mezzanine"],
+    }, root, script);
+    expect(plan.status).toBe("ready-for-approval");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "warehouse-mezzanine", kind: "map-blockout", target: "fivem",
+      specPath: "warehouse.json", outputDirectory: "out",
+      mapFeatures: ["warehouse-mezzanine"],
+    }, root, script)).toThrow("Warehouse mezzanine requires both building and roads features.");
+  });
   test("requires building and roads for warehouse racking", () => {
     const plan = createBlenderGameAssetJobPlan({
       name: "warehouse-racking", kind: "map-blockout", target: "fivem",
