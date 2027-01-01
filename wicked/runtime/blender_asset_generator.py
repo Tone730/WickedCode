@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -165,6 +165,8 @@ def build_environment(spec, mats):
         raise ValueError("Warehouse conveyor equipment requires both building and roads features.")
     if "warehouse-safety" in selected and ("building" not in selected or "roads" not in selected):
         raise ValueError("Warehouse safety equipment requires both building and roads features.")
+    if "warehouse-trailer-staging" in selected and ("building" not in selected or "roads" not in selected):
+        raise ValueError("Warehouse trailer staging requires both building and roads features.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -717,6 +719,58 @@ def build_environment(spec, mats):
         for roller_index in range(15):
             roller_x = -2.8 + roller_index * 0.4
             add_cylinder("Conveyor transfer roller %02d" % (roller_index + 1), (roller_x, 1.55, 1.17), 0.055, 0.95, conveyor_roller, (math.pi / 2, 0, 0))
+    if "warehouse-trailer-staging" in selected:
+        # Static editable box-trailer staging prop; no simulated road or coupling behaviour.
+        trailer_white = material("Freight trailer body white", (0.78, 0.81, 0.82), metallic=0.18, roughness=0.62)
+        trailer_steel = material("Freight trailer chassis steel", (0.12, 0.15, 0.18), metallic=0.82, roughness=0.38)
+        trailer_rubber = material("Freight trailer tyres", (0.025, 0.03, 0.035), roughness=0.94)
+        trailer_red = material("Freight trailer red safety", (0.72, 0.035, 0.025), metallic=0.12, roughness=0.5)
+        trailer_yellow = material("Freight trailer reflective amber", (0.96, 0.62, 0.035), metallic=0.16, roughness=0.46)
+        trailer_base_y = -min(depth * spacing * 0.18, 5.0)
+        trailer_length = 9.0
+        trailer_width = 2.55
+        trailer_center_y = trailer_base_y
+        add_cube("Box trailer cargo body", (0, trailer_center_y, 2.65), (trailer_width, trailer_length, 2.85), trailer_white, 0.055)
+        for side_x in (-trailer_width / 2, trailer_width / 2):
+            add_cube("Trailer side rub rail", (side_x, trailer_center_y, 1.18), (0.08, trailer_length - 0.15, 0.12), trailer_steel, 0.018)
+            add_cube("Trailer upper side rail", (side_x, trailer_center_y, 4.12), (0.09, trailer_length, 0.1), trailer_steel, 0.015)
+            for marker_index in range(9):
+                marker_y = trailer_center_y - trailer_length * 0.42 + marker_index * trailer_length * 0.105
+                add_cube("Trailer side reflective marker", (side_x * 1.025, marker_y, 1.42), (0.025, 0.48, 0.09), trailer_yellow, 0.008)
+        for rail_x in (-0.92, 0.92):
+            add_cube("Trailer chassis longitudinal rail", (rail_x, trailer_center_y, 1.08), (0.16, trailer_length + 0.3, 0.28), trailer_steel, 0.025)
+        for cross_index in range(9):
+            cross_y = trailer_center_y - trailer_length * 0.44 + cross_index * trailer_length * 0.11
+            add_cube("Trailer chassis crossmember", (0, cross_y, 1.0), (2.0, 0.12, 0.16), trailer_steel, 0.015)
+        add_cylinder("Trailer kingpin", (0, trailer_center_y - trailer_length / 2 - 0.22, 0.88), 0.12, 0.34, trailer_steel)
+        landing_y = trailer_center_y - trailer_length * 0.27
+        for leg_x in (-0.72, 0.72):
+            add_cube("Trailer landing gear leg", (leg_x, landing_y, 0.65), (0.12, 0.14, 0.9), trailer_steel, 0.015)
+            add_cube("Trailer landing gear foot", (leg_x, landing_y, 0.16), (0.34, 0.42, 0.1), trailer_steel, 0.018)
+            add_cube("Trailer landing gear brace", (leg_x * 0.72, landing_y, 0.88), (0.55, 0.09, 0.08), trailer_steel, 0.012)
+        for axle_index, axle_y in enumerate((trailer_center_y + trailer_length * 0.28, trailer_center_y + trailer_length * 0.39)):
+            add_cylinder("Trailer axle %d" % (axle_index + 1), (0, axle_y, 0.62), 0.09, trailer_width + 0.65, trailer_steel, (0, math.pi / 2, 0))
+            for wheel_x in (-1.48, -1.08, 1.08, 1.48):
+                add_cylinder("Trailer axle %d tyre" % (axle_index + 1), (wheel_x, axle_y, 0.62), 0.43, 0.24, trailer_rubber, (0, math.pi / 2, 0))
+                add_cylinder("Trailer axle %d wheel hub" % (axle_index + 1), (wheel_x * 1.085, axle_y, 0.62), 0.17, 0.035, trailer_steel, (0, math.pi / 2, 0))
+        rear_y = trailer_center_y + trailer_length / 2 + 0.06
+        for door_x in (-0.63, 0.63):
+            add_cube("Trailer rear cargo door", (door_x, rear_y, 2.65), (1.22, 0.1, 2.72), trailer_white, 0.025)
+            for hinge_z in (1.55, 2.65, 3.72):
+                add_cylinder("Trailer rear door hinge", (door_x - 0.55, rear_y - 0.07, hinge_z), 0.055, 0.2, trailer_steel)
+            add_cube("Trailer door locking bar", (door_x, rear_y - 0.08, 2.65), (0.055, 0.07, 2.35), trailer_steel, 0.012)
+            for handle_z in (2.15, 3.15):
+                add_cube("Trailer door locking handle", (door_x, rear_y - 0.14, handle_z), (0.22, 0.06, 0.07), trailer_steel, 0.012)
+        add_cube("Trailer rear underride guard", (0, rear_y + 0.18, 0.55), (2.45, 0.14, 0.16), trailer_steel, 0.02)
+        add_cube("Trailer rear bumper", (0, rear_y + 0.12, 0.82), (2.5, 0.22, 0.18), trailer_red, 0.025)
+        for light_x in (-0.98, 0.98):
+            add_cube("Trailer rear lamp housing", (light_x, rear_y - 0.08, 1.12), (0.24, 0.12, 0.28), trailer_red, 0.025)
+        add_cube("Trailer staging concrete pad", (0, trailer_center_y, 0.045), (4.0, trailer_length + 3.2, 0.09), concrete, 0.035)
+        for side_x in (-2.25, 2.25):
+            add_cube("Trailer staging lane boundary", (side_x, trailer_center_y, 0.105), (0.07, trailer_length + 3.2, 0.035), trailer_yellow, 0.008)
+        for stripe_index in range(5):
+            stripe_y = trailer_center_y - 5.8 + stripe_index * 0.55
+            add_cube("Trailer staging approach stripe", (0, stripe_y, 0.11), (3.7, 0.09, 0.035), trailer_yellow, 0.008)
     if "warehouse-safety" in selected:
         safety_red = material("Emergency equipment red", (0.78, 0.035, 0.025), metallic=0.18, roughness=0.55)
         safety_green = material("Emergency exit green", (0.035, 0.42, 0.16), metallic=0.12, roughness=0.6)
