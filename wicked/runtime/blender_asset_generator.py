@@ -202,9 +202,9 @@ def build_environment(spec, mats):
     if "warehouse-returns-processing" in selected and ("building" not in selected or "roads" not in selected):
         raise ValueError("Warehouse returns processing requires both building and roads features.")
     if "urban-street-market" in selected and ("roads" not in selected or "sidewalks" not in selected):
+        raise ValueError("Urban street market requires both roads and sidewalks features.")
     if "rural-farmstead" in selected and ("roads" not in selected or "terrain" not in selected):
         raise ValueError("Rural farmstead requires both roads and terrain features.")
-        raise ValueError("Urban street market requires both roads and sidewalks features.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
