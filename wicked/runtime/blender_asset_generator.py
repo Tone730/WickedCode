@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -167,6 +167,8 @@ def build_environment(spec, mats):
         raise ValueError("Warehouse safety equipment requires both building and roads features.")
     if "warehouse-trailer-staging" in selected and ("building" not in selected or "roads" not in selected):
         raise ValueError("Warehouse trailer staging requires both building and roads features.")
+    if "warehouse-parcel-sorter" in selected and ("building" not in selected or "roads" not in selected):
+        raise ValueError("Warehouse parcel sorter requires both building and roads features.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -719,6 +721,48 @@ def build_environment(spec, mats):
         for roller_index in range(15):
             roller_x = -2.8 + roller_index * 0.4
             add_cylinder("Conveyor transfer roller %02d" % (roller_index + 1), (roller_x, 1.55, 1.17), 0.055, 0.95, conveyor_roller, (math.pi / 2, 0, 0))
+    if "warehouse-parcel-sorter" in selected:
+        # Static parcel sortation line: scan tunnel, powered belt blockout, diverter and destination chutes.
+        sorter_steel = material("Parcel sorter structural steel", (0.16, 0.2, 0.23), metallic=0.8, roughness=0.4)
+        sorter_belt = material("Parcel sorter belt rubber", (0.035, 0.045, 0.05), roughness=0.9)
+        sorter_yellow = material("Parcel sorter safety yellow", (0.96, 0.62, 0.035), metallic=0.18, roughness=0.5)
+        sorter_blue = material("Parcel sorting bins blue", (0.035, 0.2, 0.48), metallic=0.18, roughness=0.62)
+        sorter_orange = material("Parcel sorting bins orange", (0.92, 0.24, 0.025), metallic=0.16, roughness=0.58)
+        sorter_y = min(depth * spacing * 0.12, 3.0)
+        belt_z = 1.05
+        # Infeed belt and scan tunnel.
+        add_cube("Parcel sorter infeed conveyor frame", (0, sorter_y - 2.7, belt_z), (1.45, 3.8, 0.18), sorter_steel, 0.025)
+        add_cube("Parcel sorter infeed belt", (0, sorter_y - 2.7, belt_z + 0.11), (1.28, 3.55, 0.045), sorter_belt, 0.012)
+        for roller_index in range(10):
+            roller_y = sorter_y - 4.35 + roller_index * 0.37
+            add_cylinder("Parcel infeed conveyor roller", (0, roller_y, belt_z + 0.14), 0.055, 1.3, sorter_steel, (0, math.pi / 2, 0))
+        for side_x in (-0.72, 0.72):
+            add_cube("Parcel infeed conveyor side guard", (side_x, sorter_y - 2.7, 1.28), (0.06, 3.8, 0.3), sorter_yellow, 0.012)
+            add_cube("Parcel sorter support leg", (side_x * 0.82, sorter_y - 2.7, 0.52), (0.08, 0.08, 0.95), sorter_steel, 0.012)
+            add_cube("Parcel sorter foot plate", (side_x * 0.82, sorter_y - 2.7, 0.08), (0.25, 0.25, 0.1), sorter_steel, 0.015)
+        for portal_x in (-0.85, 0.85):
+            add_cube("Parcel scan tunnel upright", (portal_x, sorter_y - 1.2, 1.85), (0.09, 0.12, 1.65), sorter_steel, 0.015)
+        add_cube("Parcel scan tunnel crosshead", (0, sorter_y - 1.2, 2.65), (1.8, 0.14, 0.12), sorter_steel, 0.02)
+        add_cube("Parcel scan tunnel indicator panel", (0, sorter_y - 1.27, 2.54), (0.55, 0.035, 0.16), sorter_yellow, 0.012)
+        # Sorting table and diverter arm; these are visual props, not animated mechanisms.
+        add_cube("Parcel sorter main transfer frame", (0, sorter_y + 1.15, belt_z), (4.6, 2.2, 0.18), sorter_steel, 0.025)
+        add_cube("Parcel sorter main belt surface", (0, sorter_y + 1.15, belt_z + 0.11), (4.4, 2.0, 0.045), sorter_belt, 0.012)
+        for roller_index in range(12):
+            roller_x = -2.0 + roller_index * 0.36
+            add_cylinder("Parcel sorter transfer roller", (roller_x, sorter_y + 1.15, belt_z + 0.14), 0.055, 1.9, sorter_steel, (math.pi / 2, 0, 0))
+        add_cube("Parcel sorter diverter support", (0.65, sorter_y + 1.15, 1.48), (0.12, 0.12, 0.8), sorter_steel, 0.015)
+        add_cube("Parcel sorter diverter paddle", (0.65, sorter_y + 1.15, 1.92), (0.85, 0.1, 0.08), sorter_yellow, 0.015)
+        # Three destination chutes and removable collection tubs.
+        for chute_index, chute_x in enumerate((-2.0, 0.0, 2.0)):
+            chute_material = sorter_blue if chute_index != 1 else sorter_orange
+            add_cube("Parcel sorter destination chute", (chute_x, sorter_y + 3.0, 0.86), (1.55, 1.55, 0.14), sorter_steel, 0.02)
+            add_cube("Parcel sorter chute back wall", (chute_x, sorter_y + 3.72, 1.3), (1.55, 0.1, 0.9), sorter_steel, 0.02)
+            for side_x in (-0.73, 0.73):
+                add_cube("Parcel sorter chute side wall", (chute_x + side_x, sorter_y + 3.0, 1.12), (0.1, 1.5, 0.55), sorter_steel, 0.02)
+            add_cube("Parcel destination collection tub", (chute_x, sorter_y + 4.25, 0.56), (1.35, 1.0, 0.95), chute_material, 0.035)
+            add_cube("Parcel destination bin label plate", (chute_x, sorter_y + 3.73, 0.82), (0.52, 0.035, 0.22), sorter_yellow, 0.01)
+        # A small carton on the infeed provides scale and context.
+        add_cube("Parcel sorter sample carton", (0, sorter_y - 2.25, 1.45), (0.48, 0.42, 0.38), timber_edge if "pallet-stacks" in selected else sorter_yellow, 0.025)
     if "warehouse-trailer-staging" in selected:
         # Static editable box-trailer staging prop; no simulated road or coupling behaviour.
         trailer_white = material("Freight trailer body white", (0.78, 0.81, 0.82), metallic=0.18, roughness=0.62)
