@@ -51,9 +51,13 @@ describe("Blender game asset job planner", () => {
   });
 
   test("accepts expanded modular map-building feature selections", () => {
-    const plan = createBlenderGameAssetJobPlan({ name: "interior-kit", kind: "map-blockout", target: "fivem", specPath: "interior.json", outputDirectory: "out", mapFeatures: ["ground", "building", "rooms", "stairs", "doors", "windows", "terrain"] }, root, script);
+    const plan = createBlenderGameAssetJobPlan({ name: "interior-kit", kind: "map-blockout", target: "fivem", specPath: "interior.json", outputDirectory: "out", mapFeatures: ["ground", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks"], buildingFloors: 3 }, root, script);
     expect(plan.status).toBe("ready-for-approval");
     expect(() => createBlenderGameAssetJobPlan({ name: "interior-kit", kind: "map-blockout", target: "fivem", specPath: "interior.json", outputDirectory: "out", mapFeatures: ["building", "rooms", "stairs", "doors", "windows", "terrain", "ground", "roads", "perimeter", "landmarks", "extra"] as never }, root, script)).toThrow("non-empty unique selection");
+  });
+
+  test("rejects invalid building floor counts", () => {
+    expect(() => createBlenderGameAssetJobPlan({ name: "map-kit", kind: "map-blockout", target: "roblox", specPath: "map.json", outputDirectory: "out", buildingFloors: 6 }, root, script)).toThrow("Building floors must be an integer from 1 to 5.");
   });
 
   test("validates map feature selections and dimensions", () => {
