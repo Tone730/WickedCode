@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -171,6 +171,8 @@ def build_environment(spec, mats):
         raise ValueError("Warehouse parcel sorter requires both building and roads features.")
     if "warehouse-dispatch" in selected and ("building" not in selected or "roads" not in selected):
         raise ValueError("Warehouse dispatch requires both building and roads features.")
+    if "warehouse-inventory" in selected and ("building" not in selected or "roads" not in selected):
+        raise ValueError("Warehouse inventory requires both building and roads features.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -773,6 +775,47 @@ def build_environment(spec, mats):
         for stack_index in range(3):
             add_cube("Dispatch outgoing parcel", (3.65, dispatch_y + 1.1, 0.42 + stack_index * 0.42), (0.72, 0.72, 0.38), dispatch_yellow, 0.025)
         add_cube("Dispatch workstation safety mat", (0, dispatch_y, 0.07), (4.1, 2.5, 0.08), dispatch_blue, 0.025)
+    if "warehouse-inventory" in selected:
+        # Static pick-face shelving and mobile fulfillment cart; all parts remain editable.
+        inv_steel = material("Inventory shelving structural steel", (0.12, 0.16, 0.2), metallic=0.82, roughness=0.4)
+        inv_deck = material("Inventory shelf decks", (0.36, 0.39, 0.41), metallic=0.48, roughness=0.52)
+        inv_blue = material("Inventory tote blue", (0.025, 0.2, 0.48), metallic=0.08, roughness=0.62)
+        inv_orange = material("Inventory tote orange", (0.92, 0.25, 0.025), metallic=0.08, roughness=0.62)
+        inv_green = material("Inventory tote green", (0.035, 0.42, 0.16), metallic=0.08, roughness=0.62)
+        inv_label = material("Inventory location labels", (0.94, 0.9, 0.72), roughness=0.7)
+        inv_y = -min(depth * spacing * 0.2, 4.5)
+        # Two double-bay shelf runs with braced uprights, three levels and labeled bins.
+        for bay in range(2):
+            rack_x = -3.2 + bay * 3.4
+            for post_x in (rack_x - 1.45, rack_x, rack_x + 1.45):
+                for post_y in (inv_y - 0.42, inv_y + 0.42):
+                    add_cube("Inventory rack upright", (post_x, post_y, 1.65), (0.075, 0.075, 3.25), inv_steel, 0.012)
+            for level, shelf_z in enumerate((0.48, 1.48, 2.48)):
+                add_cube("Inventory rack shelf deck", (rack_x - 0.72, inv_y, shelf_z), (2.82, 1.0, 0.1), inv_deck, 0.018)
+                for edge_y in (inv_y - 0.48, inv_y + 0.48):
+                    add_cube("Inventory rack shelf beam", (rack_x - 0.72, edge_y, shelf_z - 0.12), (2.9, 0.065, 0.16), inv_steel, 0.012)
+                for tote_index in range(3):
+                    tote_x = rack_x - 1.08 + tote_index * 0.72
+                    tote_mat = (inv_blue, inv_orange, inv_green)[(bay + level + tote_index) % 3]
+                    add_cube("Inventory storage tote", (tote_x, inv_y, shelf_z + 0.28), (0.58, 0.72, 0.42), tote_mat, 0.035)
+                    add_cube("Inventory tote location label", (tote_x, inv_y - 0.37, shelf_z + 0.28), (0.32, 0.025, 0.12), inv_label, 0.008)
+            # Diagonal back bracing is represented by slim editable struts.
+            for brace_y in (inv_y + 0.43,):
+                for brace_z in (0.85, 1.85):
+                    brace = add_cube("Inventory rack diagonal brace", (rack_x - 0.72, brace_y, brace_z), (2.0, 0.045, 0.045), inv_steel, 0.008)
+                    brace.rotation_euler[1] = 0.42
+        # Three-tier picking trolley with four caster wheels and a push handle.
+        cart_x, cart_y = 3.0, inv_y - 1.8
+        for tier_z in (0.42, 0.92, 1.42):
+            add_cube("Fulfillment picking cart shelf", (cart_x, cart_y, tier_z), (1.15, 0.72, 0.075), inv_deck, 0.02)
+            add_cube("Picking cart tote", (cart_x, cart_y, tier_z + 0.22), (0.85, 0.55, 0.36), inv_blue, 0.025)
+        for wheel_x in (-0.48, 0.48):
+            for wheel_y in (-0.27, 0.27):
+                add_cylinder("Picking cart caster wheel", (cart_x + wheel_x, cart_y + wheel_y, 0.13), 0.11, 0.07, inv_steel, (math.pi / 2, 0, 0))
+        for handle_x in (-0.5, 0.5):
+            add_cube("Picking cart handle upright", (cart_x + handle_x, cart_y + 0.38, 1.72), (0.055, 0.055, 0.62), inv_steel, 0.012)
+        add_cube("Picking cart push handle", (cart_x, cart_y + 0.38, 2.02), (1.05, 0.055, 0.055), inv_steel, 0.012)
+        add_cube("Warehouse inventory aisle safety marker", (0, inv_y - 2.7, 0.045), (7.2, 0.08, 0.04), inv_orange, 0.005)
     if "warehouse-parcel-sorter" in selected:
         # Static parcel sortation line: scan tunnel, powered belt blockout, diverter and destination chutes.
         sorter_steel = material("Parcel sorter structural steel", (0.16, 0.2, 0.23), metallic=0.8, roughness=0.4)
