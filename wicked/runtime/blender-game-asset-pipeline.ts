@@ -111,6 +111,7 @@ export function createBlenderGameAssetJobPlan(
     if (input.mapFeatures.includes("pallet-stacks") && (!input.mapFeatures.includes("building") || !input.mapFeatures.includes("roads"))) throw new Error("Pallet stacks require both building and roads features.");
     if (input.mapFeatures.includes("forklift") && (!input.mapFeatures.includes("building") || !input.mapFeatures.includes("roads"))) throw new Error("Forklift requires both building and roads features.");
     if (input.mapFeatures.includes("dock-equipment") && !input.mapFeatures.includes("loading-docks")) throw new Error("Dock equipment requires loading-docks features.");
+    if (input.mapFeatures.includes("warehouse-racking") && (!input.mapFeatures.includes("building") || !input.mapFeatures.includes("roads"))) throw new Error("Warehouse racking requires both building and roads features.");
   }
   for (const [label, value] of [["Torso width", input.torsoWidth], ["Torso depth", input.torsoDepth], ["Torso height", input.torsoHeight], ["Sleeve length", input.sleeveLength], ["Sleeve depth", input.sleeveDepth]] as const) {
     if (value !== undefined && (typeof value !== "number" || !Number.isFinite(value) || value < 0.1 || value > 3)) throw new Error(label + " must be a finite number from 0.1 to 3.");
