@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -207,6 +207,8 @@ def build_environment(spec, mats):
         raise ValueError("Rural farmstead requires both roads and terrain features.")
     if "urban-construction-site" in selected and ("roads" not in selected or "terrain" not in selected):
         raise ValueError("Urban construction site requires both roads and terrain features.")
+    if "vehicle-service-garage" in selected and ("roads" not in selected or "building" not in selected):
+        raise ValueError("Vehicle service garage requires both roads and building features.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -1533,6 +1535,64 @@ def build_environment(spec, mats):
         add_cube("Staff break room plant pot", (staff_x + 3.4, staff_y - 3.0, 0.28), (0.42, 0.42, 0.55), staff_table, 0.025)
         for leaf_i in range(5):
             add_cylinder("Staff break room plant leaf", (staff_x + 3.4 + (leaf_i - 2) * 0.08, staff_y - 3.0, 0.72 + (leaf_i % 2) * 0.08), 0.055, 0.55, staff_green)
+    if "vehicle-service-garage" in selected:
+        # Static editable automotive workshop dressing; no powered lifts or vehicle servicing simulation.
+        garage_floor = material("Vehicle garage concrete floor", (0.36, 0.38, 0.37), roughness=0.92)
+        garage_wall = material("Vehicle garage painted wall", (0.68, 0.69, 0.64), roughness=0.82)
+        garage_red = material("Vehicle garage equipment red", (0.62, 0.055, 0.035), metallic=0.18, roughness=0.62)
+        garage_steel = material("Vehicle garage steel", (0.23, 0.27, 0.29), metallic=0.78, roughness=0.4)
+        garage_blue = material("Vehicle garage tool blue", (0.055, 0.18, 0.42), metallic=0.18, roughness=0.58)
+        garage_rubber = material("Vehicle garage rubber", (0.035, 0.04, 0.045), roughness=0.95)
+        garage_glass = material("Vehicle garage glass", (0.16, 0.31, 0.36), metallic=0.1, roughness=0.26)
+        gx, gy = 0.0, min(depth * spacing * 0.18, 6.0)
+        # Three-bay workshop shell and raised fascia.
+        add_cube("Vehicle garage floor slab", (gx, gy, 0.12), (15.0, 10.0, 0.24), garage_floor)
+        add_cube("Vehicle garage rear wall", (gx, gy + 4.85, 3.2), (15.0, 0.3, 6.2), garage_wall)
+        add_cube("Vehicle garage left wall", (gx - 7.35, gy, 3.2), (0.3, 9.8, 6.2), garage_wall)
+        add_cube("Vehicle garage right wall", (gx + 7.35, gy, 3.2), (0.3, 9.8, 6.2), garage_wall)
+        add_cube("Vehicle garage roof slab", (gx, gy, 6.35), (15.0, 10.0, 0.25), garage_steel)
+        add_cube("Vehicle garage front fascia", (gx, gy - 4.8, 5.8), (15.0, 0.3, 0.8), garage_red)
+        for bay_i in range(3):
+            bx = gx - 4.8 + bay_i * 4.8
+            add_cube("Vehicle garage bay header", (bx, gy - 4.58, 5.1), (4.35, 0.12, 0.2), garage_steel)
+            add_cube("Vehicle garage bay side post left", (bx - 2.15, gy - 4.55, 2.55), (0.18, 0.18, 5.1), garage_steel)
+            add_cube("Vehicle garage bay side post right", (bx + 2.15, gy - 4.55, 2.55), (0.18, 0.18, 5.1), garage_steel)
+            # Static two-post service lift columns and arms.
+            for lx in (-1.35, 1.35):
+                add_cube("Vehicle garage lift column", (bx + lx, gy - 0.7, 1.75), (0.22, 0.28, 3.5), garage_red, 0.025)
+                add_cube("Vehicle garage lift foot", (bx + lx, gy - 0.7, 0.16), (0.82, 0.72, 0.18), garage_steel, 0.02)
+                add_cube("Vehicle garage lift arm", (bx + lx * 0.55, gy - 0.7, 0.95), (1.25, 0.12, 0.12), garage_red, 0.015)
+            add_cube("Vehicle garage tool cabinet", (bx, gy + 3.85, 1.0), (1.8, 0.72, 1.9), garage_blue, 0.04)
+            for drawer_i in range(4):
+                add_cube("Vehicle garage tool drawer", (bx, gy + 3.45, 0.45 + drawer_i * 0.34), (1.5, 0.045, 0.22), garage_steel, 0.01)
+            add_cube("Vehicle garage workbench", (bx, gy + 2.3, 1.0), (2.5, 0.9, 0.16), garage_wall)
+        # Tire racks, stacked tyres, oil drums and parts storage.
+        for rack_i in range(2):
+            rx = gx - 6.0 + rack_i * 12.0
+            for shelf_i in range(3):
+                add_cube("Vehicle garage tire rack shelf", (rx, gy + 2.2, 0.55 + shelf_i * 0.9), (1.8, 0.72, 0.1), garage_steel)
+            for tire_i in range(4):
+                add_cylinder("Vehicle garage tire stack", (rx - 0.48 + (tire_i % 2) * 0.72, gy + 2.2, 0.95 + (tire_i // 2) * 0.9), 0.34, 0.22, garage_rubber, (math.pi / 2, 0, 0))
+        for drum_i in range(3):
+            dx = gx + 5.2
+            add_cylinder("Vehicle garage oil drum", (dx, gy + 0.6 + drum_i * 0.9, 0.72), 0.38, 1.4, garage_red)
+            add_cylinder("Vehicle garage drum lid", (dx, gy + 0.6 + drum_i * 0.9, 1.44), 0.39, 0.08, garage_steel)
+        # Compressor, hose reel, diagnostic cart and parts bins.
+        add_cube("Vehicle garage air compressor tank", (gx - 5.8, gy - 1.8, 0.8), (1.7, 0.62, 0.85), garage_steel, 0.12)
+        add_cylinder("Vehicle garage compressor motor", (gx - 5.8, gy - 1.8, 1.42), 0.28, 0.65, garage_red)
+        add_cylinder("Vehicle garage hose reel", (gx - 5.8, gy + 0.2, 1.65), 0.48, 0.2, garage_red, (math.pi / 2, 0, 0))
+        add_cube("Vehicle garage diagnostic cart", (gx + 5.6, gy - 2.2, 0.8), (0.85, 0.62, 1.3), garage_blue, 0.035)
+        add_cube("Vehicle garage diagnostic screen", (gx + 5.6, gy - 2.54, 1.42), (0.58, 0.05, 0.38), garage_glass, 0.015)
+        for bin_i in range(4):
+            add_cube("Vehicle garage parts bin", (gx + 5.4, gy + 2.0, 0.35 + bin_i * 0.42), (0.85, 0.62, 0.34), garage_red, 0.025)
+        # Waiting counter, wall clock, safety cabinet and lighting housings.
+        add_cube("Vehicle garage service counter", (gx, gy + 4.0, 1.05), (3.2, 0.8, 1.9), garage_blue, 0.035)
+        add_cube("Vehicle garage counter top", (gx, gy + 4.0, 2.05), (3.35, 0.9, 0.12), garage_steel)
+        add_cylinder("Vehicle garage wall clock", (gx, gy + 4.62, 4.1), 0.38, 0.08, garage_glass, (math.pi / 2, 0, 0))
+        add_cube("Vehicle garage safety cabinet", (gx - 6.2, gy + 4.25, 1.3), (0.72, 0.38, 2.2), garage_red)
+        for light_i in range(3):
+            lx = gx - 4.8 + light_i * 4.8
+            add_cube("Vehicle garage ceiling light housing", (lx, gy, 6.15), (2.1, 0.42, 0.12), garage_glass)
     if "urban-construction-site" in selected:
         # Static editable construction-site dressing; no powered machinery or active work simulation.
         site_orange = material("Construction site safety orange", (0.92, 0.24, 0.025), roughness=0.72)
