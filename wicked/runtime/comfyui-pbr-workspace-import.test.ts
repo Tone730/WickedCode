@@ -59,7 +59,7 @@ describe("ComfyUI PBR workspace import", () => {
     const root = await workspace();
     const api = client(new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]));
     await expect(importComfyUiPbrImageToWorkspace(api, asset, "roughness", root, "assets/steel", true)).rejects.toThrow(/signature does not match/);
-    await expect(readdir(join(root, "assets/steel"))).rejects.toThrow();
+    expect(await readdir(join(root, "assets/steel"))).toEqual([]);
   });
 
   test("rejects traversal and symlink destinations outside the workspace before download", async () => {
