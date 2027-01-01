@@ -46,6 +46,24 @@ async function regularFileInside(root: string, candidate: string, label: string)
   return actual;
 }
 
+async function validateOutputDirectory(root: string, relativePath: string): Promise<void> {
+  let current = root;
+  for (const segment of relativePath.split(/[\\/]/)) {
+    current = resolve(current, segment);
+    try {
+      const info = await lstat(current);
+      if (info.isSymbolicLink() || !info.isDirectory()) {
+        throw new Error("Blender output directory cannot traverse symlinks or non-directory entries.");
+      }
+      const actual = await realpath(current);
+      if (!isInside(root, actual)) throw new Error("Blender output directory resolves outside the approved workspace.");
+    } catch (error) {
+      if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") return;
+      throw error;
+    }
+  }
+}
+
 /**
  * Validates the saved spec and every referenced PBR image before creating an
  * explicit Blender CLI plan. It does not spawn a process; the host must still
@@ -72,6 +90,7 @@ export async function createApprovedComfyUiPbrBlenderExecutionPlan(
     }
   }
   const root = await realpath(workspaceRoot);
+  await validateOutputDirectory(root, request.outputDirectory);
   const requestedSpec = resolve(root, request.relativeSpecPath);
   if (!isInside(root, requestedSpec)) throw new Error("Asset spec must stay inside the approved workspace.");
   const specPath = await regularFileInside(root, requestedSpec, "Asset spec");
