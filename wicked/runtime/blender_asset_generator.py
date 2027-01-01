@@ -512,8 +512,8 @@ def apply_pbr_material_spec(spec, spec_directory, objects):
         else:
             if not isinstance(requested_objects, list) or not requested_objects or len(requested_objects) > 256:
                 raise ValueError("objectNames must be a non-empty array of eligible mesh names.")
-            if any(not isinstance(value, str) or not value.strip() or len(value) > 128 for value in requested_objects):
-                raise ValueError("objectNames entries must be non-empty mesh names no longer than 128 characters.")
+            if any(not isinstance(value, str) or not value.strip() or len(value) > 128 or re.search(r"[\\/\\x00]", value) for value in requested_objects):
+                raise ValueError("objectNames entries must be safe non-empty mesh names no longer than 128 characters.")
             if len(set(requested_objects)) != len(requested_objects):
                 raise ValueError("objectNames cannot contain duplicates.")
             by_name = {obj.name: obj for obj in eligible_objects}
