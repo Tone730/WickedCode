@@ -108,19 +108,31 @@ def build_environment(spec, mats):
     concrete, accent, dark = mats
     width = max(2, min(32, int(spec.get("gridWidth", 6))))
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
-    spacing = 3.0
-    for x in range(width):
+    spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
+    wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
+    allowed = {"ground", "perimeter", "roads", "landmarks"}
+    features = spec.get("mapFeatures", sorted(allowed))
+    if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
+        raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
+    selected = set(features)
+    if "ground" in selected:
+        for x in range(width):
+            for y in range(depth):
+                tile_height = 0.15
+                add_cube("Blockout floor %02d_%02d" % (x, y), ((x - width / 2) * spacing, (y - depth / 2) * spacing, -tile_height / 2), (spacing - 0.06, spacing - 0.06, tile_height), concrete, 0.015)
+    if "perimeter" in selected:
+        for x in range(width):
+            for y in (-1, 1):
+                add_cube("Perimeter wall", ((x - width / 2) * spacing, y * depth * spacing / 2, wall_height / 2), (spacing, 0.25, wall_height), dark)
         for y in range(depth):
-            height = 0.15
-            add_cube("Blockout floor %02d_%02d" % (x, y), ((x - width / 2) * spacing, (y - depth / 2) * spacing, -height / 2), (spacing - 0.06, spacing - 0.06, height), concrete, 0.015)
-    # Simple perimeter walls and landmarks make a navigable graybox.
-    for x in range(width):
-        add_cube("Perimeter wall", ((x - width / 2) * spacing, -depth * spacing / 2, 1.5), (spacing, 0.25, 3), dark)
-        add_cube("Perimeter wall", ((x - width / 2) * spacing, depth * spacing / 2, 1.5), (spacing, 0.25, 3), dark)
-    for y in range(depth):
-        add_cube("Perimeter wall", (-width * spacing / 2, (y - depth / 2) * spacing, 1.5), (0.25, spacing, 3), dark)
-        add_cube("Perimeter wall", (width * spacing / 2, (y - depth / 2) * spacing, 1.5), (0.25, spacing, 3), dark)
-    add_cube("Landmark platform", (0, 0, 0.25), (4, 4, 0.5), accent)
+            for x in (-1, 1):
+                add_cube("Perimeter wall", (x * width * spacing / 2, (y - depth / 2) * spacing, wall_height / 2), (0.25, spacing, wall_height), dark)
+    if "roads" in selected:
+        road_width = spacing * 0.42
+        add_cube("Main road blockout", (0, 0, 0.025), (width * spacing, road_width, 0.05), dark)
+        add_cube("Cross road blockout", (0, 0, 0.03), (road_width, depth * spacing, 0.05), dark)
+    if "landmarks" in selected:
+        add_cube("Landmark platform", (0, 0, 0.25), (min(width * spacing * 0.4, 4), min(depth * spacing * 0.4, 4), 0.5), accent, 0.04)
 
 
 def _bounded_dimension(spec, key, default, minimum=0.1, maximum=3.0):
