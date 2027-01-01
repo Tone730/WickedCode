@@ -872,6 +872,7 @@ export const operatorMain: Plugin.MainSetup = async (ctx) => {
         torsoHeight: asset.torsoHeight,
         sleeveLength: asset.sleeveLength,
         sleeveDepth: asset.sleeveDepth,
+        clothingStyle: asset.clothingStyle,
         accessoryType: asset.accessoryType,
         accessoryWidth: asset.accessoryWidth,
         accessoryHeight: asset.accessoryHeight,
