@@ -64,7 +64,7 @@ export function createTaskOperationExecutor(host: TaskOperationHost) {
         outputDirectory: operation.outputDirectory,
         generatorScriptPath: operation.generatorScriptPath,
         reviewed: operation.reviewed,
-        approved: operation.approved,
+        approved: step.approved === true,
       }, context.workspace, host, context.signal);
       if (result.status === "cancelled") {
         if (context.signal?.aborted) throw new Error("Blender task operation cancelled.");
