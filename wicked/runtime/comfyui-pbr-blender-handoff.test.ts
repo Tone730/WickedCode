@@ -80,6 +80,13 @@ describe("ComfyUI PBR to Blender handoff", () => {
     expect(() => createComfyUiPbrBlenderHandoff(outsideWorkspace, root)).toThrow(/inside the selected texture directory/);
   });
 
+  test("rejects unsafe texture directory segments before preparing a handoff", async () => {
+    const root = await workspace();
+    expect(() => createComfyUiPbrBlenderHandoff({ ...request(root), textureDirectory: "../outside" }, root)).toThrow(/safe relative workspace path/);
+    expect(() => createComfyUiPbrBlenderHandoff({ ...request(root), textureDirectory: "assets/../outside" }, root)).toThrow(/safe relative workspace path/);
+    expect(() => createComfyUiPbrBlenderHandoff({ ...request(root), textureDirectory: join(root, "absolute") }, root)).toThrow(/safe relative workspace path/);
+  });
+
   test("rejects imported results that are not saved-for-review", async () => {
     const root = await workspace();
     const input = request(root);
