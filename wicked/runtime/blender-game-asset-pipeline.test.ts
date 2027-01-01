@@ -599,4 +599,18 @@ describe("Blender game asset job planner", () => {
     }, root, script)).toThrow("Warehouse security systems require both building and roads features.");
   });
 
+  test("requires building and roads for warehouse packaging line", () => {
+    const plan = createBlenderGameAssetJobPlan({
+      name: "warehouse-packaging-line", kind: "map-blockout", target: "fivem",
+      specPath: "warehouse.json", outputDirectory: "out",
+      mapFeatures: ["building", "roads", "warehouse-packaging-line"],
+    }, root, script);
+    expect(plan.status).toBe("ready-for-approval");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "warehouse-packaging-line", kind: "map-blockout", target: "fivem",
+      specPath: "warehouse.json", outputDirectory: "out",
+      mapFeatures: ["warehouse-packaging-line"],
+    }, root, script)).toThrow("Warehouse packaging line requires both building and roads features.");
+  });
+
 });
