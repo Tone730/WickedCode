@@ -115,6 +115,8 @@ def build_environment(spec, mats):
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
     selected = set(features)
+    if "road-markings" in selected and "roads" not in selected:
+        raise ValueError("Road markings require the roads feature.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
