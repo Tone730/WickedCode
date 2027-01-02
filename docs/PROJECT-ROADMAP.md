@@ -1345,3 +1345,6 @@ The documented 12 GB VRAM / 16 GB system RAM target is an inference target, not 
 
 
 - 2027-01-02 — Added the hydroelectric-dam Blender blockout on draft PR: reservoir/tailrace surfaces, concrete gravity dam, eight spillway gates and hoists, intake towers, penstocks, powerhouse, turbine-generator casings, transformer switchyard, control building, maintenance workshop, crest road, safety bollards, vegetation buffer, and lighting. Registered in planner/generator/Operator request types with roads/terrain/building dependencies and accepted/rejected planner regression coverage. CI, Blender execution, and target-editor import pending.
+
+
+- 2027-01-02 — Added the water-treatment-plant Blender blockout on draft PR: raw-water channel, sedimentation basins, circular clarifiers, filter gallery, pump hall, chemical storage tanks, clearwell tanks, lab/control building, maintenance workshop, process pipe racks, access road, vegetation buffer, and lighting. Registered in planner/generator/Operator request types with roads/terrain/building dependencies and accepted/rejected planner regression coverage. CI, Blender execution, and target-editor import pending.
