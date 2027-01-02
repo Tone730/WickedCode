@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "public-transit-terminal", "fire-rescue-station", "urban-public-park", "urban-skate-park", "community-recreation-center", "outdoor-amphitheater", "community-aquatic-center", "outdoor-sports-complex", "campground"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "public-transit-terminal", "fire-rescue-station", "urban-public-park", "urban-skate-park", "community-recreation-center", "outdoor-amphitheater", "community-aquatic-center", "outdoor-sports-complex", "campground", "marina"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -225,6 +225,8 @@ def build_environment(spec, mats):
         raise ValueError("Community recreation center requires both roads and building features.")
     if "outdoor-amphitheater" in selected and ("roads" not in selected or "terrain" not in selected):
         raise ValueError("Outdoor amphitheater requires both roads and terrain features.")
+    if "marina" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
+        raise ValueError("Marina requires roads, terrain, and building features.")
     if "campground" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
         raise ValueError("Campground requires roads, terrain, and building features.")
     if "outdoor-sports-complex" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
@@ -1630,6 +1632,69 @@ def build_environment(spec, mats):
             lx = rx - 15.0 + light_i * 10.0
             add_cylinder("Recreation center site light pole", (lx, ry - 19.0, 3.5), 0.06, 7.0, rec_metal)
             add_cube("Recreation center site light head", (lx, ry - 19.0, 7.05), (0.8, 0.35, 0.2), rec_line, 0.02)
+    if "marina" in selected:
+        # Static editable marina blockout; vessels and dock equipment are non-functional props.
+        marina_water = material("Marina harbor water", (0.025, 0.18, 0.29), metallic=0.1, roughness=0.22)
+        marina_dock = material("Marina weathered dock timber", (0.36, 0.24, 0.14), roughness=0.92)
+        marina_concrete = material("Marina concrete quay", (0.48, 0.51, 0.5), roughness=0.9)
+        marina_metal = material("Marina galvanized metal", (0.22, 0.28, 0.31), metallic=0.78, roughness=0.42)
+        marina_hull = material("Marina boat hulls", (0.76, 0.78, 0.74), metallic=0.12, roughness=0.42)
+        marina_blue = material("Marina boat cabin blue", (0.08, 0.24, 0.39), roughness=0.56)
+        marina_roof = material("Marina harbor building roof", (0.12, 0.18, 0.23), metallic=0.12, roughness=0.66)
+        marina_glass = material("Marina harbor office glazing", (0.12, 0.35, 0.47), metallic=0.1, roughness=0.24)
+        mx, my = width * spacing / 2 + 575.0, depth * spacing / 2 + 445.0
+        # Harbor basin, quay, access apron, and a broad public waterfront promenade.
+        add_cube("Marina harbor basin water", (mx, my + 6.0, -0.1), (112.0, 76.0, 0.18), marina_water, 0.04)
+        add_cube("Marina concrete quay", (mx + 59.0, my + 6.0, 0.18), (12.0, 84.0, 0.36), marina_concrete, 0.05)
+        add_cube("Marina waterfront promenade", (mx + 69.0, my + 6.0, 0.18), (9.0, 82.0, 0.36), marina_concrete, 0.04)
+        add_cube("Marina vehicle access apron", (mx + 91.0, my + 6.0, 0.12), (34.0, 72.0, 0.24), marina_concrete, 0.04)
+        # Main floating dock spine and six finger piers.
+        add_cube("Marina main floating dock", (mx + 12.0, my + 6.0, 0.45), (6.0, 68.0, 0.7), marina_dock, 0.04)
+        for pier_i in range(6):
+            py = my - 25.0 + pier_i * 12.0
+            add_cube("Marina finger pier", (mx + 31.0, py, 0.42), (34.0, 3.2, 0.64), marina_dock, 0.035)
+            for bollard_x in (mx + 18.0, mx + 43.0):
+                add_cylinder("Marina dock mooring bollard", (bollard_x, py, 0.95), 0.22, 0.9, marina_metal)
+            for cleat_x in (mx + 23.0, mx + 38.0):
+                add_cube("Marina dock cleat", (cleat_x, py + 1.1, 0.9), (0.65, 0.22, 0.16), marina_metal, 0.025)
+        # Three static small-vessel silhouettes moored alongside the piers.
+        for boat_i in range(3):
+            bx = mx + 31.0
+            by = my - 19.0 + boat_i * 24.0
+            add_cube("Marina small boat hull blockout", (bx, by, 0.72), (16.0, 3.2, 1.1), marina_hull, 0.18)
+            add_cube("Marina boat cabin blockout", (bx + 1.0, by, 1.75), (5.2, 2.4, 1.2), marina_blue, 0.08)
+            add_cube("Marina boat windscreen", (bx + 3.0, by, 2.35), (2.2, 2.0, 0.12), marina_glass, 0.025)
+            add_cube("Marina boat canopy", (bx - 1.0, by, 2.45), (4.5, 2.5, 0.16), marina_roof, 0.03)
+        # Harbor master office, maintenance shed, and covered boat-storage racks.
+        add_cube("Marina harbor master office", (mx + 84.0, my + 32.0, 2.4), (18.0, 13.0, 4.8), marina_concrete, 0.06)
+        add_cube("Marina harbor master office roof", (mx + 84.0, my + 32.0, 4.95), (19.0, 14.0, 0.3), marina_roof, 0.04)
+        add_cube("Marina office front glazing", (mx + 84.0, my + 25.42, 2.4), (8.0, 0.12, 3.0), marina_glass, 0.025)
+        add_cube("Marina boat maintenance shed", (mx + 112.0, my - 18.0, 2.3), (18.0, 14.0, 4.6), marina_concrete, 0.06)
+        add_cube("Marina maintenance shed roof", (mx + 112.0, my - 18.0, 4.75), (19.0, 15.0, 0.3), marina_roof, 0.04)
+        for rack_i in range(3):
+            rx = mx + 99.0 + rack_i * 8.0
+            add_cube("Marina covered small-craft storage rack", (rx, my - 39.0, 1.8), (6.0, 8.0, 3.6), marina_metal, 0.04)
+        # Boat ramp, service dock, non-operational fuel kiosk prop, and trailer parking.
+        add_cube("Marina boat launch ramp", (mx + 52.0, my - 48.0, 0.12), (18.0, 22.0, 0.24), marina_concrete, 0.04)
+        add_cube("Marina service dock", (mx + 42.0, my + 52.0, 0.42), (26.0, 5.0, 0.64), marina_dock, 0.035)
+        add_cube("Marina decorative service kiosk", (mx + 83.0, my - 43.0, 1.7), (9.0, 7.0, 3.4), marina_concrete, 0.05)
+        add_cube("Marina trailer parking pad", (mx + 112.0, my - 44.0, 0.12), (30.0, 18.0, 0.24), marina_concrete, 0.04)
+        for stall_i in range(4):
+            add_cube("Marina trailer parking bay marking", (mx + 101.0 + stall_i * 7.0, my - 44.0, 0.26), (0.05, 15.0, 0.02), marina_hull, 0.003)
+        # Breakwater, navigation buoys, promenade seating, and site lighting.
+        add_cube("Marina rock breakwater", (mx - 54.0, my + 7.0, 0.25), (5.0, 82.0, 0.5), marina_concrete, 0.08)
+        for buoy_i in range(5):
+            by = my - 28.0 + buoy_i * 17.0
+            add_cylinder("Marina navigation buoy base", (mx - 42.0, by, 0.55), 0.55, 0.9, marina_blue)
+            add_cylinder("Marina navigation buoy marker", (mx - 42.0, by, 1.45), 0.12, 1.0, marina_hull)
+        for seat_i in range(4):
+            sy = my - 28.0 + seat_i * 18.0
+            add_cube("Marina waterfront bench", (mx + 69.0, sy, 0.7), (3.0, 0.65, 0.16), marina_dock, 0.025)
+        for light_i in range(6):
+            ly = my - 30.0 + light_i * 14.0
+            add_cylinder("Marina promenade light pole", (mx + 74.0, ly, 3.6), 0.07, 7.2, marina_metal)
+            add_cube("Marina promenade light head", (mx + 74.0, ly, 7.3), (0.85, 0.35, 0.2), marina_hull, 0.02)
+
     if "campground" in selected:
         # Static editable campground blockout; fire rings are inert props with no flame or simulation.
         camp_ground = material("Campground forest ground", (0.18, 0.31, 0.16), roughness=0.98)

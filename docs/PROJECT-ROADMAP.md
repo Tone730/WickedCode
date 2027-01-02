@@ -198,7 +198,7 @@ Remaining:
 
 - [x] Add a workspace-confined, approval-gated Blender CLI planner; planning never launches Blender or writes output files.
 - [x] Add a procedural Blender generator for editable fictional props, chains, clothing, vehicle parts, and environment/map blockouts.
-- [x] Add static urban/community venue blockouts: public parks, skate parks, recreation centers, aquatic centers, outdoor amphitheaters, an outdoor multi-sport complex, and a campground with tent/RV sites, cabins, amenities, lake, and accessible pier.
+- [x] Add static urban/community venue blockouts: public parks, skate parks, recreation centers, aquatic centers, outdoor amphitheaters, an outdoor multi-sport complex, a campground with tent/RV sites and amenities, and a marina with docks, moorings, boats, launch ramp, and harbor facilities.
 - [x] Register each venue feature consistently in the TypeScript planner, Python generator allowlist/dependency checks, Operator request types, and regression tests.
 - [ ] Run the generated scenes in supported Blender versions and inspect geometry, materials, scale, and export artifacts.
 - [ ] Validate exports inside Roblox Studio, FiveM/GTA V toolchains, Unity, and Unreal; confirm collision, UV/material, LOD, and target-specific packaging requirements.
@@ -350,6 +350,8 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 10. Report commit SHA, files changed, checks passed/failed/pending, and remaining limitations.
 
 ## Progress log
+
+- 2027-01-02 — Added the marina Blender blockout on draft PR #228: harbor basin, quay and promenade, main dock and finger piers, mooring bollards/cleats, static small-boat silhouettes, harbor master office, maintenance shed, covered craft storage, boat ramp, service dock, decorative kiosk, trailer parking, breakwater, navigation buoys, benches, and lighting. Registered planner/generator/Operator feature, roads/terrain/building dependencies, and accepted/rejected planner regression test. CI pending; geometry has not yet been executed in Blender or imported into a target game.
 
 - 2027-01-02 — Added the campground Blender blockout on draft PR #227: tent pads and A-frame tents, rental cabins, check-in/ranger lodge, restroom/shower building, RV pads and utility pedestals, gravel paths, lake surface, accessible fishing pier, inert stone fire rings, picnic tables, trail information, waste/recycling stations, and forest props. Registered planner/generator/Operator feature, required roads/terrain/building dependencies, and accepted/rejected planner regression test. CI pending; geometry has not yet been executed in Blender or imported into a target game.
 
