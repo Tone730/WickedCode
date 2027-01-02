@@ -194,6 +194,17 @@ Remaining:
 - [ ] Add ComfyUI Skill CLI adapter only after license, supply-chain, and behavior review.
 - [ ] Test offline server, missing nodes, corrupt history, huge responses, and queue truncation.
 
+### Blender and game-engine asset generation
+
+- [x] Add a workspace-confined, approval-gated Blender CLI planner; planning never launches Blender or writes output files.
+- [x] Add a procedural Blender generator for editable fictional props, chains, clothing, vehicle parts, and environment/map blockouts.
+- [x] Add static urban/community venue blockouts: public parks, skate parks, recreation centers, aquatic centers, outdoor amphitheaters, and an outdoor multi-sport complex.
+- [x] Register each venue feature consistently in the TypeScript planner, Python generator allowlist/dependency checks, Operator request types, and regression tests.
+- [ ] Run the generated scenes in supported Blender versions and inspect geometry, materials, scale, and export artifacts.
+- [ ] Validate exports inside Roblox Studio, FiveM/GTA V toolchains, Unity, and Unreal; confirm collision, UV/material, LOD, and target-specific packaging requirements.
+- [ ] Add richer mesh topology, UV unwrap/material slots, collision proxies, LOD generation, and reusable asset presets.
+- [ ] Add real Blender installation/version discovery and an approved generation/export execution flow.
+
 ## 7. Media editing and production
 
 - [x] FFmpeg argument planning for exports, clips, GIFs, captions, audio mix, and batch jobs.
@@ -254,6 +265,7 @@ Remaining:
 - [x] Runtime unit-test workflow exists.
 - [x] GUI SDK typecheck, plugin build/staging, and host-loader checks exist.
 - [x] Windows installer syntax CI exists.
+- [x] Windows x64 installer packaging, artifact/bootstrap verification, and packaged install/launch CI passed in run [53226220686](https://github.com/Tone730/WickedCode/actions/runs/53226220686); this is isolated-runner validation, not a physical target-PC acceptance test.
 - [x] Workflow runs cancel superseded runs on the same branch and use explicit job timeouts.
 - [x] README displays a live GitHub Actions status badge for the develop branch.
 - [x] Latest ComfyUI resource-profile implementation passed unit tests, GUI SDK typecheck, plugin build/staging/host-loader validation, and Windows installer syntax (run 50462670604).
@@ -286,7 +298,7 @@ Still required:
 - [ ] Comfy CLI command names/options can drift; pin and validate before execution.
 - [ ] Browser media preview may drift from final FFmpeg A/V output.
 - [ ] Media pipeline planning exists, but full Windows render matrix is unverified.
-- [ ] Windows desktop smoke test is pending; CI plugin validation is not a substitute.
+- [ ] Physical Windows desktop smoke test is pending. CI now builds the Windows x64 installer and verifies packaged install/launch, but does not validate the user's target PC, settings/model routing, real AMD/NVIDIA acceleration, or full uninstall/recovery.
 - [ ] External scanner binaries/credentials are not all available in CI.
 - [ ] CLI catalog entries are discovery metadata, not proof of installation or execution adapters.
 
@@ -338,6 +350,10 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 10. Report commit SHA, files changed, checks passed/failed/pending, and remaining limitations.
 
 ## Progress log
+
+- 2027-01-01 — Windows packaging milestone: run [53226220686](https://github.com/Tone730/WickedCode/actions/runs/53226220686) passed runtime tests, Python worker checks, installer syntax, Windows x64 installer build, installer artifact verification, desktop bootstrap-resource verification, packaged install/launch, and artifact upload. The installer artifact was uploaded as `wicked-code-windows-x64-installer` (about 2.95 GB). This is CI-runner validation; physical target-PC, model-routing, GPU-acceleration, and full uninstall tests remain open.
+- 2027-01-01 — Added the outdoor multi-sport complex Blender blockout on draft PR #226: marked soccer field and goals, running track, two fenced tennis courts, outdoor basketball court, grandstand, changing facility, concessions, scoreboard, equipment storage, accessible promenade, parking, floodlights, and landscaping. Registered the feature and roads/terrain/building dependencies across planner, generator, Operator types, and regression tests. CI run [53228136047](https://github.com/Tone730/WickedCode/actions/runs/53228136047) started; Python generator syntax and worker safety job passed, while runtime/typecheck and Windows packaging jobs were still running at documentation update. Actual Blender scene execution and target-game import validation remain unverified.
+
 
 - 2026-12-19 — Researched `Wing9897/opencode-infinity` and documented an integration plan. Added OpenCode Infinity plus expanded DNS, ISP, OSINT, and reverse-engineering tool catalog entries and regression assertions. Added `continuous-run-profile.ts` as a policy-only foundation for bounded rounds, duration/tokens/spend, retries, prompt rotation, and mandatory mutation approval. Expanded the Operator command policy so new network tools require per-command network approval and reverse-engineering CLIs require per-command approval. CI run [50538988921](https://github.com/Tone730/WickedCode/actions/runs/50538988921) passed: 862 tests across 127 files (3,407 assertions), OpenCode SDK type-check, plugin build/staging, artifact upload, and Windows installer syntax. Live orchestration/UI, managed scan workflows, and actual tool installation remain pending.
 - 2026-12-19 — Added a pinned REA MCP launch-profile/preflight module (`rea-mcp-profile.ts`) and boundary tests. It validates the upstream Node.js engine range and absolute workspace paths, but intentionally does not install or launch REA; MCP manager, skill installer, and Evidence UI remain open. The prior CI run [50538528692](https://github.com/Tone730/WickedCode/actions/runs/50538528692) exposed a NUL-test fixture encoded as literal backslash-zero; corrected it in commit `09b5156`. Follow-up run [50538602098](https://github.com/Tone730/WickedCode/actions/runs/50538602098) passed: runtime tests, pinned OpenCode SDK type-check, plugin build/staging, artifact upload, and Windows installer syntax.

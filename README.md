@@ -4,7 +4,7 @@
 
 Wicked Code is a local-first AI development workspace built on the OpenCode ecosystem. It aims to combine a familiar coding-agent workflow with a polished cyberpunk glass interface, a flexible model hub, and reliable Windows-native local inference.
 
- > Status: OpenCode is pinned as a Git submodule. CI verifies the Wicked overlay, builds the plugin bundles, stages them through OpenCode's supported local-plugin discovery layout, and resolves both plugin entrypoints. A Windows graphical desktop smoke test is still pending.
+ > Status: OpenCode is pinned as a Git submodule. CI verifies the Wicked overlay, builds/stages the plugin bundles, and resolves both plugin entrypoints. CI also built the Windows x64 installer and passed packaged install/launch verification (run 53226220686); physical target-PC testing of settings, model routing, AMD/NVIDIA acceleration, and uninstall remains pending.
 
 ## Project principles
 
@@ -61,6 +61,7 @@ The application must detect available hardware and recommend settings rather tha
 - `wicked/agents/model-hub-panel.tsx` and `.css` — standalone SolidJS Model Hub panel source and host adapter (not yet mounted in the upstream app).
 - `wicked/gui-plugin/` — OpenCode GUI SDK plugin that contributes **Wicked Model Hub** and **Wicked Operator** Settings pages, reads provider inventory, discovers local Ollama/LM Studio/llama.cpp server models, offers user-initiated Ollama pulls, installs public Hugging Face GGUF artifacts only after revision/size/SHA-256 verification, and configures separate Roblox Studio and loopback-only Unreal/UEFN MCP integrations. Assignment changes and Operator IPC use typed contracts; server plugin storage is authoritative.
 - `wicked/plugin/agents/` — game-development specialist profiles for Roblox Creator Studio, FiveM/RedM, Blender, GTA V mod tooling (OpenIV/CodeWalker/Sollumz), and cross-engine asset pipelines. These profiles guide workflows; external desktop tools and community addons remain separately installed and are not silently bundled.
+- `wicked/runtime/blender-game-asset-pipeline.ts`, `wicked/runtime/blender_asset_generator.py`, and `wicked/runtime/blender-game-asset-pipeline.test.ts` — approval-gated Blender CLI plans plus editable procedural geometry for props, chains, clothing, vehicle parts, and map/venue blockouts. The venue catalog now includes public parks, skate parks, recreation centers, aquatic centers, amphitheaters, and a multi-sport complex with soccer, track, tennis, and basketball areas. CI syntax/tests are automated; actual Blender rendering and Roblox/FiveM/Unity/Unreal import validation remain separate tasks.
 - `wicked/gui-plugin/operator-main.ts`, `operator-panel.tsx`, and `operator-ipc.ts` — desktop-side workspace selection, safe file attachment, workspace listing, and approval-gated command execution plus local GGUF llama.cpp server controls for Wicked Operator. The llama.cpp executable must currently be installed separately; Wicked Code manages its model selection, loopback-only launch, context size, GPU layers, health check, logs, and stop lifecycle.
 - `wicked/operator/command-policy.ts` — allowlisted argv-only command policy with workspace path confinement, no shell wrappers, credential argument blocking, and per-command approvals for writes/builds/network operations.
 - `wicked/agents/opencode-plugin/assignment-rpc.ts` and tests — server-authoritative assignment persistence, validation, and defensive snapshots.
@@ -70,7 +71,7 @@ The application must detect available hardware and recommend settings rather tha
 - `wicked/agents/opencode-plugin/agent-roles.ts` — exact default mapping for the pinned OpenCode built-ins plus the bundled Wicked profiles; custom mappings can extend or override it.
 - `scripts/check-windows-prerequisites.ps1` — verifies Git, the exact pinned OpenCode submodule revision, and Bun before installation; reports optional FFmpeg/FFprobe/llama-server dependencies without treating them as install blockers.
 - `scripts/install-windows.ps1` / `scripts/uninstall-windows.ps1` — install and remove the plugin and profiles in the user's OpenCode config directory without rewriting existing settings.
-- `.github/workflows/wicked-runtime-tests.yml` — runs Wicked unit tests, GUI SDK typecheck, plugin build/staging/host evaluation, and a Windows PowerShell syntax job on relevant pushes and pull requests.
+- `.github/workflows/wicked-runtime-tests.yml` — runs Wicked unit tests, GUI SDK typecheck, plugin build/staging/host evaluation, Windows installer syntax checks, and a Windows x64 packaging job that verifies the installer/bootstrap resources, installs and launches the packaged app in CI, then uploads the installer artifact.
 - `wicked/runtime/README.md` — runtime and model-management integration contract.
 - `docs/windows-smoke-test.md` — reproducible manual validation matrix for Windows install, plugin discovery, model routing, AMD/NVIDIA/CPU inference, Operator permissions, and uninstall recovery.
 

@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "public-transit-terminal", "fire-rescue-station", "urban-public-park", "urban-skate-park", "community-recreation-center", "outdoor-amphitheater", "community-aquatic-center"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "public-transit-terminal", "fire-rescue-station", "urban-public-park", "urban-skate-park", "community-recreation-center", "outdoor-amphitheater", "community-aquatic-center", "outdoor-sports-complex"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -225,6 +225,8 @@ def build_environment(spec, mats):
         raise ValueError("Community recreation center requires both roads and building features.")
     if "outdoor-amphitheater" in selected and ("roads" not in selected or "terrain" not in selected):
         raise ValueError("Outdoor amphitheater requires both roads and terrain features.")
+    if "outdoor-sports-complex" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
+        raise ValueError("Outdoor sports complex requires roads, terrain, and building features.")
     if "community-aquatic-center" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
         raise ValueError("Community aquatic center requires roads, terrain, and building features.")
     if "urban-skate-park" in selected and ("roads" not in selected or "sidewalks" not in selected):
@@ -1697,6 +1699,90 @@ def build_environment(spec, mats):
             add_cube("Aquatic center planter", (plant_x, qy + 32.0, 0.38), (3.0, 3.0, 0.76), aqua_concrete, 0.04)
             add_cylinder("Aquatic center ornamental tree", (plant_x, qy + 32.0, 2.0), 0.2, 3.2, aqua_blue)
             add_cylinder("Aquatic center tree canopy", (plant_x, qy + 32.0, 4.0), 1.5, 2.0, aqua_green)
+    if "outdoor-sports-complex" in selected:
+        # Static editable multi-sport venue blockout; no ball physics, scoring, or crowd simulation.
+        sport_turf = material("Sports complex field turf", (0.12, 0.34, 0.16), roughness=0.96)
+        sport_track = material("Sports complex track surface", (0.48, 0.12, 0.09), roughness=0.88)
+        sport_line = material("Sports complex field and lane markings", (0.94, 0.94, 0.86), roughness=0.6)
+        sport_blue = material("Sports complex court coating", (0.06, 0.24, 0.48), roughness=0.72)
+        sport_hard = material("Sports complex concrete", (0.52, 0.54, 0.53), roughness=0.9)
+        sport_metal = material("Sports complex metalwork", (0.12, 0.16, 0.19), metallic=0.72, roughness=0.38)
+        sport_seat = material("Sports complex seating", (0.08, 0.25, 0.42), roughness=0.68)
+        sport_wall = material("Sports complex facility walls", (0.72, 0.74, 0.72), roughness=0.86)
+        sport_roof = material("Sports complex roof", (0.13, 0.18, 0.22), metallic=0.14, roughness=0.62)
+        spx, spy = width * spacing / 2 + 205.0, depth * spacing / 2 + 160.0
+        # Main soccer field and touchline markings.
+        add_cube("Sports complex main soccer field", (spx, spy, 0.08), (68.0, 46.0, 0.16), sport_turf, 0.025)
+        for y in (spy - 21.0, spy + 21.0):
+            add_cube("Sports complex soccer touchline", (spx, y, 0.18), (66.0, 0.055, 0.025), sport_line, 0.005)
+        for x in (spx - 33.0, spx + 33.0):
+            add_cube("Sports complex soccer goal line", (x, spy, 0.18), (0.055, 42.0, 0.025), sport_line, 0.005)
+        add_cube("Sports complex soccer halfway line", (spx, spy, 0.18), (0.055, 42.0, 0.025), sport_line, 0.005)
+        add_cylinder("Sports complex soccer center circle marking", (spx, spy, 0.2), 5.0, 0.025, sport_line)
+        for goal_x in (spx - 34.0, spx + 34.0):
+            add_cube("Sports complex soccer goal crossbar", (goal_x, spy, 2.6), (0.18, 7.3, 0.18), sport_line, 0.025)
+            for post_y in (spy - 3.6, spy + 3.6):
+                add_cube("Sports complex soccer goal post", (goal_x, post_y, 1.35), (0.18, 0.18, 2.7), sport_line, 0.025)
+        # Eight-lane running track around a separate warm-up oval.
+        add_cube("Sports complex running track base", (spx, spy + 62.0, 0.1), (78.0, 34.0, 0.2), sport_track, 0.05)
+        add_cube("Sports complex running track infield", (spx, spy + 62.0, 0.22), (54.0, 18.0, 0.08), sport_turf, 0.03)
+        for lane_i in range(1, 8):
+            offset = 2.8 + lane_i * 1.55
+            for y in (spy + 45.0 + offset, spy + 79.0 - offset):
+                add_cube("Sports complex running track lane marking", (spx, y, 0.23), (72.0 - lane_i * 2.0, 0.045, 0.02), sport_line, 0.003)
+            for x in (spx - 38.0 + offset, spx + 38.0 - offset):
+                add_cube("Sports complex running track lane marking", (x, spy + 62.0, 0.23), (0.045, 29.0 - lane_i * 1.5, 0.02), sport_line, 0.003)
+        # Two fenced tennis courts with nets and service lines.
+        for court_i in range(2):
+            cx = spx - 24.0 + court_i * 48.0
+            cy = spy - 66.0
+            add_cube("Sports complex tennis court surface", (cx, cy, 0.12), (22.0, 12.0, 0.24), sport_blue, 0.035)
+            for line_x in (cx - 10.0, cx + 10.0):
+                add_cube("Sports complex tennis sideline", (line_x, cy, 0.26), (0.06, 11.0, 0.025), sport_line, 0.004)
+            for line_y in (cy - 5.0, cy + 5.0):
+                add_cube("Sports complex tennis baseline", (cx, line_y, 0.26), (20.0, 0.06, 0.025), sport_line, 0.004)
+            add_cube("Sports complex tennis service line", (cx, cy, 0.26), (20.0, 0.045, 0.02), sport_line, 0.003)
+            add_cube("Sports complex tennis net", (cx, cy, 0.9), (0.12, 12.0, 1.25), sport_metal, 0.015)
+            for fence_x in (cx - 12.0, cx + 12.0):
+                add_cube("Sports complex tennis court fence", (fence_x, cy, 1.5), (0.12, 14.0, 3.0), sport_metal, 0.02)
+        # Outdoor basketball court with hoops and boundary markings.
+        add_cube("Sports complex basketball court", (spx + 62.0, spy - 38.0, 0.12), (28.0, 16.0, 0.24), sport_blue, 0.035)
+        for y in (spy - 45.5, spy - 30.5):
+            add_cube("Sports complex basketball boundary", (spx + 62.0, y, 0.26), (27.0, 0.06, 0.025), sport_line, 0.004)
+        for x in (spx + 49.0, spx + 75.0):
+            add_cube("Sports complex basketball boundary", (x, spy - 38.0, 0.26), (0.06, 15.0, 0.025), sport_line, 0.004)
+            add_cube("Sports complex basketball backboard", (x, spy - 38.0, 4.0), (0.16, 2.0, 1.25), sport_line, 0.025)
+            add_cylinder("Sports complex basketball rim", (x + (0.5 if x < spx + 60.0 else -0.5), spy - 38.0, 3.25), 0.42, 0.08, sport_metal)
+            add_cube("Sports complex basketball support", (x, spy - 38.0, 2.3), (0.18, 0.18, 2.8), sport_metal, 0.02)
+        # Grandstand, covered team benches, changing rooms, and concessions.
+        for row_i in range(6):
+            add_cube("Sports complex spectator grandstand tier", (spx - 46.0, spy + row_i * 1.2, 0.5 + row_i * 0.34), (8.0, 0.85, 0.26), sport_seat, 0.035)
+        add_cube("Sports complex grandstand canopy", (spx - 46.0, spy + 3.0, 5.0), (9.0, 10.0, 0.3), sport_roof, 0.04)
+        for post_y in (spy - 1.5, spy + 7.5):
+            add_cube("Sports complex grandstand canopy post", (spx - 46.0, post_y, 2.6), (0.18, 0.18, 5.2), sport_metal, 0.02)
+        add_cube("Sports complex changing facility", (spx + 90.0, spy + 10.0, 2.8), (24.0, 14.0, 5.6), sport_wall, 0.07)
+        add_cube("Sports complex changing facility roof", (spx + 90.0, spy + 10.0, 5.72), (25.0, 15.0, 0.28), sport_roof, 0.04)
+        add_cube("Sports complex glazed reception", (spx + 90.0, spy + 2.85, 2.4), (9.0, 0.12, 3.8), sport_blue, 0.02)
+        add_cube("Sports complex concessions kiosk", (spx + 90.0, spy - 9.0, 1.8), (10.0, 7.0, 3.6), sport_wall, 0.05)
+        add_cube("Sports complex kiosk serving counter", (spx + 90.0, spy - 12.6, 1.4), (8.0, 0.35, 0.9), sport_hard, 0.025)
+        # Scoreboard, equipment storage, accessible paths, lighting, and parking.
+        add_cube("Sports complex scoreboard support", (spx + 39.0, spy + 26.0, 4.0), (0.22, 0.22, 8.0), sport_metal, 0.02)
+        add_cube("Sports complex scoreboard display", (spx + 39.0, spy + 26.0, 8.2), (7.0, 0.4, 3.0), sport_blue, 0.04)
+        add_cube("Sports complex equipment store", (spx + 75.0, spy + 30.0, 1.8), (12.0, 8.0, 3.6), sport_wall, 0.05)
+        add_cube("Sports complex accessible promenade", (spx + 32.0, spy - 5.0, 0.12), (12.0, 92.0, 0.24), sport_hard, 0.03)
+        add_cube("Sports complex parking apron", (spx + 90.0, spy - 34.0, 0.12), (32.0, 18.0, 0.24), sport_hard, 0.04)
+        for stall_i in range(6):
+            add_cube("Sports complex parking stall marking", (spx + 77.0 + stall_i * 5.0, spy - 34.0, 0.26), (0.05, 14.0, 0.02), sport_line, 0.003)
+        for light_i in range(8):
+            lx = spx - 38.0 + light_i * 19.0
+            add_cylinder("Sports complex floodlight pole", (lx, spy + 28.0, 6.0), 0.08, 12.0, sport_metal)
+            add_cube("Sports complex floodlight head", (lx, spy + 28.0, 12.2), (1.0, 0.42, 0.22), sport_line, 0.02)
+        for plant_i in range(5):
+            px = spx - 42.0 + plant_i * 21.0
+            add_cube("Sports complex landscape planter", (px, spy - 88.0, 0.4), (3.0, 2.0, 0.8), sport_hard, 0.04)
+            add_cylinder("Sports complex landscape tree trunk", (px, spy - 88.0, 1.9), 0.2, 3.0, sport_metal)
+            add_cylinder("Sports complex landscape tree canopy", (px, spy - 88.0, 3.8), 1.35, 1.8, sport_turf)
+
     if "outdoor-amphitheater" in selected:
         # Static editable venue blockout; no crowd, acoustics, lighting, or event simulation.
         amph_stone = material("Amphitheater warm stone", (0.62, 0.57, 0.47), roughness=0.9)
