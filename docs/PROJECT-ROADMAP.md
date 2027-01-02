@@ -1312,3 +1312,6 @@ The documented 12 GB VRAM / 16 GB system RAM target is an inference target, not 
 
 
 - 2027-01-02 — Added the container-port-terminal Blender environment blockout on draft PR: static harbor/quay, cargo vessel silhouette, container stacks, gantry cranes, reefer pedestals, yard lanes, customs/inspection building, gate barriers, terminal tractors, and lighting. Registered in planner/generator/Operator request types with roads/terrain/building dependencies and accepted/rejected planner tests. CI and Blender/target-editor validation pending.
+
+
+- 2027-01-02 — Added the intermodal-rail-yard Blender blockout on draft PR: four freight tracks, locomotive/flatcar silhouettes, cargo containers, reach-stacker props, gatehouse, operations office, truck lanes, barriers, and lighting. Registered in planner/generator/Operator types with roads/terrain/building dependencies and planner regression coverage. CI and Blender/target-editor validation pending.
