@@ -711,6 +711,20 @@ describe("Blender game asset job planner", () => {
     }, root, script)).toThrow("Multistorey parking garage requires both roads and building features.");
   });
 
+  test("requires roads, building, perimeter, and perimeter fencing for industrial logistics depot", () => {
+    const plan = createBlenderGameAssetJobPlan({
+      name: "industrial-logistics-depot", kind: "map-blockout", target: "fivem",
+      specPath: "logistics-depot.json", outputDirectory: "out",
+      mapFeatures: ["roads", "building", "perimeter", "perimeter-fencing", "industrial-logistics-depot"],
+    }, root, script);
+    expect(plan.status).toBe("ready-for-approval");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "industrial-logistics-depot", kind: "map-blockout", target: "fivem",
+      specPath: "logistics-depot.json", outputDirectory: "out",
+      mapFeatures: ["industrial-logistics-depot"],
+    }, root, script)).toThrow("Industrial logistics depot requires roads, building, perimeter, and perimeter-fencing features.");
+  });
+
   test("requires roads, sidewalks, and building for urban shopping plaza", () => {
     const plan = createBlenderGameAssetJobPlan({
       name: "urban-shopping-plaza", kind: "map-blockout", target: "fivem",
