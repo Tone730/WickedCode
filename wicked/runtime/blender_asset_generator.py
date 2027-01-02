@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "urban-shopping-plaza"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "urban-shopping-plaza", "industrial-logistics-depot"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -227,6 +227,8 @@ def build_environment(spec, mats):
         raise ValueError("Vehicle impound yard requires roads, perimeter, and perimeter-fencing features.")
     if "urban-shopping-plaza" in selected and ("roads" not in selected or "sidewalks" not in selected or "building" not in selected):
         raise ValueError("Urban shopping plaza requires roads, sidewalks, and building features.")
+    if "industrial-logistics-depot" in selected and ("roads" not in selected or "building" not in selected or "perimeter" not in selected or "perimeter-fencing" not in selected):
+        raise ValueError("Industrial logistics depot requires roads, building, perimeter, and perimeter-fencing features.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -1725,6 +1727,77 @@ def build_environment(spec, mats):
             add_cube("Rental depot landscape planter", (planter_x, ry + 10.5, 0.35), (2.4, 1.1, 0.55), rental_concrete, 0.035)
             for shrub_i in range(3):
                 add_cylinder("Rental depot landscape shrub", (planter_x + (shrub_i - 1) * 0.62, ry + 10.5, 0.82), 0.32, 0.7, rental_green)
+    if "industrial-logistics-depot" in selected:
+        # Static editable freight logistics yard; no live dispatch, cargo simulation, or vehicle AI.
+        depot_asphalt = material("Logistics depot asphalt", (0.16, 0.18, 0.19), roughness=0.95)
+        depot_concrete = material("Logistics depot concrete", (0.48, 0.49, 0.47), roughness=0.9)
+        depot_steel = material("Logistics depot structural steel", (0.075, 0.095, 0.11), metallic=0.72, roughness=0.42)
+        depot_wall = material("Logistics depot warehouse cladding", (0.58, 0.62, 0.63), metallic=0.18, roughness=0.68)
+        depot_roof = material("Logistics depot roof", (0.12, 0.15, 0.17), metallic=0.25, roughness=0.72)
+        depot_safety = material("Logistics depot safety yellow", (0.95, 0.62, 0.055), metallic=0.08, roughness=0.48)
+        depot_glass = material("Logistics depot office glazing", (0.06, 0.22, 0.3), metallic=0.08, roughness=0.2)
+        dx, dy = -min(width * spacing * 0.14, 4.0), min(depth * spacing * 0.12, 3.0)
+        # Large distribution shed with repeated loading doors, dock levellers, and weather canopies.
+        add_cube("Logistics depot warehouse floor", (dx, dy + 4.0, 0.16), (29.0, 19.0, 0.32), depot_concrete, 0.035)
+        add_cube("Logistics depot warehouse shell", (dx, dy + 4.0, 4.2), (29.0, 19.0, 8.0), depot_wall, 0.05)
+        add_cube("Logistics depot warehouse roof", (dx, dy + 4.0, 8.35), (29.6, 19.6, 0.35), depot_roof, 0.045)
+        for dock_i in range(7):
+            dock_x = dx - 11.5 + dock_i * 3.8
+            add_cube("Logistics depot loading bay door", (dock_x, dy - 5.58, 3.1), (2.7, 0.12, 5.6), depot_steel, 0.025)
+            add_cube("Logistics depot dock shelter frame", (dock_x, dy - 5.95, 3.2), (3.2, 0.42, 6.0), depot_steel, 0.025)
+            add_cube("Logistics depot dock bumper", (dock_x, dy - 6.25, 0.85), (2.8, 0.22, 1.2), depot_safety, 0.02)
+            add_cube("Logistics depot dock leveller", (dock_x, dy - 7.0, 0.28), (2.8, 1.5, 0.18), depot_steel, 0.018)
+            add_cube("Logistics depot bay number plate", (dock_x, dy - 6.28, 6.35), (0.9, 0.12, 0.55), depot_safety, 0.012)
+        # Attached dispatch/admin office with glazed front and simple interior fixtures.
+        add_cube("Logistics depot dispatch office", (dx + 17.0, dy + 3.0, 2.1), (6.0, 12.0, 4.2), depot_wall, 0.04)
+        add_cube("Logistics depot office glazing", (dx + 13.94, dy + 1.0, 2.25), (0.08, 7.0, 2.65), depot_glass, 0.018)
+        add_cube("Logistics depot dispatch counter", (dx + 16.5, dy + 1.0, 1.0), (3.2, 0.9, 0.95), depot_steel, 0.025)
+        add_cube("Logistics depot dispatch desk", (dx + 16.5, dy + 5.0, 0.85), (3.4, 1.4, 0.12), depot_steel, 0.02)
+        for desk_i in range(3):
+            add_cube("Logistics depot dispatch monitor", (dx + 15.5 + desk_i * 1.0, dy + 4.55, 1.55), (0.72, 0.12, 0.55), depot_glass, 0.012)
+        # Trailer staging lanes, marked tractor approach, and wheel stops.
+        for row_i in range(2):
+            for bay_i in range(6):
+                tx = dx - 12.0 + bay_i * 4.8
+                ty = dy - 13.0 - row_i * 5.5
+                add_cube("Logistics depot trailer staging divider", (tx, ty, 0.07), (0.06, 4.6, 0.035), depot_safety, 0.004)
+                add_cube("Logistics depot trailer wheel stop", (tx, ty + 1.9, 0.16), (2.2, 0.2, 0.18), depot_steel, 0.015)
+                add_cube("Logistics depot staging lane number", (tx, ty - 2.0, 0.12), (1.2, 0.55, 0.06), depot_safety, 0.008)
+        add_cube("Logistics depot truck circulation apron", (dx, dy - 9.5, 0.09), (36.0, 6.0, 0.18), depot_asphalt, 0.02)
+        # Gatehouse, sliding gate, perimeter fence, and security bollards.
+        add_cube("Logistics depot gatehouse", (dx + 20.0, dy - 13.0, 1.65), (5.0, 4.0, 3.3), depot_wall, 0.035)
+        add_cube("Logistics depot gatehouse window", (dx + 17.42, dy - 13.2, 2.0), (0.08, 2.0, 1.0), depot_glass, 0.015)
+        add_cube("Logistics depot sliding vehicle gate", (dx + 12.0, dy - 13.0, 1.8), (0.18, 8.0, 3.6), depot_steel, 0.02)
+        for fence_x in (dx - 17.0, dx + 23.0):
+            add_cube("Logistics depot perimeter fence run", (fence_x, dy - 1.0, 1.8), (0.12, 25.0, 3.6), depot_steel, 0.012)
+        for post_i in range(9):
+            add_cube("Logistics depot fence post", (dx - 17.0 + post_i * 5.0, dy - 13.0, 1.8), (0.16, 0.16, 3.6), depot_steel, 0.012)
+        for bollard_i in range(6):
+            add_cylinder("Logistics depot security bollard", (dx + 16.0 + bollard_i * 1.0, dy - 10.5, 0.62), 0.14, 1.24, depot_safety)
+        # Palletised cargo props, empty container stacks, and handling equipment silhouettes.
+        for stack_i in range(8):
+            sx = dx - 12.0 + (stack_i % 4) * 3.0
+            sy = dy + 15.0 + (stack_i // 4) * 2.5
+            add_cube("Logistics depot timber pallet", (sx, sy, 0.18), (2.2, 1.8, 0.28), depot_steel, 0.018)
+            for tier in range(2):
+                add_cube("Logistics depot wrapped cargo pallet", (sx, sy, 0.75 + tier * 1.1), (1.9, 1.5, 0.9), depot_safety if stack_i % 3 == 0 else depot_wall, 0.025)
+        for container_i in range(3):
+            cx = dx - 13.0 + container_i * 8.5
+            add_cube("Logistics depot shipping container", (cx, dy + 20.0, 1.3), (7.8, 2.4, 2.6), depot_steel, 0.025)
+            for rib_i in range(12):
+                add_cube("Logistics depot container corrugation", (cx - 3.7 + rib_i * 0.67, dy + 18.78, 1.3), (0.055, 0.08, 2.35), depot_safety if container_i == 0 else depot_wall, 0.008)
+        add_cube("Logistics depot forklift body prop", (dx + 7.0, dy + 13.0, 0.72), (2.0, 1.2, 0.9), depot_safety, 0.035)
+        add_cube("Logistics depot forklift overhead guard", (dx + 7.0, dy + 13.0, 1.8), (1.8, 1.0, 1.3), depot_steel, 0.025)
+        add_cube("Logistics depot forklift mast", (dx + 8.0, dy + 12.4, 1.65), (0.14, 0.16, 2.4), depot_steel, 0.012)
+        for wheel_x in (dx + 6.2, dx + 7.8):
+            add_cylinder("Logistics depot forklift wheel", (wheel_x, dy + 12.4, 0.48), 0.32, 0.2, depot_steel, (math.pi / 2, 0, 0))
+        # Yard lighting, safety stripes, waste station, and staff shelter.
+        for light_x in (dx - 15.0, dx, dx + 15.0):
+            add_cylinder("Logistics depot yard light pole", (light_x, dy - 3.0, 6.0), 0.09, 12.0, depot_steel)
+            add_cube("Logistics depot yard light head", (light_x, dy - 3.0, 12.0), (0.9, 0.25, 0.18), depot_safety, 0.015)
+        add_cube("Logistics depot staff shelter", (dx - 16.0, dy + 12.0, 1.5), (4.0, 3.0, 3.0), depot_wall, 0.03)
+        add_cube("Logistics depot staff shelter glazing", (dx - 16.0, dy + 10.45, 1.75), (2.5, 0.06, 1.8), depot_glass, 0.012)
+        add_cube("Logistics depot safety sign board", (dx + 20.0, dy + 9.0, 2.2), (2.2, 0.18, 1.4), depot_safety, 0.02)
     if "urban-shopping-plaza" in selected:
         # Static editable neighborhood retail strip; no commerce, inventory, or payment simulation.
         plaza_wall = material("Shopping plaza warm facade", (0.72, 0.68, 0.58), roughness=0.86)
