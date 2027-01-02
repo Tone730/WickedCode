@@ -1318,3 +1318,6 @@ The documented 12 GB VRAM / 16 GB system RAM target is an inference target, not 
 
 
 - 2027-01-02 — Added the truck-freight-terminal Blender blockout on draft PR: cross-dock warehouse, loading bays, static tractor-trailer props, weighbridge, inspection canopy, gate lanes, dispatch/driver facilities, maintenance workshop, fuel canopy, and lighting. Registered in planner/generator/Operator types with roads/terrain/building dependencies and planner regression coverage. CI and Blender/target-editor validation pending.
+
+
+- 2027-01-02 — Added the regional-distribution-hub Blender blockout on draft PR: high-bay cross-dock, parcel sortation hall and static conveyor props, loading docks, trailer staging, cold-chain annex, maintenance/admin facilities, access control, fire-water tank, hydrants, and yard lighting. Registered in planner/generator/Operator types with roads/terrain/building dependencies and planner regression coverage. CI and Blender/target-editor validation pending.
