@@ -1315,3 +1315,6 @@ The documented 12 GB VRAM / 16 GB system RAM target is an inference target, not 
 
 
 - 2027-01-02 — Added the intermodal-rail-yard Blender blockout on draft PR: four freight tracks, locomotive/flatcar silhouettes, cargo containers, reach-stacker props, gatehouse, operations office, truck lanes, barriers, and lighting. Registered in planner/generator/Operator types with roads/terrain/building dependencies and planner regression coverage. CI and Blender/target-editor validation pending.
+
+
+- 2027-01-02 — Added the truck-freight-terminal Blender blockout on draft PR: cross-dock warehouse, loading bays, static tractor-trailer props, weighbridge, inspection canopy, gate lanes, dispatch/driver facilities, maintenance workshop, fuel canopy, and lighting. Registered in planner/generator/Operator types with roads/terrain/building dependencies and planner regression coverage. CI and Blender/target-editor validation pending.
