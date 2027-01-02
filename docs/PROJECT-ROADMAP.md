@@ -1339,3 +1339,6 @@ The documented 12 GB VRAM / 16 GB system RAM target is an inference target, not 
 
 
 - 2027-01-02 — Added the wind-farm Blender blockout on draft PR: six static three-blade turbine silhouettes, foundations/towers/nacelles, met mast/sensor arms, collector substation/transformer, operations and maintenance buildings, gravel service spurs, access road, fencing, vegetation buffer, and lighting. Registered in planner/generator/Operator request types with roads/terrain/building dependencies and accepted/rejected planner regression coverage. Blender execution and target-editor import remain pending.
+
+
+- 2027-01-02 — Added the geothermal-plant Blender blockout on draft PR: six wellhead pads, steam separators, turbine-generator hall, cooling towers, elevated pipe racks, control/switchgear building, step-up transformer, maintenance workshop, access road, vegetation buffer, and lighting. Registered in planner/generator/Operator request types with roads/terrain/building dependencies and accepted/rejected planner regression coverage. CI, Blender execution, and target-editor import pending.
