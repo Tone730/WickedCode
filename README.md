@@ -497,3 +497,8 @@ The Blender map generator supports an approval-gated `ferry-terminal` environmen
 ### Blender container port terminal blockout
 
 The Blender map generator supports an approval-gated `container-port-terminal` blockout with a harbor basin, quay wall, static cargo vessel and deck containers, two fixed gantry cranes, stacked yard containers, reefer power pedestals, marked traffic lanes, customs inspection building, vehicle inspection canopy, gate barriers, static terminal tractors, and yard lighting. It is editable static geometry only: cranes, vehicles, vessel, cargo handling, port logistics, and customs operations are not functional. Blender execution and target-game import still require validation.
+
+
+### Blender intermodal rail yard blockout
+
+The Blender map generator supports an approval-gated `intermodal-rail-yard` blockout with four parallel freight tracks, ballast beds, steel rails and sleepers, a static diesel locomotive and container flatcars, cargo containers, reach-stacker silhouettes, yard stacks, gatehouse, operations office, truck inspection lanes, barriers, and yard lighting. Geometry is static and editable; trains, wheels, reach stackers, loading operations, and freight logistics are not functional. Blender execution and target-game import still require validation.

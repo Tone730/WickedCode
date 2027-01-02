@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "public-transit-terminal", "fire-rescue-station", "urban-public-park", "urban-skate-park", "community-recreation-center", "outdoor-amphitheater", "community-aquatic-center", "outdoor-sports-complex", "campground", "airport-terminal", "marina", "railway-station", "ferry-terminal", "container-port-terminal"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "public-transit-terminal", "fire-rescue-station", "urban-public-park", "urban-skate-park", "community-recreation-center", "outdoor-amphitheater", "community-aquatic-center", "outdoor-sports-complex", "campground", "airport-terminal", "marina", "railway-station", "ferry-terminal", "container-port-terminal", "intermodal-rail-yard"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -235,6 +235,8 @@ def build_environment(spec, mats):
         raise ValueError("Ferry terminal requires roads, terrain, and building features.")
     if "container-port-terminal" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
         raise ValueError("Container port terminal requires roads, terrain, and building features.")
+    if "intermodal-rail-yard" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
+        raise ValueError("Intermodal rail yard requires roads, terrain, and building features.")
     if "campground" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
         raise ValueError("Campground requires roads, terrain, and building features.")
     if "outdoor-sports-complex" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
@@ -1640,6 +1642,63 @@ def build_environment(spec, mats):
             lx = rx - 15.0 + light_i * 10.0
             add_cylinder("Recreation center site light pole", (lx, ry - 19.0, 3.5), 0.06, 7.0, rec_metal)
             add_cube("Recreation center site light head", (lx, ry - 19.0, 7.05), (0.8, 0.35, 0.2), rec_line, 0.02)
+    if "intermodal-rail-yard" in selected:
+        # Static editable intermodal freight yard; locomotive, wagons, and handling equipment do not operate.
+        rail_bed = material("Intermodal rail ballast", (0.24, 0.25, 0.24), roughness=0.96)
+        rail_steel = material("Intermodal rail steel", (0.34, 0.38, 0.4), metallic=0.82, roughness=0.32)
+        rail_concrete = material("Intermodal rail concrete", (0.48, 0.5, 0.5), roughness=0.9)
+        rail_yellow = material("Intermodal safety yellow", (0.86, 0.58, 0.08), metallic=0.12, roughness=0.62)
+        rail_blue = material("Intermodal freight blue", (0.08, 0.24, 0.43), metallic=0.1, roughness=0.72)
+        rail_green = material("Intermodal freight green", (0.12, 0.34, 0.25), metallic=0.1, roughness=0.76)
+        rail_orange = material("Intermodal freight orange", (0.72, 0.29, 0.08), metallic=0.1, roughness=0.76)
+        rail_glass = material("Intermodal control room glazing", (0.08, 0.27, 0.37), metallic=0.12, roughness=0.25)
+        rx, ry = width * spacing / 2 + 1420.0, depth * spacing / 2 + 1060.0
+        add_cube("Intermodal rail yard ground apron", (rx + 58.0, ry + 4.0, 0.08), (172.0, 124.0, 0.16), rail_concrete, 0.04)
+        # Four parallel tracks with continuous ballast beds, paired rails, and repeated sleepers.
+        for track_i in range(4):
+            ty = ry - 34.0 + track_i * 20.0
+            add_cube("Intermodal rail ballast bed", (rx + 30.0, ty, 0.24), (118.0, 5.2, 0.48), rail_bed, 0.035)
+            for side in (-1.0, 1.0):
+                add_cube("Intermodal rail steel track", (rx + 30.0, ty + side * 0.72, 0.55), (118.0, 0.18, 0.22), rail_steel, 0.025)
+            for sleeper_i in range(30):
+                sx = rx - 27.0 + sleeper_i * 3.95
+                add_cube("Intermodal concrete railway sleeper", (sx, ty, 0.42), (0.28, 4.0, 0.22), rail_concrete, 0.025)
+        # Static locomotive and container flatcars.
+        add_cube("Intermodal static diesel locomotive chassis", (rx - 8.0, ry - 4.0, 1.45), (17.0, 3.8, 2.9), rail_steel, 0.16)
+        add_cube("Intermodal locomotive cab", (rx - 3.0, ry - 4.0, 3.25), (5.8, 3.4, 3.0), rail_yellow, 0.12)
+        add_cube("Intermodal locomotive windshield", (rx - 3.0, ry - 5.75, 3.65), (3.8, 0.12, 1.3), rail_glass, 0.025)
+        for car_i in range(3):
+            cx = rx + 18.0 + car_i * 28.0
+            add_cube("Intermodal static container flatcar chassis", (cx, ry - 4.0, 1.15), (25.0, 3.6, 1.0), rail_steel, 0.1)
+            add_cube("Intermodal static freight container", (cx, ry - 4.0, 3.55), (22.0, 2.9, 4.6), (rail_blue, rail_green, rail_orange)[car_i], 0.08)
+            for axle in (-8.0, 8.0):
+                add_cylinder("Intermodal freight car wheelset", (cx + axle, ry - 4.0, 0.58), 0.62, 0.3, rail_steel)
+        # Reach-stacker silhouettes, loading straddle frames, and cargo handling pad.
+        for machine_i in range(2):
+            mx = rx + 64.0 + machine_i * 22.0
+            add_cube("Intermodal static reach stacker chassis", (mx, ry + 32.0, 1.1), (8.0, 3.4, 1.8), rail_yellow, 0.12)
+            add_cube("Intermodal reach stacker cab", (mx + 1.8, ry + 32.0, 2.5), (2.8, 2.8, 2.8), rail_glass, 0.08)
+            add_cube("Intermodal reach stacker boom", (mx - 2.0, ry + 32.0, 5.2), (1.0, 1.0, 6.0), rail_steel, 0.06)
+            add_cube("Intermodal reach stacker spreader", (mx - 2.0, ry + 32.0, 8.4), (5.8, 2.8, 0.5), rail_yellow, 0.04)
+        for row_i in range(2):
+            for stack_i in range(5):
+                sx = rx + 8.0 + stack_i * 13.0
+                sy = ry + 48.0 + row_i * 15.0
+                add_cube("Intermodal yard stacked cargo container", (sx, sy, 2.5), (12.0, 5.6, 4.8), (rail_blue, rail_green, rail_orange)[(row_i + stack_i) % 3], 0.07)
+        # Gatehouse, inspection lanes, operations office, and safety infrastructure.
+        add_cube("Intermodal rail yard gatehouse", (rx + 138.0, ry + 24.0, 2.3), (12.0, 9.0, 4.6), rail_concrete, 0.06)
+        add_cube("Intermodal gatehouse glazing", (rx + 131.8, ry + 24.0, 2.7), (0.14, 6.2, 2.6), rail_glass, 0.02)
+        add_cube("Intermodal yard operations office", (rx + 130.0, ry - 12.0, 3.0), (20.0, 14.0, 6.0), rail_concrete, 0.06)
+        add_cube("Intermodal operations office windows", (rx + 119.8, ry - 12.0, 3.4), (0.14, 10.0, 2.5), rail_glass, 0.02)
+        for lane_i in range(3):
+            ly = ry + 4.0 + lane_i * 10.0
+            add_cube("Intermodal truck gate lane marking", (rx + 128.0, ly, 0.22), (20.0, 0.16, 0.025), rail_yellow, 0.004)
+            add_cube("Intermodal truck access barrier", (rx + 118.0, ly, 1.4), (0.3, 0.3, 2.8), rail_yellow, 0.025)
+        for light_i in range(6):
+            lx = rx - 4.0 + light_i * 26.0
+            add_cylinder("Intermodal yard light mast", (lx, ry + 66.0, 8.0), 0.12, 16.0, rail_steel)
+            add_cube("Intermodal yard light head", (lx, ry + 66.0, 16.2), (2.0, 0.7, 0.35), rail_concrete, 0.03)
+
     if "container-port-terminal" in selected:
         # Static editable container port blockout; cranes, vessel, and handling props are non-operational.
         port_water = material("Container port harbor water", (0.025, 0.16, 0.25), metallic=0.14, roughness=0.2)
