@@ -1656,7 +1656,7 @@ def build_environment(spec, mats):
                 add_cube("Railway track sleeper", (sx, track_y, 0.31), (0.42, 5.2, 0.18), rail_wood, 0.02)
         for platform_y in (rsy - 18.0, rsy + 18.0):
             add_cube("Railway passenger platform", (rsx, platform_y, 0.72), (112.0, 7.0, 0.9), rail_concrete, 0.06)
-            add_cube("Railway platform tactile warning strip", (rsx, platform_y + (3.0 if platform_y > rsy else -3.0), 1.2), (108.0, 0.55, 0.08), airport_yellow if "airport_yellow" in locals() else rail_accent, 0.01)
+            add_cube("Railway platform tactile warning strip", (rsx, platform_y + (3.0 if platform_y > rsy else -3.0), 1.2), (108.0, 0.55, 0.08), rail_accent, 0.01)
         # Static train silhouettes on the outer track; no propulsion or rail control.
         for car_i in range(3):
             tx = rsx - 38.0 + car_i * 36.0
