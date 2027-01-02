@@ -1336,3 +1336,6 @@ The documented 12 GB VRAM / 16 GB system RAM target is an inference target, not 
 
 
 - 2027-01-02 — Added the solar-farm Blender blockout on draft PR: eight photovoltaic array blocks, panel racks/modules, combiner cabinets, inverter skids, battery-storage containers, step-up transformer yard, operations/maintenance buildings, access road, perimeter fencing, landscaping, and lighting. Registered in planner/generator/Operator request types with roads/terrain/building dependencies and accepted/rejected planner regression coverage. Blender execution and target-editor import remain pending.
+
+
+- 2027-01-02 — Added the wind-farm Blender blockout on draft PR: six static three-blade turbine silhouettes, foundations/towers/nacelles, met mast/sensor arms, collector substation/transformer, operations and maintenance buildings, gravel service spurs, access road, fencing, vegetation buffer, and lighting. Registered in planner/generator/Operator request types with roads/terrain/building dependencies and accepted/rejected planner regression coverage. Blender execution and target-editor import remain pending.
