@@ -527,3 +527,8 @@ The Blender map generator supports an approval-gated `cold-storage-distribution-
 ### Blender wastewater treatment plant blockout
 
 The Blender map generator supports an approval-gated `wastewater-treatment-plant` campus with primary clarifiers and scraper bridges, aeration basins, inlet channels, overhead process pipes, anaerobic digesters, biogas holder, screening building, pump house, chemical storage tanks and bunds, sludge dewatering canopy/building, administration laboratory, parking, bioswale, and yard lighting. All process equipment is static scenery; water treatment, pumps, chemical dosing, and biogas systems are not functional.
+
+
+### Blender electrical substation blockout
+
+The Blender map generator supports an approval-gated `electrical-substation` blockout with transformer bays, bunded pads, conservator tanks and radiator banks, porcelain bushings, gantry frames, busbars, insulator stacks, disconnect-switch frames, lightning-arrester supports, cable-trench covers, control and relay buildings, backup-generator enclosure, perimeter fencing, gatehouse, high-voltage warning signs, access road, landscaped buffer, and yard lighting. All electrical equipment is static scenery; power generation, switching, transmission, and electrical simulation are not functional.
