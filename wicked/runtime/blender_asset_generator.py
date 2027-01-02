@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "public-transit-terminal", "fire-rescue-station", "urban-public-park", "urban-skate-park", "community-recreation-center", "outdoor-amphitheater", "community-aquatic-center", "outdoor-sports-complex", "campground", "marina"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "public-transit-terminal", "fire-rescue-station", "urban-public-park", "urban-skate-park", "community-recreation-center", "outdoor-amphitheater", "community-aquatic-center", "outdoor-sports-complex", "campground", "airport-terminal", "marina"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -225,6 +225,8 @@ def build_environment(spec, mats):
         raise ValueError("Community recreation center requires both roads and building features.")
     if "outdoor-amphitheater" in selected and ("roads" not in selected or "terrain" not in selected):
         raise ValueError("Outdoor amphitheater requires both roads and terrain features.")
+    if "airport-terminal" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
+        raise ValueError("Airport terminal requires roads, terrain, and building features.")
     if "marina" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
         raise ValueError("Marina requires roads, terrain, and building features.")
     if "campground" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
@@ -1695,6 +1697,60 @@ def build_environment(spec, mats):
             add_cylinder("Marina promenade light pole", (mx + 74.0, ly, 3.6), 0.07, 7.2, marina_metal)
             add_cube("Marina promenade light head", (mx + 74.0, ly, 7.3), (0.85, 0.35, 0.2), marina_hull, 0.02)
 
+    if "airport-terminal" in selected:
+        # Static editable airport blockout; no aircraft operation, passenger simulation, or ATC logic.
+        airport_concrete = material("Airport terminal concrete", (0.48, 0.51, 0.53), roughness=0.88)
+        airport_glass = material("Airport terminal glazing", (0.08, 0.29, 0.42), metallic=0.16, roughness=0.22)
+        airport_roof = material("Airport terminal roof", (0.14, 0.19, 0.24), metallic=0.24, roughness=0.52)
+        airport_tarmac = material("Airport runway asphalt", (0.12, 0.14, 0.16), roughness=0.96)
+        airport_mark = material("Airport runway markings", (0.92, 0.91, 0.78), roughness=0.6)
+        airport_yellow = material("Airport taxiway markings", (0.95, 0.68, 0.08), roughness=0.62)
+        airport_metal = material("Airport service metal", (0.22, 0.27, 0.3), metallic=0.78, roughness=0.4)
+        airport_green = material("Airport landscape", (0.12, 0.29, 0.14), roughness=0.98)
+        apx, apy = width * spacing / 2 + 330.0, depth * spacing / 2 + 250.0
+        # Runway, threshold bars, centerline, taxiways and broad apron.
+        add_cube("Airport runway asphalt", (apx, apy + 82.0, 0.08), (48.0, 310.0, 0.16), airport_tarmac, 0.03)
+        for y in (apy - 68.0, apy + 232.0):
+            for stripe_i in range(8):
+                add_cube("Airport runway threshold marking", (apx - 17.5 + stripe_i * 5.0, y, 0.18), (1.2, 9.0, 0.025), airport_mark, 0.004)
+        for stripe_i in range(24):
+            add_cube("Airport runway centerline dash", (apx, apy - 58.0 + stripe_i * 12.0, 0.18), (0.55, 6.0, 0.025), airport_mark, 0.004)
+        add_cube("Airport parallel taxiway", (apx + 45.0, apy + 78.0, 0.08), (14.0, 300.0, 0.16), airport_tarmac, 0.025)
+        add_cube("Airport taxiway connector", (apx + 22.0, apy - 2.0, 0.08), (60.0, 14.0, 0.16), airport_tarmac, 0.025)
+        add_cube("Airport terminal aircraft apron", (apx + 112.0, apy - 5.0, 0.08), (108.0, 116.0, 0.16), airport_tarmac, 0.025)
+        for mark_i in range(5):
+            add_cube("Airport apron stand centerline", (apx + 78.0 + mark_i * 17.0, apy - 5.0, 0.18), (0.18, 92.0, 0.025), airport_yellow, 0.004)
+            add_cube("Airport stand stop bar", (apx + 70.0 + mark_i * 17.0, apy + 34.0, 0.18), (13.0, 0.18, 0.025), airport_yellow, 0.004)
+        # Passenger terminal with glazed concourse, roof, check-in and gate frontage.
+        add_cube("Airport passenger terminal main hall", (apx + 112.0, apy - 83.0, 5.0), (116.0, 22.0, 10.0), airport_concrete, 0.08)
+        add_cube("Airport terminal glazed facade", (apx + 112.0, apy - 71.7, 5.2), (108.0, 0.22, 7.8), airport_glass, 0.025)
+        add_cube("Airport terminal concourse roof", (apx + 112.0, apy - 83.0, 10.2), (120.0, 25.0, 0.55), airport_roof, 0.08)
+        for gate_i in range(5):
+            gx = apx + 70.0 + gate_i * 21.0
+            add_cube("Airport passenger boarding gate portal", (gx, apy - 69.0, 3.6), (7.0, 0.35, 5.4), airport_metal, 0.04)
+            add_cube("Airport boarding bridge corridor", (gx, apy - 40.0, 3.0), (4.0, 54.0, 2.6), airport_concrete, 0.06)
+            add_cube("Airport boarding bridge glazing", (gx, apy - 40.0, 4.2), (3.5, 52.0, 0.12), airport_glass, 0.02)
+        for counter_i in range(8):
+            add_cube("Airport check-in counter", (apx + 70.0 + counter_i * 12.0, apy - 89.0, 1.0), (8.0, 2.0, 1.8), airport_metal, 0.04)
+        add_cube("Airport baggage claim carousel", (apx + 112.0, apy - 99.0, 0.9), (32.0, 5.0, 1.2), airport_metal, 0.08)
+        # Control tower, cargo hangar, service yard and static ground-support props.
+        add_cube("Airport air traffic control tower base", (apx + 205.0, apy - 72.0, 9.0), (14.0, 14.0, 18.0), airport_concrete, 0.06)
+        add_cube("Airport control tower glazed cab", (apx + 205.0, apy - 72.0, 19.0), (18.0, 18.0, 4.0), airport_glass, 0.06)
+        add_cube("Airport control tower roof", (apx + 205.0, apy - 72.0, 21.2), (19.0, 19.0, 0.4), airport_roof, 0.04)
+        add_cube("Airport cargo hangar", (apx + 205.0, apy + 12.0, 7.0), (42.0, 34.0, 14.0), airport_concrete, 0.08)
+        add_cube("Airport cargo hangar roof", (apx + 205.0, apy + 12.0, 14.2), (44.0, 36.0, 0.5), airport_roof, 0.06)
+        for cart_i in range(4):
+            add_cube("Airport baggage cart prop", (apx + 74.0 + cart_i * 13.0, apy - 23.0, 0.8), (5.0, 2.4, 1.6), airport_yellow, 0.06)
+        for cone_i in range(8):
+            add_cylinder("Airport apron safety bollard", (apx + 53.0 + cone_i * 15.0, apy - 14.0, 0.45), 0.16, 0.9, airport_yellow)
+        for light_i in range(18):
+            ly = apy - 62.0 + light_i * 17.0
+            add_cylinder("Airport runway edge light", (apx - 25.0, ly, 0.22), 0.09, 0.44, airport_yellow)
+            add_cylinder("Airport runway edge light", (apx + 25.0, ly, 0.22), 0.09, 0.44, airport_yellow)
+        for tree_i in range(8):
+            tx = apx + 48.0 + tree_i * 18.0
+            add_cube("Airport terminal landscape planter", (tx, apy - 119.0, 0.35), (4.0, 4.0, 0.7), airport_green, 0.04)
+            add_cylinder("Airport terminal landscape tree", (tx, apy - 119.0, 2.0), 0.22, 3.2, airport_green)
     if "campground" in selected:
         # Static editable campground blockout; fire rings are inert props with no flame or simulation.
         camp_ground = material("Campground forest ground", (0.18, 0.31, 0.16), roughness=0.98)
