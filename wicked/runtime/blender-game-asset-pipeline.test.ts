@@ -729,6 +729,20 @@ describe("Blender game asset job planner", () => {
     }, root, script)).toThrow("Airport terminal requires roads, terrain, and building features.");
   });
 
+  test("requires roads, terrain, and building for regional distribution hub", () => {
+    const plan = createBlenderGameAssetJobPlan({
+      name: "regional-distribution-hub", kind: "map-blockout", target: "fivem",
+      specPath: "regional-distribution-hub.json", outputDirectory: "out",
+      mapFeatures: ["roads", "terrain", "building", "regional-distribution-hub"],
+    }, root, script);
+    expect(plan.status).toBe("ready-for-approval");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "regional-distribution-hub", kind: "map-blockout", target: "fivem",
+      specPath: "regional-distribution-hub.json", outputDirectory: "out",
+      mapFeatures: ["regional-distribution-hub"],
+    }, root, script)).toThrow("Regional distribution hub requires roads, terrain, and building features.");
+  });
+
   test("requires roads, terrain, and building for truck freight terminal", () => {
     const plan = createBlenderGameAssetJobPlan({
       name: "truck-freight-terminal", kind: "map-blockout", target: "fivem",
