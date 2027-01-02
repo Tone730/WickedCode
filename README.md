@@ -487,3 +487,8 @@ Wicked Code now includes a tested Meta Model API profile and a Muse Code session
 ### Blender railway station environment blockout
 
 The Blender map generator supports an approval-gated `railway-station` blockout with twin tracks, sleepers, island platforms, tactile warning strips, a static three-car train silhouette, glazed concourse, ticket counter, platform canopy, pedestrian footbridge, stairs, signal props, benches, and clock tower. It is editable static geometry only: train movement, signalling, schedules, and passenger simulation are not implemented. Blender execution and target-game import still require validation.
+
+
+### Blender passenger ferry terminal blockout
+
+The Blender map generator supports an approval-gated `ferry-terminal` environment with harbor water, quay and vehicle apron, glazed passenger hall, ticket counters, canopy, two boarding berths, mooring bollards, fenders, static boarding gangways, a static double-ended passenger ferry silhouette, queue rails, vehicle lane markings, benches, and quay lighting. It is editable static geometry only: vessel propulsion, navigation, boarding operations, and passenger simulation are not implemented.
