@@ -715,6 +715,20 @@ describe("Blender game asset job planner", () => {
     }, root, script)).toThrow("Community recreation center requires both roads and building features.");
   });
 
+  test("requires roads, terrain, and building for airport terminal", () => {
+    const plan = createBlenderGameAssetJobPlan({
+      name: "airport-terminal", kind: "map-blockout", target: "roblox",
+      specPath: "airport.json", outputDirectory: "out",
+      mapFeatures: ["roads", "terrain", "building", "airport-terminal"],
+    }, root, script);
+    expect(plan.status).toBe("ready-for-approval");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "airport-terminal", kind: "map-blockout", target: "roblox",
+      specPath: "airport.json", outputDirectory: "out",
+      mapFeatures: ["airport-terminal"],
+    }, root, script)).toThrow("Airport terminal requires roads, terrain, and building features.");
+  });
+
   test("requires roads, terrain, and building for marina", () => {
     const plan = createBlenderGameAssetJobPlan({
       name: "marina", kind: "map-blockout", target: "fivem",
