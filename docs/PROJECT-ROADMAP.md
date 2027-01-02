@@ -202,7 +202,9 @@ Remaining:
 - [x] Register each venue feature consistently in the TypeScript planner, Python generator allowlist/dependency checks, Operator request types, and regression tests.
 - [ ] Run the generated scenes in supported Blender versions and inspect geometry, materials, scale, and export artifacts.
 - [ ] Validate exports inside Roblox Studio, FiveM/GTA V toolchains, Unity, and Unreal; confirm collision, UV/material, LOD, and target-specific packaging requirements.
-- [ ] Add richer mesh topology, UV unwrap/material slots, collision proxies, LOD generation, and reusable asset presets.
+- [x] Generate editable collision bounding-box helpers and non-destructive Decimate LOD1/LOD2 blockouts.
+- [x] Export base meshes, collision proxies, LOD1, and LOD2 as separate FBX/GLB interchange handoffs and list expected files in the approval plan; Blender exporter/runtime behavior and target-engine acceptance still require live validation.
+- [ ] Add richer mesh topology, production UV/material authoring, reusable asset presets, and target-specific collision/LOD naming profiles.
 - [ ] Add real Blender installation/version discovery and an approved generation/export execution flow.
 
 ## 7. Media editing and production
@@ -350,6 +352,8 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 10. Report commit SHA, files changed, checks passed/failed/pending, and remaining limitations.
 
 ## Progress log
+
+- 2027-01-02 — Added explicit separate FBX/GLB export groups for base meshes, collision proxies, LOD1, and LOD2 on draft PR #229. The approval plan now lists each expected handoff and tests the paths; the generator records export groups and exporter warnings in its manifest. This prevents the existing collision/LOD blockouts from being omitted from interchange exports. Exporter availability and output quality remain unverified until run in Blender and inspected in target editors.
 
 - 2027-01-02 — Added the marina Blender blockout on draft PR #228: harbor basin, quay and promenade, main dock and finger piers, mooring bollards/cleats, static small-boat silhouettes, harbor master office, maintenance shed, covered craft storage, boat ramp, service dock, decorative kiosk, trailer parking, breakwater, navigation buoys, benches, and lighting. Registered planner/generator/Operator feature, roads/terrain/building dependencies, and accepted/rejected planner regression test. CI pending; geometry has not yet been executed in Blender or imported into a target game.
 
