@@ -522,3 +522,8 @@ The Blender map generator supports an approval-gated `warehouse-fulfillment-cent
 ### Blender cold storage distribution center blockout
 
 The Blender map generator supports an approval-gated `cold-storage-distribution-center` blockout with insulated freezer and chilled halls, nine insulated loading docks, staged refrigerated trailers and reefer units, a refrigeration plant, condenser housings/fans, insulated pipe racks, service tank, staff entrance and hygiene transition canopy, staff parking, access gates, and yard lighting. Refrigeration, temperature monitoring, trailer operation, and logistics are not functional. Blender execution and target-game import still require validation.
+
+
+### Blender wastewater treatment plant blockout
+
+The Blender map generator supports an approval-gated `wastewater-treatment-plant` campus with primary clarifiers and scraper bridges, aeration basins, inlet channels, overhead process pipes, anaerobic digesters, biogas holder, screening building, pump house, chemical storage tanks and bunds, sludge dewatering canopy/building, administration laboratory, parking, bioswale, and yard lighting. All process equipment is static scenery; water treatment, pumps, chemical dosing, and biogas systems are not functional.
