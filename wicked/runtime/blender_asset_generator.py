@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "public-transit-terminal", "fire-rescue-station", "urban-public-park"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "public-transit-terminal", "fire-rescue-station", "urban-public-park", "urban-skate-park"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -221,6 +221,8 @@ def build_environment(spec, mats):
         raise ValueError("Urban apartment complex requires both roads and building features.")
     if "vehicle-rental-depot" in selected and ("roads" not in selected or "building" not in selected):
         raise ValueError("Vehicle rental depot requires both roads and building features.")
+    if "urban-skate-park" in selected and ("roads" not in selected or "sidewalks" not in selected):
+        raise ValueError("Urban skate park requires both roads and sidewalks features.")
     if "urban-public-park" in selected and ("roads" not in selected or "sidewalks" not in selected):
         raise ValueError("Urban public park requires both roads and sidewalks features.")
     if "fire-rescue-station" in selected and ("roads" not in selected or "building" not in selected):
@@ -1557,6 +1559,50 @@ def build_environment(spec, mats):
         add_cube("Staff break room plant pot", (staff_x + 3.4, staff_y - 3.0, 0.28), (0.42, 0.42, 0.55), staff_table, 0.025)
         for leaf_i in range(5):
             add_cylinder("Staff break room plant leaf", (staff_x + 3.4 + (leaf_i - 2) * 0.08, staff_y - 3.0, 0.72 + (leaf_i % 2) * 0.08), 0.055, 0.55, staff_green)
+    if "urban-skate-park" in selected:
+        # Static editable skate-park geometry; no physics, trick scoring, or player interaction.
+        skate_concrete = material("Skate park concrete", (0.48, 0.5, 0.51), roughness=0.92)
+        skate_edge = material("Skate park coping metal", (0.55, 0.59, 0.62), metallic=0.82, roughness=0.3)
+        skate_paint = material("Skate park safety paint", (0.92, 0.58, 0.07), roughness=0.55)
+        skate_dark = material("Skate park dark steel", (0.08, 0.12, 0.15), metallic=0.7, roughness=0.4)
+        skate_green = material("Skate park landscaping", (0.1, 0.29, 0.13), roughness=0.96)
+        sx, sy = width * spacing / 2 + 16.0, depth * spacing / 2 + 10.0
+        add_cube("Skate park main concrete pad", (sx, sy, 0.1), (42.0, 30.0, 0.2), skate_concrete, 0.04)
+        # Quarter-pipe ramps and raised decks.
+        for side_x in (sx - 15.0, sx + 15.0):
+            add_cube("Skate park quarter-pipe ramp", (side_x, sy, 1.2), (5.0, 12.0, 2.4), skate_concrete, 0.12)
+            add_cube("Skate park quarter-pipe coping", (side_x, sy - 6.0, 2.45), (5.0, 0.18, 0.16), skate_edge, 0.035)
+            add_cube("Skate park quarter-pipe deck", (side_x, sy + 7.0, 2.5), (5.0, 3.0, 0.2), skate_concrete, 0.03)
+        # Central grind rails, ledges, manual pads, and stair set.
+        for rail_i in range(3):
+            rx = sx - 7.0 + rail_i * 7.0
+            add_cube("Skate park grind rail", (rx, sy - 2.0, 0.95), (0.14, 7.0, 0.14), skate_edge, 0.06)
+            for post_y in (sy - 4.7, sy + 0.7):
+                add_cube("Skate park grind rail support", (rx, post_y, 0.48), (0.14, 0.14, 0.95), skate_dark, 0.02)
+        add_cube("Skate park grind ledge", (sx - 8.0, sy + 8.0, 0.65), (8.0, 1.2, 1.3), skate_concrete, 0.08)
+        add_cube("Skate park manual pad", (sx + 7.0, sy + 8.0, 0.42), (5.0, 2.2, 0.84), skate_concrete, 0.06)
+        add_cube("Skate park stair landing", (sx, sy - 11.0, 0.22), (8.0, 5.0, 0.24), skate_concrete, 0.03)
+        for step_i in range(5):
+            add_cube("Skate park stair step", (sx, sy - 9.0 - step_i * 0.55, 0.28 + step_i * 0.16), (4.0, 0.65, 0.32 + step_i * 0.32), skate_concrete, 0.025)
+        # Bowl represented by stepped, sloped-looking blockout tiers and coping.
+        add_cube("Skate park bowl outer deck", (sx, sy + 16.0, 0.38), (20.0, 12.0, 0.56), skate_concrete, 0.08)
+        add_cube("Skate park bowl recessed floor", (sx, sy + 16.0, 0.12), (11.0, 5.0, 0.18), skate_dark, 0.05)
+        for bx in (-6.0, 6.0):
+            add_cube("Skate park bowl transition wall", (sx + bx, sy + 16.0, 0.82), (0.28, 9.0, 1.25), skate_concrete, 0.08)
+            add_cube("Skate park bowl coping", (sx + bx, sy + 16.0, 1.48), (0.18, 9.2, 0.12), skate_edge, 0.04)
+        # Perimeter seating, racks, lighting, signage, and planting.
+        for bench_i in range(4):
+            bx = sx - 14.0 + bench_i * 9.0
+            add_cube("Skate park spectator bench", (bx, sy - 18.0, 0.62), (3.0, 0.55, 0.14), skate_dark, 0.025)
+            add_cube("Skate park spectator bench back", (bx, sy - 18.25, 1.05), (3.0, 0.12, 0.72), skate_dark, 0.02)
+        for lamp_i in range(5):
+            lx = sx - 17.0 + lamp_i * 8.5
+            add_cylinder("Skate park floodlight pole", (lx, sy + 1.0, 4.0), 0.075, 8.0, skate_dark)
+            add_cube("Skate park floodlight head", (lx, sy + 1.0, 8.05), (0.9, 0.35, 0.24), skate_paint, 0.025)
+        add_cube("Skate park entrance sign", (sx, sy - 18.0, 2.0), (5.0, 0.18, 1.8), skate_dark, 0.03)
+        for planter_x in (sx - 19.0, sx + 19.0):
+            add_cube("Skate park planter", (planter_x, sy + 13.0, 0.35), (2.0, 1.2, 0.7), skate_concrete, 0.03)
+            add_cylinder("Skate park shrub", (planter_x, sy + 13.0, 0.95), 0.42, 0.8, skate_green)
     if "urban-public-park" in selected:
         # Static editable public park blockout; no crowd, gameplay, or park-management simulation.
         park_path = material("Park warm concrete", (0.56, 0.55, 0.49), roughness=0.92)
