@@ -512,3 +512,8 @@ The Blender map generator supports an approval-gated `truck-freight-terminal` bl
 ### Blender regional distribution hub blockout
 
 The Blender map generator supports an approval-gated `regional-distribution-hub` blockout with a high-bay cross-dock, parcel sortation hall, static conveyor trunks and diverter chutes, parcel cages/cartons, ten loading docks, staged trailers, a temperature-controlled annex, fleet maintenance bay, administration office, staff parking, access gates, fire-water tank, hydrants, and yard lighting. All vehicles, conveyors, and handling props are static; sorting, parcel movement, fleet operations, and cold-chain controls are not functional. Blender execution and target-game import still require validation.
+
+
+### Blender warehouse fulfillment center blockout
+
+The Blender map generator supports an approval-gated `warehouse-fulfillment-center` blockout with a large warehouse shell, clerestory glazing, dispatch office, six tall pallet-rack aisles with static loads, eight dock doors and shelters, staged trailers, static forklift props, pallet stacks, staff parking, security barriers, and yard lighting. All handling equipment and vehicles are static; inventory management, forklift movement, loading, and warehouse operations are not functional. Blender execution and target-game import still require validation.
