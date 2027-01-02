@@ -482,3 +482,8 @@ The separate REAPER/ReaScript entry remains in the catalog for audio production;
 ## Meta Muse integrations
 
 Wicked Code now includes a tested Meta Model API profile and a Muse Code session-protocol capability profile. These are foundations, not yet live-connected integrations. See [Meta Muse integration research](docs/developer/meta-muse-integration.md) for supported model families, API surfaces, MCP behavior, and next steps.
+
+
+### Blender railway station environment blockout
+
+The Blender map generator supports an approval-gated `railway-station` blockout with twin tracks, sleepers, island platforms, tactile warning strips, a static three-car train silhouette, glazed concourse, ticket counter, platform canopy, pedestrian footbridge, stairs, signal props, benches, and clock tower. It is editable static geometry only: train movement, signalling, schedules, and passenger simulation are not implemented. Blender execution and target-game import still require validation.

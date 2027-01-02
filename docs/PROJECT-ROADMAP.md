@@ -1303,3 +1303,6 @@ The task-plan service now passes an isolated copy of the loaded plan into host c
 
 The documented 12 GB VRAM / 16 GB system RAM target is an inference target, not a guarantee that local fine-tuning will fit. Training must use fresh worker-reported requirements and may legitimately defer on this configuration. Windows installer CI proves packaging/build steps only; it does not prove a physical Windows install or AMD/NVIDIA acceleration. PR #30 currently hardens the process worker's bounded output and readiness protocol; do not mark those changes complete until its required checks and installer artifact pass and the PR is merged.
 
+
+
+- 2027-01-02 — Added the railway-station Blender environment blockout on draft PR #232: twin track beds/rails/sleepers, island platforms and tactile strips, static train carriage silhouettes, glazed concourse, ticket counter, platform canopy, footbridge/stairs, static signal props, benches, and clock tower. Registered the feature across TypeScript planner, Python generator, Operator request types, and accepted/rejected planner tests; required roads/terrain/building dependencies. Runtime/packaging CI and Blender/target-editor validation are pending.
