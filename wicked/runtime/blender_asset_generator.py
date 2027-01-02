@@ -3922,7 +3922,7 @@ def main():
         "status": "blockout_review_required", "outputs": exported, "exportWarnings": warnings, "uvWarnings": uv_warnings,
         "geometry": geometry, "targetExportProfile": target_profile, "pbrMaterials": pbr_material_report,
         "note": "Base, collision-proxy, and LOD FBX/GLB files are separate interchange handoffs when their exporters succeed. Review naming, collision fidelity, decimation quality, scale, topology, UVs, materials, rigging, licenses, and target-game import settings before release.",
-        "exportGroups": {"base": [stem + ".fbx", stem + ".glb"], "collision": [stem + "-collision.fbx", stem + "-collision.glb"], "lod1": [stem + "-lod1.fbx", stem + "-lod1.glb"], "lod2": [stem + "-lod2.fbx", stem + "-lod2.glb"]}
+        "exportGroups": {group: [name for name in names if name in exported] for group, names in {"base": [stem + ".fbx", stem + ".glb"], "collision": [stem + "-collision.fbx", stem + "-collision.glb"], "lod1": [stem + "-lod1.fbx", stem + "-lod1.glb"], "lod2": [stem + "-lod2.fbx", stem + "-lod2.glb"]}.items()}
     }, indent=2), encoding="utf-8")
 
 
