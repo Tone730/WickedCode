@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "public-transit-terminal", "fire-rescue-station", "urban-public-park", "urban-skate-park", "community-recreation-center", "outdoor-amphitheater", "community-aquatic-center", "outdoor-sports-complex", "campground", "airport-terminal", "marina"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "public-transit-terminal", "fire-rescue-station", "urban-public-park", "urban-skate-park", "community-recreation-center", "outdoor-amphitheater", "community-aquatic-center", "outdoor-sports-complex", "campground", "airport-terminal", "indoor-arena", "marina"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -225,6 +225,8 @@ def build_environment(spec, mats):
         raise ValueError("Community recreation center requires both roads and building features.")
     if "outdoor-amphitheater" in selected and ("roads" not in selected or "terrain" not in selected):
         raise ValueError("Outdoor amphitheater requires both roads and terrain features.")
+    if "indoor-arena" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
+        raise ValueError("Indoor arena requires roads, terrain, and building features.")
     if "airport-terminal" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
         raise ValueError("Airport terminal requires roads, terrain, and building features.")
     if "marina" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
@@ -1697,6 +1699,64 @@ def build_environment(spec, mats):
             add_cylinder("Marina promenade light pole", (mx + 74.0, ly, 3.6), 0.07, 7.2, marina_metal)
             add_cube("Marina promenade light head", (mx + 74.0, ly, 7.3), (0.85, 0.35, 0.2), marina_hull, 0.02)
 
+    if "indoor-arena" in selected:
+        # Static editable indoor arena blockout; no event, crowd, scoreboard, or sports simulation.
+        arena_concrete = material("Arena concrete", (0.46, 0.48, 0.5), roughness=0.9)
+        arena_floor = material("Arena court floor", (0.58, 0.36, 0.2), roughness=0.72)
+        arena_dark = material("Arena structural steel", (0.12, 0.16, 0.2), metallic=0.72, roughness=0.42)
+        arena_roof = material("Arena roof panels", (0.22, 0.27, 0.31), metallic=0.28, roughness=0.58)
+        arena_glass = material("Arena facade glass", (0.08, 0.28, 0.38), metallic=0.18, roughness=0.22)
+        arena_seat = material("Arena seating", (0.12, 0.22, 0.48), roughness=0.76)
+        arena_accent = material("Arena accent", (0.78, 0.22, 0.1), roughness=0.68)
+        arena_line = material("Arena court markings", (0.92, 0.9, 0.78), roughness=0.62)
+        ax, ay = width * spacing / 2 + 325.0, depth * spacing / 2 + 245.0
+        # Main enclosed bowl and roof.
+        add_cube("Indoor arena foundation", (ax, ay, 0.35), (154.0, 126.0, 0.7), arena_concrete, 0.08)
+        add_cube("Indoor arena playing court", (ax, ay - 4.0, 1.0), (82.0, 48.0, 0.3), arena_floor, 0.04)
+        add_cube("Indoor arena main roof", (ax, ay, 24.0), (158.0, 130.0, 1.2), arena_roof, 0.12)
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                add_cube("Indoor arena roof truss", (ax + sx * 52.0, ay + sy * 43.0, 21.0), (1.2, 1.2, 7.0), arena_dark, 0.06)
+        # Court lines, center circle, basketball backboards and hoops are static props.
+        for y in (ay - 28.0, ay + 20.0):
+            add_cube("Indoor arena court boundary line", (ax, y, 1.17), (82.0, 0.18, 0.035), arena_line, 0.003)
+        for x in (ax - 41.0, ax + 41.0):
+            add_cube("Indoor arena court boundary line", (x, ay - 4.0, 1.17), (0.18, 48.0, 0.035), arena_line, 0.003)
+        add_cylinder("Indoor arena center circle marking", (ax, ay - 4.0, 1.18), 6.0, 0.035, arena_line)
+        for sx in (-1, 1):
+            bx = ax + sx * 34.0
+            add_cube("Indoor arena basketball backboard", (bx, ay - 4.0, 5.0), (0.25, 5.0, 3.2), arena_glass, 0.03)
+            add_cylinder("Indoor arena basketball hoop", (bx - sx * 1.8, ay - 4.0, 3.5), 0.72, 0.12, arena_accent)
+            add_cube("Indoor arena hoop support", (bx - sx * 2.6, ay - 4.0, 2.1), (0.35, 0.35, 3.8), arena_dark, 0.04)
+        # Four-tier seating banks with aisles and access landings.
+        for side in (-1, 1):
+            for tier in range(12):
+                z = 1.8 + tier * 0.82
+                add_cube("Indoor arena seating tier", (ax + side * (49.0 + tier * 1.15), ay - 4.0, z), (13.0, 84.0, 0.55), arena_concrete, 0.04)
+                add_cube("Indoor arena seat row", (ax + side * (45.0 + tier * 1.15), ay - 4.0, z + 0.38), (1.1, 76.0, 0.42), arena_seat, 0.04)
+        for aisle_y in (-34.0, 25.0):
+            add_cube("Indoor arena seating aisle", (ax, ay + aisle_y, 5.8), (106.0, 3.4, 0.18), arena_concrete, 0.03)
+        # Public concourse, glazed entry, reception, concession and locker facilities.
+        add_cube("Indoor arena public concourse", (ax, ay - 65.0, 4.2), (112.0, 16.0, 8.4), arena_concrete, 0.08)
+        add_cube("Indoor arena glazed entrance", (ax, ay - 56.7, 4.3), (92.0, 0.18, 6.8), arena_glass, 0.02)
+        add_cube("Indoor arena entrance canopy", (ax, ay - 67.0, 8.8), (98.0, 9.0, 0.5), arena_dark, 0.06)
+        for counter in range(6):
+            add_cube("Indoor arena concessions counter", (ax - 37.5 + counter * 15.0, ay - 61.0, 1.8), (9.0, 2.6, 2.0), arena_accent, 0.05)
+        for room in range(4):
+            add_cube("Indoor arena locker room block", (ax - 48.0 + room * 32.0, ay + 58.0, 2.0), (24.0, 14.0, 4.0), arena_concrete, 0.06)
+        # Scoreboard, lighting gantries, exterior parking and pedestrian arrival.
+        add_cube("Indoor arena center-hung scoreboard", (ax, ay - 4.0, 15.0), (10.0, 3.0, 5.0), arena_dark, 0.12)
+        for light in range(8):
+            lx = ax - 49.0 + light * 14.0
+            add_cube("Indoor arena roof lighting gantry", (lx, ay, 20.0), (0.7, 106.0, 0.5), arena_dark, 0.04)
+            add_cube("Indoor arena light bank", (lx, ay - 2.0, 19.5), (2.2, 7.0, 0.45), arena_line, 0.04)
+        add_cube("Indoor arena parking lot", (ax + 127.0, ay - 42.0, 0.1), (64.0, 82.0, 0.2), arena_dark, 0.025)
+        for stall in range(8):
+            add_cube("Indoor arena parking bay line", (ax + 100.0 + stall * 7.0, ay - 42.0, 0.22), (0.08, 68.0, 0.025), arena_line, 0.003)
+        for pole in range(6):
+            px = ax - 68.0 + pole * 27.0
+            add_cylinder("Indoor arena exterior light pole", (px, ay - 88.0, 5.0), 0.12, 10.0, arena_dark)
+            add_cube("Indoor arena exterior light head", (px, ay - 88.0, 10.1), (1.8, 0.6, 0.3), arena_line, 0.02)
     if "airport-terminal" in selected:
         # Static editable airport blockout; no aircraft operation, passenger simulation, or ATC logic.
         airport_concrete = material("Airport terminal concrete", (0.48, 0.51, 0.53), roughness=0.88)
