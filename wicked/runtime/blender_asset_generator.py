@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "public-transit-terminal", "fire-rescue-station", "urban-public-park", "urban-skate-park", "community-recreation-center", "outdoor-amphitheater", "community-aquatic-center", "outdoor-sports-complex", "campground", "airport-terminal", "marina", "railway-station", "ferry-terminal", "container-port-terminal", "intermodal-rail-yard", "truck-freight-terminal", "regional-distribution-hub", "warehouse-fulfillment-center", "cold-storage-distribution-center", "wastewater-treatment-plant", "electrical-substation", "solar-farm"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "public-transit-terminal", "fire-rescue-station", "urban-public-park", "urban-skate-park", "community-recreation-center", "outdoor-amphitheater", "community-aquatic-center", "outdoor-sports-complex", "campground", "airport-terminal", "marina", "railway-station", "ferry-terminal", "container-port-terminal", "intermodal-rail-yard", "truck-freight-terminal", "regional-distribution-hub", "warehouse-fulfillment-center", "cold-storage-distribution-center", "wastewater-treatment-plant", "electrical-substation", "solar-farm", "wind-farm"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -251,6 +251,8 @@ def build_environment(spec, mats):
         raise ValueError("Electrical substation requires roads, terrain, and building features.")
     if "solar-farm" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
         raise ValueError("Solar farm requires roads, terrain, and building features.")
+    if "wind-farm" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
+        raise ValueError("Wind farm requires roads, terrain, and building features.")
     if "campground" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
         raise ValueError("Campground requires roads, terrain, and building features.")
     if "outdoor-sports-complex" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
@@ -1656,6 +1658,61 @@ def build_environment(spec, mats):
             lx = rx - 15.0 + light_i * 10.0
             add_cylinder("Recreation center site light pole", (lx, ry - 19.0, 3.5), 0.06, 7.0, rec_metal)
             add_cube("Recreation center site light head", (lx, ry - 19.0, 7.05), (0.8, 0.35, 0.2), rec_line, 0.02)
+    if "wind-farm" in selected:
+        # Static editable wind-energy site; turbines and electrical equipment are scenery only.
+        wind_soil = material("Wind farm graded earth", (0.35, 0.31, 0.23), roughness=0.98)
+        wind_gravel = material("Wind farm access gravel", (0.34, 0.35, 0.33), roughness=0.96)
+        wind_concrete = material("Wind farm turbine foundation", (0.63, 0.65, 0.64), roughness=0.9)
+        wind_tower = material("Wind turbine tower coating", (0.78, 0.81, 0.8), metallic=0.3, roughness=0.48)
+        wind_blade = material("Wind turbine rotor blades", (0.91, 0.92, 0.88), roughness=0.42)
+        wind_steel = material("Wind farm electrical steel", (0.34, 0.39, 0.42), metallic=0.8, roughness=0.4)
+        wind_white = material("Wind farm operations building", (0.8, 0.83, 0.82), roughness=0.62)
+        wind_green = material("Wind farm landscape", (0.16, 0.29, 0.15), roughness=0.98)
+        wx, wy = width * spacing / 2 + 3650.0, depth * spacing / 2 + 2950.0
+        add_cube("Wind farm graded site", (wx + 115.0, wy + 72.0, 0.05), (270.0, 220.0, 0.1), wind_soil, 0.03)
+        # Six tall, non-animated turbine silhouettes with three-blade rotors.
+        for turbine_i in range(6):
+            tx = wx + 38.0 + (turbine_i % 3) * 92.0
+            ty = wy + 36.0 + (turbine_i // 3) * 112.0
+            add_cylinder("Wind turbine reinforced concrete foundation", (tx, ty, 1.0), 7.0, 2.0, wind_concrete)
+            add_cylinder("Wind turbine tapered tower silhouette", (tx, ty, 38.0), 2.0, 72.0, wind_tower)
+            add_cube("Wind turbine nacelle housing", (tx, ty + 3.0, 74.0), (5.0, 12.0, 4.0), wind_tower, 0.3)
+            add_cylinder("Wind turbine rotor hub", (tx, ty + 10.0, 74.0), 2.0, 3.0, wind_steel, rotation=(1.5708, 0.0, 0.0))
+            for blade_i in range(3):
+                angle = blade_i * 2.09439510239
+                blade_x = tx + math.sin(angle) * 10.0
+                blade_z = 74.0 + math.cos(angle) * 10.0
+                blade = add_cube("Wind turbine static rotor blade", (blade_x, ty + 11.8, blade_z), (1.0, 1.5, 20.0), wind_blade, 0.18)
+                blade.rotation_euler[1] = angle
+            add_cube("Wind turbine aviation warning light", (tx, ty + 3.0, 76.6), (1.2, 1.2, 0.55), wind_steel, 0.08)
+        # Met mast, collector substation, transformer and control building.
+        mx, my = wx + 245.0, wy + 30.0
+        add_cylinder("Wind farm meteorological mast", (mx, my, 32.0), 0.16, 64.0, wind_steel)
+        for sensor_i in range(3):
+            add_cube("Wind farm met mast sensor arm", (mx + 2.0, my, 54.0 + sensor_i * 3.0), (4.0, 0.18, 0.18), wind_steel, 0.03)
+        add_cube("Wind farm collector substation pad", (wx + 232.0, wy + 110.0, 0.3), (48.0, 34.0, 0.6), wind_concrete, 0.05)
+        add_cube("Wind farm step-up transformer", (wx + 232.0, wy + 110.0, 5.0), (16.0, 11.0, 9.0), wind_steel, 0.08)
+        for radiator_i in range(5):
+            add_cube("Wind farm transformer radiator bank", (wx + 224.0 + radiator_i * 4.0, wy + 104.0, 5.0), (0.5, 1.0, 7.0), wind_tower, 0.025)
+        add_cube("Wind farm control and operations building", (wx + 236.0, wy + 166.0, 4.0), (34.0, 22.0, 8.0), wind_white, 0.08)
+        add_cube("Wind farm maintenance workshop", (wx + 196.0, wy + 166.0, 3.5), (28.0, 18.0, 7.0), wind_white, 0.07)
+        # Gravel service spurs, perimeter boundary, vegetation strips and site lights.
+        for turbine_i in range(6):
+            tx = wx + 38.0 + (turbine_i % 3) * 92.0
+            ty = wy + 36.0 + (turbine_i // 3) * 112.0
+            add_cube("Wind turbine gravel service spur", (tx, ty - 14.0, 0.12), (8.0, 34.0, 0.24), wind_gravel, 0.025)
+        add_cube("Wind farm main access road", (wx + 126.0, wy - 8.0, 0.12), (252.0, 10.0, 0.24), wind_gravel, 0.025)
+        for fence_i in range(19):
+            fx = wx - 8.0 + fence_i * 15.0
+            add_cylinder("Wind farm perimeter fence post", (fx, wy + 190.0, 2.0), 0.11, 4.0, wind_steel)
+        add_cube("Wind farm perimeter fence rail", (wx + 127.0, wy + 190.0, 2.0), (278.0, 0.12, 0.16), wind_steel, 0.02)
+        for buffer_i in range(14):
+            add_cube("Wind farm native vegetation buffer", (wx + buffer_i * 18.0, wy - 26.0, 0.55), (6.0, 4.0, 1.1), wind_green, 0.08)
+        for light_i in range(8):
+            lx = wx + light_i * 34.0
+            add_cylinder("Wind farm service yard light pole", (lx, wy + 150.0, 6.0), 0.1, 12.0, wind_steel)
+            add_cube("Wind farm service yard light head", (lx, wy + 150.0, 12.2), (1.2, 0.45, 0.22), wind_white, 0.025)
+
     if "solar-farm" in selected:
         # Static editable utility-scale photovoltaic site; generation and storage are nonfunctional scenery.
         solar_asphalt = material("Solar farm access road", (0.13, 0.15, 0.16), roughness=0.96)
