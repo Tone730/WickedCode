@@ -182,6 +182,12 @@ export function createBlenderGameAssetJobPlan(
     resolve(outputDirectory, stem + ".blend"),
     resolve(outputDirectory, stem + ".fbx"),
     resolve(outputDirectory, stem + ".glb"),
+    resolve(outputDirectory, stem + "-collision.fbx"),
+    resolve(outputDirectory, stem + "-collision.glb"),
+    resolve(outputDirectory, stem + "-lod1.fbx"),
+    resolve(outputDirectory, stem + "-lod1.glb"),
+    resolve(outputDirectory, stem + "-lod2.fbx"),
+    resolve(outputDirectory, stem + "-lod2.glb"),
     resolve(outputDirectory, stem + "-preview.png"),
     resolve(outputDirectory, stem + "-turntable-01.png"),
     resolve(outputDirectory, stem + "-turntable-02.png"),
@@ -191,7 +197,7 @@ export function createBlenderGameAssetJobPlan(
   ];
   const limitations = [
     "This first generator creates procedural blockouts and a preview render, not finished production-quality meshes; refine geometry, UVs, textures, rigging, collisions, and LODs in Blender.",
-    "FBX and GLB are interchange exports. They are not a Roblox place upload, FiveM resource, Rust Unity asset bundle, or Unreal cooked asset.",
+    "FBX and GLB are interchange exports. Separate base, collision-proxy, and LOD handoffs are generated when Blender exporters are available; inspect them in the target editor before use. They are not a Roblox place upload, FiveM resource, Rust Unity asset bundle, or Unreal cooked asset.",
     "FiveM/GTA V final export still requires a compatible Sollumz version and review in the target game toolchain.",
     "Weapon-shaped assets are fictional, non-functional game props only; the generator does not model working mechanisms.",
     "The command is a proposal only. The host must request user approval before running Blender or writing outputs.",
