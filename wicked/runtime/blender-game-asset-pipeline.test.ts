@@ -697,6 +697,20 @@ describe("Blender game asset job planner", () => {
     }, root, script)).toThrow("Vehicle dealership showroom requires both roads and building features.");
   });
 
+  test("requires roads and sidewalks for urban public park", () => {
+    const plan = createBlenderGameAssetJobPlan({
+      name: "urban-public-park", kind: "map-blockout", target: "roblox",
+      specPath: "park.json", outputDirectory: "out",
+      mapFeatures: ["roads", "sidewalks", "urban-public-park"],
+    }, root, script);
+    expect(plan.status).toBe("ready-for-approval");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "urban-public-park", kind: "map-blockout", target: "roblox",
+      specPath: "park.json", outputDirectory: "out",
+      mapFeatures: ["urban-public-park"],
+    }, root, script)).toThrow("Urban public park requires both roads and sidewalks features.");
+  });
+
   test("requires roads and building for fire-rescue station", () => {
     const plan = createBlenderGameAssetJobPlan({
       name: "fire-rescue-station", kind: "map-blockout", target: "fivem",
