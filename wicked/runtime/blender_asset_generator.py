@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "public-transit-terminal", "fire-rescue-station", "urban-public-park", "urban-skate-park", "community-recreation-center", "outdoor-amphitheater", "community-aquatic-center", "outdoor-sports-complex", "campground", "airport-terminal", "marina", "railway-station", "ferry-terminal", "container-port-terminal", "intermodal-rail-yard", "truck-freight-terminal", "regional-distribution-hub", "warehouse-fulfillment-center", "cold-storage-distribution-center", "wastewater-treatment-plant", "electrical-substation", "solar-farm", "wind-farm"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "public-transit-terminal", "fire-rescue-station", "urban-public-park", "urban-skate-park", "community-recreation-center", "outdoor-amphitheater", "community-aquatic-center", "outdoor-sports-complex", "campground", "airport-terminal", "marina", "railway-station", "ferry-terminal", "container-port-terminal", "intermodal-rail-yard", "truck-freight-terminal", "regional-distribution-hub", "warehouse-fulfillment-center", "cold-storage-distribution-center", "wastewater-treatment-plant", "electrical-substation", "solar-farm", "wind-farm", "geothermal-plant"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -253,6 +253,8 @@ def build_environment(spec, mats):
         raise ValueError("Solar farm requires roads, terrain, and building features.")
     if "wind-farm" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
         raise ValueError("Wind farm requires roads, terrain, and building features.")
+    if "geothermal-plant" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
+        raise ValueError("Geothermal plant requires roads, terrain, and building features.")
     if "campground" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
         raise ValueError("Campground requires roads, terrain, and building features.")
     if "outdoor-sports-complex" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
@@ -1658,6 +1660,53 @@ def build_environment(spec, mats):
             lx = rx - 15.0 + light_i * 10.0
             add_cylinder("Recreation center site light pole", (lx, ry - 19.0, 3.5), 0.06, 7.0, rec_metal)
             add_cube("Recreation center site light head", (lx, ry - 19.0, 7.05), (0.8, 0.35, 0.2), rec_line, 0.02)
+    if "geothermal-plant" in selected:
+        # Static editable geothermal energy site; wells and process equipment are scenery only.
+        geo_ground = material("Geothermal plant graded earth", (0.34, 0.29, 0.22), roughness=0.98)
+        geo_concrete = material("Geothermal plant concrete", (0.58, 0.61, 0.6), roughness=0.88)
+        geo_steel = material("Geothermal plant steel", (0.29, 0.34, 0.37), metallic=0.78, roughness=0.42)
+        geo_pipe = material("Geothermal steam pipes", (0.72, 0.75, 0.73), metallic=0.68, roughness=0.36)
+        geo_white = material("Geothermal plant buildings", (0.82, 0.84, 0.81), roughness=0.62)
+        geo_orange = material("Geothermal safety markings", (0.94, 0.43, 0.08), roughness=0.58)
+        geo_green = material("Geothermal site vegetation", (0.15, 0.28, 0.16), roughness=0.96)
+        gx, gy = width * spacing / 2 + 3900.0, depth * spacing / 2 + 3100.0
+        add_cube("Geothermal plant graded site", (gx + 80.0, gy + 42.0, 0.06), (240.0, 190.0, 0.12), geo_ground, 0.03)
+        for well_i in range(6):
+            wx = gx + 22.0 + (well_i % 3) * 34.0
+            wy = gy + 18.0 + (well_i // 3) * 46.0
+            add_cube("Geothermal well pad", (wx, wy, 0.22), (12.0, 12.0, 0.42), geo_concrete, 0.05)
+            add_cylinder("Geothermal well casing", (wx, wy, 2.0), 0.72, 3.2, geo_steel)
+            add_cylinder("Geothermal wellhead valve body", (wx, wy, 3.9), 1.15, 1.0, geo_pipe)
+            add_cube("Geothermal wellhead cross valve", (wx, wy, 4.7), (4.2, 0.55, 0.48), geo_orange, 0.08)
+            add_cylinder("Geothermal wellhead vertical stem", (wx, wy, 5.1), 0.16, 1.0, geo_steel)
+        for vessel_i in range(3):
+            vx = gx + 35.0 + vessel_i * 28.0
+            add_cylinder("Geothermal steam separator vessel", (vx, gy + 112.0, 8.0), 4.2, 16.0, geo_steel)
+            add_cylinder("Geothermal separator domed cap", (vx, gy + 112.0, 16.3), 4.15, 1.0, geo_pipe)
+            add_cube("Geothermal separator access platform", (vx, gy + 112.0, 5.2), (12.0, 12.0, 0.35), geo_concrete, 0.04)
+        add_cube("Geothermal turbine generator hall", (gx + 142.0, gy + 110.0, 8.0), (58.0, 38.0, 16.0), geo_white, 0.08)
+        add_cube("Geothermal turbine hall roof", (gx + 142.0, gy + 110.0, 16.2), (60.0, 40.0, 0.7), geo_steel, 0.04)
+        for tower_i in range(2):
+            tx = gx + 92.0 + tower_i * 46.0
+            add_cylinder("Geothermal cooling tower shell", (tx, gy + 48.0, 12.0), 9.0, 24.0, geo_concrete)
+            add_cylinder("Geothermal cooling tower upper rim", (tx, gy + 48.0, 24.2), 9.4, 0.7, geo_steel)
+            add_cylinder("Geothermal cooling tower basin", (tx, gy + 48.0, 0.8), 10.0, 1.2, geo_concrete)
+        for pipe_i in range(4):
+            px = gx + 20.0 + pipe_i * 28.0
+            add_cylinder("Geothermal elevated steam pipe", (px, gy + 76.0, 9.0), 0.72, 42.0, geo_pipe)
+            add_cube("Geothermal pipe rack support", (px, gy + 76.0, 5.2), (1.0, 2.0, 10.4), geo_steel, 0.04)
+        add_cube("Geothermal control and switchgear building", (gx + 196.0, gy + 46.0, 4.0), (30.0, 22.0, 8.0), geo_white, 0.06)
+        add_cube("Geothermal transformer plinth", (gx + 196.0, gy + 80.0, 0.6), (18.0, 14.0, 1.2), geo_concrete, 0.05)
+        add_cube("Geothermal step-up transformer", (gx + 196.0, gy + 80.0, 4.2), (12.0, 9.0, 6.0), geo_steel, 0.08)
+        add_cube("Geothermal maintenance workshop", (gx + 42.0, gy + 164.0, 5.0), (34.0, 24.0, 10.0), geo_white, 0.06)
+        add_cube("Geothermal access road", (gx + 120.0, gy - 12.0, 0.16), (230.0, 10.0, 0.32), geo_steel, 0.03)
+        for buffer_i in range(8):
+            add_cube("Geothermal native vegetation buffer", (gx + 10.0 + buffer_i * 30.0, gy + 184.0, 0.65), (5.0, 4.0, 1.3), geo_green, 0.08)
+        for light_i in range(8):
+            lx = gx + light_i * 32.0
+            add_cylinder("Geothermal yard light pole", (lx, gy + 146.0, 5.0), 0.09, 10.0, geo_steel)
+            add_cube("Geothermal yard light head", (lx, gy + 146.0, 10.2), (1.0, 0.4, 0.2), geo_orange, 0.02)
+
     if "wind-farm" in selected:
         # Static editable wind-energy site; turbines and electrical equipment are scenery only.
         wind_soil = material("Wind farm graded earth", (0.35, 0.31, 0.23), roughness=0.98)
