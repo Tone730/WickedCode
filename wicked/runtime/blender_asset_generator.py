@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "public-transit-terminal", "fire-rescue-station", "urban-public-park", "urban-skate-park", "community-recreation-center", "outdoor-amphitheater", "community-aquatic-center", "outdoor-sports-complex", "campground", "airport-terminal", "marina", "railway-station", "ferry-terminal", "container-port-terminal", "intermodal-rail-yard", "truck-freight-terminal", "regional-distribution-hub", "warehouse-fulfillment-center", "cold-storage-distribution-center", "wastewater-treatment-plant", "electrical-substation"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "public-transit-terminal", "fire-rescue-station", "urban-public-park", "urban-skate-park", "community-recreation-center", "outdoor-amphitheater", "community-aquatic-center", "outdoor-sports-complex", "campground", "airport-terminal", "marina", "railway-station", "ferry-terminal", "container-port-terminal", "intermodal-rail-yard", "truck-freight-terminal", "regional-distribution-hub", "warehouse-fulfillment-center", "cold-storage-distribution-center", "wastewater-treatment-plant", "electrical-substation", "solar-farm"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -249,6 +249,8 @@ def build_environment(spec, mats):
         raise ValueError("Wastewater treatment plant requires roads, terrain, and building features.")
     if "electrical-substation" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
         raise ValueError("Electrical substation requires roads, terrain, and building features.")
+    if "solar-farm" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
+        raise ValueError("Solar farm requires roads, terrain, and building features.")
     if "campground" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
         raise ValueError("Campground requires roads, terrain, and building features.")
     if "outdoor-sports-complex" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
@@ -1654,6 +1656,65 @@ def build_environment(spec, mats):
             lx = rx - 15.0 + light_i * 10.0
             add_cylinder("Recreation center site light pole", (lx, ry - 19.0, 3.5), 0.06, 7.0, rec_metal)
             add_cube("Recreation center site light head", (lx, ry - 19.0, 7.05), (0.8, 0.35, 0.2), rec_line, 0.02)
+    if "solar-farm" in selected:
+        # Static editable utility-scale photovoltaic site; generation and storage are nonfunctional scenery.
+        solar_asphalt = material("Solar farm access road", (0.13, 0.15, 0.16), roughness=0.96)
+        solar_soil = material("Solar farm graded ground", (0.34, 0.29, 0.2), roughness=0.98)
+        solar_steel = material("Solar farm galvanized rack steel", (0.35, 0.4, 0.43), metallic=0.82, roughness=0.38)
+        solar_panel = material("Solar farm photovoltaic panel", (0.035, 0.075, 0.13), metallic=0.5, roughness=0.24)
+        solar_silver = material("Solar farm panel frame", (0.68, 0.71, 0.72), metallic=0.72, roughness=0.4)
+        solar_white = material("Solar farm equipment building", (0.8, 0.83, 0.82), roughness=0.62)
+        solar_green = material("Solar farm vegetation", (0.14, 0.28, 0.15), roughness=0.96)
+        solar_yellow = material("Solar farm electrical safety yellow", (0.92, 0.68, 0.08), roughness=0.58)
+        fx, fy = width * spacing / 2 + 3400.0, depth * spacing / 2 + 2700.0
+        add_cube("Solar farm graded site", (fx + 72.0, fy + 38.0, 0.06), (224.0, 176.0, 0.12), solar_soil, 0.03)
+        # Eight repeated PV blocks with elevated rack tables and panel modules.
+        for block_i in range(8):
+            bx = fx + 12.0 + (block_i % 4) * 48.0
+            by = fy + 18.0 + (block_i // 4) * 72.0
+            add_cube("Solar farm array service pad", (bx + 16.0, by + 12.0, 0.16), (36.0, 48.0, 0.2), solar_soil, 0.025)
+            for row_i in range(6):
+                py = by + row_i * 7.0
+                for col_i in range(4):
+                    px = bx + col_i * 8.0
+                    add_cylinder("Solar farm panel rack support post", (px, py, 1.45), 0.09, 2.9, solar_steel)
+                    add_cube("Solar farm photovoltaic module", (px + 3.8, py, 3.05), (7.4, 5.8, 0.18), solar_panel, 0.035)
+                    add_cube("Solar farm module frame", (px + 3.8, py, 2.94), (7.55, 5.95, 0.08), solar_silver, 0.025)
+            add_cube("Solar farm array combiner cabinet", (bx + 34.0, by + 22.0, 1.2), (2.2, 1.6, 2.4), solar_white, 0.04)
+        # Inverter skids, battery energy-storage containers and step-up transformer yard.
+        for inverter_i in range(8):
+            ix = fx + 28.0 + (inverter_i % 4) * 48.0
+            iy = fy + 8.0 + (inverter_i // 4) * 72.0
+            add_cube("Solar farm inverter skid", (ix, iy, 1.1), (8.0, 4.0, 2.2), solar_white, 0.06)
+            add_cube("Solar farm inverter cooling grille", (ix, iy - 2.05, 1.2), (5.5, 0.12, 1.3), solar_steel, 0.025)
+        for battery_i in range(4):
+            ex = fx + 218.0
+            ey = fy + 12.0 + battery_i * 20.0
+            add_cube("Solar farm battery storage container", (ex, ey, 3.0), (16.0, 7.0, 6.0), solar_white, 0.08)
+            add_cube("Solar farm battery ventilation louver", (ex - 8.1, ey, 3.0), (0.16, 4.5, 3.5), solar_steel, 0.025)
+            add_cube("Solar farm battery warning panel", (ex + 8.15, ey, 3.2), (0.12, 2.4, 1.6), solar_yellow, 0.02)
+        for transformer_i in range(2):
+            tx = fx + 196.0 + transformer_i * 28.0
+            add_cube("Solar farm step-up transformer plinth", (tx, fy + 112.0, 0.5), (18.0, 14.0, 1.0), solar_soil, 0.06)
+            add_cube("Solar farm step-up transformer", (tx, fy + 112.0, 5.0), (12.0, 8.0, 8.0), solar_steel, 0.08)
+            for fin_i in range(5):
+                add_cube("Solar farm transformer radiator", (tx - 5.0 + fin_i * 2.5, fy + 107.5, 5.0), (0.35, 0.8, 6.0), solar_silver, 0.02)
+        # Operations/control building, access loop, security fence, landscape and lighting.
+        add_cube("Solar farm operations and control building", (fx + 174.0, fy + 150.0, 4.0), (34.0, 20.0, 8.0), solar_white, 0.08)
+        add_cube("Solar farm maintenance workshop", (fx + 218.0, fy + 150.0, 3.5), (24.0, 18.0, 7.0), solar_white, 0.07)
+        add_cube("Solar farm access road", (fx + 104.0, fy - 8.0, 0.12), (218.0, 9.0, 0.24), solar_asphalt, 0.025)
+        for fence_i in range(17):
+            px = fx - 8.0 + fence_i * 15.0
+            add_cylinder("Solar farm perimeter fence post", (px, fy + 166.0, 2.0), 0.11, 4.0, solar_steel)
+        add_cube("Solar farm perimeter fence rail", (fx + 112.0, fy + 166.0, 2.0), (240.0, 0.12, 0.16), solar_steel, 0.02)
+        for shrub_i in range(12):
+            gx = fx + shrub_i * 18.0
+            add_cube("Solar farm landscape buffer", (gx, fy - 24.0, 0.5), (5.0, 3.0, 1.0), solar_green, 0.08)
+        for light_i in range(8):
+            lx = fx + light_i * 30.0
+            add_cylinder("Solar farm perimeter light pole", (lx, fy - 14.0, 6.0), 0.1, 12.0, solar_steel)
+            add_cube("Solar farm perimeter light head", (lx, fy - 14.0, 12.2), (1.2, 0.45, 0.22), solar_white, 0.025)
+
     if "electrical-substation" in selected:
         # Static editable high-voltage substation blockout; no live electrical equipment or power flow.
         sub_asphalt = material("Electrical substation asphalt", (0.13, 0.15, 0.16), roughness=0.94)
