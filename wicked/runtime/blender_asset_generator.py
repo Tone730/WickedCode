@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "public-transit-terminal", "fire-rescue-station", "urban-public-park", "urban-skate-park", "community-recreation-center", "outdoor-amphitheater", "community-aquatic-center", "outdoor-sports-complex", "campground", "airport-terminal", "marina", "railway-station", "ferry-terminal", "container-port-terminal", "intermodal-rail-yard", "truck-freight-terminal", "regional-distribution-hub", "warehouse-fulfillment-center", "cold-storage-distribution-center", "wastewater-treatment-plant", "electrical-substation", "solar-farm", "wind-farm", "geothermal-plant", "hydroelectric-dam"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "public-transit-terminal", "fire-rescue-station", "urban-public-park", "urban-skate-park", "community-recreation-center", "outdoor-amphitheater", "community-aquatic-center", "outdoor-sports-complex", "campground", "airport-terminal", "marina", "railway-station", "ferry-terminal", "container-port-terminal", "intermodal-rail-yard", "truck-freight-terminal", "regional-distribution-hub", "warehouse-fulfillment-center", "cold-storage-distribution-center", "wastewater-treatment-plant", "electrical-substation", "solar-farm", "wind-farm", "geothermal-plant", "hydroelectric-dam", "water-treatment-plant"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -257,6 +257,8 @@ def build_environment(spec, mats):
         raise ValueError("Geothermal plant requires roads, terrain, and building features.")
     if "hydroelectric-dam" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
         raise ValueError("Hydroelectric dam requires roads, terrain, and building features.")
+    if "water-treatment-plant" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
+        raise ValueError("Water treatment plant requires roads, terrain, and building features.")
     if "campground" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
         raise ValueError("Campground requires roads, terrain, and building features.")
     if "outdoor-sports-complex" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
@@ -1662,6 +1664,68 @@ def build_environment(spec, mats):
             lx = rx - 15.0 + light_i * 10.0
             add_cylinder("Recreation center site light pole", (lx, ry - 19.0, 3.5), 0.06, 7.0, rec_metal)
             add_cube("Recreation center site light head", (lx, ry - 19.0, 7.05), (0.8, 0.35, 0.2), rec_line, 0.02)
+    if "water-treatment-plant" in selected:
+        # Static potable-water treatment facility; treatment processes are not simulated.
+        water_blue = material("Water treatment process water", (0.12, 0.34, 0.48), roughness=0.22)
+        water_concrete = material("Water treatment concrete", (0.61, 0.64, 0.62), roughness=0.86)
+        water_steel = material("Water treatment stainless steel", (0.48, 0.55, 0.57), metallic=0.76, roughness=0.38)
+        water_white = material("Water treatment buildings", (0.84, 0.86, 0.83), roughness=0.62)
+        water_pipe = material("Water treatment pipework", (0.23, 0.46, 0.58), metallic=0.48, roughness=0.4)
+        water_safety = material("Water treatment safety markings", (0.94, 0.43, 0.08), roughness=0.58)
+        water_green = material("Water treatment landscape", (0.15, 0.29, 0.17), roughness=0.96)
+        wx, wy = width * spacing / 2 + 4700.0, depth * spacing / 2 + 3900.0
+        add_cube("Water treatment plant graded site", (wx + 80.0, wy + 60.0, 0.06), (250.0, 210.0, 0.12), water_concrete, 0.03)
+        # Raw-water intake channel and sequential treatment basins.
+        add_cube("Water treatment raw-water channel", (wx - 48.0, wy + 58.0, 0.14), (28.0, 172.0, 0.28), water_blue, 0.02)
+        for basin_i in range(4):
+            bx = wx + 8.0 + basin_i * 38.0
+            add_cube("Water treatment sedimentation basin", (bx, wy + 108.0, 0.5), (30.0, 48.0, 1.0), water_concrete, 0.05)
+            add_cube("Water treatment basin water surface", (bx, wy + 108.0, 1.05), (27.0, 44.0, 0.12), water_blue, 0.02)
+            add_cube("Water treatment basin divider wall", (bx, wy + 108.0, 2.0), (1.2, 44.0, 2.0), water_concrete, 0.03)
+        # Circular clarifiers with central bridges and perimeter walls.
+        for clarifier_i in range(3):
+            cx = wx + 28.0 + clarifier_i * 58.0
+            cy = wy + 30.0
+            add_cylinder("Water treatment circular clarifier tank", (cx, cy, 1.2), 20.0, 2.4, water_concrete)
+            add_cylinder("Water treatment clarifier water surface", (cx, cy, 2.45), 18.5, 0.12, water_blue)
+            add_cube("Water treatment clarifier bridge", (cx, cy, 3.0), (38.0, 1.0, 0.8), water_steel, 0.04)
+            add_cylinder("Water treatment clarifier center column", (cx, cy, 3.0), 1.0, 2.0, water_steel)
+        # Filter gallery, pump hall, chemical storage and clean-water tanks.
+        add_cube("Water treatment rapid filter gallery", (wx + 170.0, wy + 112.0, 6.0), (48.0, 32.0, 12.0), water_white, 0.06)
+        for filter_i in range(6):
+            fx = wx + 150.0 + (filter_i % 3) * 14.0
+            fy = wy + 96.0 + (filter_i // 3) * 18.0
+            add_cube("Water treatment filter vessel", (fx, fy, 1.6), (10.0, 12.0, 3.2), water_steel, 0.05)
+        add_cube("Water treatment high-lift pump hall", (wx + 170.0, wy + 48.0, 6.0), (46.0, 28.0, 12.0), water_white, 0.06)
+        for pump_i in range(4):
+            px = wx + 154.0 + pump_i * 11.0
+            add_cylinder("Water treatment high-lift pump", (px, wy + 48.0, 2.2), 2.2, 4.4, water_steel)
+            add_cylinder("Water treatment pump motor", (px, wy + 48.0, 5.0), 1.5, 3.0, water_pipe)
+        for tank_i in range(4):
+            tx = wx + 30.0 + tank_i * 34.0
+            add_cylinder("Water treatment chemical storage tank", (tx, wy - 34.0, 7.0), 8.0, 14.0, water_steel)
+            add_cylinder("Water treatment tank roof", (tx, wy - 34.0, 14.2), 7.8, 0.6, water_white)
+            add_cube("Water treatment tank safety label panel", (tx, wy - 42.0, 7.0), (3.0, 0.4, 2.0), water_safety, 0.03)
+        for tank_i in range(3):
+            tx = wx + 116.0 + tank_i * 42.0
+            add_cylinder("Water treatment clearwell tank", (tx, wy - 74.0, 10.0), 15.0, 20.0, water_concrete)
+            add_cylinder("Water treatment clearwell roof", (tx, wy - 74.0, 20.2), 14.5, 0.6, water_steel)
+        add_cube("Water treatment laboratory and control building", (wx + 204.0, wy + 30.0, 5.0), (34.0, 24.0, 10.0), water_white, 0.06)
+        add_cube("Water treatment maintenance workshop", (wx + 204.0, wy + 78.0, 5.0), (32.0, 22.0, 10.0), water_white, 0.06)
+        # Exposed process headers and site circulation.
+        for pipe_i in range(5):
+            px = wx + 16.0 + pipe_i * 34.0
+            add_cylinder("Water treatment elevated process pipe", (px, wy + 72.0, 5.0), 0.62, 54.0, water_pipe)
+            add_cube("Water treatment pipe rack support", (px, wy + 72.0, 2.8), (1.0, 2.0, 5.6), water_steel, 0.03)
+        add_cube("Water treatment plant access road", (wx + 92.0, wy - 108.0, 0.16), (230.0, 10.0, 0.32), water_steel, 0.03)
+        for buffer_i in range(10):
+            vx = wx + buffer_i * 28.0
+            add_cube("Water treatment planted buffer", (vx, wy + 190.0, 0.7), (5.0, 4.0, 1.4), water_green, 0.08)
+        for light_i in range(8):
+            lx = wx + light_i * 32.0
+            add_cylinder("Water treatment yard light pole", (lx, wy - 18.0, 5.0), 0.09, 10.0, water_steel)
+            add_cube("Water treatment yard light head", (lx, wy - 18.0, 10.2), (1.0, 0.4, 0.2), water_safety, 0.02)
+
     if "hydroelectric-dam" in selected:
         # Static editable hydroelectric facility; water, gates, and generation are not simulated.
         hydro_water = material("Hydroelectric reservoir water", (0.10, 0.29, 0.43), roughness=0.24)

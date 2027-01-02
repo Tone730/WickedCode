@@ -1149,4 +1149,18 @@ describe("Blender game asset job planner", () => {
     }, root, script)).toThrow("Hydroelectric dam requires roads, terrain, and building features.");
   });
 
+  test("requires roads, terrain, and building for water treatment plant", () => {
+    const plan = createBlenderGameAssetJobPlan({
+      name: "water-treatment-plant", kind: "map-blockout", target: "fivem",
+      specPath: "water-treatment-plant.json", outputDirectory: "out",
+      mapFeatures: ["roads", "terrain", "building", "water-treatment-plant"],
+    }, root, script);
+    expect(plan.status).toBe("ready-for-approval");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "water-treatment-plant", kind: "map-blockout", target: "fivem",
+      specPath: "water-treatment-plant.json", outputDirectory: "out",
+      mapFeatures: ["water-treatment-plant"],
+    }, root, script)).toThrow("Water treatment plant requires roads, terrain, and building features.");
+  });
+
 });
