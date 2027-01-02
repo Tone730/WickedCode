@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "public-transit-terminal", "fire-rescue-station", "urban-public-park", "urban-skate-park", "community-recreation-center", "outdoor-amphitheater", "community-aquatic-center", "outdoor-sports-complex", "campground", "airport-terminal", "marina", "railway-station", "ferry-terminal"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "public-transit-terminal", "fire-rescue-station", "urban-public-park", "urban-skate-park", "community-recreation-center", "outdoor-amphitheater", "community-aquatic-center", "outdoor-sports-complex", "campground", "airport-terminal", "marina", "railway-station", "ferry-terminal", "container-port-terminal"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -233,6 +233,8 @@ def build_environment(spec, mats):
         raise ValueError("Railway station requires roads, terrain, and building features.")
     if "ferry-terminal" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
         raise ValueError("Ferry terminal requires roads, terrain, and building features.")
+    if "container-port-terminal" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
+        raise ValueError("Container port terminal requires roads, terrain, and building features.")
     if "campground" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
         raise ValueError("Campground requires roads, terrain, and building features.")
     if "outdoor-sports-complex" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
@@ -1638,6 +1640,67 @@ def build_environment(spec, mats):
             lx = rx - 15.0 + light_i * 10.0
             add_cylinder("Recreation center site light pole", (lx, ry - 19.0, 3.5), 0.06, 7.0, rec_metal)
             add_cube("Recreation center site light head", (lx, ry - 19.0, 7.05), (0.8, 0.35, 0.2), rec_line, 0.02)
+    if "container-port-terminal" in selected:
+        # Static editable container port blockout; cranes, vessel, and handling props are non-operational.
+        port_water = material("Container port harbor water", (0.025, 0.16, 0.25), metallic=0.14, roughness=0.2)
+        port_concrete = material("Container port quay concrete", (0.46, 0.49, 0.5), roughness=0.92)
+        port_steel = material("Container port crane steel", (0.19, 0.25, 0.29), metallic=0.78, roughness=0.42)
+        port_red = material("Container port safety red", (0.62, 0.12, 0.08), metallic=0.16, roughness=0.55)
+        port_blue = material("Container port blue containers", (0.08, 0.24, 0.42), metallic=0.12, roughness=0.72)
+        port_green = material("Container port green containers", (0.12, 0.34, 0.25), metallic=0.1, roughness=0.76)
+        port_orange = material("Container port orange containers", (0.72, 0.29, 0.08), metallic=0.1, roughness=0.76)
+        port_glass = material("Container port customs glazing", (0.08, 0.28, 0.38), metallic=0.12, roughness=0.25)
+        px, py = width * spacing / 2 + 1120.0, depth * spacing / 2 + 820.0
+        # Basin, deep-water quay, apron, and container yard.
+        add_cube("Container port harbor basin", (px - 36.0, py + 8.0, -0.18), (120.0, 100.0, 0.3), port_water, 0.04)
+        add_cube("Container port quay wall", (px + 25.0, py + 8.0, 0.35), (12.0, 112.0, 0.7), port_concrete, 0.05)
+        add_cube("Container port container yard", (px + 83.0, py + 8.0, 0.12), (104.0, 112.0, 0.24), port_concrete, 0.04)
+        add_cube("Container port truck apron", (px + 151.0, py + 8.0, 0.1), (28.0, 112.0, 0.2), port_concrete, 0.035)
+        # Static ship silhouette alongside the quay.
+        add_cube("Container port static cargo vessel hull", (px - 26.0, py + 8.0, 2.2), (82.0, 18.0, 4.4), port_steel, 0.12)
+        add_cube("Container port vessel deck", (px - 26.0, py + 8.0, 4.55), (78.0, 17.0, 0.35), port_concrete, 0.04)
+        for row_i in range(3):
+            for stack_i in range(5):
+                add_cube("Container port vessel cargo container", (px - 54.0 + stack_i * 14.0, py + 1.0 + row_i * 7.0, 7.0), (12.8, 6.4, 4.6), (port_blue, port_green, port_orange)[(row_i + stack_i) % 3], 0.08)
+        # Two fixed gantry cranes with legs, cross beams, trolley housings, and spreaders.
+        for crane_i in range(2):
+            cx = px + 8.0 + crane_i * 48.0
+            add_cube("Container port gantry crane waterside leg", (cx - 9.0, py + 8.0, 11.0), (1.4, 1.8, 22.0), port_steel, 0.06)
+            add_cube("Container port gantry crane landside leg", (cx + 15.0, py + 8.0, 11.0), (1.4, 1.8, 22.0), port_steel, 0.06)
+            add_cube("Container port gantry crane upper beam", (cx + 3.0, py + 8.0, 22.2), (28.0, 2.0, 2.2), port_red, 0.08)
+            add_cube("Container port crane boom", (cx - 12.0, py + 8.0, 24.0), (36.0, 2.0, 1.8), port_red, 0.06)
+            add_cube("Container port crane trolley", (cx - 4.0, py + 8.0, 21.0), (4.0, 3.2, 2.0), port_steel, 0.06)
+            add_cube("Container port crane spreader", (cx - 4.0, py + 8.0, 9.0), (10.0, 2.8, 0.8), port_red, 0.04)
+        # Yard container stacks, painted travel lanes, and reefer power pedestals.
+        for row_i in range(4):
+            for stack_i in range(6):
+                sx = px + 52.0 + stack_i * 15.0
+                sy = py - 34.0 + row_i * 22.0
+                material_choice = (port_blue, port_green, port_orange)[(row_i * 2 + stack_i) % 3]
+                for tier_i in range(1 + ((row_i + stack_i) % 2)):
+                    add_cube("Container port yard cargo container", (sx, sy, 2.5 + tier_i * 5.0), (13.8, 6.0, 4.8), material_choice, 0.07)
+                add_cube("Container port reefer power pedestal", (sx + 7.3, sy, 0.9), (0.5, 0.5, 1.8), port_steel, 0.025)
+        for lane_i in range(5):
+            lane_y = py - 43.0 + lane_i * 23.0
+            add_cube("Container port yard traffic lane marking", (px + 84.0, lane_y, 0.26), (98.0, 0.14, 0.025), port_red, 0.004)
+        # Customs building, gate lanes, inspection canopy, and static handling equipment.
+        add_cube("Container port customs inspection building", (px + 154.0, py + 40.0, 2.5), (22.0, 18.0, 5.0), port_concrete, 0.06)
+        add_cube("Container port customs glazed facade", (px + 142.8, py + 40.0, 2.8), (0.16, 13.0, 3.4), port_glass, 0.02)
+        add_cube("Container port customs roof", (px + 154.0, py + 40.0, 5.15), (23.0, 19.0, 0.3), port_steel, 0.04)
+        add_cube("Container port vehicle inspection canopy", (px + 154.0, py - 12.0, 6.0), (25.0, 36.0, 0.4), port_red, 0.05)
+        for lane_i in range(3):
+            gy = py - 25.0 + lane_i * 13.0
+            add_cube("Container port gate lane marking", (px + 154.0, gy, 0.24), (26.0, 0.14, 0.025), port_red, 0.004)
+            add_cube("Container port access barrier arm", (px + 140.0, gy, 1.5), (0.3, 0.3, 3.0), port_red, 0.025)
+        for truck_i in range(3):
+            tx = px + 96.0 + truck_i * 23.0
+            add_cube("Container port static terminal tractor", (tx, py + 62.0, 1.2), (7.0, 3.0, 2.4), port_red, 0.12)
+            add_cube("Container port terminal tractor cab", (tx + 1.8, py + 62.0, 2.4), (3.2, 2.8, 2.4), port_glass, 0.08)
+        for light_i in range(7):
+            lx = px + 28.0 + light_i * 24.0
+            add_cylinder("Container port yard light mast", (lx, py - 54.0, 9.0), 0.12, 18.0, port_steel)
+            add_cube("Container port yard light head", (lx, py - 54.0, 18.2), (2.2, 0.7, 0.35), port_concrete, 0.03)
+
     if "ferry-terminal" in selected:
         # Static editable passenger ferry terminal; vessel, gangway, and dock props do not operate.
         ferry_water = material("Ferry terminal harbor water", (0.025, 0.17, 0.27), metallic=0.12, roughness=0.2)

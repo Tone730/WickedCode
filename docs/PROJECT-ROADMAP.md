@@ -1309,3 +1309,6 @@ The documented 12 GB VRAM / 16 GB system RAM target is an inference target, not 
 
 
 - 2027-01-02 — Added the passenger `ferry-terminal` Blender environment blockout on draft PR #233: harbor/quay, vehicle apron, glazed passenger hall, ticket counters, canopy, two berths, mooring hardware, static gangways and ferry silhouette, queue rails, lane markings, benches, and quay lighting. Registered in planner/generator/Operator types with roads/terrain/building dependencies and accepted/rejected planner tests. CI and Blender/target-editor validation pending.
+
+
+- 2027-01-02 — Added the container-port-terminal Blender environment blockout on draft PR: static harbor/quay, cargo vessel silhouette, container stacks, gantry cranes, reefer pedestals, yard lanes, customs/inspection building, gate barriers, terminal tractors, and lighting. Registered in planner/generator/Operator request types with roads/terrain/building dependencies and accepted/rejected planner tests. CI and Blender/target-editor validation pending.
