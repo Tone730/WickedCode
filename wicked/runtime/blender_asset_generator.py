@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "public-transit-terminal", "fire-rescue-station", "urban-public-park", "urban-skate-park", "community-recreation-center", "outdoor-amphitheater", "community-aquatic-center", "outdoor-sports-complex", "campground", "airport-terminal", "marina", "railway-station", "ferry-terminal", "container-port-terminal", "intermodal-rail-yard", "truck-freight-terminal"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "public-transit-terminal", "fire-rescue-station", "urban-public-park", "urban-skate-park", "community-recreation-center", "outdoor-amphitheater", "community-aquatic-center", "outdoor-sports-complex", "campground", "airport-terminal", "marina", "railway-station", "ferry-terminal", "container-port-terminal", "intermodal-rail-yard", "truck-freight-terminal", "regional-distribution-hub"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -239,6 +239,8 @@ def build_environment(spec, mats):
         raise ValueError("Intermodal rail yard requires roads, terrain, and building features.")
     if "truck-freight-terminal" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
         raise ValueError("Truck freight terminal requires roads, terrain, and building features.")
+    if "regional-distribution-hub" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
+        raise ValueError("Regional distribution hub requires roads, terrain, and building features.")
     if "campground" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
         raise ValueError("Campground requires roads, terrain, and building features.")
     if "outdoor-sports-complex" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
@@ -1644,6 +1646,71 @@ def build_environment(spec, mats):
             lx = rx - 15.0 + light_i * 10.0
             add_cylinder("Recreation center site light pole", (lx, ry - 19.0, 3.5), 0.06, 7.0, rec_metal)
             add_cube("Recreation center site light head", (lx, ry - 19.0, 7.05), (0.8, 0.35, 0.2), rec_line, 0.02)
+    if "regional-distribution-hub" in selected:
+        # Static editable regional parcel distribution hub; conveyors and handling props are non-operational.
+        hub_asphalt = material("Regional distribution hub asphalt", (0.12, 0.14, 0.15), roughness=0.94)
+        hub_concrete = material("Regional distribution hub concrete", (0.48, 0.5, 0.5), roughness=0.9)
+        hub_steel = material("Regional distribution hub steel", (0.2, 0.25, 0.29), metallic=0.76, roughness=0.42)
+        hub_safety = material("Regional distribution hub safety yellow", (0.92, 0.64, 0.08), metallic=0.08, roughness=0.58)
+        hub_blue = material("Regional distribution hub blue", (0.06, 0.22, 0.42), metallic=0.12, roughness=0.62)
+        hub_orange = material("Regional distribution hub orange", (0.82, 0.27, 0.07), metallic=0.08, roughness=0.62)
+        hub_white = material("Regional distribution hub white", (0.8, 0.82, 0.81), roughness=0.58)
+        hub_glass = material("Regional distribution hub glazing", (0.08, 0.28, 0.38), metallic=0.1, roughness=0.22)
+        hx, hy = width * spacing / 2 + 1940.0, depth * spacing / 2 + 1510.0
+        add_cube("Regional distribution hub paved logistics campus", (hx + 52.0, hy + 8.0, 0.08), (190.0, 150.0, 0.16), hub_asphalt, 0.04)
+        # Large cross-dock building and high-bay parcel sortation hall.
+        add_cube("Regional distribution hub cross dock", (hx + 90.0, hy + 28.0, 8.0), (92.0, 72.0, 16.0), hub_concrete, 0.08)
+        add_cube("Regional distribution hub high bay roof", (hx + 90.0, hy + 28.0, 16.2), (94.0, 74.0, 0.4), hub_steel, 0.06)
+        add_cube("Regional distribution hub sortation hall", (hx + 22.0, hy + 28.0, 7.0), (42.0, 58.0, 14.0), hub_blue, 0.08)
+        # Static conveyor trunks, merge points and parcel diverter lanes.
+        for line_i in range(4):
+            cy = hy + 8.0 + line_i * 11.0
+            add_cube("Regional distribution hub conveyor frame", (hx + 18.0, cy, 1.2), (32.0, 1.2, 1.4), hub_steel, 0.035)
+            add_cube("Regional distribution hub conveyor belt", (hx + 18.0, cy, 1.95), (31.0, 0.9, 0.12), hub_asphalt, 0.015)
+            for parcel_i in range(5):
+                px = hx + 5.0 + parcel_i * 6.0
+                add_cube("Regional distribution hub parcel carton", (px, cy, 2.8), (2.2, 1.6, 1.5), hub_white, 0.08)
+        for chute_i in range(8):
+            cx = hx + 2.0 + chute_i * 5.0
+            add_cube("Regional distribution hub parcel chute", (cx, hy + 55.0, 1.7), (3.6, 5.0, 0.3), hub_safety, 0.04)
+            add_cube("Regional distribution hub parcel cage", (cx, hy + 62.0, 1.4), (3.2, 3.0, 2.8), hub_steel, 0.04)
+        # Dock doors, bumpers, shelters, and trailer aprons.
+        for dock_i in range(10):
+            dx = hx + 52.0 + dock_i * 8.0
+            add_cube("Regional distribution hub dock door", (dx, hy - 8.2, 5.0), (5.2, 0.16, 8.0), hub_steel, 0.025)
+            add_cube("Regional distribution hub dock shelter", (dx, hy - 8.8, 5.1), (6.0, 0.5, 8.5), hub_orange, 0.04)
+            add_cube("Regional distribution hub dock bumper", (dx, hy - 10.0, 1.1), (0.5, 0.3, 2.0), hub_safety, 0.025)
+        for trailer_i in range(5):
+            tx = hx + 12.0 + trailer_i * 34.0
+            add_cube("Regional distribution hub static trailer", (tx, hy - 34.0, 2.4), (22.0, 3.2, 4.8), hub_white, 0.1)
+            for axle in (-8.0, -3.0, 2.0):
+                add_cylinder("Regional distribution hub trailer wheel", (tx + axle, hy - 35.7, 0.78), 0.55, 0.22, hub_steel)
+            add_cube("Regional distribution hub trailer staging line", (tx, hy - 40.0, 0.18), (25.0, 0.14, 0.025), hub_safety, 0.004)
+        # Temperature-controlled annex, fleet maintenance and staff facilities.
+        add_cube("Regional distribution hub cold chain annex", (hx + 150.0, hy + 30.0, 5.0), (26.0, 32.0, 10.0), hub_white, 0.07)
+        add_cube("Regional distribution hub cold room insulated door", (hx + 150.0, hy + 13.6, 3.6), (7.0, 0.16, 6.4), hub_blue, 0.025)
+        add_cube("Regional distribution hub fleet maintenance bay", (hx + 148.0, hy - 18.0, 4.0), (30.0, 22.0, 8.0), hub_concrete, 0.07)
+        add_cube("Regional distribution hub maintenance roller door", (hx + 132.8, hy - 18.0, 3.0), (0.14, 13.0, 5.5), hub_steel, 0.025)
+        add_cube("Regional distribution hub administration office", (hx + 12.0, hy - 8.0, 3.2), (22.0, 14.0, 6.4), hub_concrete, 0.06)
+        add_cube("Regional distribution hub office glazing", (hx + 0.8, hy - 8.0, 3.8), (0.14, 10.0, 3.0), hub_glass, 0.02)
+        add_cube("Regional distribution hub staff parking", (hx + 24.0, hy - 62.0, 0.16), (58.0, 24.0, 0.12), hub_asphalt, 0.025)
+        for park_i in range(7):
+            px = hx - 1.0 + park_i * 8.0
+            add_cube("Regional distribution hub parking bay line", (px, hy - 62.0, 0.24), (0.12, 20.0, 0.025), hub_white, 0.004)
+        # Perimeter access control, fire water tank, hydrants and lighting.
+        for gate_i in range(3):
+            gy = hy + 78.0 + gate_i * 12.0
+            add_cube("Regional distribution hub gate lane line", (hx + 164.0, gy, 0.2), (22.0, 0.15, 0.025), hub_safety, 0.004)
+            add_cube("Regional distribution hub gate barrier", (hx + 153.0, gy, 1.25), (0.3, 0.3, 2.5), hub_orange, 0.025)
+        add_cylinder("Regional distribution hub fire water tank", (hx + 170.0, hy + 16.0, 4.0), 6.0, 8.0, hub_steel)
+        for hydrant_i in range(4):
+            fxh = hx + 42.0 + hydrant_i * 30.0
+            add_cylinder("Regional distribution hub fire hydrant", (fxh, hy - 15.0, 0.55), 0.28, 1.1, hub_orange)
+        for light_i in range(7):
+            lx = hx + light_i * 28.0
+            add_cylinder("Regional distribution hub yard light mast", (lx, hy + 88.0, 8.0), 0.12, 16.0, hub_steel)
+            add_cube("Regional distribution hub yard light head", (lx, hy + 88.0, 16.2), (2.0, 0.7, 0.35), hub_white, 0.03)
+
     if "truck-freight-terminal" in selected:
         # Static editable truck freight terminal blockout; vehicles and logistics props are non-operational.
         freight_asphalt = material("Truck freight terminal asphalt", (0.12, 0.14, 0.15), roughness=0.94)
