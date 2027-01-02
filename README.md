@@ -492,3 +492,8 @@ The Blender map generator supports an approval-gated `railway-station` blockout 
 ### Blender passenger ferry terminal blockout
 
 The Blender map generator supports an approval-gated `ferry-terminal` environment with harbor water, quay and vehicle apron, glazed passenger hall, ticket counters, canopy, two boarding berths, mooring bollards, fenders, static boarding gangways, a static double-ended passenger ferry silhouette, queue rails, vehicle lane markings, benches, and quay lighting. It is editable static geometry only: vessel propulsion, navigation, boarding operations, and passenger simulation are not implemented.
+
+
+### Blender container port terminal blockout
+
+The Blender map generator supports an approval-gated `container-port-terminal` blockout with a harbor basin, quay wall, static cargo vessel and deck containers, two fixed gantry cranes, stacked yard containers, reefer power pedestals, marked traffic lanes, customs inspection building, vehicle inspection canopy, gate barriers, static terminal tractors, and yard lighting. It is editable static geometry only: cranes, vehicles, vessel, cargo handling, port logistics, and customs operations are not functional. Blender execution and target-game import still require validation.
