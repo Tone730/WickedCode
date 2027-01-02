@@ -537,3 +537,8 @@ The Blender map generator supports an approval-gated `electrical-substation` blo
 ### Blender solar farm blockout
 
 The Blender map generator supports an approval-gated `solar-farm` site with eight repeated photovoltaic array blocks, elevated rack supports, panel modules, combiner cabinets, inverter skids, battery-storage containers, step-up transformer pads and radiator banks, operations/control building, maintenance workshop, access road, perimeter fencing, landscape buffer, and lighting. All generation, storage, and switching equipment is static scenery; power production, battery control, and grid dispatch are not functional. Blender execution and target-game import still require validation.
+
+
+### Blender wind farm blockout
+
+The Blender map generator supports an approval-gated `wind-farm` site with six static three-blade turbine silhouettes, reinforced foundations, towers and nacelles, meteorological mast and sensor arms, collector substation and step-up transformer, operations/control building, maintenance workshop, gravel service spurs, main access road, perimeter fencing, vegetation buffer, and lighting. Rotors are static scenery; power generation, turbine control, grid connection, and met monitoring are not functional. Blender execution and target-game import still require validation.
