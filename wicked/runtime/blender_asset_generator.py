@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "public-transit-terminal", "fire-rescue-station", "urban-public-park", "urban-skate-park", "community-recreation-center", "outdoor-amphitheater", "community-aquatic-center", "outdoor-sports-complex"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "public-transit-terminal", "fire-rescue-station", "urban-public-park", "urban-skate-park", "community-recreation-center", "outdoor-amphitheater", "community-aquatic-center", "outdoor-sports-complex", "campground"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -225,6 +225,8 @@ def build_environment(spec, mats):
         raise ValueError("Community recreation center requires both roads and building features.")
     if "outdoor-amphitheater" in selected and ("roads" not in selected or "terrain" not in selected):
         raise ValueError("Outdoor amphitheater requires both roads and terrain features.")
+    if "campground" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
+        raise ValueError("Campground requires roads, terrain, and building features.")
     if "outdoor-sports-complex" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
         raise ValueError("Outdoor sports complex requires roads, terrain, and building features.")
     if "community-aquatic-center" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
@@ -1628,6 +1630,87 @@ def build_environment(spec, mats):
             lx = rx - 15.0 + light_i * 10.0
             add_cylinder("Recreation center site light pole", (lx, ry - 19.0, 3.5), 0.06, 7.0, rec_metal)
             add_cube("Recreation center site light head", (lx, ry - 19.0, 7.05), (0.8, 0.35, 0.2), rec_line, 0.02)
+    if "campground" in selected:
+        # Static editable campground blockout; fire rings are inert props with no flame or simulation.
+        camp_ground = material("Campground forest ground", (0.18, 0.31, 0.16), roughness=0.98)
+        camp_path = material("Campground gravel paths", (0.54, 0.49, 0.38), roughness=0.96)
+        camp_wood = material("Campground timber", (0.34, 0.19, 0.09), roughness=0.9)
+        camp_roof = material("Campground cabin roofs", (0.16, 0.21, 0.25), metallic=0.08, roughness=0.78)
+        camp_canvas = material("Campground tent canvas", (0.72, 0.57, 0.32), roughness=0.94)
+        camp_trim = material("Campground canvas trim", (0.22, 0.35, 0.28), roughness=0.92)
+        camp_stone = material("Campground fire ring stone", (0.38, 0.39, 0.36), roughness=0.95)
+        camp_water = material("Campground lake water", (0.035, 0.22, 0.32), metallic=0.08, roughness=0.22)
+        camp_glass = material("Campground window glass", (0.12, 0.35, 0.48), metallic=0.12, roughness=0.25)
+        cx, cy = width * spacing / 2 + 455.0, depth * spacing / 2 + 330.0
+        add_cube("Campground woodland site base", (cx, cy, -0.18), (172.0, 142.0, 0.36), camp_ground, 0.08)
+        # Loop road, pedestrian paths, and campsite pads.
+        add_cube("Campground entrance road", (cx, cy - 61.0, 0.08), (150.0, 8.0, 0.16), camp_path, 0.05)
+        add_cube("Campground central gravel path", (cx, cy, 0.08), (7.0, 112.0, 0.16), camp_path, 0.04)
+        add_cube("Campground upper loop path", (cx, cy + 49.0, 0.08), (118.0, 5.0, 0.16), camp_path, 0.04)
+        for pad_i in range(5):
+            px = cx - 48.0 + pad_i * 24.0
+            add_cube("Campground tent campsite pad", (px, cy + 20.0, 0.12), (17.0, 14.0, 0.24), camp_path, 0.05)
+            # Two angled canvas panels form a simple, editable A-frame tent silhouette.
+            left = add_cube("Campground A-frame tent left panel", (px, cy + 20.0, 1.2), (0.16, 4.8, 2.4), camp_canvas, 0.025)
+            left.rotation_euler[1] = -0.72
+            right = add_cube("Campground A-frame tent right panel", (px, cy + 20.0, 1.2), (0.16, 4.8, 2.4), camp_trim, 0.025)
+            right.rotation_euler[1] = 0.72
+            add_cube("Campground tent entrance flap", (px, cy + 17.6, 0.72), (1.1, 0.12, 1.25), camp_canvas, 0.02)
+            add_cube("Campground picnic table top", (px + 5.0, cy + 18.0, 0.95), (2.6, 1.1, 0.16), camp_wood, 0.025)
+            for leg_x in (px + 4.2, px + 5.8):
+                add_cube("Campground picnic table leg", (leg_x, cy + 18.0, 0.52), (0.12, 0.12, 0.8), camp_wood, 0.015)
+            # Inert stone ring: no fire, fuel, ignition, or particle effects.
+            for stone_i in range(8):
+                angle = stone_i * math.tau / 8.0
+                add_cylinder("Campground inactive fire ring stone", (px - 5.0 + math.cos(angle) * 0.9, cy + 20.0 + math.sin(angle) * 0.9, 0.28), 0.24, 0.34, camp_stone)
+        # Three small rental cabins with porch, windows, doors, and pitched roof panels.
+        for cabin_i in range(3):
+            bx = cx - 42.0 + cabin_i * 42.0
+            by = cy + 62.0
+            add_cube("Campground rental cabin", (bx, by, 2.0), (16.0, 12.0, 4.0), camp_wood, 0.07)
+            add_cube("Campground cabin front door", (bx, by - 6.08, 1.25), (1.8, 0.12, 2.5), camp_roof, 0.025)
+            for wx in (bx - 5.0, bx + 5.0):
+                add_cube("Campground cabin front window", (wx, by - 6.12, 2.3), (2.8, 0.12, 1.6), camp_glass, 0.02)
+            roof_left = add_cube("Campground cabin pitched roof panel", (bx - 3.5, by, 4.35), (8.0, 14.0, 0.28), camp_roof, 0.035)
+            roof_left.rotation_euler[1] = -0.42
+            roof_right = add_cube("Campground cabin pitched roof panel", (bx + 3.5, by, 4.35), (8.0, 14.0, 0.28), camp_roof, 0.035)
+            roof_right.rotation_euler[1] = 0.42
+            add_cube("Campground cabin porch deck", (bx, by - 8.0, 0.25), (8.0, 3.5, 0.5), camp_path, 0.03)
+            for post_x in (bx - 3.5, bx + 3.5):
+                add_cube("Campground cabin porch post", (post_x, by - 8.0, 1.7), (0.14, 0.14, 3.0), camp_wood, 0.015)
+        # Reception/ranger lodge and restroom/shower amenity block.
+        add_cube("Campground ranger and check-in lodge", (cx + 61.0, cy + 40.0, 2.3), (22.0, 14.0, 4.6), camp_wood, 0.06)
+        add_cube("Campground lodge roof", (cx + 61.0, cy + 40.0, 4.8), (23.0, 15.0, 0.3), camp_roof, 0.04)
+        add_cube("Campground check-in counter", (cx + 61.0, cy + 32.7, 1.2), (8.0, 0.7, 1.2), camp_path, 0.025)
+        add_cube("Campground restroom and shower building", (cx + 61.0, cy + 5.0, 2.1), (20.0, 12.0, 4.2), camp_wood, 0.06)
+        add_cube("Campground restroom roof", (cx + 61.0, cy + 5.0, 4.38), (21.0, 13.0, 0.28), camp_roof, 0.04)
+        for door_i in range(4):
+            dx = cx + 53.0 + door_i * 5.3
+            add_cube("Campground restroom stall door", (dx, cy - 1.12, 1.2), (1.5, 0.12, 2.4), camp_roof, 0.02)
+        # Lake, accessible fishing pier, boat landing, and shoreline path.
+        add_cube("Campground lake water surface", (cx - 58.0, cy - 8.0, -0.02), (38.0, 52.0, 0.08), camp_water, 0.04)
+        add_cube("Campground lakeside walking trail", (cx - 33.0, cy - 8.0, 0.08), (4.0, 60.0, 0.16), camp_path, 0.025)
+        add_cube("Campground accessible fishing pier", (cx - 47.0, cy - 8.0, 0.38), (7.0, 18.0, 0.42), camp_wood, 0.035)
+        for rail_y in (cy - 16.0, cy + 0.0):
+            add_cube("Campground pier safety handrail", (cx - 50.2, rail_y, 1.05), (0.12, 2.0, 1.3), camp_wood, 0.02)
+            add_cube("Campground pier safety handrail", (cx - 43.8, rail_y, 1.05), (0.12, 2.0, 1.3), camp_wood, 0.02)
+        # RV pads, parking, trail signs, waste/recycling stations, and forest props.
+        for rv_i in range(3):
+            rx = cx + 28.0 + rv_i * 27.0
+            add_cube("Campground RV parking pad", (rx, cy - 38.0, 0.12), (23.0, 12.0, 0.24), camp_path, 0.04)
+            add_cube("Campground RV electrical hookup pedestal", (rx + 9.0, cy - 38.0, 0.8), (0.5, 0.5, 1.6), camp_roof, 0.025)
+            add_cube("Campground picnic shelter table", (rx, cy - 23.0, 0.9), (4.0, 1.4, 0.16), camp_wood, 0.025)
+        add_cube("Campground entrance gate", (cx, cy - 68.0, 1.6), (8.0, 0.18, 3.2), camp_wood, 0.025)
+        add_cube("Campground trail information board", (cx + 8.0, cy - 52.0, 1.7), (2.4, 0.18, 3.0), camp_roof, 0.025)
+        for bin_i in range(4):
+            bx = cx - 18.0 + bin_i * 12.0
+            add_cube("Campground waste and recycling station", (bx, cy - 54.0, 0.75), (1.8, 1.2, 1.5), camp_roof, 0.035)
+        for tree_i in range(12):
+            tx = cx - 76.0 + (tree_i % 6) * 30.0
+            ty = cy - 48.0 + (tree_i // 6) * 104.0
+            add_cylinder("Campground forest tree trunk", (tx, ty, 3.0), 0.28, 6.0, camp_wood)
+            add_cylinder("Campground forest tree canopy", (tx, ty, 7.0), 2.0, 4.0, camp_ground)
+
     if "community-aquatic-center" in selected:
         # Static editable aquatic venue blockout; no water physics, swimmers, or pool operations.
         aqua_concrete = material("Aquatic center pool deck", (0.58, 0.6, 0.59), roughness=0.88)
