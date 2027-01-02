@@ -1327,3 +1327,6 @@ The documented 12 GB VRAM / 16 GB system RAM target is an inference target, not 
 
 
 - 2027-01-02 — Added the cold-storage-distribution-center Blender blockout on draft PR: insulated freezer/chilled halls, loading docks, static reefer trailers, refrigeration plant/condenser props, insulated pipe racks, staff/hygiene entrance, parking, access control, and lighting. Registered in planner/generator/Operator types with roads/terrain/building dependencies and planner regression coverage. CI and Blender/target-editor validation pending.
+
+
+- 2027-01-02 — Added the wastewater-treatment-plant Blender blockout on draft PR: clarifiers, aeration basins, process pipes, digesters, biogas holder, screening/pump buildings, chemical storage, sludge dewatering, admin/lab, parking, bioswale, and lighting. Registered in planner/generator/Operator types with roads/terrain/building dependencies and regression coverage. CI, Blender execution, and target-editor import pending.
