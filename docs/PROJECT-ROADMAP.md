@@ -1330,3 +1330,6 @@ The documented 12 GB VRAM / 16 GB system RAM target is an inference target, not 
 
 
 - 2027-01-02 — Added the wastewater-treatment-plant Blender blockout on draft PR: clarifiers, aeration basins, process pipes, digesters, biogas holder, screening/pump buildings, chemical storage, sludge dewatering, admin/lab, parking, bioswale, and lighting. Registered in planner/generator/Operator types with roads/terrain/building dependencies and regression coverage. CI, Blender execution, and target-editor import pending.
+
+
+- 2027-01-02 — Added the electric-substation Blender blockout on draft PR: static transformer banks, radiator fins and porcelain bushings, gantry structures and busbars, circuit-breaker/disconnect bays, cable trenches, relay/control building, perimeter fence, lightning masts, warning signs, and lighting. Registered in planner/generator/Operator request types with roads/terrain/building dependencies and accepted/rejected planner regression coverage. Blender execution and target-editor import remain pending.
