@@ -19,6 +19,10 @@ describe("Blender game asset job planner", () => {
     expect(plan.args).toContain(resolve(root, "exports/crate"));
     expect(plan.outputs[0]).toBe(resolve(root, "exports/crate/sci-fi-crate.blend"));
     expect(plan.outputs).toContain(resolve(root, "exports/crate/sci-fi-crate-preview.png"));
+    for (const suffix of ["-collision", "-lod1", "-lod2"]) {
+      expect(plan.outputs).toContain(resolve(root, `exports/crate/sci-fi-crate${suffix}.fbx`));
+      expect(plan.outputs).toContain(resolve(root, `exports/crate/sci-fi-crate${suffix}.glb`));
+    }
     for (let angle = 1; angle <= 4; angle += 1) {
       expect(plan.outputs).toContain(resolve(root, `exports/crate/sci-fi-crate-turntable-${String(angle).padStart(2, "0")}.png`));
     }
