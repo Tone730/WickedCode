@@ -502,3 +502,8 @@ The Blender map generator supports an approval-gated `container-port-terminal` b
 ### Blender intermodal rail yard blockout
 
 The Blender map generator supports an approval-gated `intermodal-rail-yard` blockout with four parallel freight tracks, ballast beds, steel rails and sleepers, a static diesel locomotive and container flatcars, cargo containers, reach-stacker silhouettes, yard stacks, gatehouse, operations office, truck inspection lanes, barriers, and yard lighting. Geometry is static and editable; trains, wheels, reach stackers, loading operations, and freight logistics are not functional. Blender execution and target-game import still require validation.
+
+
+### Blender truck freight terminal blockout
+
+The Blender map generator supports an approval-gated `truck-freight-terminal` blockout with a cross-dock warehouse, numbered loading doors, dock shelters and levelers, staged tractor-trailer silhouettes, marked truck bays, weighbridge and approaches, inspection canopy, gate lanes and barriers, dispatch office, driver amenities, maintenance workshop, fuel canopy and dispensers, and yard lighting. Geometry is static and editable; vehicle movement, weighing, fueling, dispatch, loading, and freight operations are not functional. Blender execution and target-game import still require validation.
