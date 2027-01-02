@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "public-transit-terminal", "fire-rescue-station", "urban-public-park", "urban-skate-park"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "public-transit-terminal", "fire-rescue-station", "urban-public-park", "urban-skate-park", "community-recreation-center"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -221,6 +221,8 @@ def build_environment(spec, mats):
         raise ValueError("Urban apartment complex requires both roads and building features.")
     if "vehicle-rental-depot" in selected and ("roads" not in selected or "building" not in selected):
         raise ValueError("Vehicle rental depot requires both roads and building features.")
+    if "community-recreation-center" in selected and ("roads" not in selected or "building" not in selected):
+        raise ValueError("Community recreation center requires both roads and building features.")
     if "urban-skate-park" in selected and ("roads" not in selected or "sidewalks" not in selected):
         raise ValueError("Urban skate park requires both roads and sidewalks features.")
     if "urban-public-park" in selected and ("roads" not in selected or "sidewalks" not in selected):
@@ -1559,6 +1561,67 @@ def build_environment(spec, mats):
         add_cube("Staff break room plant pot", (staff_x + 3.4, staff_y - 3.0, 0.28), (0.42, 0.42, 0.55), staff_table, 0.025)
         for leaf_i in range(5):
             add_cylinder("Staff break room plant leaf", (staff_x + 3.4 + (leaf_i - 2) * 0.08, staff_y - 3.0, 0.72 + (leaf_i % 2) * 0.08), 0.055, 0.55, staff_green)
+    if "community-recreation-center" in selected:
+        # Static editable recreation-center blockout; no sports, fitness, or occupancy simulation.
+        rec_wall = material("Recreation center warm wall", (0.72, 0.7, 0.62), roughness=0.86)
+        rec_roof = material("Recreation center roof", (0.12, 0.16, 0.19), metallic=0.2, roughness=0.62)
+        rec_glass = material("Recreation center glazing", (0.07, 0.22, 0.3), metallic=0.08, roughness=0.2)
+        rec_floor = material("Recreation center sport floor", (0.48, 0.28, 0.13), roughness=0.75)
+        rec_line = material("Recreation center court markings", (0.92, 0.9, 0.78), roughness=0.7)
+        rec_metal = material("Recreation center dark metal", (0.08, 0.12, 0.15), metallic=0.72, roughness=0.38)
+        rec_blue = material("Recreation center blue accent", (0.025, 0.18, 0.42), roughness=0.5)
+        rx, ry = -width * spacing / 2 - 18.0, depth * spacing / 2 + 8.0
+        # Main building, glazed lobby, entry canopy, and exterior service wing.
+        add_cube("Recreation center building foundation", (rx, ry, 0.16), (42.0, 28.0, 0.32), rec_floor, 0.04)
+        add_cube("Recreation center main building", (rx, ry + 2.0, 5.0), (40.0, 24.0, 9.6), rec_wall, 0.06)
+        add_cube("Recreation center flat roof", (rx, ry + 2.0, 9.95), (41.0, 25.0, 0.38), rec_roof, 0.05)
+        add_cube("Recreation center glazed lobby", (rx, ry - 10.2, 3.1), (13.0, 0.12, 5.8), rec_glass, 0.025)
+        add_cube("Recreation center entrance canopy", (rx, ry - 12.0, 5.3), (16.0, 4.5, 0.3), rec_roof, 0.035)
+        for cx in (rx - 7.0, rx + 7.0):
+            add_cube("Recreation center canopy column", (cx, ry - 12.0, 2.65), (0.24, 0.24, 5.3), rec_metal, 0.02)
+        add_cube("Recreation center exterior sign", (rx, ry - 12.2, 6.2), (8.0, 0.18, 1.4), rec_blue, 0.025)
+        # Large indoor gym floor with court lines, center circle, hoops, and bleachers.
+        add_cube("Recreation center gym floor", (rx - 9.0, ry + 2.0, 0.42), (21.0, 17.0, 0.16), rec_floor, 0.025)
+        for line_y in (ry - 6.0, ry + 10.0):
+            add_cube("Recreation center court boundary line", (rx - 9.0, line_y, 0.52), (20.0, 0.07, 0.025), rec_line)
+        for line_x in (rx - 19.0, rx + 1.0):
+            add_cube("Recreation center court boundary line", (line_x, ry + 2.0, 0.52), (0.07, 16.0, 0.025), rec_line)
+        add_cube("Recreation center center court line", (rx - 9.0, ry + 2.0, 0.53), (0.06, 16.0, 0.025), rec_line)
+        add_cylinder("Recreation center center court circle", (rx - 9.0, ry + 2.0, 0.54), 2.0, 0.025, rec_line)
+        for hoop_x in (rx - 18.0, rx):
+            add_cube("Recreation center basketball backboard", (hoop_x, ry + 2.0, 4.0), (0.16, 2.0, 1.3), rec_glass, 0.025)
+            add_cylinder("Recreation center basketball rim", (hoop_x + (0.5 if hoop_x < rx - 5 else -0.5), ry + 2.0, 3.3), 0.42, 0.08, rec_metal)
+            add_cube("Recreation center hoop support", (hoop_x, ry + 2.0, 2.5), (0.18, 0.18, 3.0), rec_metal, 0.02)
+        for row_i in range(4):
+            add_cube("Recreation center retractable bleacher row", (rx + 12.0, ry - 4.0 + row_i * 2.0, 0.8 + row_i * 0.42), (7.0, 0.7, 0.18), rec_blue, 0.025)
+        # Fitness room equipment represented as static props and storage.
+        add_cube("Recreation center fitness room floor", (rx + 11.0, ry + 7.0, 0.42), (13.0, 10.0, 0.16), rec_roof, 0.02)
+        for machine_i in range(4):
+            mx = rx + 7.0 + machine_i * 2.6
+            add_cube("Recreation center fitness machine base", (mx, ry + 6.0, 0.9), (1.5, 2.2, 0.18), rec_metal, 0.03)
+            add_cube("Recreation center fitness machine upright", (mx, ry + 6.0, 1.8), (0.12, 0.12, 1.8), rec_metal, 0.02)
+            add_cube("Recreation center fitness machine console", (mx, ry + 5.1, 2.5), (0.65, 0.18, 0.45), rec_blue, 0.02)
+        add_cube("Recreation center equipment storage rack", (rx + 11.0, ry + 11.0, 1.5), (8.0, 0.7, 2.8), rec_metal, 0.03)
+        # Lobby reception, seating, lockers, and changing-room partitions.
+        add_cube("Recreation center reception desk", (rx, ry - 6.0, 1.2), (6.0, 1.2, 1.3), rec_roof, 0.04)
+        for seat_i in range(4):
+            add_cube("Recreation center lobby bench", (rx - 7.0 + seat_i * 4.5, ry - 8.0, 0.65), (3.0, 0.65, 0.16), rec_blue, 0.025)
+        for locker_i in range(8):
+            lx = rx - 16.0 + locker_i * 1.6
+            add_cube("Recreation center locker", (lx, ry + 11.0, 1.35), (1.35, 0.55, 2.7), rec_metal, 0.025)
+        add_cube("Recreation center changing-room partition", (rx + 4.0, ry - 5.0, 1.6), (0.16, 8.0, 3.2), rec_wall, 0.02)
+        # Parking, accessible entry route, bike racks, site lighting, and planting.
+        add_cube("Recreation center parking apron", (rx, ry - 21.0, 0.12), (42.0, 12.0, 0.2), rec_roof, 0.025)
+        for stall_i in range(8):
+            sx = rx - 18.0 + stall_i * 5.0
+            add_cube("Recreation center parking stall line", (sx, ry - 21.0, 0.24), (0.055, 9.0, 0.025), rec_line)
+        add_cube("Recreation center accessible entry ramp", (rx, ry - 14.5, 0.35), (5.0, 3.0, 0.25), rec_floor, 0.025)
+        for rack_i in range(3):
+            add_cube("Recreation center bicycle rack", (rx + 15.0, ry - 12.0 + rack_i * 1.4, 0.7), (0.8, 0.1, 1.1), rec_metal, 0.03)
+        for light_i in range(4):
+            lx = rx - 15.0 + light_i * 10.0
+            add_cylinder("Recreation center site light pole", (lx, ry - 19.0, 3.5), 0.06, 7.0, rec_metal)
+            add_cube("Recreation center site light head", (lx, ry - 19.0, 7.05), (0.8, 0.35, 0.2), rec_line, 0.02)
     if "urban-skate-park" in selected:
         # Static editable skate-park geometry; no physics, trick scoring, or player interaction.
         skate_concrete = material("Skate park concrete", (0.48, 0.5, 0.51), roughness=0.92)
