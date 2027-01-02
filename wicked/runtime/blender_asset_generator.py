@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "public-transit-terminal", "fire-rescue-station", "urban-public-park", "urban-skate-park", "community-recreation-center", "outdoor-amphitheater", "community-aquatic-center", "outdoor-sports-complex", "campground", "airport-terminal", "marina", "railway-station", "ferry-terminal", "container-port-terminal", "intermodal-rail-yard", "truck-freight-terminal", "regional-distribution-hub"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "public-transit-terminal", "fire-rescue-station", "urban-public-park", "urban-skate-park", "community-recreation-center", "outdoor-amphitheater", "community-aquatic-center", "outdoor-sports-complex", "campground", "airport-terminal", "marina", "railway-station", "ferry-terminal", "container-port-terminal", "intermodal-rail-yard", "truck-freight-terminal", "regional-distribution-hub", "warehouse-fulfillment-center"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -241,6 +241,8 @@ def build_environment(spec, mats):
         raise ValueError("Truck freight terminal requires roads, terrain, and building features.")
     if "regional-distribution-hub" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
         raise ValueError("Regional distribution hub requires roads, terrain, and building features.")
+    if "warehouse-fulfillment-center" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
+        raise ValueError("Warehouse fulfillment center requires roads, terrain, and building features.")
     if "campground" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
         raise ValueError("Campground requires roads, terrain, and building features.")
     if "outdoor-sports-complex" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
@@ -1646,6 +1648,67 @@ def build_environment(spec, mats):
             lx = rx - 15.0 + light_i * 10.0
             add_cylinder("Recreation center site light pole", (lx, ry - 19.0, 3.5), 0.06, 7.0, rec_metal)
             add_cube("Recreation center site light head", (lx, ry - 19.0, 7.05), (0.8, 0.35, 0.2), rec_line, 0.02)
+    if "warehouse-fulfillment-center" in selected:
+        # Static editable warehouse and fulfillment-campus blockout; all handling equipment is non-operational.
+        wh_asphalt = material("Warehouse fulfillment center asphalt", (0.12, 0.14, 0.15), roughness=0.94)
+        wh_concrete = material("Warehouse fulfillment center concrete", (0.5, 0.52, 0.51), roughness=0.9)
+        wh_steel = material("Warehouse fulfillment center steel", (0.2, 0.25, 0.29), metallic=0.76, roughness=0.42)
+        wh_blue = material("Warehouse fulfillment center rack blue", (0.06, 0.2, 0.42), metallic=0.1, roughness=0.62)
+        wh_orange = material("Warehouse fulfillment center rack orange", (0.92, 0.34, 0.06), metallic=0.1, roughness=0.56)
+        wh_yellow = material("Warehouse fulfillment center safety yellow", (0.94, 0.67, 0.08), roughness=0.58)
+        wh_white = material("Warehouse fulfillment center carton white", (0.82, 0.83, 0.8), roughness=0.8)
+        wh_glass = material("Warehouse fulfillment center glazing", (0.08, 0.28, 0.38), metallic=0.1, roughness=0.22)
+        wx, wy = width * spacing / 2 + 2180.0, depth * spacing / 2 + 1680.0
+        add_cube("Warehouse fulfillment center logistics apron", (wx + 48.0, wy + 4.0, 0.08), (180.0, 142.0, 0.16), wh_asphalt, 0.04)
+        # Main warehouse shell, raised clerestory and separate dispatch office.
+        add_cube("Warehouse fulfillment center main building", (wx + 82.0, wy + 28.0, 9.0), (100.0, 82.0, 18.0), wh_concrete, 0.08)
+        add_cube("Warehouse fulfillment center roof", (wx + 82.0, wy + 28.0, 18.2), (102.0, 84.0, 0.4), wh_steel, 0.06)
+        add_cube("Warehouse fulfillment center clerestory", (wx + 82.0, wy + 28.0, 19.6), (66.0, 3.0, 2.2), wh_glass, 0.04)
+        add_cube("Warehouse fulfillment center dispatch office", (wx + 20.0, wy - 12.0, 3.5), (26.0, 16.0, 7.0), wh_concrete, 0.06)
+        add_cube("Warehouse fulfillment center office glazing", (wx + 6.8, wy - 12.0, 4.0), (0.14, 11.0, 3.4), wh_glass, 0.02)
+        # Tall pallet rack aisles, cross beams and static pallet/carton loads.
+        for aisle_i in range(6):
+            ax = wx + 22.0 + aisle_i * 11.0
+            for bay_i in range(5):
+                ay = wy - 2.0 + bay_i * 12.0
+                for level_i in range(4):
+                    z = 1.5 + level_i * 3.3
+                    add_cube("Warehouse fulfillment center rack upright", (ax, ay, z + 1.45), (0.35, 0.45, 2.9), wh_blue, 0.025)
+                    add_cube("Warehouse fulfillment center rack crossbeam", (ax + 5.0, ay, z), (10.0, 0.35, 0.22), wh_orange, 0.025)
+                    add_cube("Warehouse fulfillment center loaded pallet", (ax + 5.0, ay, z + 1.15), (4.8, 1.6, 1.8), wh_white, 0.06)
+        # Receiving and shipping dock doors, bumpers and shelters.
+        for dock_i in range(8):
+            dx = wx + 28.0 + dock_i * 9.0
+            add_cube("Warehouse fulfillment center dock door", (dx, wy - 13.2, 5.2), (5.6, 0.16, 8.2), wh_steel, 0.025)
+            add_cube("Warehouse fulfillment center dock shelter", (dx, wy - 13.8, 5.2), (6.4, 0.5, 8.8), wh_orange, 0.04)
+            add_cube("Warehouse fulfillment center dock bumper", (dx - 3.0, wy - 15.0, 1.0), (0.5, 0.3, 1.8), wh_yellow, 0.025)
+        # Static forklifts and pallet staging props outside the building.
+        for fork_i in range(3):
+            fx = wx + 20.0 + fork_i * 26.0
+            add_cube("Warehouse fulfillment center static forklift chassis", (fx, wy + 70.0, 0.9), (4.0, 2.2, 1.2), wh_yellow, 0.08)
+            add_cube("Warehouse fulfillment center forklift mast", (fx + 1.7, wy + 70.0, 2.4), (0.25, 0.3, 3.4), wh_steel, 0.025)
+            add_cube("Warehouse fulfillment center forklift overhead guard", (fx - 0.3, wy + 70.0, 3.4), (3.0, 2.0, 0.18), wh_steel, 0.025)
+            add_cube("Warehouse fulfillment center forklift forks", (fx + 3.0, wy + 69.2, 0.45), (2.2, 0.16, 0.12), wh_steel, 0.015)
+        for pallet_i in range(8):
+            px = wx + 8.0 + pallet_i * 12.0
+            add_cube("Warehouse fulfillment center outdoor pallet stack", (px, wy + 52.0, 0.65), (3.2, 2.4, 1.2), wh_white, 0.06)
+        # Staff parking, trailer queue, security gate and perimeter lighting.
+        add_cube("Warehouse fulfillment center staff parking", (wx + 24.0, wy - 58.0, 0.16), (62.0, 24.0, 0.12), wh_asphalt, 0.025)
+        for park_i in range(8):
+            px = wx - 4.0 + park_i * 8.0
+            add_cube("Warehouse fulfillment center parking bay line", (px, wy - 58.0, 0.24), (0.12, 20.0, 0.025), wh_white, 0.004)
+        for trailer_i in range(4):
+            tx = wx + 8.0 + trailer_i * 36.0
+            add_cube("Warehouse fulfillment center static trailer", (tx, wy + 94.0, 2.3), (22.0, 3.2, 4.6), wh_white, 0.1)
+        for gate_i in range(2):
+            gy = wy + 104.0 + gate_i * 10.0
+            add_cube("Warehouse fulfillment center access lane marking", (wx + 158.0, gy, 0.2), (20.0, 0.15, 0.025), wh_yellow, 0.004)
+            add_cube("Warehouse fulfillment center security barrier", (wx + 148.0, gy, 1.2), (0.3, 0.3, 2.4), wh_orange, 0.025)
+        for light_i in range(7):
+            lx = wx + light_i * 27.0
+            add_cylinder("Warehouse fulfillment center yard light mast", (lx, wy + 112.0, 8.0), 0.12, 16.0, wh_steel)
+            add_cube("Warehouse fulfillment center yard light head", (lx, wy + 112.0, 16.2), (2.0, 0.7, 0.35), wh_white, 0.03)
+
     if "regional-distribution-hub" in selected:
         # Static editable regional parcel distribution hub; conveyors and handling props are non-operational.
         hub_asphalt = material("Regional distribution hub asphalt", (0.12, 0.14, 0.15), roughness=0.94)
