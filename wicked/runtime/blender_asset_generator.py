@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "public-transit-terminal", "fire-rescue-station", "urban-public-park", "urban-skate-park", "community-recreation-center", "outdoor-amphitheater", "community-aquatic-center", "outdoor-sports-complex", "campground", "airport-terminal", "marina", "railway-station"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "public-transit-terminal", "fire-rescue-station", "urban-public-park", "urban-skate-park", "community-recreation-center", "outdoor-amphitheater", "community-aquatic-center", "outdoor-sports-complex", "campground", "airport-terminal", "marina", "railway-station", "ferry-terminal"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -231,6 +231,8 @@ def build_environment(spec, mats):
         raise ValueError("Marina requires roads, terrain, and building features.")
     if "railway-station" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
         raise ValueError("Railway station requires roads, terrain, and building features.")
+    if "ferry-terminal" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
+        raise ValueError("Ferry terminal requires roads, terrain, and building features.")
     if "campground" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
         raise ValueError("Campground requires roads, terrain, and building features.")
     if "outdoor-sports-complex" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
@@ -1636,6 +1638,61 @@ def build_environment(spec, mats):
             lx = rx - 15.0 + light_i * 10.0
             add_cylinder("Recreation center site light pole", (lx, ry - 19.0, 3.5), 0.06, 7.0, rec_metal)
             add_cube("Recreation center site light head", (lx, ry - 19.0, 7.05), (0.8, 0.35, 0.2), rec_line, 0.02)
+    if "ferry-terminal" in selected:
+        # Static editable passenger ferry terminal; vessel, gangway, and dock props do not operate.
+        ferry_water = material("Ferry terminal harbor water", (0.025, 0.17, 0.27), metallic=0.12, roughness=0.2)
+        ferry_concrete = material("Ferry terminal quay concrete", (0.49, 0.52, 0.53), roughness=0.9)
+        ferry_glass = material("Ferry terminal glazing", (0.07, 0.29, 0.4), metallic=0.14, roughness=0.23)
+        ferry_roof = material("Ferry terminal canopy roof", (0.13, 0.18, 0.23), metallic=0.24, roughness=0.48)
+        ferry_metal = material("Ferry terminal marine steel", (0.2, 0.27, 0.3), metallic=0.8, roughness=0.4)
+        ferry_hull = material("Static passenger ferry hull", (0.72, 0.75, 0.76), metallic=0.18, roughness=0.42)
+        ferry_accent = material("Passenger ferry accent", (0.08, 0.28, 0.43), metallic=0.16, roughness=0.4)
+        fx, fy = width * spacing / 2 + 980.0, depth * spacing / 2 + 710.0
+        # Harbor water, quay edge, vehicle apron, and passenger forecourt.
+        add_cube("Ferry terminal harbor water basin", (fx - 22.0, fy + 5.0, -0.12), (96.0, 72.0, 0.2), ferry_water, 0.04)
+        add_cube("Ferry terminal concrete quay", (fx + 30.0, fy + 5.0, 0.2), (12.0, 86.0, 0.4), ferry_concrete, 0.05)
+        add_cube("Ferry terminal vehicle staging apron", (fx + 55.0, fy + 5.0, 0.12), (38.0, 78.0, 0.24), ferry_concrete, 0.04)
+        add_cube("Ferry terminal passenger forecourt", (fx + 81.0, fy + 5.0, 0.16), (18.0, 62.0, 0.32), ferry_concrete, 0.04)
+        # Passenger terminal building, glazed hall, canopy, and ticketing.
+        add_cube("Ferry passenger terminal hall", (fx + 72.0, fy + 5.0, 3.2), (28.0, 38.0, 6.4), ferry_concrete, 0.08)
+        add_cube("Ferry terminal glazed waterside facade", (fx + 57.7, fy + 5.0, 3.0), (0.16, 29.0, 4.9), ferry_glass, 0.025)
+        add_cube("Ferry terminal roof", (fx + 72.0, fy + 5.0, 6.55), (30.0, 40.0, 0.42), ferry_roof, 0.06)
+        add_cube("Ferry terminal passenger canopy", (fx + 31.0, fy + 5.0, 5.0), (22.0, 64.0, 0.35), ferry_roof, 0.06)
+        for column_y in (fy - 22.0, fy - 6.0, fy + 10.0, fy + 26.0):
+            add_cube("Ferry terminal canopy support", (fx + 23.0, column_y, 2.65), (0.42, 0.42, 4.7), ferry_metal, 0.035)
+        for counter_y in (fy - 7.0, fy + 1.0, fy + 9.0):
+            add_cube("Ferry terminal ticket counter", (fx + 66.0, counter_y, 1.55), (8.0, 1.3, 1.65), ferry_roof, 0.035)
+        # Two boarding berths, fender posts, bollards, and static passenger gangways.
+        for berth_i in range(2):
+            berth_y = fy - 15.0 + berth_i * 40.0
+            add_cube("Ferry terminal boarding pier", (fx + 5.0, berth_y, 0.38), (34.0, 8.0, 0.72), ferry_concrete, 0.05)
+            for post_x in (fx - 9.0, fx + 18.0):
+                add_cylinder("Ferry berth mooring bollard", (post_x, berth_y, 1.0), 0.28, 1.1, ferry_metal)
+            for fender_x in (fx - 7.0, fx + 17.0):
+                add_cube("Ferry berth protective fender", (fender_x, berth_y + 4.6, 0.9), (1.0, 0.45, 1.5), ferry_accent, 0.08)
+            add_cube("Ferry passenger boarding gangway", (fx + 20.0, berth_y, 1.5), (13.0, 2.2, 0.22), ferry_metal, 0.035)
+            for rail_y in (berth_y - 1.15, berth_y + 1.15):
+                add_cube("Ferry gangway handrail", (fx + 20.0, rail_y, 2.15), (13.0, 0.08, 1.2), ferry_metal, 0.025)
+        # Static double-ended passenger ferry silhouette; no propulsion or navigation.
+        add_cube("Static passenger ferry lower hull", (fx - 23.0, fy + 5.0, 1.05), (38.0, 10.0, 1.9), ferry_hull, 0.32)
+        add_cube("Static passenger ferry upper deck", (fx - 23.0, fy + 5.0, 2.35), (30.0, 8.8, 1.0), ferry_accent, 0.16)
+        add_cube("Static passenger ferry cabin", (fx - 23.0, fy + 5.0, 4.0), (19.0, 7.0, 2.6), ferry_concrete, 0.12)
+        add_cube("Static passenger ferry window band", (fx - 23.0, fy + 1.38, 4.2), (15.0, 0.12, 0.95), ferry_glass, 0.025)
+        add_cube("Static passenger ferry roof", (fx - 23.0, fy + 5.0, 5.45), (20.0, 7.8, 0.28), ferry_roof, 0.04)
+        # Queue rails, vehicle lane dividers, seating, signage, and quay lights.
+        for queue_i in range(5):
+            qx = fx + 41.0 + queue_i * 3.0
+            add_cube("Ferry terminal passenger queue rail", (qx, fy - 13.0, 1.0), (0.12, 20.0, 1.6), ferry_metal, 0.02)
+        for lane_i in range(4):
+            lane_y = fy - 23.0 + lane_i * 15.0
+            add_cube("Ferry terminal vehicle lane marking", (fx + 55.0, lane_y, 0.27), (30.0, 0.12, 0.025), ferry_accent, 0.004)
+        for seat_i in range(4):
+            seat_y = fy - 22.0 + seat_i * 18.0
+            add_cube("Ferry terminal waiting bench", (fx + 83.0, seat_y, 0.72), (3.0, 0.65, 0.16), ferry_roof, 0.025)
+        for light_i in range(6):
+            light_y = fy - 31.0 + light_i * 13.0
+            add_cylinder("Ferry terminal quay light pole", (fx + 31.0, light_y, 3.5), 0.065, 7.0, ferry_metal)
+            add_cube("Ferry terminal quay light head", (fx + 31.0, light_y, 7.05), (0.8, 0.35, 0.2), ferry_hull, 0.02)
     if "railway-station" in selected:
         # Static editable railway station blockout; train and signals are non-functional props.
         rail_concrete = material("Railway station platform concrete", (0.48, 0.5, 0.49), roughness=0.9)
