@@ -4,7 +4,7 @@
 
 Wicked Code is a local-first AI development workspace built on the OpenCode ecosystem. It aims to combine a familiar coding-agent workflow with a polished cyberpunk glass interface, a flexible model hub, and reliable Windows-native local inference.
 
- > Status: OpenCode is pinned as a Git submodule. CI verifies the Wicked overlay, builds the plugin bundles, stages them through OpenCode's supported local-plugin discovery layout, and resolves both plugin entrypoints. A Windows graphical desktop smoke test is still pending.
+ > Status: OpenCode is pinned as a Git submodule. CI verifies the Wicked overlay, builds/stages the plugin bundles, and resolves both plugin entrypoints. CI also built the Windows x64 installer and passed packaged install/launch verification (run 53226220686); physical target-PC testing of settings, model routing, AMD/NVIDIA acceleration, and uninstall remains pending.
 
 ## Project principles
 
@@ -71,7 +71,7 @@ The application must detect available hardware and recommend settings rather tha
 - `wicked/agents/opencode-plugin/agent-roles.ts` — exact default mapping for the pinned OpenCode built-ins plus the bundled Wicked profiles; custom mappings can extend or override it.
 - `scripts/check-windows-prerequisites.ps1` — verifies Git, the exact pinned OpenCode submodule revision, and Bun before installation; reports optional FFmpeg/FFprobe/llama-server dependencies without treating them as install blockers.
 - `scripts/install-windows.ps1` / `scripts/uninstall-windows.ps1` — install and remove the plugin and profiles in the user's OpenCode config directory without rewriting existing settings.
-- `.github/workflows/wicked-runtime-tests.yml` — runs Wicked unit tests, GUI SDK typecheck, plugin build/staging/host evaluation, and a Windows PowerShell syntax job on relevant pushes and pull requests.
+- `.github/workflows/wicked-runtime-tests.yml` — runs Wicked unit tests, GUI SDK typecheck, plugin build/staging/host evaluation, Windows installer syntax checks, and a Windows x64 packaging job that verifies the installer/bootstrap resources, installs and launches the packaged app in CI, then uploads the installer artifact.
 - `wicked/runtime/README.md` — runtime and model-management integration contract.
 - `docs/windows-smoke-test.md` — reproducible manual validation matrix for Windows install, plugin discovery, model routing, AMD/NVIDIA/CPU inference, Operator permissions, and uninstall recovery.
 
