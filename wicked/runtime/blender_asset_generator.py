@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "public-transit-terminal", "fire-rescue-station", "urban-public-park", "urban-skate-park", "community-recreation-center", "outdoor-amphitheater", "community-aquatic-center", "outdoor-sports-complex", "campground", "airport-terminal", "marina", "railway-station", "ferry-terminal", "container-port-terminal", "intermodal-rail-yard", "truck-freight-terminal", "regional-distribution-hub", "warehouse-fulfillment-center"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "public-transit-terminal", "fire-rescue-station", "urban-public-park", "urban-skate-park", "community-recreation-center", "outdoor-amphitheater", "community-aquatic-center", "outdoor-sports-complex", "campground", "airport-terminal", "marina", "railway-station", "ferry-terminal", "container-port-terminal", "intermodal-rail-yard", "truck-freight-terminal", "regional-distribution-hub", "warehouse-fulfillment-center", "cold-storage-distribution-center"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -243,6 +243,8 @@ def build_environment(spec, mats):
         raise ValueError("Regional distribution hub requires roads, terrain, and building features.")
     if "warehouse-fulfillment-center" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
         raise ValueError("Warehouse fulfillment center requires roads, terrain, and building features.")
+    if "cold-storage-distribution-center" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
+        raise ValueError("Cold storage distribution center requires roads, terrain, and building features.")
     if "campground" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
         raise ValueError("Campground requires roads, terrain, and building features.")
     if "outdoor-sports-complex" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
@@ -1648,6 +1650,60 @@ def build_environment(spec, mats):
             lx = rx - 15.0 + light_i * 10.0
             add_cylinder("Recreation center site light pole", (lx, ry - 19.0, 3.5), 0.06, 7.0, rec_metal)
             add_cube("Recreation center site light head", (lx, ry - 19.0, 7.05), (0.8, 0.35, 0.2), rec_line, 0.02)
+    if "cold-storage-distribution-center" in selected:
+        # Static editable temperature-controlled logistics campus; refrigeration and handling systems are props only.
+        cold_asphalt = material("Cold storage distribution center asphalt", (0.12, 0.14, 0.16), roughness=0.94)
+        cold_concrete = material("Cold storage distribution center concrete", (0.62, 0.66, 0.68), roughness=0.9)
+        cold_steel = material("Cold storage distribution center steel", (0.2, 0.26, 0.31), metallic=0.76, roughness=0.42)
+        cold_blue = material("Cold storage distribution center insulated blue", (0.08, 0.28, 0.5), metallic=0.08, roughness=0.58)
+        cold_white = material("Cold storage distribution center insulated white", (0.84, 0.87, 0.88), roughness=0.52)
+        cold_yellow = material("Cold storage distribution center safety yellow", (0.92, 0.66, 0.08), roughness=0.58)
+        cold_red = material("Cold storage distribution center safety red", (0.66, 0.12, 0.08), roughness=0.6)
+        cx, cy = width * spacing / 2 + 2440.0, depth * spacing / 2 + 1860.0
+        add_cube("Cold storage distribution center paved yard", (cx + 60.0, cy + 8.0, 0.08), (194.0, 158.0, 0.16), cold_asphalt, 0.04)
+        # Insulated freezer and chilled storage chambers with separate loading wings.
+        add_cube("Cold storage distribution center freezer hall", (cx + 62.0, cy + 36.0, 10.0), (78.0, 66.0, 20.0), cold_white, 0.08)
+        add_cube("Cold storage distribution center freezer roof", (cx + 62.0, cy + 36.0, 20.2), (80.0, 68.0, 0.4), cold_steel, 0.06)
+        add_cube("Cold storage distribution center chilled annex", (cx + 142.0, cy + 34.0, 7.0), (38.0, 54.0, 14.0), cold_blue, 0.07)
+        add_cube("Cold storage distribution center insulated service wing", (cx + 20.0, cy - 24.0, 5.0), (36.0, 28.0, 10.0), cold_concrete, 0.07)
+        # Insulated loading doors, dock shelters and staged reefer trailers.
+        for dock_i in range(9):
+            dx = cx + 24.0 + dock_i * 9.0
+            add_cube("Cold storage distribution center insulated dock door", (dx, cy + 2.2, 5.0), (5.8, 0.16, 8.0), cold_blue, 0.025)
+            add_cube("Cold storage distribution center dock shelter", (dx, cy + 1.5, 5.0), (6.6, 0.55, 8.6), cold_yellow, 0.04)
+            add_cube("Cold storage distribution center dock bumper", (dx - 3.0, cy - 0.5, 1.0), (0.5, 0.3, 1.8), cold_steel, 0.025)
+        for reefer_i in range(5):
+            rx = cx + 12.0 + reefer_i * 34.0
+            add_cube("Cold storage distribution center static reefer trailer", (rx, cy - 34.0, 2.5), (22.0, 3.2, 5.0), cold_white, 0.1)
+            add_cube("Cold storage distribution center reefer unit", (rx - 11.0, cy - 34.0, 2.8), (0.8, 2.5, 2.8), cold_steel, 0.06)
+            for axle in (-8.0, -3.0, 2.0):
+                add_cylinder("Cold storage distribution center trailer wheel", (rx + axle, cy - 35.7, 0.78), 0.55, 0.22, cold_steel)
+        # Refrigeration plant, condenser banks, insulated pipe racks and service tanks.
+        add_cube("Cold storage distribution center refrigeration plant", (cx + 150.0, cy - 20.0, 4.5), (32.0, 22.0, 9.0), cold_concrete, 0.07)
+        for condenser_i in range(5):
+            qx = cx + 137.0 + condenser_i * 6.5
+            add_cube("Cold storage distribution center condenser housing", (qx, cy - 32.0, 6.0), (4.8, 5.0, 3.5), cold_steel, 0.06)
+            add_cylinder("Cold storage distribution center condenser fan", (qx, cy - 34.6, 6.0), 1.2, 0.25, cold_blue)
+        for pipe_i in range(3):
+            pz = 10.0 + pipe_i * 1.4
+            add_cylinder("Cold storage distribution center insulated pipe rack", (cx + 120.0, cy - 8.0, pz), 0.22, 60.0, cold_steel)
+        add_cylinder("Cold storage distribution center service tank", (cx + 174.0, cy + 4.0, 5.0), 4.0, 10.0, cold_steel)
+        # Staff entrance, hygiene transition, loading apron and access control.
+        add_cube("Cold storage distribution center staff entrance", (cx + 18.0, cy + 74.0, 3.0), (24.0, 14.0, 6.0), cold_concrete, 0.06)
+        add_cube("Cold storage distribution center hygiene transition canopy", (cx + 48.0, cy + 74.0, 4.0), (24.0, 12.0, 0.3), cold_blue, 0.04)
+        add_cube("Cold storage distribution center staff parking", (cx + 24.0, cy + 108.0, 0.16), (64.0, 24.0, 0.12), cold_asphalt, 0.025)
+        for park_i in range(8):
+            px = cx - 4.0 + park_i * 8.0
+            add_cube("Cold storage distribution center parking line", (px, cy + 108.0, 0.24), (0.12, 20.0, 0.025), cold_white, 0.004)
+        for gate_i in range(3):
+            gy = cy + 82.0 + gate_i * 11.0
+            add_cube("Cold storage distribution center gate lane marking", (cx + 174.0, gy, 0.2), (22.0, 0.15, 0.025), cold_yellow, 0.004)
+            add_cube("Cold storage distribution center access barrier", (cx + 163.0, gy, 1.2), (0.3, 0.3, 2.4), cold_red, 0.025)
+        for light_i in range(7):
+            lx = cx + light_i * 28.0
+            add_cylinder("Cold storage distribution center yard light mast", (lx, cy + 126.0, 8.0), 0.12, 16.0, cold_steel)
+            add_cube("Cold storage distribution center yard light head", (lx, cy + 126.0, 16.2), (2.0, 0.7, 0.35), cold_white, 0.03)
+
     if "warehouse-fulfillment-center" in selected:
         # Static editable warehouse and fulfillment-campus blockout; all handling equipment is non-operational.
         wh_asphalt = material("Warehouse fulfillment center asphalt", (0.12, 0.14, 0.15), roughness=0.94)

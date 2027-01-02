@@ -1324,3 +1324,6 @@ The documented 12 GB VRAM / 16 GB system RAM target is an inference target, not 
 
 
 - 2027-01-02 — Added the warehouse-fulfillment-center Blender blockout on draft PR: warehouse shell, clerestory, dispatch office, six tall pallet-rack aisles, static loads, eight loading docks, trailer staging, forklift props, pallet stacks, staff parking, security barriers, and yard lighting. Registered in planner/generator/Operator types with roads/terrain/building dependencies and planner regression coverage. CI and Blender/target-editor validation pending.
+
+
+- 2027-01-02 — Added the cold-storage-distribution-center Blender blockout on draft PR: insulated freezer/chilled halls, loading docks, static reefer trailers, refrigeration plant/condenser props, insulated pipe racks, staff/hygiene entrance, parking, access control, and lighting. Registered in planner/generator/Operator types with roads/terrain/building dependencies and planner regression coverage. CI and Blender/target-editor validation pending.
