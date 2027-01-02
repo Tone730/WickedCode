@@ -198,7 +198,7 @@ Remaining:
 
 - [x] Add a workspace-confined, approval-gated Blender CLI planner; planning never launches Blender or writes output files.
 - [x] Add a procedural Blender generator for editable fictional props, chains, clothing, vehicle parts, and environment/map blockouts.
-- [x] Add static urban/community venue blockouts: public parks, skate parks, recreation centers, aquatic centers, outdoor amphitheaters, and an outdoor multi-sport complex.
+- [x] Add static urban/community venue blockouts: public parks, skate parks, recreation centers, aquatic centers, outdoor amphitheaters, an outdoor multi-sport complex, and a campground with tent/RV sites, cabins, amenities, lake, and accessible pier.
 - [x] Register each venue feature consistently in the TypeScript planner, Python generator allowlist/dependency checks, Operator request types, and regression tests.
 - [ ] Run the generated scenes in supported Blender versions and inspect geometry, materials, scale, and export artifacts.
 - [ ] Validate exports inside Roblox Studio, FiveM/GTA V toolchains, Unity, and Unreal; confirm collision, UV/material, LOD, and target-specific packaging requirements.
@@ -350,6 +350,8 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 10. Report commit SHA, files changed, checks passed/failed/pending, and remaining limitations.
 
 ## Progress log
+
+- 2027-01-02 — Added the campground Blender blockout on draft PR #227: tent pads and A-frame tents, rental cabins, check-in/ranger lodge, restroom/shower building, RV pads and utility pedestals, gravel paths, lake surface, accessible fishing pier, inert stone fire rings, picnic tables, trail information, waste/recycling stations, and forest props. Registered planner/generator/Operator feature, required roads/terrain/building dependencies, and accepted/rejected planner regression test. CI pending; geometry has not yet been executed in Blender or imported into a target game.
 
 - 2027-01-01 — Windows packaging milestone: run [53226220686](https://github.com/Tone730/WickedCode/actions/runs/53226220686) passed runtime tests, Python worker checks, installer syntax, Windows x64 installer build, installer artifact verification, desktop bootstrap-resource verification, packaged install/launch, and artifact upload. The installer artifact was uploaded as `wicked-code-windows-x64-installer` (about 2.95 GB). This is CI-runner validation; physical target-PC, model-routing, GPU-acceleration, and full uninstall tests remain open.
 - 2027-01-01 — Added the outdoor multi-sport complex Blender blockout on draft PR #226: marked soccer field and goals, running track, two fenced tennis courts, outdoor basketball court, grandstand, changing facility, concessions, scoreboard, equipment storage, accessible promenade, parking, floodlights, and landscaping. Registered the feature and roads/terrain/building dependencies across planner, generator, Operator types, and regression tests. CI run [53228136047](https://github.com/Tone730/WickedCode/actions/runs/53228136047) started; Python generator syntax and worker safety job passed, while runtime/typecheck and Windows packaging jobs were still running at documentation update. Actual Blender scene execution and target-game import validation remain unverified.
