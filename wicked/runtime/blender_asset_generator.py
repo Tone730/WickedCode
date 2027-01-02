@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "public-transit-terminal", "fire-rescue-station", "urban-public-park", "urban-skate-park", "community-recreation-center", "outdoor-amphitheater", "community-aquatic-center", "outdoor-sports-complex", "campground", "airport-terminal", "marina", "railway-station", "ferry-terminal", "container-port-terminal", "intermodal-rail-yard", "truck-freight-terminal", "regional-distribution-hub", "warehouse-fulfillment-center", "cold-storage-distribution-center", "wastewater-treatment-plant", "electrical-substation", "solar-farm", "wind-farm", "geothermal-plant"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "public-transit-terminal", "fire-rescue-station", "urban-public-park", "urban-skate-park", "community-recreation-center", "outdoor-amphitheater", "community-aquatic-center", "outdoor-sports-complex", "campground", "airport-terminal", "marina", "railway-station", "ferry-terminal", "container-port-terminal", "intermodal-rail-yard", "truck-freight-terminal", "regional-distribution-hub", "warehouse-fulfillment-center", "cold-storage-distribution-center", "wastewater-treatment-plant", "electrical-substation", "solar-farm", "wind-farm", "geothermal-plant", "hydroelectric-dam"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -255,6 +255,8 @@ def build_environment(spec, mats):
         raise ValueError("Wind farm requires roads, terrain, and building features.")
     if "geothermal-plant" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
         raise ValueError("Geothermal plant requires roads, terrain, and building features.")
+    if "hydroelectric-dam" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
+        raise ValueError("Hydroelectric dam requires roads, terrain, and building features.")
     if "campground" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
         raise ValueError("Campground requires roads, terrain, and building features.")
     if "outdoor-sports-complex" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
@@ -1660,6 +1662,57 @@ def build_environment(spec, mats):
             lx = rx - 15.0 + light_i * 10.0
             add_cylinder("Recreation center site light pole", (lx, ry - 19.0, 3.5), 0.06, 7.0, rec_metal)
             add_cube("Recreation center site light head", (lx, ry - 19.0, 7.05), (0.8, 0.35, 0.2), rec_line, 0.02)
+    if "hydroelectric-dam" in selected:
+        # Static editable hydroelectric facility; water, gates, and generation are not simulated.
+        hydro_water = material("Hydroelectric reservoir water", (0.10, 0.29, 0.43), roughness=0.24)
+        hydro_concrete = material("Hydroelectric dam concrete", (0.57, 0.59, 0.58), roughness=0.82)
+        hydro_steel = material("Hydroelectric steel", (0.25, 0.31, 0.35), metallic=0.78, roughness=0.42)
+        hydro_white = material("Hydroelectric service buildings", (0.82, 0.84, 0.82), roughness=0.64)
+        hydro_safety = material("Hydroelectric safety paint", (0.94, 0.43, 0.08), roughness=0.58)
+        hydro_road = material("Hydroelectric access asphalt", (0.12, 0.14, 0.15), roughness=0.94)
+        hydro_green = material("Hydroelectric site vegetation", (0.13, 0.27, 0.16), roughness=0.98)
+        hx, hy = width * spacing / 2 + 4400.0, depth * spacing / 2 + 3600.0
+        add_cube("Hydroelectric reservoir surface", (hx + 24.0, hy + 118.0, 0.10), (270.0, 140.0, 0.20), hydro_water, 0.02)
+        add_cube("Hydroelectric downstream tailrace", (hx + 40.0, hy - 58.0, 0.12), (250.0, 62.0, 0.24), hydro_water, 0.02)
+        # Broad concrete gravity dam and crest roadway.
+        add_cube("Hydroelectric concrete gravity dam", (hx + 40.0, hy + 28.0, 28.0), (270.0, 34.0, 56.0), hydro_concrete, 0.08)
+        add_cube("Hydroelectric dam crest roadway", (hx + 40.0, hy + 28.0, 56.5), (276.0, 12.0, 1.0), hydro_road, 0.04)
+        for gate_i in range(8):
+            gx = hx - 70.0 + gate_i * 31.5
+            add_cube("Hydroelectric spillway gate", (gx, hy + 9.0, 37.0), (18.0, 2.0, 22.0), hydro_steel, 0.06)
+            add_cube("Hydroelectric spillway gate safety stripe", (gx, hy + 7.7, 37.0), (2.0, 0.5, 21.0), hydro_safety, 0.02)
+            add_cube("Hydroelectric gate hoist frame", (gx, hy + 5.0, 53.0), (4.0, 4.0, 10.0), hydro_steel, 0.05)
+        # Intake towers, static penstocks, powerhouse and transformer yard.
+        for intake_i in range(4):
+            ix = hx - 52.0 + intake_i * 62.0
+            add_cube("Hydroelectric intake tower base", (ix, hy + 68.0, 12.0), (16.0, 16.0, 24.0), hydro_concrete, 0.05)
+            add_cube("Hydroelectric intake trash rack", (ix, hy + 58.0, 15.0), (12.0, 1.0, 18.0), hydro_steel, 0.03)
+            add_cylinder("Hydroelectric penstock", (ix, hy - 16.0, 14.0), 3.0, 74.0, hydro_steel, (math.pi / 2, 0, 0))
+        add_cube("Hydroelectric powerhouse", (hx + 40.0, hy - 84.0, 12.0), (112.0, 34.0, 24.0), hydro_white, 0.08)
+        add_cube("Hydroelectric powerhouse roof", (hx + 40.0, hy - 84.0, 24.5), (116.0, 38.0, 1.0), hydro_steel, 0.04)
+        for unit_i in range(4):
+            ux = hx - 2.0 + unit_i * 28.0
+            add_cylinder("Hydroelectric turbine generator casing", (ux, hy - 84.0, 7.0), 5.0, 8.0, hydro_steel, (0, math.pi / 2, 0))
+            add_cube("Hydroelectric generator service plinth", (ux, hy - 84.0, 1.0), (16.0, 12.0, 2.0), hydro_concrete, 0.05)
+        add_cube("Hydroelectric switchyard pad", (hx + 148.0, hy - 80.0, 0.5), (62.0, 42.0, 1.0), hydro_concrete, 0.05)
+        for transformer_i in range(3):
+            tx = hx + 126.0 + transformer_i * 22.0
+            add_cube("Hydroelectric step-up transformer", (tx, hy - 80.0, 5.0), (14.0, 12.0, 9.0), hydro_steel, 0.06)
+            add_cube("Hydroelectric transformer radiator", (tx, hy - 72.0, 5.0), (10.0, 1.0, 6.0), hydro_safety, 0.03)
+        add_cube("Hydroelectric control building", (hx + 184.0, hy - 24.0, 5.0), (34.0, 24.0, 10.0), hydro_white, 0.06)
+        add_cube("Hydroelectric maintenance workshop", (hx - 128.0, hy - 84.0, 5.0), (38.0, 26.0, 10.0), hydro_white, 0.06)
+        add_cube("Hydroelectric crest access road", (hx + 40.0, hy + 42.0, 57.3), (250.0, 7.0, 0.35), hydro_road, 0.02)
+        for marker_i in range(12):
+            mx = hx - 94.0 + marker_i * 24.0
+            add_cube("Hydroelectric crest safety bollard", (mx, hy + 35.0, 58.2), (0.8, 0.8, 1.8), hydro_safety, 0.04)
+        for buffer_i in range(10):
+            bx = hx - 120.0 + buffer_i * 34.0
+            add_cube("Hydroelectric hillside vegetation buffer", (bx, hy + 198.0, 0.7), (6.0, 5.0, 1.4), hydro_green, 0.08)
+        for light_i in range(10):
+            lx = hx - 104.0 + light_i * 32.0
+            add_cylinder("Hydroelectric site light pole", (lx, hy - 52.0, 5.0), 0.09, 10.0, hydro_steel)
+            add_cube("Hydroelectric site light head", (lx, hy - 52.0, 10.2), (1.0, 0.4, 0.2), hydro_safety, 0.02)
+
     if "geothermal-plant" in selected:
         # Static editable geothermal energy site; wells and process equipment are scenery only.
         geo_ground = material("Geothermal plant graded earth", (0.34, 0.29, 0.22), roughness=0.98)

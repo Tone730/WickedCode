@@ -547,3 +547,8 @@ The Blender map generator supports an approval-gated `wind-farm` site with six s
 ### Blender geothermal plant blockout
 
 The Blender map generator supports an approval-gated `geothermal-plant` site with six static production/injection wellhead assemblies, steam separator vessels, turbine-generator hall, twin cooling towers, elevated steam pipe racks, control/switchgear building, step-up transformer, maintenance workshop, access road, vegetation buffer, and yard lighting. Wells, turbines, cooling, steam flow, and electrical generation are static scenery only. Blender execution and target-game import still require validation.
+
+
+### Blender hydroelectric dam blockout
+
+The Blender map generator supports an approval-gated `hydroelectric-dam` site with a broad concrete gravity dam, reservoir and tailrace surfaces, eight spillway gates and hoists, four intake towers and static penstocks, powerhouse with four turbine-generator casings, transformer switchyard, control building, maintenance workshop, crest access road, safety bollards, vegetation buffer, and lighting. Water flow, gate movement, turbines, and electricity generation are static scenery only. Blender execution and target-game import still require validation.

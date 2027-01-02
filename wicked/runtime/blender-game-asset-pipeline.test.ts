@@ -1135,4 +1135,18 @@ describe("Blender game asset job planner", () => {
     }, root, script)).toThrow("Geothermal plant requires roads, terrain, and building features.");
   });
 
+  test("requires roads, terrain, and building for hydroelectric dam", () => {
+    const plan = createBlenderGameAssetJobPlan({
+      name: "hydroelectric-dam", kind: "map-blockout", target: "fivem",
+      specPath: "hydroelectric-dam.json", outputDirectory: "out",
+      mapFeatures: ["roads", "terrain", "building", "hydroelectric-dam"],
+    }, root, script);
+    expect(plan.status).toBe("ready-for-approval");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "hydroelectric-dam", kind: "map-blockout", target: "fivem",
+      specPath: "hydroelectric-dam.json", outputDirectory: "out",
+      mapFeatures: ["hydroelectric-dam"],
+    }, root, script)).toThrow("Hydroelectric dam requires roads, terrain, and building features.");
+  });
+
 });

@@ -1342,3 +1342,6 @@ The documented 12 GB VRAM / 16 GB system RAM target is an inference target, not 
 
 
 - 2027-01-02 — Added the geothermal-plant Blender blockout on draft PR: six wellhead pads, steam separators, turbine-generator hall, cooling towers, elevated pipe racks, control/switchgear building, step-up transformer, maintenance workshop, access road, vegetation buffer, and lighting. Registered in planner/generator/Operator request types with roads/terrain/building dependencies and accepted/rejected planner regression coverage. CI, Blender execution, and target-editor import pending.
+
+
+- 2027-01-02 — Added the hydroelectric-dam Blender blockout on draft PR: reservoir/tailrace surfaces, concrete gravity dam, eight spillway gates and hoists, intake towers, penstocks, powerhouse, turbine-generator casings, transformer switchyard, control building, maintenance workshop, crest road, safety bollards, vegetation buffer, and lighting. Registered in planner/generator/Operator request types with roads/terrain/building dependencies and accepted/rejected planner regression coverage. CI, Blender execution, and target-editor import pending.
