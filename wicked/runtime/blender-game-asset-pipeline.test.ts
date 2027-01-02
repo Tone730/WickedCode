@@ -711,6 +711,20 @@ describe("Blender game asset job planner", () => {
     }, root, script)).toThrow("Community recreation center requires both roads and building features.");
   });
 
+  test("requires roads and terrain for outdoor amphitheater", () => {
+    const plan = createBlenderGameAssetJobPlan({
+      name: "outdoor-amphitheater", kind: "map-blockout", target: "fivem",
+      specPath: "amphitheater.json", outputDirectory: "out",
+      mapFeatures: ["roads", "terrain", "outdoor-amphitheater"],
+    }, root, script);
+    expect(plan.status).toBe("ready-for-approval");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "outdoor-amphitheater", kind: "map-blockout", target: "fivem",
+      specPath: "amphitheater.json", outputDirectory: "out",
+      mapFeatures: ["outdoor-amphitheater"],
+    }, root, script)).toThrow("Outdoor amphitheater requires both roads and terrain features.");
+  });
+
   test("requires roads and sidewalks for urban skate park", () => {
     const plan = createBlenderGameAssetJobPlan({
       name: "urban-skate-park", kind: "map-blockout", target: "fivem",
