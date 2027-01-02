@@ -729,6 +729,20 @@ describe("Blender game asset job planner", () => {
     }, root, script)).toThrow("Airport terminal requires roads, terrain, and building features.");
   });
 
+  test("requires roads, terrain, and building for cold storage distribution center", () => {
+    const plan = createBlenderGameAssetJobPlan({
+      name: "cold-storage-distribution-center", kind: "map-blockout", target: "fivem",
+      specPath: "cold-storage-distribution-center.json", outputDirectory: "out",
+      mapFeatures: ["roads", "terrain", "building", "cold-storage-distribution-center"],
+    }, root, script);
+    expect(plan.status).toBe("ready-for-approval");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "cold-storage-distribution-center", kind: "map-blockout", target: "fivem",
+      specPath: "cold-storage-distribution-center.json", outputDirectory: "out",
+      mapFeatures: ["cold-storage-distribution-center"],
+    }, root, script)).toThrow("Cold storage distribution center requires roads, terrain, and building features.");
+  });
+
   test("requires roads, terrain, and building for warehouse fulfillment center", () => {
     const plan = createBlenderGameAssetJobPlan({
       name: "warehouse-fulfillment-center", kind: "map-blockout", target: "fivem",
