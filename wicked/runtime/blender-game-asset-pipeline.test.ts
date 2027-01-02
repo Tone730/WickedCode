@@ -1079,4 +1079,18 @@ describe("Blender game asset job planner", () => {
     }, root, script)).toThrow("Roadside fuel station requires both roads and building features.");
   });
 
+  test("requires roads, terrain, and building for electric substation", () => {
+    const plan = createBlenderGameAssetJobPlan({
+      name: "electric-substation", kind: "map-blockout", target: "fivem",
+      specPath: "electric-substation.json", outputDirectory: "out",
+      mapFeatures: ["roads", "terrain", "building", "electric-substation"],
+    }, root, script);
+    expect(plan.status).toBe("ready-for-approval");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "electric-substation", kind: "map-blockout", target: "fivem",
+      specPath: "electric-substation.json", outputDirectory: "out",
+      mapFeatures: ["electric-substation"],
+    }, root, script)).toThrow("Electric substation requires roads, terrain, and building features.");
+  });
+
 });
