@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "public-transit-terminal", "fire-rescue-station"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "public-transit-terminal", "fire-rescue-station", "urban-public-park"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -221,6 +221,8 @@ def build_environment(spec, mats):
         raise ValueError("Urban apartment complex requires both roads and building features.")
     if "vehicle-rental-depot" in selected and ("roads" not in selected or "building" not in selected):
         raise ValueError("Vehicle rental depot requires both roads and building features.")
+    if "urban-public-park" in selected and ("roads" not in selected or "sidewalks" not in selected):
+        raise ValueError("Urban public park requires both roads and sidewalks features.")
     if "fire-rescue-station" in selected and ("roads" not in selected or "building" not in selected):
         raise ValueError("Fire-rescue station requires both roads and building features.")
     if "public-transit-terminal" in selected and ("roads" not in selected or "building" not in selected):
@@ -1555,6 +1557,62 @@ def build_environment(spec, mats):
         add_cube("Staff break room plant pot", (staff_x + 3.4, staff_y - 3.0, 0.28), (0.42, 0.42, 0.55), staff_table, 0.025)
         for leaf_i in range(5):
             add_cylinder("Staff break room plant leaf", (staff_x + 3.4 + (leaf_i - 2) * 0.08, staff_y - 3.0, 0.72 + (leaf_i % 2) * 0.08), 0.055, 0.55, staff_green)
+    if "urban-public-park" in selected:
+        # Static editable public park blockout; no crowd, gameplay, or park-management simulation.
+        park_path = material("Park warm concrete", (0.56, 0.55, 0.49), roughness=0.92)
+        park_dark = material("Park dark metal", (0.09, 0.13, 0.16), metallic=0.72, roughness=0.38)
+        park_green = material("Park grass green", (0.12, 0.32, 0.13), roughness=0.98)
+        park_leaf = material("Park tree foliage", (0.08, 0.27, 0.1), roughness=0.95)
+        park_wood = material("Park timber", (0.34, 0.19, 0.09), roughness=0.78)
+        park_blue = material("Park play equipment blue", (0.04, 0.25, 0.62), metallic=0.12, roughness=0.48)
+        park_yellow = material("Park play equipment yellow", (0.94, 0.62, 0.06), roughness=0.5)
+        px, py = width * spacing / 2 + 18.0, depth * spacing / 2 + 12.0
+        add_cube("Public park lawn", (px, py, 0.04), (44.0, 34.0, 0.08), park_green, 0.02)
+        add_cube("Public park central paved plaza", (px, py, 0.12), (12.0, 30.0, 0.16), park_path, 0.03)
+        add_cube("Public park cross path", (px, py, 0.14), (40.0, 5.0, 0.16), park_path, 0.03)
+        add_cube("Public park entrance forecourt", (px, py - 18.0, 0.14), (16.0, 5.0, 0.16), park_path, 0.03)
+        # Playground with climbing frame, slide, swings, and soft-surface pad.
+        add_cube("Public park playground safety pad", (px - 11.0, py + 8.0, 0.14), (13.0, 12.0, 0.16), park_path, 0.025)
+        add_cube("Public park climbing platform", (px - 13.0, py + 10.0, 1.7), (3.2, 3.2, 0.3), park_blue, 0.04)
+        for cx in (px - 14.2, px - 11.8):
+            for cy in (py + 8.8, py + 11.2):
+                add_cube("Public park climbing frame post", (cx, cy, 1.5), (0.12, 0.12, 3.0), park_yellow, 0.02)
+        add_cube("Public park slide ramp", (px - 10.0, py + 8.0, 0.9), (0.9, 4.0, 0.12), park_yellow, 0.025)
+        add_cube("Public park swing top beam", (px - 5.0, py + 10.0, 3.2), (5.0, 0.16, 0.16), park_dark, 0.02)
+        for sx in (px - 7.2, px - 2.8):
+            add_cube("Public park swing frame leg", (sx, py + 10.0, 1.65), (0.14, 0.14, 3.3), park_dark, 0.02)
+        for seat_x in (px - 6.1, px - 3.9):
+            add_cube("Public park swing chain", (seat_x, py + 10.0, 1.65), (0.045, 0.045, 2.7), park_dark)
+            add_cube("Public park swing seat", (seat_x, py + 10.0, 0.3), (0.75, 0.32, 0.12), park_blue, 0.025)
+        # Seating, bins, bicycle racks, and picnic tables.
+        for bench_i in range(5):
+            bx = px - 15.0 + bench_i * 7.5
+            add_cube("Public park bench seat", (bx, py - 5.0, 0.62), (2.0, 0.55, 0.14), park_wood, 0.025)
+            add_cube("Public park bench back", (bx, py - 5.25, 1.05), (2.0, 0.12, 0.75), park_wood, 0.02)
+            for leg_x in (bx - 0.7, bx + 0.7):
+                add_cube("Public park bench support", (leg_x, py - 5.0, 0.32), (0.12, 0.48, 0.55), park_dark, 0.015)
+        for table_i in range(3):
+            tx = px + 13.0
+            ty = py - 10.0 + table_i * 8.0
+            add_cube("Public park picnic table", (tx, ty, 0.95), (3.0, 1.2, 0.14), park_wood, 0.025)
+            for side in (-1, 1):
+                add_cube("Public park picnic bench", (tx, ty + side * 1.0, 0.55), (3.0, 0.28, 0.12), park_wood, 0.02)
+        for rack_i in range(4):
+            add_cube("Public park bicycle rack hoop", (px + 17.0, py - 5.0 + rack_i * 1.4, 0.65), (0.75, 0.08, 1.0), park_dark, 0.035)
+        for bin_i in range(4):
+            add_cube("Public park litter bin", (px - 17.0, py - 12.0 + bin_i * 8.0, 0.65), (0.55, 0.55, 1.2), park_dark, 0.04)
+        # Trees, raised planters, path bollards, and low park lighting.
+        for tree_i in range(10):
+            tx = px - 19.0 + (tree_i % 5) * 9.5
+            ty = py + (13.0 if tree_i < 5 else -14.0)
+            add_cylinder("Public park tree trunk", (tx, ty, 1.6), 0.22, 3.2, park_wood)
+            add_cylinder("Public park tree canopy", (tx, ty, 4.0), 1.35, 2.0, park_leaf)
+        for lamp_i in range(6):
+            lx = px - 16.0 + lamp_i * 6.4
+            add_cylinder("Public park path light pole", (lx, py, 2.0), 0.055, 4.0, park_dark)
+            add_cube("Public park path light head", (lx, py, 4.05), (0.55, 0.3, 0.18), park_yellow, 0.02)
+        add_cube("Public park entrance sign", (px, py - 18.0, 2.0), (5.0, 0.18, 2.0), park_dark, 0.025)
+        add_cube("Public park information panel", (px, py - 18.12, 2.0), (4.4, 0.04, 1.35), park_wood, 0.015)
     if "fire-rescue-station" in selected:
         # Static editable fire/rescue station; no dispatch, emergency response, or vehicle systems.
         fire_wall = material("Fire station warm masonry", (0.68, 0.65, 0.57), roughness=0.88)
