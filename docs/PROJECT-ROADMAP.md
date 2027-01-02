@@ -198,7 +198,7 @@ Remaining:
 
 - [x] Add a workspace-confined, approval-gated Blender CLI planner; planning never launches Blender or writes output files.
 - [x] Add a procedural Blender generator for editable fictional props, chains, clothing, vehicle parts, and environment/map blockouts.
-- [x] Add static urban/community venue blockouts: public parks, skate parks, recreation centers, aquatic centers, outdoor amphitheaters, an outdoor multi-sport complex, a campground with tent/RV sites and amenities, and a marina with docks, moorings, boats, launch ramp, and harbor facilities.
+- [x] Add static urban/community venue blockouts: public parks, skate parks, recreation centers, aquatic centers, outdoor amphitheaters, an outdoor multi-sport complex, a campground with tent/RV sites and amenities, a marina with docks, moorings, boats, launch ramp, and harbor facilities, and an airport terminal with runway/taxiway/apron blockout, passenger concourse, boarding bridges, control tower, and cargo hangar.
 - [x] Register each venue feature consistently in the TypeScript planner, Python generator allowlist/dependency checks, Operator request types, and regression tests.
 - [ ] Run the generated scenes in supported Blender versions and inspect geometry, materials, scale, and export artifacts.
 - [ ] Validate exports inside Roblox Studio, FiveM/GTA V toolchains, Unity, and Unreal; confirm collision, UV/material, LOD, and target-specific packaging requirements.
@@ -353,6 +353,7 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 
 ## Progress log
 
+- 2027-01-02 — Added the airport-terminal Blender blockout on draft PR #230: runway and threshold/centerline markings, parallel taxiway and connector, apron stands, glazed passenger concourse, five static boarding bridges, check-in counters, baggage carousel, control tower, cargo hangar, baggage-cart props, apron bollards, runway edge lights, and landscaping. Registered planner/Python/Operator allowlists, roads/terrain/building dependencies, feature cap, and accepted/rejected planner regression test. Geometry has not yet been run in Blender or imported into a target game.
 - 2027-01-02 — Added explicit separate FBX/GLB export groups for base meshes, collision proxies, LOD1, and LOD2 on draft PR #229. The approval plan now lists each expected handoff and tests the paths; the generator records export groups and exporter warnings in its manifest. This prevents the existing collision/LOD blockouts from being omitted from interchange exports. Exporter availability and output quality remain unverified until run in Blender and inspected in target editors.
 
 - 2027-01-02 — Added the marina Blender blockout on draft PR #228: harbor basin, quay and promenade, main dock and finger piers, mooring bollards/cleats, static small-boat silhouettes, harbor master office, maintenance shed, covered craft storage, boat ramp, service dock, decorative kiosk, trailer parking, breakwater, navigation buoys, benches, and lighting. Registered planner/generator/Operator feature, roads/terrain/building dependencies, and accepted/rejected planner regression test. CI pending; geometry has not yet been executed in Blender or imported into a target game.
