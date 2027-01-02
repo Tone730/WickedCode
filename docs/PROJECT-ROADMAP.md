@@ -1306,3 +1306,6 @@ The documented 12 GB VRAM / 16 GB system RAM target is an inference target, not 
 
 
 - 2027-01-02 — Added the railway-station Blender environment blockout on draft PR #232: twin track beds/rails/sleepers, island platforms and tactile strips, static train carriage silhouettes, glazed concourse, ticket counter, platform canopy, footbridge/stairs, static signal props, benches, and clock tower. Registered the feature across TypeScript planner, Python generator, Operator request types, and accepted/rejected planner tests; required roads/terrain/building dependencies. Runtime/packaging CI and Blender/target-editor validation are pending.
+
+
+- 2027-01-02 — Added the passenger `ferry-terminal` Blender environment blockout on draft PR #233: harbor/quay, vehicle apron, glazed passenger hall, ticket counters, canopy, two berths, mooring hardware, static gangways and ferry silhouette, queue rails, lane markings, benches, and quay lighting. Registered in planner/generator/Operator types with roads/terrain/building dependencies and accepted/rejected planner tests. CI and Blender/target-editor validation pending.
