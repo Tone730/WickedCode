@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "public-transit-terminal", "fire-rescue-station", "urban-public-park", "urban-skate-park", "community-recreation-center", "outdoor-amphitheater", "community-aquatic-center", "outdoor-sports-complex", "campground", "airport-terminal", "marina"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "public-transit-terminal", "fire-rescue-station", "urban-public-park", "urban-skate-park", "community-recreation-center", "outdoor-amphitheater", "community-aquatic-center", "outdoor-sports-complex", "campground", "airport-terminal", "marina", "railway-station"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -229,6 +229,8 @@ def build_environment(spec, mats):
         raise ValueError("Airport terminal requires roads, terrain, and building features.")
     if "marina" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
         raise ValueError("Marina requires roads, terrain, and building features.")
+    if "railway-station" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
+        raise ValueError("Railway station requires roads, terrain, and building features.")
     if "campground" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
         raise ValueError("Campground requires roads, terrain, and building features.")
     if "outdoor-sports-complex" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
@@ -1634,6 +1636,55 @@ def build_environment(spec, mats):
             lx = rx - 15.0 + light_i * 10.0
             add_cylinder("Recreation center site light pole", (lx, ry - 19.0, 3.5), 0.06, 7.0, rec_metal)
             add_cube("Recreation center site light head", (lx, ry - 19.0, 7.05), (0.8, 0.35, 0.2), rec_line, 0.02)
+    if "railway-station" in selected:
+        # Static editable railway station blockout; train and signals are non-functional props.
+        rail_concrete = material("Railway station platform concrete", (0.48, 0.5, 0.49), roughness=0.9)
+        rail_dark = material("Railway track steel", (0.16, 0.19, 0.21), metallic=0.82, roughness=0.38)
+        rail_wood = material("Railway sleepers", (0.27, 0.2, 0.14), roughness=0.94)
+        rail_glass = material("Railway station glazing", (0.08, 0.27, 0.38), metallic=0.12, roughness=0.24)
+        rail_roof = material("Railway station canopy", (0.12, 0.17, 0.21), metallic=0.28, roughness=0.48)
+        rail_train = material("Static train carriage body", (0.72, 0.75, 0.76), metallic=0.18, roughness=0.46)
+        rail_accent = material("Train carriage accent", (0.08, 0.27, 0.43), metallic=0.16, roughness=0.42)
+        rsx, rsy = width * spacing / 2 + 760.0, depth * spacing / 2 + 590.0
+        # Track bed, paired rails, sleepers, and two island platforms.
+        add_cube("Railway station track ballast bed", (rsx, rsy, 0.12), (118.0, 34.0, 0.24), rail_wood, 0.03)
+        for track_y in (rsy - 8.0, rsy + 8.0):
+            for rail_x in (rsx - 2.0, rsx + 2.0):
+                add_cube("Railway steel rail", (rail_x, track_y, 0.48), (118.0, 0.18, 0.22), rail_dark, 0.025)
+            for sleeper_i in range(24):
+                sx = rsx - 57.0 + sleeper_i * 5.0
+                add_cube("Railway track sleeper", (sx, track_y, 0.31), (0.42, 5.2, 0.18), rail_wood, 0.02)
+        for platform_y in (rsy - 18.0, rsy + 18.0):
+            add_cube("Railway passenger platform", (rsx, platform_y, 0.72), (112.0, 7.0, 0.9), rail_concrete, 0.06)
+            add_cube("Railway platform tactile warning strip", (rsx, platform_y + (3.0 if platform_y > rsy else -3.0), 1.2), (108.0, 0.55, 0.08), airport_yellow if "airport_yellow" in locals() else rail_accent, 0.01)
+        # Static train silhouettes on the outer track; no propulsion or rail control.
+        for car_i in range(3):
+            tx = rsx - 38.0 + car_i * 36.0
+            add_cube("Static passenger train carriage", (tx, rsy + 8.0, 2.25), (32.0, 5.0, 3.5), rail_train, 0.22)
+            add_cube("Train carriage window band", (tx, rsy + 5.43, 2.75), (26.0, 0.12, 1.0), rail_glass, 0.035)
+            add_cube("Train carriage side accent", (tx, rsy + 5.38, 1.55), (30.0, 0.12, 0.32), rail_accent, 0.025)
+            for wheel_x in (tx - 10.0, tx + 10.0):
+                add_cylinder("Static train wheel", (wheel_x, rsy + 5.0, 0.78), 0.72, 0.28, rail_dark)
+        # Concourse hall, glazed entrance, ticket hall, and long platform canopy.
+        add_cube("Railway station concourse hall", (rsx + 72.0, rsy, 3.0), (28.0, 38.0, 6.0), rail_concrete, 0.08)
+        add_cube("Railway station glazed entrance", (rsx + 57.8, rsy, 2.8), (0.16, 25.0, 4.7), rail_glass, 0.025)
+        add_cube("Railway station concourse roof", (rsx + 72.0, rsy, 6.2), (30.0, 40.0, 0.5), rail_roof, 0.06)
+        add_cube("Railway station ticket counter", (rsx + 64.0, rsy - 8.0, 1.55), (10.0, 1.2, 1.7), rail_roof, 0.04)
+        add_cube("Railway station platform canopy roof", (rsx, rsy, 5.3), (108.0, 22.0, 0.35), rail_roof, 0.08)
+        for support_x in (rsx - 48.0, rsx - 24.0, rsx, rsx + 24.0, rsx + 48.0):
+            for support_y in (rsy - 9.0, rsy + 9.0):
+                add_cube("Railway platform canopy column", (support_x, support_y, 2.9), (0.42, 0.42, 4.8), rail_dark, 0.035)
+        # Pedestrian footbridge, stairs, static signal props, seating, and station clock.
+        add_cube("Railway station pedestrian footbridge", (rsx, rsy + 31.0, 7.1), (22.0, 4.0, 1.0), rail_concrete, 0.05)
+        for stair_x in (rsx - 8.0, rsx + 8.0):
+            add_cube("Railway station footbridge stair", (stair_x, rsy + 25.0, 3.0), (3.0, 12.0, 5.5), rail_concrete, 0.04)
+        for signal_x in (rsx - 48.0, rsx + 48.0):
+            add_cube("Static railway signal post", (signal_x, rsy - 28.0, 3.0), (0.22, 0.22, 6.0), rail_dark, 0.02)
+            add_cube("Static railway signal head", (signal_x, rsy - 28.0, 5.7), (0.85, 0.5, 1.0), rail_accent, 0.04)
+        for bench_x in (rsx - 35.0, rsx, rsx + 35.0):
+            add_cube("Railway platform bench seat", (bench_x, rsy - 18.0, 1.55), (3.2, 0.65, 0.16), rail_wood, 0.025)
+        add_cube("Railway station clock tower", (rsx + 91.0, rsy + 23.0, 8.0), (5.0, 5.0, 16.0), rail_concrete, 0.06)
+        add_cylinder("Railway station clock face", (rsx + 91.0, rsy + 20.35, 12.0), 1.5, 0.12, rail_glass)
     if "marina" in selected:
         # Static editable marina blockout; vessels and dock equipment are non-functional props.
         marina_water = material("Marina harbor water", (0.025, 0.18, 0.29), metallic=0.1, roughness=0.22)
