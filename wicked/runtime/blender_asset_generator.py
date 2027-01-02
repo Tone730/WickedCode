@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "public-transit-terminal", "fire-rescue-station", "urban-public-park", "urban-skate-park", "community-recreation-center", "outdoor-amphitheater", "community-aquatic-center", "outdoor-sports-complex", "campground", "airport-terminal", "marina", "railway-station", "ferry-terminal", "container-port-terminal", "intermodal-rail-yard", "truck-freight-terminal", "regional-distribution-hub", "warehouse-fulfillment-center", "cold-storage-distribution-center"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "public-transit-terminal", "fire-rescue-station", "urban-public-park", "urban-skate-park", "community-recreation-center", "outdoor-amphitheater", "community-aquatic-center", "outdoor-sports-complex", "campground", "airport-terminal", "marina", "railway-station", "ferry-terminal", "container-port-terminal", "intermodal-rail-yard", "truck-freight-terminal", "regional-distribution-hub", "warehouse-fulfillment-center", "cold-storage-distribution-center", "wastewater-treatment-plant"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -245,6 +245,8 @@ def build_environment(spec, mats):
         raise ValueError("Warehouse fulfillment center requires roads, terrain, and building features.")
     if "cold-storage-distribution-center" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
         raise ValueError("Cold storage distribution center requires roads, terrain, and building features.")
+    if "wastewater-treatment-plant" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
+        raise ValueError("Wastewater treatment plant requires roads, terrain, and building features.")
     if "campground" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
         raise ValueError("Campground requires roads, terrain, and building features.")
     if "outdoor-sports-complex" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
@@ -1650,6 +1652,65 @@ def build_environment(spec, mats):
             lx = rx - 15.0 + light_i * 10.0
             add_cylinder("Recreation center site light pole", (lx, ry - 19.0, 3.5), 0.06, 7.0, rec_metal)
             add_cube("Recreation center site light head", (lx, ry - 19.0, 7.05), (0.8, 0.35, 0.2), rec_line, 0.02)
+    if "wastewater-treatment-plant" in selected:
+        # Static editable municipal water-treatment campus; all process equipment is nonfunctional scenery.
+        water_asphalt = material("Wastewater treatment plant asphalt", (0.13, 0.16, 0.17), roughness=0.95)
+        water_concrete = material("Wastewater treatment plant concrete", (0.62, 0.65, 0.64), roughness=0.9)
+        water_steel = material("Wastewater treatment plant steel", (0.24, 0.3, 0.32), metallic=0.78, roughness=0.4)
+        water_blue = material("Wastewater treatment plant water", (0.08, 0.28, 0.42), metallic=0.12, roughness=0.25)
+        water_green = material("Wastewater treatment plant landscaping", (0.12, 0.27, 0.15), roughness=0.96)
+        water_yellow = material("Wastewater treatment plant safety yellow", (0.9, 0.65, 0.08), roughness=0.6)
+        water_white = material("Wastewater treatment plant building white", (0.8, 0.83, 0.82), roughness=0.58)
+        wx, wy = width * spacing / 2 + 2780.0, depth * spacing / 2 + 2190.0
+        add_cube("Wastewater treatment plant service yard", (wx + 42.0, wy + 18.0, 0.08), (188.0, 158.0, 0.16), water_asphalt, 0.04)
+        # Two large circular primary clarifiers with central bridges and perimeter walkways.
+        for clarifier_i in range(2):
+            qx = wx + 34.0 + clarifier_i * 52.0
+            add_cylinder("Wastewater treatment plant primary clarifier tank", (qx, wy + 64.0, 1.5), 22.0, 3.0, water_concrete, vertices=48)
+            add_cylinder("Wastewater treatment plant clarifier water surface", (qx, wy + 64.0, 3.08), 20.0, 0.08, water_blue, vertices=48)
+            add_cylinder("Wastewater treatment plant clarifier center column", (qx, wy + 64.0, 4.2), 1.1, 2.2, water_steel)
+            add_cube("Wastewater treatment plant clarifier scraper bridge", (qx, wy + 64.0, 4.45), (42.0, 0.65, 0.3), water_yellow, 0.04)
+            add_cube("Wastewater treatment plant clarifier walkway", (qx, wy + 42.0, 3.7), (44.0, 1.1, 0.28), water_steel, 0.04)
+        # Rectangular aeration basins, channel dividers and static pipe galleries.
+        for basin_i in range(3):
+            bx = wx + 12.0 + basin_i * 43.0
+            add_cube("Wastewater treatment plant aeration basin wall", (bx, wy + 8.0, 2.0), (36.0, 25.0, 4.0), water_concrete, 0.08)
+            add_cube("Wastewater treatment plant aeration basin water", (bx, wy + 8.0, 4.06), (33.0, 22.0, 0.08), water_blue, 0.02)
+            for divider_i in range(3):
+                add_cube("Wastewater treatment plant aeration channel divider", (bx - 12.0 + divider_i * 8.0, wy + 8.0, 4.5), (0.28, 21.0, 0.8), water_concrete, 0.02)
+        for pipe_i in range(4):
+            pz = 5.0 + pipe_i * 1.25
+            add_cylinder("Wastewater treatment plant overhead process pipe", (wx + 82.0, wy + 8.0, pz), 0.24, 86.0, water_steel)
+        # Anaerobic digester vessels, gas holder, pump house and maintenance workshop.
+        for digester_i in range(3):
+            dx = wx + 118.0 + digester_i * 20.0
+            add_cylinder("Wastewater treatment plant anaerobic digester", (dx, wy + 58.0, 9.0), 8.0, 18.0, water_steel, vertices=32)
+            add_cylinder("Wastewater treatment plant digester roof", (dx, wy + 58.0, 18.2), 8.0, 0.5, water_concrete, vertices=32)
+        add_cylinder("Wastewater treatment plant biogas holder", (wx + 144.0, wy + 24.0, 8.0), 10.0, 16.0, water_yellow, vertices=32)
+        add_cube("Wastewater treatment plant pump house", (wx + 108.0, wy + 4.0, 4.0), (25.0, 18.0, 8.0), water_white, 0.08)
+        add_cube("Wastewater treatment plant maintenance workshop", (wx + 142.0, wy - 12.0, 5.0), (32.0, 22.0, 10.0), water_concrete, 0.08)
+        # Screen building, inlet channels, chemical storage bunds and sludge dewatering canopy.
+        add_cube("Wastewater treatment plant screening building", (wx - 14.0, wy + 4.0, 5.0), (24.0, 20.0, 10.0), water_white, 0.08)
+        for channel_i in range(2):
+            add_cube("Wastewater treatment plant inlet channel", (wx - 34.0, wy + 25.0 + channel_i * 8.0, 1.0), (18.0, 2.4, 2.0), water_concrete, 0.04)
+        for tank_i in range(3):
+            tx = wx - 28.0 + tank_i * 12.0
+            add_cylinder("Wastewater treatment plant chemical storage tank", (tx, wy - 26.0, 4.0), 4.0, 8.0, water_steel, vertices=24)
+            add_cube("Wastewater treatment plant chemical tank bund", (tx, wy - 26.0, 0.7), (9.0, 9.0, 1.2), water_yellow, 0.04)
+        add_cube("Wastewater treatment plant sludge dewatering canopy", (wx + 54.0, wy - 34.0, 7.0), (42.0, 20.0, 0.4), water_steel, 0.04)
+        add_cube("Wastewater treatment plant dewatering building", (wx + 54.0, wy - 34.0, 3.5), (38.0, 16.0, 7.0), water_white, 0.06)
+        # Admin/lab block, perimeter access, service road, bioswale and site lighting.
+        add_cube("Wastewater treatment plant administration laboratory", (wx + 4.0, wy + 118.0, 4.0), (32.0, 18.0, 8.0), water_white, 0.07)
+        add_cube("Wastewater treatment plant parking apron", (wx + 52.0, wy + 118.0, 0.16), (62.0, 25.0, 0.12), water_asphalt, 0.03)
+        for parking_i in range(7):
+            px = wx + 26.0 + parking_i * 8.0
+            add_cube("Wastewater treatment plant parking bay line", (px, wy + 118.0, 0.24), (0.12, 20.0, 0.025), water_white, 0.004)
+        add_cube("Wastewater treatment plant landscaped bioswale", (wx + 158.0, wy + 100.0, 0.12), (22.0, 48.0, 0.24), water_green, 0.04)
+        for light_i in range(7):
+            lx = wx - 24.0 + light_i * 30.0
+            add_cylinder("Wastewater treatment plant yard light mast", (lx, wy + 132.0, 7.0), 0.12, 14.0, water_steel)
+            add_cube("Wastewater treatment plant yard light head", (lx, wy + 132.0, 14.2), (1.8, 0.65, 0.3), water_white, 0.03)
+
     if "cold-storage-distribution-center" in selected:
         # Static editable temperature-controlled logistics campus; refrigeration and handling systems are props only.
         cold_asphalt = material("Cold storage distribution center asphalt", (0.12, 0.14, 0.16), roughness=0.94)
