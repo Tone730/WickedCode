@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "urban-shopping-plaza"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -225,6 +225,8 @@ def build_environment(spec, mats):
         raise ValueError("Multistorey parking garage requires both roads and building features.")
     if "vehicle-impound-yard" in selected and ("roads" not in selected or "perimeter" not in selected or "perimeter-fencing" not in selected):
         raise ValueError("Vehicle impound yard requires roads, perimeter, and perimeter-fencing features.")
+    if "urban-shopping-plaza" in selected and ("roads" not in selected or "sidewalks" not in selected or "building" not in selected):
+        raise ValueError("Urban shopping plaza requires roads, sidewalks, and building features.")
     if "ground" in selected:
         for x in range(width):
             for y in range(depth):
@@ -1723,6 +1725,57 @@ def build_environment(spec, mats):
             add_cube("Rental depot landscape planter", (planter_x, ry + 10.5, 0.35), (2.4, 1.1, 0.55), rental_concrete, 0.035)
             for shrub_i in range(3):
                 add_cylinder("Rental depot landscape shrub", (planter_x + (shrub_i - 1) * 0.62, ry + 10.5, 0.82), 0.32, 0.7, rental_green)
+    if "urban-shopping-plaza" in selected:
+        # Static editable neighborhood retail strip; no commerce, inventory, or payment simulation.
+        plaza_wall = material("Shopping plaza warm facade", (0.72, 0.68, 0.58), roughness=0.86)
+        plaza_trim = material("Shopping plaza charcoal trim", (0.075, 0.09, 0.11), metallic=0.2, roughness=0.52)
+        plaza_glass = material("Shopping plaza storefront glass", (0.08, 0.25, 0.32), metallic=0.08, roughness=0.2)
+        plaza_sign = material("Shopping plaza sign accent", (0.92, 0.52, 0.055), metallic=0.08, roughness=0.48)
+        plaza_concrete = material("Shopping plaza paving", (0.48, 0.49, 0.47), roughness=0.9)
+        plaza_green = material("Shopping plaza landscaping", (0.12, 0.34, 0.13), roughness=0.95)
+        px, py = min(width * spacing * 0.16, 4.0), -min(depth * spacing * 0.12, 3.0)
+        # Five modular storefronts share a continuous arcade canopy and pedestrian apron.
+        shop_width = 5.4
+        shop_depth = 7.0
+        for shop_i in range(5):
+            sx = px - 2.0 * shop_width + shop_i * shop_width
+            add_cube("Shopping plaza retail unit shell", (sx, py + 3.2, 2.15), (shop_width - 0.12, shop_depth, 4.3), plaza_wall, 0.035)
+            add_cube("Shopping plaza storefront glazing", (sx, py - 0.36, 1.85), (shop_width - 0.75, 0.08, 2.75), plaza_glass, 0.018)
+            add_cube("Shopping plaza storefront frame", (sx, py - 0.43, 1.85), (shop_width - 0.58, 0.1, 2.95), plaza_trim, 0.02)
+            add_cube("Shopping plaza shop sign panel", (sx, py - 0.48, 3.55), (shop_width - 0.7, 0.12, 0.62), plaza_sign, 0.025)
+            add_cube("Shopping plaza shop entrance door", (sx + 1.55, py - 0.5, 1.45), (0.92, 0.1, 2.5), plaza_trim, 0.018)
+            add_cube("Shopping plaza door glass", (sx + 1.55, py - 0.56, 1.62), (0.66, 0.035, 1.65), plaza_glass, 0.008)
+            for frame_x in (-shop_width / 2 + 0.18, shop_width / 2 - 0.18):
+                add_cube("Shopping plaza storefront mullion", (sx + frame_x, py - 0.5, 1.85), (0.09, 0.12, 2.85), plaza_trim, 0.012)
+        add_cube("Shopping plaza continuous arcade canopy", (px, py - 1.05, 4.35), (5 * shop_width + 0.8, 2.0, 0.22), plaza_trim, 0.035)
+        for canopy_x in range(11):
+            cx = px - 13.5 + canopy_x * 2.7
+            add_cube("Shopping plaza arcade support", (cx, py - 1.65, 2.15), (0.14, 0.14, 4.3), plaza_trim, 0.012)
+        add_cube("Shopping plaza pedestrian forecourt", (px, py - 4.0, 0.12), (30.0, 5.2, 0.2), plaza_concrete, 0.025)
+        # Parking rows, accessible bay markers, and trolley return corral.
+        for row_i in range(2):
+            for bay_i in range(10):
+                bx = px - 13.5 + bay_i * 3.0
+                by = py - 9.0 - row_i * 5.0
+                add_cube("Shopping plaza parking stall divider", (bx, by, 0.055), (0.055, 4.0, 0.035), plaza_sign, 0.004)
+                add_cube("Shopping plaza parking wheel stop", (bx, by + 1.65, 0.14), (1.55, 0.16, 0.18), plaza_trim, 0.012)
+        for rail_x in (px - 12.0, px - 8.0):
+            for rail_y in (py - 3.2, py - 5.2):
+                add_cylinder("Shopping plaza trolley corral post", (rail_x, rail_y, 0.58), 0.055, 1.16, plaza_trim)
+            add_cube("Shopping plaza trolley corral rail", (rail_x, py - 4.2, 0.86), (0.07, 2.1, 0.07), plaza_trim, 0.012)
+        # Loading/service apron and rear refuse enclosure.
+        add_cube("Shopping plaza service loading apron", (px, py + 8.4, 0.1), (28.0, 4.0, 0.18), plaza_concrete, 0.02)
+        add_cube("Shopping plaza shared refuse enclosure", (px + 12.0, py + 10.5, 1.15), (4.0, 3.0, 2.3), plaza_trim, 0.035)
+        for bin_i in range(3):
+            add_cube("Shopping plaza recycling and waste bin", (px + 10.8 + bin_i * 1.1, py + 8.9, 0.7), (0.85, 0.9, 1.35), plaza_sign if bin_i == 0 else plaza_green, 0.025)
+        # Seating, litter bins, planter beds, and simple street trees.
+        for seat_i in range(4):
+            bx = px - 10.0 + seat_i * 6.6
+            add_cube("Shopping plaza public bench seat", (bx, py - 3.8, 0.62), (1.8, 0.48, 0.14), plaza_trim, 0.025)
+            add_cube("Shopping plaza public bench back", (bx, py - 3.55, 1.05), (1.8, 0.12, 0.82), plaza_trim, 0.025)
+            add_cube("Shopping plaza planter bed", (bx, py - 6.0, 0.32), (2.0, 1.0, 0.55), plaza_concrete, 0.025)
+            add_cylinder("Shopping plaza planter shrub", (bx, py - 6.0, 0.92), 0.38, 0.9, plaza_green)
+            add_cylinder("Shopping plaza litter bin", (bx + 1.5, py - 3.8, 0.62), 0.18, 1.1, plaza_trim)
     if "urban-apartment-complex" in selected:
         # Static editable multi-unit housing blockout; no tenancy, access, or resident simulation.
         apt_wall = material("Apartment exterior warm concrete", (0.68, 0.66, 0.61), roughness=0.86)

@@ -711,6 +711,20 @@ describe("Blender game asset job planner", () => {
     }, root, script)).toThrow("Multistorey parking garage requires both roads and building features.");
   });
 
+  test("requires roads, sidewalks, and building for urban shopping plaza", () => {
+    const plan = createBlenderGameAssetJobPlan({
+      name: "urban-shopping-plaza", kind: "map-blockout", target: "fivem",
+      specPath: "shopping-plaza.json", outputDirectory: "out",
+      mapFeatures: ["roads", "sidewalks", "building", "urban-shopping-plaza"],
+    }, root, script);
+    expect(plan.status).toBe("ready-for-approval");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "urban-shopping-plaza", kind: "map-blockout", target: "fivem",
+      specPath: "shopping-plaza.json", outputDirectory: "out",
+      mapFeatures: ["urban-shopping-plaza"],
+    }, root, script)).toThrow("Urban shopping plaza requires roads, sidewalks, and building features.");
+  });
+
   test("requires roads and perimeter fencing for vehicle impound yard", () => {
     const plan = createBlenderGameAssetJobPlan({
       name: "vehicle-impound-yard", kind: "map-blockout", target: "fivem",
