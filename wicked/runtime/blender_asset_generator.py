@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "public-transit-terminal", "fire-rescue-station", "urban-public-park", "urban-skate-park", "community-recreation-center", "outdoor-amphitheater", "community-aquatic-center", "outdoor-sports-complex", "campground", "airport-terminal", "marina", "railway-station", "ferry-terminal", "container-port-terminal", "intermodal-rail-yard", "truck-freight-terminal", "regional-distribution-hub", "warehouse-fulfillment-center", "cold-storage-distribution-center", "wastewater-treatment-plant"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "public-transit-terminal", "fire-rescue-station", "urban-public-park", "urban-skate-park", "community-recreation-center", "outdoor-amphitheater", "community-aquatic-center", "outdoor-sports-complex", "campground", "airport-terminal", "marina", "railway-station", "ferry-terminal", "container-port-terminal", "intermodal-rail-yard", "truck-freight-terminal", "regional-distribution-hub", "warehouse-fulfillment-center", "cold-storage-distribution-center", "wastewater-treatment-plant", "electrical-substation"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -247,6 +247,8 @@ def build_environment(spec, mats):
         raise ValueError("Cold storage distribution center requires roads, terrain, and building features.")
     if "wastewater-treatment-plant" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
         raise ValueError("Wastewater treatment plant requires roads, terrain, and building features.")
+    if "electrical-substation" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
+        raise ValueError("Electrical substation requires roads, terrain, and building features.")
     if "campground" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
         raise ValueError("Campground requires roads, terrain, and building features.")
     if "outdoor-sports-complex" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
@@ -1652,6 +1654,66 @@ def build_environment(spec, mats):
             lx = rx - 15.0 + light_i * 10.0
             add_cylinder("Recreation center site light pole", (lx, ry - 19.0, 3.5), 0.06, 7.0, rec_metal)
             add_cube("Recreation center site light head", (lx, ry - 19.0, 7.05), (0.8, 0.35, 0.2), rec_line, 0.02)
+    if "electrical-substation" in selected:
+        # Static editable high-voltage substation blockout; no live electrical equipment or power flow.
+        sub_asphalt = material("Electrical substation asphalt", (0.13, 0.15, 0.16), roughness=0.94)
+        sub_concrete = material("Electrical substation concrete", (0.62, 0.65, 0.66), roughness=0.9)
+        sub_steel = material("Electrical substation galvanized steel", (0.34, 0.39, 0.42), metallic=0.82, roughness=0.38)
+        sub_porcelain = material("Electrical substation insulators", (0.73, 0.77, 0.75), metallic=0.08, roughness=0.28)
+        sub_red = material("Electrical substation warning red", (0.68, 0.1, 0.08), roughness=0.55)
+        sub_yellow = material("Electrical substation safety yellow", (0.9, 0.66, 0.08), roughness=0.55)
+        sub_green = material("Electrical substation landscaping", (0.12, 0.26, 0.14), roughness=0.96)
+        sx, sy = width * spacing / 2 + 3100.0, depth * spacing / 2 + 2500.0
+        add_cube("Electrical substation secured gravel compound", (sx + 52.0, sy + 26.0, 0.08), (184.0, 150.0, 0.16), sub_asphalt, 0.04)
+        # Main transformer bays with radiators, conservator tanks and bunded pads.
+        for transformer_i in range(3):
+            tx = sx + 28.0 + transformer_i * 48.0
+            add_cube("Electrical substation transformer concrete bund", (tx, sy + 52.0, 0.65), (30.0, 22.0, 1.3), sub_concrete, 0.06)
+            add_cube("Electrical substation power transformer tank", (tx, sy + 52.0, 8.0), (17.0, 12.0, 13.0), sub_steel, 0.1)
+            add_cube("Electrical substation transformer conservator", (tx, sy + 59.0, 15.0), (10.0, 2.0, 2.0), sub_steel, 0.08)
+            for radiator_i in range(6):
+                rx = tx - 9.5 + radiator_i * 3.8
+                add_cube("Electrical substation transformer radiator bank", (rx, sy + 44.0, 7.5), (0.45, 3.0, 9.0), sub_steel, 0.025)
+            for bushing_i in range(3):
+                bx = tx - 5.0 + bushing_i * 5.0
+                add_cylinder("Electrical substation transformer porcelain bushing", (bx, sy + 52.0, 16.0), 0.85, 4.0, sub_porcelain)
+        # Gantry frames, busbars, insulator stacks and high-voltage disconnectors.
+        for gantry_i in range(4):
+            gx = sx + 10.0 + gantry_i * 43.0
+            for leg_x in (-9.0, 9.0):
+                add_cube("Electrical substation gantry support column", (gx + leg_x, sy + 104.0, 12.0), (0.75, 0.75, 24.0), sub_steel, 0.04)
+            add_cube("Electrical substation gantry crossbeam", (gx, sy + 104.0, 24.0), (20.0, 0.8, 0.8), sub_steel, 0.04)
+            for phase_i in range(3):
+                px = gx - 6.0 + phase_i * 6.0
+                add_cylinder("Electrical substation busbar", (px, sy + 104.0, 26.0), 0.16, 19.0, sub_steel, rotation=(0, 1.5708, 0))
+                for ins_i in range(3):
+                    add_cylinder("Electrical substation busbar insulator stack", (px, sy + 104.0, 22.0 - ins_i * 1.4), 0.42, 0.8, sub_porcelain)
+        for bay_i in range(6):
+            bx = sx + 8.0 + bay_i * 27.0
+            add_cube("Electrical substation disconnect switch frame", (bx, sy + 82.0, 10.0), (12.0, 1.0, 0.5), sub_steel, 0.03)
+            add_cube("Electrical substation lightning arrester support", (bx, sy + 72.0, 8.0), (0.5, 0.5, 16.0), sub_steel, 0.03)
+        # Control building, relay room, cable trench covers and service equipment.
+        add_cube("Electrical substation control building", (sx + 146.0, sy + 48.0, 4.5), (30.0, 20.0, 9.0), sub_concrete, 0.08)
+        add_cube("Electrical substation relay room annex", (sx + 146.0, sy + 25.0, 3.5), (18.0, 16.0, 7.0), sub_porcelain, 0.06)
+        for trench_i in range(5):
+            cx = sx + 12.0 + trench_i * 29.0
+            add_cube("Electrical substation cable trench cover", (cx, sy + 18.0, 0.22), (1.4, 58.0, 0.18), sub_concrete, 0.02)
+        add_cube("Electrical substation backup generator enclosure", (sx + 146.0, sy - 3.0, 2.5), (14.0, 8.0, 5.0), sub_steel, 0.06)
+        # Perimeter fence, warning signage, gatehouse, access lane and lighting.
+        for fence_i in range(13):
+            fx = sx - 38.0 + fence_i * 15.0
+            add_cube("Electrical substation perimeter fence post", (fx, sy - 48.0, 3.0), (0.25, 0.25, 6.0), sub_steel, 0.02)
+            add_cube("Electrical substation perimeter fence panel", (fx + 7.5, sy - 48.0, 2.2), (15.0, 0.12, 4.4), sub_steel, 0.02)
+        add_cube("Electrical substation gatehouse", (sx - 30.0, sy - 24.0, 3.0), (14.0, 10.0, 6.0), sub_concrete, 0.06)
+        for sign_i in range(4):
+            add_cube("Electrical substation high voltage warning sign", (sx - 28.0 + sign_i * 42.0, sy - 47.0, 4.0), (2.2, 0.15, 1.4), sub_yellow, 0.02)
+        add_cube("Electrical substation access road", (sx + 82.0, sy - 64.0, 0.08), (180.0, 18.0, 0.16), sub_asphalt, 0.03)
+        add_cube("Electrical substation landscaped buffer", (sx + 158.0, sy + 116.0, 0.12), (28.0, 48.0, 0.24), sub_green, 0.04)
+        for light_i in range(6):
+            lx = sx + light_i * 31.0
+            add_cylinder("Electrical substation yard light mast", (lx, sy - 70.0, 7.0), 0.12, 14.0, sub_steel)
+            add_cube("Electrical substation yard light head", (lx, sy - 70.0, 14.2), (1.8, 0.65, 0.3), sub_porcelain, 0.03)
+
     if "wastewater-treatment-plant" in selected:
         # Static editable municipal water-treatment campus; all process equipment is nonfunctional scenery.
         water_asphalt = material("Wastewater treatment plant asphalt", (0.13, 0.16, 0.17), roughness=0.95)
