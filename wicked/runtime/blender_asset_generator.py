@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "public-transit-terminal", "fire-rescue-station", "urban-public-park", "urban-skate-park", "community-recreation-center", "outdoor-amphitheater", "community-aquatic-center", "outdoor-sports-complex", "campground", "airport-terminal", "marina", "railway-station", "ferry-terminal", "container-port-terminal", "intermodal-rail-yard"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "public-transit-terminal", "fire-rescue-station", "urban-public-park", "urban-skate-park", "community-recreation-center", "outdoor-amphitheater", "community-aquatic-center", "outdoor-sports-complex", "campground", "airport-terminal", "marina", "railway-station", "ferry-terminal", "container-port-terminal", "intermodal-rail-yard", "truck-freight-terminal"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -237,6 +237,8 @@ def build_environment(spec, mats):
         raise ValueError("Container port terminal requires roads, terrain, and building features.")
     if "intermodal-rail-yard" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
         raise ValueError("Intermodal rail yard requires roads, terrain, and building features.")
+    if "truck-freight-terminal" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
+        raise ValueError("Truck freight terminal requires roads, terrain, and building features.")
     if "campground" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
         raise ValueError("Campground requires roads, terrain, and building features.")
     if "outdoor-sports-complex" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
@@ -1642,6 +1644,61 @@ def build_environment(spec, mats):
             lx = rx - 15.0 + light_i * 10.0
             add_cylinder("Recreation center site light pole", (lx, ry - 19.0, 3.5), 0.06, 7.0, rec_metal)
             add_cube("Recreation center site light head", (lx, ry - 19.0, 7.05), (0.8, 0.35, 0.2), rec_line, 0.02)
+    if "truck-freight-terminal" in selected:
+        # Static editable truck freight terminal blockout; vehicles and logistics props are non-operational.
+        freight_asphalt = material("Truck freight terminal asphalt", (0.12, 0.14, 0.15), roughness=0.94)
+        freight_concrete = material("Truck freight terminal concrete", (0.48, 0.5, 0.5), roughness=0.9)
+        freight_steel = material("Truck freight terminal steel", (0.22, 0.27, 0.3), metallic=0.72, roughness=0.42)
+        freight_yellow = material("Truck freight terminal safety yellow", (0.9, 0.62, 0.08), metallic=0.08, roughness=0.62)
+        freight_red = material("Truck freight terminal safety red", (0.62, 0.12, 0.08), metallic=0.1, roughness=0.58)
+        freight_glass = material("Truck freight terminal glazing", (0.08, 0.28, 0.38), metallic=0.12, roughness=0.24)
+        freight_white = material("Truck freight terminal trailer white", (0.78, 0.8, 0.79), metallic=0.08, roughness=0.58)
+        fx, fy = width * spacing / 2 + 1680.0, depth * spacing / 2 + 1280.0
+        add_cube("Truck freight terminal paved yard", (fx + 48.0, fy + 4.0, 0.08), (166.0, 124.0, 0.16), freight_asphalt, 0.04)
+        # Long-haul tractor and trailer silhouettes staged in marked bays.
+        for truck_i in range(4):
+            tx = fx + 8.0 + truck_i * 34.0
+            ty = fy - 36.0
+            add_cube("Truck freight terminal static tractor chassis", (tx, ty, 1.0), (8.0, 3.2, 1.8), freight_steel, 0.12)
+            add_cube("Truck freight terminal tractor cab", (tx + 2.2, ty, 2.35), (3.8, 3.0, 2.7), freight_red, 0.1)
+            add_cube("Truck freight terminal tractor windshield", (tx + 2.2, ty - 1.56, 2.7), (2.5, 0.1, 1.2), freight_glass, 0.025)
+            add_cube("Truck freight terminal static box trailer", (tx - 9.0, ty, 2.2), (17.0, 3.0, 4.4), freight_white, 0.1)
+            for axle in (-13.0, -7.0, 3.0):
+                add_cylinder("Truck freight terminal trailer wheel", (tx + axle, ty - 1.58, 0.72), 0.55, 0.24, freight_steel)
+            add_cube("Truck freight terminal truck bay marking", (tx - 4.0, ty - 8.0, 0.19), (26.0, 0.14, 0.025), freight_yellow, 0.004)
+        # Covered cross-dock warehouse with numbered loading doors and dock shelters.
+        add_cube("Truck freight terminal cross dock warehouse", (fx + 104.0, fy + 22.0, 7.0), (52.0, 52.0, 14.0), freight_concrete, 0.08)
+        add_cube("Truck freight terminal warehouse roof", (fx + 104.0, fy + 22.0, 14.2), (54.0, 54.0, 0.4), freight_steel, 0.06)
+        for dock_i in range(6):
+            dx = fx + 83.0 + dock_i * 8.4
+            add_cube("Truck freight terminal loading dock door", (dx, fy - 4.25, 4.6), (5.4, 0.16, 7.2), freight_steel, 0.025)
+            add_cube("Truck freight terminal dock shelter", (dx, fy - 4.8, 4.8), (6.2, 0.5, 7.8), freight_red, 0.04)
+            add_cube("Truck freight terminal dock leveler", (dx, fy - 7.2, 0.45), (5.8, 4.0, 0.35), freight_yellow, 0.025)
+            add_cube("Truck freight terminal dock number plate", (dx, fy - 5.2, 8.9), (1.8, 0.12, 0.7), freight_white, 0.015)
+        # Weighbridge, inspection canopy, and gate lanes.
+        add_cube("Truck freight terminal weighbridge deck", (fx + 30.0, fy + 48.0, 0.28), (22.0, 4.2, 0.5), freight_steel, 0.04)
+        for side in (-1.0, 1.0):
+            add_cube("Truck freight terminal weighbridge approach", (fx + 30.0, fy + 48.0 + side * 4.0, 0.18), (24.0, 2.0, 0.25), freight_concrete, 0.025)
+        add_cube("Truck freight terminal vehicle inspection canopy", (fx + 62.0, fy + 48.0, 6.0), (24.0, 18.0, 0.4), freight_yellow, 0.05)
+        for gate_i in range(3):
+            gy = fy + 20.0 + gate_i * 12.0
+            add_cube("Truck freight terminal gate lane marking", (fx + 154.0, gy, 0.2), (24.0, 0.15, 0.025), freight_yellow, 0.004)
+            add_cube("Truck freight terminal access barrier", (fx + 143.0, gy, 1.3), (0.3, 0.3, 2.6), freight_red, 0.025)
+        # Dispatch office, driver amenities, maintenance bay, and fuel canopy.
+        add_cube("Truck freight terminal dispatch office", (fx + 42.0, fy - 2.0, 3.2), (22.0, 14.0, 6.4), freight_concrete, 0.07)
+        add_cube("Truck freight terminal dispatch office glazing", (fx + 30.8, fy - 2.0, 3.7), (0.14, 10.0, 3.2), freight_glass, 0.02)
+        add_cube("Truck freight terminal driver amenities", (fx + 14.0, fy + 18.0, 2.5), (18.0, 12.0, 5.0), freight_concrete, 0.06)
+        add_cube("Truck freight terminal maintenance workshop", (fx + 128.0, fy - 34.0, 4.0), (28.0, 20.0, 8.0), freight_concrete, 0.07)
+        add_cube("Truck freight terminal workshop rollup door", (fx + 113.8, fy - 34.0, 3.0), (0.14, 12.0, 5.2), freight_steel, 0.025)
+        add_cube("Truck freight terminal fuel canopy", (fx + 128.0, fy - 8.0, 5.0), (28.0, 14.0, 0.35), freight_red, 0.05)
+        for pump_i in range(3):
+            px = fx + 118.0 + pump_i * 10.0
+            add_cube("Truck freight terminal fuel dispenser", (px, fy - 8.0, 1.4), (1.0, 1.0, 2.8), freight_yellow, 0.035)
+        for light_i in range(6):
+            lx = fx + light_i * 28.0
+            add_cylinder("Truck freight terminal yard light mast", (lx, fy + 66.0, 8.0), 0.12, 16.0, freight_steel)
+            add_cube("Truck freight terminal yard light head", (lx, fy + 66.0, 16.2), (2.0, 0.7, 0.35), freight_white, 0.03)
+
     if "intermodal-rail-yard" in selected:
         # Static editable intermodal freight yard; locomotive, wagons, and handling equipment do not operate.
         rail_bed = material("Intermodal rail ballast", (0.24, 0.25, 0.24), roughness=0.96)
