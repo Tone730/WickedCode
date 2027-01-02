@@ -1666,8 +1666,8 @@ def build_environment(spec, mats):
         # Two large circular primary clarifiers with central bridges and perimeter walkways.
         for clarifier_i in range(2):
             qx = wx + 34.0 + clarifier_i * 52.0
-            add_cylinder("Wastewater treatment plant primary clarifier tank", (qx, wy + 64.0, 1.5), 22.0, 3.0, water_concrete, vertices=48)
-            add_cylinder("Wastewater treatment plant clarifier water surface", (qx, wy + 64.0, 3.08), 20.0, 0.08, water_blue, vertices=48)
+            add_cylinder("Wastewater treatment plant primary clarifier tank", (qx, wy + 64.0, 1.5), 22.0, 3.0, water_concrete)
+            add_cylinder("Wastewater treatment plant clarifier water surface", (qx, wy + 64.0, 3.08), 20.0, 0.08, water_blue)
             add_cylinder("Wastewater treatment plant clarifier center column", (qx, wy + 64.0, 4.2), 1.1, 2.2, water_steel)
             add_cube("Wastewater treatment plant clarifier scraper bridge", (qx, wy + 64.0, 4.45), (42.0, 0.65, 0.3), water_yellow, 0.04)
             add_cube("Wastewater treatment plant clarifier walkway", (qx, wy + 42.0, 3.7), (44.0, 1.1, 0.28), water_steel, 0.04)
@@ -1684,9 +1684,9 @@ def build_environment(spec, mats):
         # Anaerobic digester vessels, gas holder, pump house and maintenance workshop.
         for digester_i in range(3):
             dx = wx + 118.0 + digester_i * 20.0
-            add_cylinder("Wastewater treatment plant anaerobic digester", (dx, wy + 58.0, 9.0), 8.0, 18.0, water_steel, vertices=32)
-            add_cylinder("Wastewater treatment plant digester roof", (dx, wy + 58.0, 18.2), 8.0, 0.5, water_concrete, vertices=32)
-        add_cylinder("Wastewater treatment plant biogas holder", (wx + 144.0, wy + 24.0, 8.0), 10.0, 16.0, water_yellow, vertices=32)
+            add_cylinder("Wastewater treatment plant anaerobic digester", (dx, wy + 58.0, 9.0), 8.0, 18.0, water_steel)
+            add_cylinder("Wastewater treatment plant digester roof", (dx, wy + 58.0, 18.2), 8.0, 0.5, water_concrete)
+        add_cylinder("Wastewater treatment plant biogas holder", (wx + 144.0, wy + 24.0, 8.0), 10.0, 16.0, water_yellow)
         add_cube("Wastewater treatment plant pump house", (wx + 108.0, wy + 4.0, 4.0), (25.0, 18.0, 8.0), water_white, 0.08)
         add_cube("Wastewater treatment plant maintenance workshop", (wx + 142.0, wy - 12.0, 5.0), (32.0, 22.0, 10.0), water_concrete, 0.08)
         # Screen building, inlet channels, chemical storage bunds and sludge dewatering canopy.
@@ -1695,7 +1695,7 @@ def build_environment(spec, mats):
             add_cube("Wastewater treatment plant inlet channel", (wx - 34.0, wy + 25.0 + channel_i * 8.0, 1.0), (18.0, 2.4, 2.0), water_concrete, 0.04)
         for tank_i in range(3):
             tx = wx - 28.0 + tank_i * 12.0
-            add_cylinder("Wastewater treatment plant chemical storage tank", (tx, wy - 26.0, 4.0), 4.0, 8.0, water_steel, vertices=24)
+            add_cylinder("Wastewater treatment plant chemical storage tank", (tx, wy - 26.0, 4.0), 4.0, 8.0, water_steel)
             add_cube("Wastewater treatment plant chemical tank bund", (tx, wy - 26.0, 0.7), (9.0, 9.0, 1.2), water_yellow, 0.04)
         add_cube("Wastewater treatment plant sludge dewatering canopy", (wx + 54.0, wy - 34.0, 7.0), (42.0, 20.0, 0.4), water_steel, 0.04)
         add_cube("Wastewater treatment plant dewatering building", (wx + 54.0, wy - 34.0, 3.5), (38.0, 16.0, 7.0), water_white, 0.06)
