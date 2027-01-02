@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "public-transit-terminal", "fire-rescue-station", "urban-public-park", "urban-skate-park", "community-recreation-center", "outdoor-amphitheater"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "public-transit-terminal", "fire-rescue-station", "urban-public-park", "urban-skate-park", "community-recreation-center", "outdoor-amphitheater", "community-aquatic-center"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -225,6 +225,8 @@ def build_environment(spec, mats):
         raise ValueError("Community recreation center requires both roads and building features.")
     if "outdoor-amphitheater" in selected and ("roads" not in selected or "terrain" not in selected):
         raise ValueError("Outdoor amphitheater requires both roads and terrain features.")
+    if "community-aquatic-center" in selected and ("roads" not in selected or "terrain" not in selected or "building" not in selected):
+        raise ValueError("Community aquatic center requires roads, terrain, and building features.")
     if "urban-skate-park" in selected and ("roads" not in selected or "sidewalks" not in selected):
         raise ValueError("Urban skate park requires both roads and sidewalks features.")
     if "urban-public-park" in selected and ("roads" not in selected or "sidewalks" not in selected):
@@ -1624,6 +1626,77 @@ def build_environment(spec, mats):
             lx = rx - 15.0 + light_i * 10.0
             add_cylinder("Recreation center site light pole", (lx, ry - 19.0, 3.5), 0.06, 7.0, rec_metal)
             add_cube("Recreation center site light head", (lx, ry - 19.0, 7.05), (0.8, 0.35, 0.2), rec_line, 0.02)
+    if "community-aquatic-center" in selected:
+        # Static editable aquatic venue blockout; no water physics, swimmers, or pool operations.
+        aqua_concrete = material("Aquatic center pool deck", (0.58, 0.6, 0.59), roughness=0.88)
+        aqua_water = material("Aquatic center water", (0.025, 0.28, 0.48), metallic=0.12, roughness=0.18)
+        aqua_tile = material("Aquatic center pool tile", (0.08, 0.48, 0.62), roughness=0.45)
+        aqua_white = material("Aquatic center lane markings", (0.92, 0.93, 0.88), roughness=0.55)
+        aqua_blue = material("Aquatic center blue trim", (0.025, 0.16, 0.38), roughness=0.48)
+        aqua_metal = material("Aquatic center stainless steel", (0.42, 0.48, 0.52), metallic=0.82, roughness=0.28)
+        aqua_wall = material("Aquatic center facility walls", (0.72, 0.75, 0.72), roughness=0.84)
+        aqua_roof = material("Aquatic center roof", (0.12, 0.18, 0.23), metallic=0.16, roughness=0.62)
+        aqua_green = material("Aquatic center landscaping", (0.1, 0.29, 0.13), roughness=0.96)
+        qx, qy = width * spacing / 2 + 118.0, depth * spacing / 2 + 82.0
+        # Shared deck and outdoor competition pool with lane dividers and end markings.
+        add_cube("Aquatic center outdoor pool deck", (qx, qy, 0.12), (64.0, 42.0, 0.24), aqua_concrete, 0.08)
+        add_cube("Aquatic center competition pool basin", (qx - 3.0, qy + 2.0, 0.42), (34.0, 20.0, 0.36), aqua_blue, 0.08)
+        add_cube("Aquatic center competition pool water", (qx - 3.0, qy + 2.0, 0.64), (32.8, 18.8, 0.08), aqua_water, 0.025)
+        for lane_i in range(7):
+            lx = qx - 18.0 + lane_i * 5.0
+            add_cube("Aquatic center pool lane divider", (lx, qy + 2.0, 0.74), (0.1, 18.0, 0.06), aqua_white, 0.015)
+        for end_y in (qy - 7.5, qy + 11.5):
+            for lane_i in range(7):
+                lx = qx - 18.0 + lane_i * 5.0
+                add_cube("Aquatic center pool lane end marker", (lx, end_y, 0.72), (0.75, 0.16, 0.035), aqua_white, 0.01)
+        # Leisure pool, shallow wading zone, and splash pad.
+        add_cube("Aquatic center leisure pool basin", (qx + 22.0, qy - 5.0, 0.34), (14.0, 18.0, 0.28), aqua_tile, 0.08)
+        add_cube("Aquatic center leisure pool water", (qx + 22.0, qy - 5.0, 0.52), (13.2, 17.2, 0.07), aqua_water, 0.025)
+        add_cube("Aquatic center shallow wading pool", (qx + 21.0, qy + 13.0, 0.24), (12.0, 8.0, 0.18), aqua_tile, 0.08)
+        add_cube("Aquatic center wading pool water", (qx + 21.0, qy + 13.0, 0.37), (11.2, 7.2, 0.06), aqua_water, 0.02)
+        add_cube("Aquatic center splash pad", (qx - 23.0, qy - 13.0, 0.22), (14.0, 10.0, 0.18), aqua_tile, 0.05)
+        for jet_i in range(5):
+            jx = qx - 28.0 + jet_i * 2.5
+            add_cylinder("Aquatic center splash pad nozzle", (jx, qy - 13.0, 0.42), 0.09, 0.22, aqua_metal)
+        # Diving platforms, ladder rails, lifeguard chairs, and poolside seating.
+        for board_i, height in enumerate((1.4, 2.4, 3.4)):
+            bx = qx - 25.0 + board_i * 3.0
+            add_cube("Aquatic center diving platform support", (bx, qy + 15.0, height / 2), (0.38, 0.38, height), aqua_blue, 0.035)
+            add_cube("Aquatic center diving platform", (bx, qy + 15.0, height + 0.12), (1.8, 1.2, 0.24), aqua_concrete, 0.04)
+        for chair_i in range(3):
+            cx = qx - 27.0 + chair_i * 26.0
+            add_cube("Aquatic center lifeguard chair seat", (cx, qy - 18.0, 2.1), (1.0, 0.8, 0.18), aqua_white, 0.03)
+            add_cube("Aquatic center lifeguard chair frame", (cx, qy - 18.0, 1.1), (0.12, 0.12, 2.0), aqua_metal, 0.02)
+            add_cube("Aquatic center lifeguard chair footrest", (cx, qy - 18.0, 0.62), (0.8, 0.5, 0.12), aqua_metal, 0.02)
+        for bench_i in range(6):
+            bx = qx - 25.0 + bench_i * 10.0
+            add_cube("Aquatic center poolside bench", (bx, qy - 23.0, 0.58), (3.0, 0.55, 0.14), aqua_blue, 0.025)
+        # Locker/reception building with glazed frontage and covered entrance.
+        add_cube("Aquatic center locker facility", (qx + 8.0, qy + 34.0, 3.0), (38.0, 12.0, 6.0), aqua_wall, 0.08)
+        add_cube("Aquatic center locker facility roof", (qx + 8.0, qy + 34.0, 6.12), (39.0, 13.0, 0.28), aqua_roof, 0.05)
+        add_cube("Aquatic center glazed entrance", (qx + 8.0, qy + 27.85, 2.8), (13.0, 0.12, 4.4), aqua_water, 0.025)
+        add_cube("Aquatic center reception desk", (qx - 2.0, qy + 30.0, 1.05), (5.0, 1.0, 1.1), aqua_blue, 0.04)
+        for locker_i in range(10):
+            lx = qx - 7.0 + locker_i * 2.5
+            add_cube("Aquatic center changing locker", (lx, qy + 37.0, 1.45), (1.5, 0.65, 2.7), aqua_blue, 0.035)
+        # Accessible pool entry steps and handrails at the leisure pool.
+        for step_i in range(4):
+            add_cube("Aquatic center pool entry step", (qx + 22.0, qy - 15.0 + step_i * 0.7, 0.18 + step_i * 0.14), (3.0, 0.72, 0.22 + step_i * 0.28), aqua_concrete, 0.025)
+        for rail_x in (qx + 20.8, qx + 23.2):
+            add_cube("Aquatic center pool entry handrail", (rail_x, qy - 13.7, 1.0), (0.1, 0.12, 1.8), aqua_metal, 0.02)
+        # Spectator bleachers, perimeter fencing, site lighting, and planting.
+        for row_i in range(4):
+            add_cube("Aquatic center spectator bleacher tier", (qx - 26.0, qy + 4.0 + row_i * 1.2, 0.5 + row_i * 0.38), (5.0, 0.8, 0.3), aqua_blue, 0.035)
+        for fence_x in (qx - 34.0, qx + 34.0):
+            add_cube("Aquatic center perimeter fence rail", (fence_x, qy, 1.4), (0.12, 40.0, 2.8), aqua_metal, 0.025)
+        for light_i in range(6):
+            lx = qx - 29.0 + light_i * 11.6
+            add_cylinder("Aquatic center site light pole", (lx, qy - 27.0, 4.0), 0.07, 8.0, aqua_metal)
+            add_cube("Aquatic center site light head", (lx, qy - 27.0, 8.1), (0.9, 0.4, 0.2), aqua_white, 0.02)
+        for plant_x in (qx - 36.0, qx + 37.0):
+            add_cube("Aquatic center planter", (plant_x, qy + 32.0, 0.38), (3.0, 3.0, 0.76), aqua_concrete, 0.04)
+            add_cylinder("Aquatic center ornamental tree", (plant_x, qy + 32.0, 2.0), 0.2, 3.2, aqua_blue)
+            add_cylinder("Aquatic center tree canopy", (plant_x, qy + 32.0, 4.0), 1.5, 2.0, aqua_green)
     if "outdoor-amphitheater" in selected:
         # Static editable venue blockout; no crowd, acoustics, lighting, or event simulation.
         amph_stone = material("Amphitheater warm stone", (0.62, 0.57, 0.47), roughness=0.9)
