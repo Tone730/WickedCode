@@ -110,7 +110,7 @@ def build_environment(spec, mats):
     depth = max(2, min(32, int(spec.get("gridDepth", 6))))
     spacing = _bounded_dimension(spec, "mapTileSize", 3.0, 0.5, 10.0)
     wall_height = _bounded_dimension(spec, "mapWallHeight", 3.0, 0.5, 10.0)
-    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "public-transit-terminal", "fire-rescue-station", "urban-public-park", "urban-skate-park", "community-recreation-center"}
+    allowed = {"ground", "perimeter", "roads", "landmarks", "building", "rooms", "stairs", "doors", "windows", "terrain", "roof", "ramps", "sidewalks", "road-markings", "crosswalks", "streetlights", "traffic-lights", "bus-stops", "parking", "road-signs", "road-barriers", "street-furniture", "utility-infrastructure", "perimeter-fencing", "loading-docks", "access-gates", "security-booths", "checkpoint-barriers", "checkpoint-kiosk", "checkpoint-surveillance", "industrial-containers", "pallet-stacks", "forklift", "dock-equipment", "warehouse-racking", "warehouse-mezzanine", "warehouse-handling", "warehouse-conveyor", "warehouse-safety", "warehouse-trailer-staging", "warehouse-parcel-sorter", "warehouse-dispatch", "warehouse-inventory", "warehouse-cold-storage", "warehouse-maintenance", "warehouse-staff-amenities", "warehouse-quality-control", "warehouse-access-control", "warehouse-battery-charging", "warehouse-fire-suppression", "warehouse-electrical", "warehouse-network", "warehouse-hvac", "warehouse-water-utilities", "warehouse-security-systems", "warehouse-packaging-line", "warehouse-returns-processing", "urban-street-market", "rural-farmstead", "urban-construction-site", "vehicle-service-garage", "vehicle-dealership-showroom", "roadside-fuel-station", "urban-car-wash", "roadside-motel", "urban-apartment-complex", "vehicle-rental-depot", "vehicle-impound-yard", "multistorey-parking-garage", "public-transit-terminal", "fire-rescue-station", "urban-public-park", "urban-skate-park", "community-recreation-center", "outdoor-amphitheater"}
     features = spec.get("mapFeatures", sorted(allowed))
     if not isinstance(features, list) or not features or len(features) > len(allowed) or any(not isinstance(part, str) or part not in allowed for part in features) or len(set(features)) != len(features):
         raise ValueError("mapFeatures must be a non-empty unique list of supported map features.")
@@ -223,6 +223,8 @@ def build_environment(spec, mats):
         raise ValueError("Vehicle rental depot requires both roads and building features.")
     if "community-recreation-center" in selected and ("roads" not in selected or "building" not in selected):
         raise ValueError("Community recreation center requires both roads and building features.")
+    if "outdoor-amphitheater" in selected and ("roads" not in selected or "terrain" not in selected):
+        raise ValueError("Outdoor amphitheater requires both roads and terrain features.")
     if "urban-skate-park" in selected and ("roads" not in selected or "sidewalks" not in selected):
         raise ValueError("Urban skate park requires both roads and sidewalks features.")
     if "urban-public-park" in selected and ("roads" not in selected or "sidewalks" not in selected):
@@ -1622,6 +1624,52 @@ def build_environment(spec, mats):
             lx = rx - 15.0 + light_i * 10.0
             add_cylinder("Recreation center site light pole", (lx, ry - 19.0, 3.5), 0.06, 7.0, rec_metal)
             add_cube("Recreation center site light head", (lx, ry - 19.0, 7.05), (0.8, 0.35, 0.2), rec_line, 0.02)
+    if "outdoor-amphitheater" in selected:
+        # Static editable venue blockout; no crowd, acoustics, lighting, or event simulation.
+        amph_stone = material("Amphitheater warm stone", (0.62, 0.57, 0.47), roughness=0.9)
+        amph_concrete = material("Amphitheater stage concrete", (0.38, 0.4, 0.42), roughness=0.82)
+        amph_seat = material("Amphitheater timber seating", (0.28, 0.16, 0.08), roughness=0.72)
+        amph_metal = material("Amphitheater dark metal", (0.07, 0.1, 0.13), metallic=0.72, roughness=0.36)
+        amph_roof = material("Amphitheater canopy", (0.13, 0.2, 0.27), metallic=0.18, roughness=0.55)
+        amph_green = material("Amphitheater landscape", (0.1, 0.29, 0.12), roughness=0.98)
+        ax, ay = width * spacing / 2 + 62.0, depth * spacing / 2 + 52.0
+        # Raised performance stage, wings, proscenium frame, and covered backstage.
+        add_cube("Amphitheater stage platform", (ax, ay + 12.0, 0.7), (30.0, 12.0, 1.4), amph_concrete, 0.12)
+        add_cube("Amphitheater stage deck", (ax, ay + 12.0, 1.48), (28.0, 10.5, 0.16), amph_seat, 0.04)
+        add_cube("Amphitheater stage backdrop", (ax, ay + 17.4, 5.0), (25.0, 0.45, 7.0), amph_metal, 0.08)
+        for wing_x in (-16.5, 16.5):
+            add_cube("Amphitheater stage wing", (ax + wing_x, ay + 12.0, 2.7), (2.0, 10.0, 3.0), amph_stone, 0.06)
+            add_cube("Amphitheater speaker tower", (ax + wing_x * 0.82, ay + 13.0, 4.2), (1.3, 1.1, 4.0), amph_metal, 0.04)
+        # Broad canopy on slender supports.
+        add_cube("Amphitheater canopy roof", (ax, ay + 12.0, 9.0), (34.0, 14.0, 0.48), amph_roof, 0.12)
+        for cx in (-15.0, -5.0, 5.0, 15.0):
+            add_cylinder("Amphitheater canopy column", (ax + cx, ay + 7.0, 4.7), 0.22, 9.0, amph_metal)
+        # Fan-shaped stepped seating banks with continuous accessible aisles.
+        for row_i in range(8):
+            radius = 15.0 + row_i * 3.0
+            z = 0.35 + row_i * 0.42
+            for side in (-1, 1):
+                x_offset = side * (radius * 0.58)
+                add_cube("Amphitheater tier riser", (ax + x_offset, ay - radius * 0.72, z), (radius * 0.74, 0.42, 0.84), amph_stone, 0.035)
+                add_cube("Amphitheater tier seat", (ax + x_offset, ay - radius * 0.72 + 0.38, z + 0.47), (radius * 0.74, 0.7, 0.14), amph_seat, 0.025)
+        for aisle_x in (-5.0, 5.0):
+            add_cube("Amphitheater central aisle", (ax + aisle_x, ay - 20.0, 0.2), (2.0, 31.0, 0.22), amph_concrete, 0.04)
+        add_cube("Amphitheater accessible approach ramp", (ax + 22.0, ay - 8.0, 0.55), (4.0, 22.0, 0.22), amph_concrete, 0.05)
+        for rail_x in (20.0, 24.0):
+            add_cube("Amphitheater ramp handrail", (ax + rail_x, ay - 8.0, 1.15), (0.1, 22.0, 0.12), amph_metal, 0.025)
+        # Entry plaza, paths, planting, service/backstage and site lighting.
+        add_cube("Amphitheater entry plaza", (ax, ay - 39.0, 0.12), (48.0, 12.0, 0.24), amph_stone, 0.06)
+        add_cube("Amphitheater backstage service room", (ax - 23.0, ay + 15.0, 2.0), (8.0, 12.0, 4.0), amph_stone, 0.08)
+        add_cube("Amphitheater green room annex", (ax + 23.0, ay + 15.0, 2.0), (8.0, 12.0, 4.0), amph_stone, 0.08)
+        for light_i in range(6):
+            lx = ax - 25.0 + light_i * 10.0
+            add_cylinder("Amphitheater path light pole", (lx, ay - 43.0, 2.4), 0.07, 4.8, amph_metal)
+            add_cube("Amphitheater path light head", (lx, ay - 43.0, 4.85), (0.7, 0.4, 0.18), amph_roof, 0.025)
+        for tree_x in (-30.0, 30.0):
+            add_cube("Amphitheater landscape planter", (ax + tree_x, ay - 5.0, 0.38), (4.0, 4.0, 0.76), amph_stone, 0.05)
+            add_cylinder("Amphitheater landscape tree trunk", (ax + tree_x, ay - 5.0, 2.0), 0.24, 3.2, amph_seat)
+            add_cylinder("Amphitheater landscape tree canopy", (ax + tree_x, ay - 5.0, 4.0), 1.6, 2.2, amph_green)
+        add_cube("Amphitheater venue sign", (ax, ay - 46.0, 1.8), (8.0, 0.25, 2.8), amph_metal, 0.04)
     if "urban-skate-park" in selected:
         # Static editable skate-park geometry; no physics, trick scoring, or player interaction.
         skate_concrete = material("Skate park concrete", (0.48, 0.5, 0.51), roughness=0.92)
