@@ -532,3 +532,8 @@ The Blender map generator supports an approval-gated `wastewater-treatment-plant
 ### Blender electrical substation blockout
 
 The Blender map generator supports an approval-gated `electrical-substation` blockout with transformer bays, bunded pads, conservator tanks and radiator banks, porcelain bushings, gantry frames, busbars, insulator stacks, disconnect-switch frames, lightning-arrester supports, cable-trench covers, control and relay buildings, backup-generator enclosure, perimeter fencing, gatehouse, high-voltage warning signs, access road, landscaped buffer, and yard lighting. All electrical equipment is static scenery; power generation, switching, transmission, and electrical simulation are not functional.
+
+
+### Blender solar farm blockout
+
+The Blender map generator supports an approval-gated `solar-farm` site with eight repeated photovoltaic array blocks, elevated rack supports, panel modules, combiner cabinets, inverter skids, battery-storage containers, step-up transformer pads and radiator banks, operations/control building, maintenance workshop, access road, perimeter fencing, landscape buffer, and lighting. All generation, storage, and switching equipment is static scenery; power production, battery control, and grid dispatch are not functional. Blender execution and target-game import still require validation.
