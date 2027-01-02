@@ -542,3 +542,8 @@ The Blender map generator supports an approval-gated `solar-farm` site with eigh
 ### Blender wind farm blockout
 
 The Blender map generator supports an approval-gated `wind-farm` site with six static three-blade turbine silhouettes, reinforced foundations, towers and nacelles, meteorological mast and sensor arms, collector substation and step-up transformer, operations/control building, maintenance workshop, gravel service spurs, main access road, perimeter fencing, vegetation buffer, and lighting. Rotors are static scenery; power generation, turbine control, grid connection, and met monitoring are not functional. Blender execution and target-game import still require validation.
+
+
+### Blender geothermal plant blockout
+
+The Blender map generator supports an approval-gated `geothermal-plant` site with six static production/injection wellhead assemblies, steam separator vessels, turbine-generator hall, twin cooling towers, elevated steam pipe racks, control/switchgear building, step-up transformer, maintenance workshop, access road, vegetation buffer, and yard lighting. Wells, turbines, cooling, steam flow, and electrical generation are static scenery only. Blender execution and target-game import still require validation.
