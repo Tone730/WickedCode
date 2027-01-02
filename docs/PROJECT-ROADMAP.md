@@ -1333,3 +1333,6 @@ The documented 12 GB VRAM / 16 GB system RAM target is an inference target, not 
 
 
 - 2027-01-02 — Added the electrical-substation Blender blockout on draft PR: transformer bays, gantries/busbars, insulators, disconnectors, lightning-arrester supports, cable trenches, control/relay buildings, backup generator prop, fencing, gatehouse, warning signs, access road, landscaping, and lighting. Registered in planner/generator/Operator types with roads/terrain/building dependencies and regression coverage. CI, Blender execution, and target-editor import pending.
+
+
+- 2027-01-02 — Added the solar-farm Blender blockout on draft PR: eight photovoltaic array blocks, panel racks/modules, combiner cabinets, inverter skids, battery-storage containers, step-up transformer yard, operations/maintenance buildings, access road, perimeter fencing, landscaping, and lighting. Registered in planner/generator/Operator request types with roads/terrain/building dependencies and accepted/rejected planner regression coverage. Blender execution and target-editor import remain pending.
