@@ -1121,4 +1121,18 @@ describe("Blender game asset job planner", () => {
     }, root, script)).toThrow("Wind farm requires roads, terrain, and building features.");
   });
 
+  test("requires roads, terrain, and building for geothermal plant", () => {
+    const plan = createBlenderGameAssetJobPlan({
+      name: "geothermal-plant", kind: "map-blockout", target: "fivem",
+      specPath: "geothermal-plant.json", outputDirectory: "out",
+      mapFeatures: ["roads", "terrain", "building", "geothermal-plant"],
+    }, root, script);
+    expect(plan.status).toBe("ready-for-approval");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "geothermal-plant", kind: "map-blockout", target: "fivem",
+      specPath: "geothermal-plant.json", outputDirectory: "out",
+      mapFeatures: ["geothermal-plant"],
+    }, root, script)).toThrow("Geothermal plant requires roads, terrain, and building features.");
+  });
+
 });
