@@ -265,6 +265,7 @@ Remaining:
 - [x] Runtime unit-test workflow exists.
 - [x] GUI SDK typecheck, plugin build/staging, and host-loader checks exist.
 - [x] Windows installer syntax CI exists.
+- [x] Windows x64 installer packaging, artifact/bootstrap verification, and packaged install/launch CI passed in run [53226220686](https://github.com/Tone730/WickedCode/actions/runs/53226220686); this is isolated-runner validation, not a physical target-PC acceptance test.
 - [x] Workflow runs cancel superseded runs on the same branch and use explicit job timeouts.
 - [x] README displays a live GitHub Actions status badge for the develop branch.
 - [x] Latest ComfyUI resource-profile implementation passed unit tests, GUI SDK typecheck, plugin build/staging/host-loader validation, and Windows installer syntax (run 50462670604).
@@ -297,7 +298,7 @@ Still required:
 - [ ] Comfy CLI command names/options can drift; pin and validate before execution.
 - [ ] Browser media preview may drift from final FFmpeg A/V output.
 - [ ] Media pipeline planning exists, but full Windows render matrix is unverified.
-- [ ] Windows desktop smoke test is pending; CI plugin validation is not a substitute.
+- [ ] Physical Windows desktop smoke test is pending. CI now builds the Windows x64 installer and verifies packaged install/launch, but does not validate the user's target PC, settings/model routing, real AMD/NVIDIA acceleration, or full uninstall/recovery.
 - [ ] External scanner binaries/credentials are not all available in CI.
 - [ ] CLI catalog entries are discovery metadata, not proof of installation or execution adapters.
 
@@ -350,6 +351,7 @@ When a bug is fixed, keep the record with fixed commit and regression test, then
 
 ## Progress log
 
+- 2027-01-01 — Windows packaging milestone: run [53226220686](https://github.com/Tone730/WickedCode/actions/runs/53226220686) passed runtime tests, Python worker checks, installer syntax, Windows x64 installer build, installer artifact verification, desktop bootstrap-resource verification, packaged install/launch, and artifact upload. The installer artifact was uploaded as `wicked-code-windows-x64-installer` (about 2.95 GB). This is CI-runner validation; physical target-PC, model-routing, GPU-acceleration, and full uninstall tests remain open.
 - 2027-01-01 — Added the outdoor multi-sport complex Blender blockout on draft PR #226: marked soccer field and goals, running track, two fenced tennis courts, outdoor basketball court, grandstand, changing facility, concessions, scoreboard, equipment storage, accessible promenade, parking, floodlights, and landscaping. Registered the feature and roads/terrain/building dependencies across planner, generator, Operator types, and regression tests. CI run [53228136047](https://github.com/Tone730/WickedCode/actions/runs/53228136047) started; Python generator syntax and worker safety job passed, while runtime/typecheck and Windows packaging jobs were still running at documentation update. Actual Blender scene execution and target-game import validation remain unverified.
 
 
