@@ -729,6 +729,20 @@ describe("Blender game asset job planner", () => {
     }, root, script)).toThrow("Airport terminal requires roads, terrain, and building features.");
   });
 
+  test("requires roads, terrain, and building for intermodal rail yard", () => {
+    const plan = createBlenderGameAssetJobPlan({
+      name: "intermodal-rail-yard", kind: "map-blockout", target: "fivem",
+      specPath: "intermodal-rail-yard.json", outputDirectory: "out",
+      mapFeatures: ["roads", "terrain", "building", "intermodal-rail-yard"],
+    }, root, script);
+    expect(plan.status).toBe("ready-for-approval");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "intermodal-rail-yard", kind: "map-blockout", target: "fivem",
+      specPath: "intermodal-rail-yard.json", outputDirectory: "out",
+      mapFeatures: ["intermodal-rail-yard"],
+    }, root, script)).toThrow("Intermodal rail yard requires roads, terrain, and building features.");
+  });
+
   test("requires roads, terrain, and building for container port terminal", () => {
     const plan = createBlenderGameAssetJobPlan({
       name: "container-port-terminal", kind: "map-blockout", target: "fivem",
