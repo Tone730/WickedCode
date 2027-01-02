@@ -729,6 +729,20 @@ describe("Blender game asset job planner", () => {
     }, root, script)).toThrow("Airport terminal requires roads, terrain, and building features.");
   });
 
+  test("requires roads, terrain, and building for electrical substation", () => {
+    const plan = createBlenderGameAssetJobPlan({
+      name: "electrical-substation", kind: "map-blockout", target: "fivem",
+      specPath: "electrical-substation.json", outputDirectory: "out",
+      mapFeatures: ["roads", "terrain", "building", "electrical-substation"],
+    }, root, script);
+    expect(plan.status).toBe("ready-for-approval");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "electrical-substation", kind: "map-blockout", target: "fivem",
+      specPath: "electrical-substation.json", outputDirectory: "out",
+      mapFeatures: ["electrical-substation"],
+    }, root, script)).toThrow("Electrical substation requires roads, terrain, and building features.");
+  });
+
   test("requires roads, terrain, and building for wastewater treatment plant", () => {
     const plan = createBlenderGameAssetJobPlan({
       name: "wastewater-treatment-plant", kind: "map-blockout", target: "fivem",
