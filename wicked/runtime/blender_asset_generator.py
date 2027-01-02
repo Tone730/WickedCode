@@ -3631,6 +3631,41 @@ def build_target_export_profile(target):
     }
 
 
+def export_mesh_group(objects, output, stem, suffix, warnings):
+    """Export one explicit mesh group to FBX and GLB without mixing base, collision, or LOD meshes."""
+    meshes = [obj for obj in objects if obj and obj.type == "MESH"]
+    if not meshes:
+        return []
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in meshes:
+        obj.select_set(True)
+    bpy.context.view_layer.objects.active = meshes[0]
+    exported = []
+    fbx_name = stem + suffix + ".fbx"
+    glb_name = stem + suffix + ".glb"
+    try:
+        bpy.ops.export_scene.fbx(
+            filepath=str(output / fbx_name),
+            use_selection=True,
+            apply_scale_options="FBX_SCALE_ALL",
+            bake_space_transform=False,
+            use_mesh_modifiers=True,
+        )
+        exported.append(fbx_name)
+    except Exception as exc:
+        warnings.append(suffix + " FBX exporter unavailable: " + str(exc)[:200])
+    try:
+        bpy.ops.export_scene.gltf(
+            filepath=str(output / glb_name),
+            export_format="GLB",
+            use_selection=True,
+        )
+        exported.append(glb_name)
+    except Exception as exc:
+        warnings.append(suffix + " GLB exporter unavailable: " + str(exc)[:200])
+    return exported
+
+
 def build_geometry_report(objects):
     meshes = [obj for obj in objects if obj.type == "MESH" and not obj.get("wicked_collision_proxy", False) and not obj.get("wicked_lod_level")]
     collision_proxy_count = sum(1 for obj in objects if obj.type == "MESH" and obj.get("wicked_collision_proxy", False))
@@ -3871,27 +3906,23 @@ def main():
     # Roblox/Rust/Unity/Unreal import and packaging must be completed in their target tools.
     exported = [blend_path.name, preview_path.name] + turntable_previews
     warnings = []
+    scene_objects = list(bpy.context.scene.objects)
+    base_meshes = [obj for obj in scene_objects if obj.type == "MESH" and not obj.get("wicked_collision_proxy", False) and not obj.get("wicked_lod_level")]
+    collision_meshes = [obj for obj in scene_objects if obj.type == "MESH" and obj.get("wicked_collision_proxy", False)]
+    lod_level_1 = [obj for obj in scene_objects if obj.type == "MESH" and int(obj.get("wicked_lod_level", 0)) == 1]
+    lod_level_2 = [obj for obj in scene_objects if obj.type == "MESH" and int(obj.get("wicked_lod_level", 0)) == 2]
+    exported.extend(export_mesh_group(base_meshes, output, stem, "", warnings))
+    exported.extend(export_mesh_group(collision_meshes, output, stem, "-collision", warnings))
+    exported.extend(export_mesh_group(lod_level_1, output, stem, "-lod1", warnings))
+    exported.extend(export_mesh_group(lod_level_2, output, stem, "-lod2", warnings))
     bpy.ops.object.select_all(action="DESELECT")
-    for obj in bpy.context.scene.objects:
-        if obj.type == "MESH" and not obj.get("wicked_collision_proxy", False) and not obj.get("wicked_lod_level"):
-            obj.select_set(True)
-    bpy.context.view_layer.objects.active = next((obj for obj in bpy.context.scene.objects if obj.type == "MESH" and not obj.get("wicked_collision_proxy", False) and not obj.get("wicked_lod_level")), None)
-    try:
-        bpy.ops.export_scene.fbx(filepath=str(output / (stem + ".fbx")), use_selection=True, apply_scale_options="FBX_SCALE_ALL", bake_space_transform=False)
-        exported.append(stem + ".fbx")
-    except Exception as exc:
-        warnings.append("FBX exporter unavailable: " + str(exc)[:240])
-    try:
-        bpy.ops.export_scene.gltf(filepath=str(output / (stem + ".glb")), export_format="GLB", use_selection=True)
-        exported.append(stem + ".glb")
-    except Exception as exc:
-        warnings.append("glTF exporter unavailable: " + str(exc)[:240])
     geometry = build_geometry_report(list(bpy.context.scene.objects))
     (output / (stem + "-manifest.json")).write_text(json.dumps({
         "name": stem, "kind": kind, "target": target, "generator": "Wicked Code Blender blockout generator",
         "status": "blockout_review_required", "outputs": exported, "exportWarnings": warnings, "uvWarnings": uv_warnings,
         "geometry": geometry, "targetExportProfile": target_profile, "pbrMaterials": pbr_material_report,
-        "note": "Review scale, topology, UVs, materials, collisions, LODs, rigging, licenses, and target-game import settings before release."
+        "note": "Base, collision-proxy, and LOD FBX/GLB files are separate interchange handoffs when their exporters succeed. Review naming, collision fidelity, decimation quality, scale, topology, UVs, materials, rigging, licenses, and target-game import settings before release.",
+        "exportGroups": {"base": [stem + ".fbx", stem + ".glb"], "collision": [stem + "-collision.fbx", stem + "-collision.glb"], "lod1": [stem + "-lod1.fbx", stem + "-lod1.glb"], "lod2": [stem + "-lod2.fbx", stem + "-lod2.glb"]}
     }, indent=2), encoding="utf-8")
 
 
