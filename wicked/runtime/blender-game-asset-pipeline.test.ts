@@ -1093,4 +1093,18 @@ describe("Blender game asset job planner", () => {
     }, root, script)).toThrow("Roadside fuel station requires both roads and building features.");
   });
 
+  test("requires roads, terrain, and building for solar farm", () => {
+    const plan = createBlenderGameAssetJobPlan({
+      name: "solar-farm", kind: "map-blockout", target: "fivem",
+      specPath: "solar-farm.json", outputDirectory: "out",
+      mapFeatures: ["roads", "terrain", "building", "solar-farm"],
+    }, root, script);
+    expect(plan.status).toBe("ready-for-approval");
+    expect(() => createBlenderGameAssetJobPlan({
+      name: "solar-farm", kind: "map-blockout", target: "fivem",
+      specPath: "solar-farm.json", outputDirectory: "out",
+      mapFeatures: ["solar-farm"],
+    }, root, script)).toThrow("Solar farm requires roads, terrain, and building features.");
+  });
+
 });
